@@ -79,7 +79,10 @@ namespace
 				cell.type = t[1].str();
 			const std::string body = m[3].str();
 			std::smatch v;
-			if (std::regex_search(body, v, std::regex("<v>([^<]*)</v>")))
+			// <v> may carry xml:space="preserve" (text with spaces); an inline string keeps its text in <is><t>.
+			if (std::regex_search(body, v, std::regex("<v[^>]*>([^<]*)</v>")))
+				cell.value = v[1].str();
+			else if (std::regex_search(body, v, std::regex("<is>[\\s\\S]*?<t[^>]*>([^<]*)</t>")))
 				cell.value = v[1].str();
 			cell.formula = body.find("<f") != std::string::npos;
 			return cell;
