@@ -300,6 +300,86 @@ namespace OOX
 			}
 			return false;
 		}
+		// Reads nDigitsMin..nDigitsMax decimal digits at p (moved past them).
+		static bool readDateDigits(const wchar_t*& p, const wchar_t* pEnd, int nDigitsMin, int nDigitsMax, int& nValue)
+		{
+			nValue = 0;
+			int nDigits = 0;
+			while (p < pEnd && nDigits < nDigitsMax && *p >= L'0' && *p <= L'9')
+			{
+				nValue = nValue * 10 + (*p - L'0');
+				++p;
+				++nDigits;
+			}
+			return nDigits >= nDigitsMin;
+		}
+		// The value of a t="d" cell (ST_CellType "d", an ISO 8601 date: YYYY-MM-DD, optionally followed by Thh:mm,
+		// :ss, .fraction and Z) as the serial number the binary formats store, in the date system of the workbook.
+		// Dates before 1900-03-01 count from 1899-12-31 like Excel (1900-02-29 does not exist), so 1899-12-31 is 0 and
+		// a time of day alone (1899-12-31Thh:mm:ss) keeps its fraction. Returns false for text that is no such date
+		// or lies before the start of the date system; the caller keeps that text.
+		static bool dateCellSerial(const std::wstring& sText, bool bDate1904, double& dSerial)
+		{
+			const wchar_t* p = sText.c_str();
+			const wchar_t* const pEnd = p + sText.size();
+
+			int nYear = 0, nMonth = 0, nDay = 0, nHour = 0, nMinute = 0, nSecond = 0;
+			double dFraction = 0;
+			if (!readDateDigits(p, pEnd, 4, 4, nYear) || p == pEnd || *p++ != L'-' ||
+				!readDateDigits(p, pEnd, 2, 2, nMonth) || p == pEnd || *p++ != L'-' ||
+				!readDateDigits(p, pEnd, 2, 2, nDay))
+				return false;
+			if (p < pEnd && *p == L'T')
+			{
+				++p;
+				if (!readDateDigits(p, pEnd, 2, 2, nHour) || p == pEnd || *p++ != L':' ||
+					!readDateDigits(p, pEnd, 2, 2, nMinute))
+					return false;
+				if (p < pEnd && *p == L':')
+				{
+					++p;
+					if (!readDateDigits(p, pEnd, 2, 2, nSecond))
+						return false;
+					if (p < pEnd && *p == L'.')
+					{
+						++p;
+						double dScale = 0.1;
+						const wchar_t* const pDigits = p;
+						for (; p < pEnd && *p >= L'0' && *p <= L'9'; ++p, dScale /= 10)
+							dFraction += (*p - L'0') * dScale;
+						if (p == pDigits)
+							return false;
+					}
+				}
+				if (p < pEnd && *p == L'Z')
+					++p;
+			}
+			if (p != pEnd || nHour > 23 || nMinute > 59 || nSecond > 59 || nYear < 1899 || nMonth < 1 || nMonth > 12 || nDay < 1)
+				return false;
+			if (nDay > (int)boost::gregorian::gregorian_calendar::end_of_month_day(nYear, nMonth))
+				return false;
+
+			const boost::gregorian::date oDate(nYear, nMonth, nDay);
+			long nDays = 0;
+			if (bDate1904)
+				nDays = (long)(oDate - boost::gregorian::date(1904, 1, 1)).days();
+			else if (oDate < boost::gregorian::date(1900, 3, 1))
+				nDays = (long)(oDate - boost::gregorian::date(1899, 12, 31)).days();
+			else
+				nDays = (long)(oDate - boost::gregorian::date(1899, 12, 30)).days();
+			if (nDays < 0)
+				return false;
+
+			dSerial = nDays + (nHour * 3600 + nMinute * 60 + nSecond + dFraction) / 86400.0;
+			return true;
+		}
+		// The date system of the workbook (workbookPr date1904); the workbook part is read before its worksheets.
+		static bool isDate1904(OOX::Document* pDocument)
+		{
+			CXlsx* pXlsx = dynamic_cast<CXlsx*>(pDocument);
+			return pXlsx && pXlsx->m_pWorkbook && pXlsx->m_pWorkbook->m_oWorkbookPr.IsInit() &&
+				pXlsx->m_pWorkbook->m_oWorkbookPr->m_oDate1904.IsInit() && pXlsx->m_pWorkbook->m_oWorkbookPr->m_oDate1904->ToBool();
+		}
 //-----------------------------------------------------------------------------------------------------
 
 		class r1c1_formula_convert
@@ -678,6 +758,27 @@ namespace OOX
 				m_oValueMetadata = NSFile::CUtf8Converter::GetUnicodeStringFromUTF8((BYTE*)sValue, (LONG)strlen(sValue));
 			}
 		}
+		void CCellXLSB::ConvertDateValue(bool bDate1904)
+		{
+			// CTextXLSB keeps the text of <v> for a t="d" cell.
+			double dSerial = 0;
+			if (m_oValue.m_bIsInit && m_oValue.m_oValue.m_nLen > 0 &&
+				dateCellSerial(std::wstring(m_oValue.m_oValue.m_sBuffer, m_oValue.m_oValue.m_nLen), bDate1904, dSerial))
+			{
+				m_oType.SetValue(SimpleTypes::Spreadsheet::celltypeNumber);
+				m_oValue.m_dValue = dSerial;
+			}
+			else if (m_oValue.m_bIsInit && m_oValue.m_oValue.m_nLen > 0)
+			{
+				m_oType.SetValue(SimpleTypes::Spreadsheet::celltypeStr);
+			}
+			else
+			{
+				// no value: a blank cell (or the empty cached string of a formula), as before
+				m_oType.SetValue(SimpleTypes::Spreadsheet::celltypeNumber);
+				m_oValue.m_bIsInit = false;
+			}
+		}
 		void CCellXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream)
 		{
 			_INT16 nType = XLSB::rt_CellBlank;
@@ -1016,9 +1117,10 @@ namespace OOX
 				size_t m_nAllocatedSlots = 0;
 			};
 
-			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool) :
+			// bDate1904: the date system of the workbook, for the t="d" cells (CCellXLSB::ConvertDateCell).
+			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool, bool bDate1904) :
 				m_oStream(oStream), m_oPool(oPool), m_nBufferedCells(0), m_bDisabled(false),
-				m_nNextSi(SharedFormula::c_nFirstSi)
+				m_nNextSi(SharedFormula::c_nFirstSi), m_bDate1904(bDate1904)
 			{
 			}
 			~CSharedFormulaRows()
@@ -1053,6 +1155,7 @@ namespace OOX
 
 						Slot& oSlot = NextSlot(oRow, nLastCol);
 						oSlot.m_oCell.fromXML(oReader);
+						oSlot.m_oCell.ConvertDateCell(m_bDate1904);
 						AddCell(oRow, oSlot, nLastCol, bRowInRange, nRow);
 					}
 				}
@@ -1076,6 +1179,7 @@ namespace OOX
 					{
 						Slot& oSlot = NextSlot(oRow, nLastCol);
 						oScan.ReadCell(oSlot.m_oCell);
+						oSlot.m_oCell.ConvertDateCell(m_bDate1904);
 						AddCell(oRow, oSlot, nLastCol, bRowInRange, nRow);
 					}
 				}
@@ -1368,6 +1472,7 @@ namespace OOX
 			size_t m_nBufferedCells;
 			bool m_bDisabled;
 			_INT32 m_nNextSi;
+			const bool m_bDate1904;
 		};
 
 		// The pool under a name Xlsx.h can declare (a nested class cannot be declared on its own).
@@ -3530,6 +3635,16 @@ namespace OOX
 					m_oType->SetValue(processCellType(m_oValue.get().m_sText, isReal, realCache));
             }
             auto cellType = m_oType->GetValue();
+            if (SimpleTypes::Spreadsheet::celltypeDate == cellType)
+            {
+                // XLSB has no date type: write the serial number, or the text when it is no date.
+                cellType = SimpleTypes::Spreadsheet::celltypeStr;
+                if (m_oValue.IsInit() && dateCellSerial(m_oValue->m_sText, isDate1904(m_pMainDocument), realCache))
+                {
+                    cellType = SimpleTypes::Spreadsheet::celltypeNumber;
+                    isReal = true;
+                }
+            }
             //cell master record
             CFRecordPtr CellRecord;
             // additional entry for shared, array and table formulas
@@ -5276,7 +5391,7 @@ namespace OOX
 				NSBinPptxRW::CXlsbBinaryWriter& oStream = *xlsx->m_pXlsbWriter;
 				if (!xlsx->m_pSheetDataRowPool)
 					xlsx->m_pSheetDataRowPool = std::make_shared<CSheetDataRowPool>();
-				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool);
+				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool, isDate1904(xlsx));
 				m_oXlsbPos.Init();
 				m_oXlsbPos->SetValue(oStream.GetPositionAbsolute());
 

@@ -113,6 +113,13 @@ namespace OOX
 			void toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream);
 			// One attribute of <c>, as ReadAttributes applies it (sName is the qualified name).
 			void ReadAttribute(const char* sName, const char* sValue);
+			// The binary formats have no date type: after reading, a t="d" cell becomes a number cell (the serial in the
+			// workbook's date system), or a string cell when its text is no date. Inline: runs for every cell.
+			void ConvertDateCell(bool bDate1904)
+			{
+				if (SimpleTypes::Spreadsheet::celltypeDate == m_oType.GetValue())
+					ConvertDateValue(bDate1904);
+			}
 
 			_UINT32 m_nCol;
 			_UINT32 m_nStyle;
@@ -127,6 +134,7 @@ namespace OOX
 			nullable_uint m_oValueMetadata;
 		protected:
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
+			void ConvertDateValue(bool bDate1904);
 		};
 
 		class CRowXLSB
