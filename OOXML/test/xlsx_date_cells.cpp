@@ -44,6 +44,7 @@ namespace
 		"<c r=\"G1\" t=\"d\"/>"
 		"<c r=\"H1\" t=\"d\"><v>1900-01-31</v></c>"
 		"<c r=\"I1\"><v>7</v></c>"
+		"<c r=\"J1\" t=\"d\"><v>01:34:00.00000000000154875</v></c>"
 		"</row></sheetData>";
 
 	std::string ReadAll(const std::wstring& path)
@@ -224,7 +225,9 @@ namespace
 		EXPECT_TRUE(sheet.Get("F1").formula) << "F1 lost its formula";
 		ExpectNumber(sheet, "H1", 31);           // before 1900-03-01, Excel counts from 1899-12-31
 		ExpectNumber(sheet, "I1", 7);
+		ExpectNumber(sheet, "J1", 94.0 / 1440);  // a time of day alone, as Excel writes it
 		const Cell empty = sheet.Get("G1");
+		ASSERT_TRUE(empty.found) << "G1 missing:\n" << sheet.sheet;
 		EXPECT_TRUE(empty.value.empty()) << "G1 = " << empty.value;
 	}
 }
@@ -252,6 +255,7 @@ TEST(XlsxDateCells, UsesThe1904DateSystemInTheEditor)
 	ASSERT_TRUE(ThroughTheEditor(true, sheet));
 	ExpectNumber(sheet, "A1", 45366 - 1462);
 	ExpectText(sheet, "H1", "1900-01-31");
+	ExpectNumber(sheet, "J1", 94.0 / 1440);
 }
 
 TEST(XlsxDateCells, UsesThe1904DateSystemInXlsb)
@@ -262,4 +266,5 @@ TEST(XlsxDateCells, UsesThe1904DateSystemInXlsb)
 		return;
 	ExpectNumber(sheet, "A1", 45366 - 1462);
 	ExpectText(sheet, "H1", "1900-01-31");
+	ExpectNumber(sheet, "J1", 94.0 / 1440);
 }

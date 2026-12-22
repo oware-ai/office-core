@@ -313,18 +313,55 @@ namespace OOX
 			}
 			return nDigits >= nDigitsMin;
 		}
+		// Reads hh:mm, optionally followed by :ss, .fraction and Z, at p (moved past them).
+		static bool readTimeOfDay(const wchar_t*& p, const wchar_t* pEnd,
+			int& nHour, int& nMinute, int& nSecond, double& dFraction)
+		{
+			if (!readDateDigits(p, pEnd, 2, 2, nHour) || p == pEnd || *p++ != L':' ||
+				!readDateDigits(p, pEnd, 2, 2, nMinute))
+				return false;
+			if (p < pEnd && *p == L':')
+			{
+				++p;
+				if (!readDateDigits(p, pEnd, 2, 2, nSecond))
+					return false;
+				if (p < pEnd && *p == L'.')
+				{
+					++p;
+					double dScale = 0.1;
+					const wchar_t* const pDigits = p;
+					for (; p < pEnd && *p >= L'0' && *p <= L'9'; ++p, dScale /= 10)
+						dFraction += (*p - L'0') * dScale;
+					if (p == pDigits)
+						return false;
+				}
+			}
+			if (p < pEnd && *p == L'Z')
+				++p;
+			return nHour <= 23 && nMinute <= 59 && nSecond <= 59;
+		}
 		// The value of a t="d" cell (ST_CellType "d", an ISO 8601 date: YYYY-MM-DD, optionally followed by Thh:mm,
 		// :ss, .fraction and Z) as the serial number the binary formats store, in the date system of the workbook.
-		// Dates before 1900-03-01 count from 1899-12-31 like Excel (1900-02-29 does not exist), so 1899-12-31 is 0 and
-		// a time of day alone (1899-12-31Thh:mm:ss) keeps its fraction. Returns false for text that is no such date
-		// or lies before the start of the date system; the caller keeps that text.
+		// Dates before 1900-03-01 count from 1899-12-31 like Excel (1900-02-29 does not exist), so 1899-12-31 is 0.
+		// A time of day alone (hh:mm[:ss[.fraction]][Z], as Excel writes it, or 1899-12-31Thh:mm:ss) is day 0 plus
+		// its fraction. Returns false for text that is no such date or time (a time zone offset such as +01:00 is
+		// not read) or lies before the start of the date system; the caller keeps that text.
 		static bool dateCellSerial(const std::wstring& sText, bool bDate1904, double& dSerial)
 		{
 			const wchar_t* p = sText.c_str();
 			const wchar_t* const pEnd = p + sText.size();
 
-			int nYear = 0, nMonth = 0, nDay = 0, nHour = 0, nMinute = 0, nSecond = 0;
+			int nHour = 0, nMinute = 0, nSecond = 0;
 			double dFraction = 0;
+			if (pEnd - p >= 3 && p[2] == L':')
+			{
+				if (!readTimeOfDay(p, pEnd, nHour, nMinute, nSecond, dFraction) || p != pEnd)
+					return false;
+				dSerial = (nHour * 3600 + nMinute * 60 + nSecond + dFraction) / 86400.0;
+				return true;
+			}
+
+			int nYear = 0, nMonth = 0, nDay = 0;
 			if (!readDateDigits(p, pEnd, 4, 4, nYear) || p == pEnd || *p++ != L'-' ||
 				!readDateDigits(p, pEnd, 2, 2, nMonth) || p == pEnd || *p++ != L'-' ||
 				!readDateDigits(p, pEnd, 2, 2, nDay))
@@ -332,29 +369,10 @@ namespace OOX
 			if (p < pEnd && *p == L'T')
 			{
 				++p;
-				if (!readDateDigits(p, pEnd, 2, 2, nHour) || p == pEnd || *p++ != L':' ||
-					!readDateDigits(p, pEnd, 2, 2, nMinute))
+				if (!readTimeOfDay(p, pEnd, nHour, nMinute, nSecond, dFraction))
 					return false;
-				if (p < pEnd && *p == L':')
-				{
-					++p;
-					if (!readDateDigits(p, pEnd, 2, 2, nSecond))
-						return false;
-					if (p < pEnd && *p == L'.')
-					{
-						++p;
-						double dScale = 0.1;
-						const wchar_t* const pDigits = p;
-						for (; p < pEnd && *p >= L'0' && *p <= L'9'; ++p, dScale /= 10)
-							dFraction += (*p - L'0') * dScale;
-						if (p == pDigits)
-							return false;
-					}
-				}
-				if (p < pEnd && *p == L'Z')
-					++p;
 			}
-			if (p != pEnd || nHour > 23 || nMinute > 59 || nSecond > 59 || nYear < 1899 || nMonth < 1 || nMonth > 12 || nDay < 1)
+			if (p != pEnd || nYear < 1899 || nMonth < 1 || nMonth > 12 || nDay < 1)
 				return false;
 			if (nDay > (int)boost::gregorian::gregorian_calendar::end_of_month_day(nYear, nMonth))
 				return false;
@@ -377,8 +395,10 @@ namespace OOX
 		static bool isDate1904(OOX::Document* pDocument)
 		{
 			CXlsx* pXlsx = dynamic_cast<CXlsx*>(pDocument);
-			return pXlsx && pXlsx->m_pWorkbook && pXlsx->m_pWorkbook->m_oWorkbookPr.IsInit() &&
-				pXlsx->m_pWorkbook->m_oWorkbookPr->m_oDate1904.IsInit() && pXlsx->m_pWorkbook->m_oWorkbookPr->m_oDate1904->ToBool();
+			if (!pXlsx || !pXlsx->m_pWorkbook || !pXlsx->m_pWorkbook->m_oWorkbookPr.IsInit())
+				return false;
+			const auto& oDate1904 = pXlsx->m_pWorkbook->m_oWorkbookPr->m_oDate1904;
+			return oDate1904.IsInit() && oDate1904->ToBool();
 		}
 //-----------------------------------------------------------------------------------------------------
 
