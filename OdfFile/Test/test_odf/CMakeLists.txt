@@ -196,6 +196,7 @@ add_core_gtest(
             odf2ooxml_object_document_released.cpp
             odf_content_part_memory.cpp
             ods2xlsx_negative_cell_offset.cpp
+            odt2docx_text_box_hyperlink_line_break.cpp
             ${CORE_ROOT_DIR}/Common/OfficeFileFormatChecker2.cpp
     WORKING_DIRECTORY "${_test_odf_run_dir}"
 )
