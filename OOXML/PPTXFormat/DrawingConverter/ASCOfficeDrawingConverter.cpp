@@ -38,6 +38,9 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <algorithm>
+#include <cmath>
+
 #include "ASCOfficeDrawingConverter.h"
 
 #include "../../PPTXFormat/Logic/SpTreeElem.h"
@@ -54,6 +57,7 @@
 #include "../../PPTXFormat/Logic/Colors/SysClr.h"
 #include "../../PPTXFormat/Logic/Effects/AlphaModFix.h"
 #include "../../PPTXFormat/Logic/Effects/Duotone.h"
+#include "../../PPTXFormat/Logic/Effects/LumEffect.h"
 #include "../../PPTXFormat/PPTX.h"
 #include "../../PPTXFormat/LegacyDiagramText.h"
 
@@ -459,6 +463,44 @@ namespace NS_DWC_Common
 			}
 		}
 		return alpha;
+	}
+
+	// A VML fraction: "19661f" (in 1/65536), "30%" or "0.3"
+	double getFractionFromString(const std::wstring& str)
+	{
+		if (str.empty())
+			return 0;
+
+		const std::wstring number = str.substr(0, str.length() - 1);
+		if (str.back() == L'f')
+			return XmlUtils::GetDouble(number) / 65536.;
+		if (str.back() == L'%')
+			return XmlUtils::GetDouble(number) / 100.;
+		return XmlUtils::GetDouble(str[0] == L'.' ? L"0" + str : str);
+	}
+
+	// Brightness and contrast of a VML picture. A faded watermark has gain="19661f" blacklevel="22938f", which is
+	// bright="70000" contrast="-70000".
+	bool getLumFromVml(const std::wstring& sGain, const std::wstring& sBlackLevel, PPTX::Logic::LumEffect& oLum)
+	{
+		int nContrast = 0;
+		int nBright = 0;
+		if (!sGain.empty())
+		{
+			const double dGain = (std::max)(getFractionFromString(sGain), 0.);
+			const double dContrast = dGain > 1. ? 1. - 1. / dGain : dGain - 1.;
+			nContrast = (int)std::lround(dContrast * 100.) * 1000;
+		}
+		if (!sBlackLevel.empty())
+		{
+			const double dBright = (std::max)(-1., (std::min)(1., getFractionFromString(sBlackLevel) * 2.));
+			nBright = (int)std::lround(dBright * 100.) * 1000;
+		}
+		if (nBright)
+			oLum.bright = nBright;
+		if (nContrast)
+			oLum.contrast = nContrast;
+		return nBright || nContrast;
 	}
 
 	long getRealFromString(const std::wstring& str)
@@ -4776,6 +4818,18 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 				{
 					std::wstring sId = sRid.IsInit() ? *sRid : (sRelid.IsInit() ? *sRelid : (sPictId.IsInit() ? *sPictId : L""));
 					pBlipFill->blip->embed = new OOX::RId(sId);
+				}
+
+				PPTX::Logic::LumEffect* pLum = new PPTX::Logic::LumEffect();
+				if (NS_DWC_Common::getLumFromVml(oNodeFillID.GetAttribute(L"gain"), oNodeFillID.GetAttribute(L"blacklevel"), *pLum))
+				{
+					PPTX::Logic::UniEffect oEffect;
+					oEffect.InitPointer(pLum);
+					pBlipFill->blip->Effects.push_back(oEffect);
+				}
+				else
+				{
+					delete pLum;
 				}
 
 				if (sType.is_init() && *sType == L"tile")
