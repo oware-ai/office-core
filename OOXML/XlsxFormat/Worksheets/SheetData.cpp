@@ -62,6 +62,7 @@
 #include "../ComplexTypes_Spreadsheet.h"
 
 #include "../../Binary/Presentation/BinaryFileReaderWriter.h"
+#include "../../Binary/Sheets/Reader/CellFormatController/DateReader.h"
 #include "../../Binary/Sheets/Writer/CSVWriter.h"
 #include "../../../DesktopEditor/common/StreamWriter.h"
 #include "../../../DesktopEditor/common/StringExt.h"
@@ -678,7 +679,7 @@ namespace OOX
 				m_oValueMetadata = NSFile::CUtf8Converter::GetUnicodeStringFromUTF8((BYTE*)sValue, (LONG)strlen(sValue));
 			}
 		}
-		void CCellXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream)
+		void CCellXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream, bool bDate1904)
 		{
 			_INT16 nType = XLSB::rt_CellBlank;
 			if(m_oFormula.m_bIsInit && SimpleTypes::Spreadsheet::celltypeSharedString == m_oType.GetValue())
@@ -696,8 +697,28 @@ namespace OOX
                     case SimpleTypes::Spreadsheet::celltypeSharedString: nType = XLSB::rt_CellIsst; break;
                     case SimpleTypes::Spreadsheet::celltypeError: nType = XLSB::rt_CellError; break;
                     case SimpleTypes::Spreadsheet::celltypeBool: nType = XLSB::rt_CellBool; break;
+					case SimpleTypes::Spreadsheet::celltypeDate: 
+					{
+						std::wstring tmp(m_oValue.m_oValue.m_sBuffer, m_oValue.m_oValue.m_nLen);
+						DateReader dateChecker;
+						double result = 0;
+						bool bTime = false, bDate = false;
+						bool bValid = dateChecker.GetDateCellValue(tmp, result, bDate, bTime);
+						if (bValid && bDate && bDate1904)
+						{
+							result -= 1462; // 1904-01-01 is 1462 when counting from 1900 and 0 when counting from 1904
+							bValid = result >= 0;
+						}
+						if (bValid)
+						{
+							nType = XLSB::rt_CellReal;
+							m_oValue.m_dValue = result;
+						}
+						else if (m_oValue.m_oValue.m_nLen > 0)
+							nType = XLSB::rt_CellSt;
+					}break;
 					case SimpleTypes::Spreadsheet::celltypeInlineStr:
-                    case SimpleTypes::Spreadsheet::celltypeStr: nType = XLSB::rt_CellSt; break;
+					case SimpleTypes::Spreadsheet::celltypeStr: nType = XLSB::rt_CellSt; break;
 				}
 			}
 			bool bIsBlankFormula = false;
@@ -761,29 +782,32 @@ namespace OOX
 			oStream.XlsbStartRecord(nType, nLen);
 			oStream.WriteULONG(m_nCol & 0x3FFF);
 
-
 			oStream.WriteULONG(nFlags2);
 			//todo RkNumber
-			switch(nType)
+			switch (nType)
 			{
-                case XLSB::rt_CellReal:
-                case XLSB::rt_FmlaNum:
+				case XLSB::rt_CellReal:
+				case XLSB::rt_FmlaNum:
+				{
 					oStream.WriteDoubleReal(m_oValue.m_dValue);
-				break;
-                case XLSB::rt_CellIsst:
+				}break;
+				case XLSB::rt_CellIsst:
+				{
 					oStream.WriteULONG(m_oValue.m_nValue);
-				break;
-                case XLSB::rt_CellSt:
-                case XLSB::rt_FmlaString:
+				}break;
+				case XLSB::rt_CellSt:
+				case XLSB::rt_FmlaString:
+				{
 					oStream.WriteStringData(m_oValue.m_oValue.m_sBuffer, m_oValue.m_oValue.m_nLen);
-				break;
-                case XLSB::rt_CellError:
-                case XLSB::rt_FmlaError:
-                case XLSB::rt_CellBool:
-                case XLSB::rt_FmlaBool:
+				}break;
+				case XLSB::rt_CellError:
+				case XLSB::rt_FmlaError:
+				case XLSB::rt_CellBool:
+				case XLSB::rt_FmlaBool:
+				{
 					oStream.WriteBYTE(m_oValue.m_nValue);
-				break;
-                default: break;
+				}break;
+				default: break;
 			}
 
 			_UINT16 nFlags = 0;
@@ -1016,8 +1040,8 @@ namespace OOX
 				size_t m_nAllocatedSlots = 0;
 			};
 
-			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool) :
-				m_oStream(oStream), m_oPool(oPool), m_nBufferedCells(0), m_bDisabled(false),
+			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool, bool bDate1904) :
+				m_oStream(oStream), m_oPool(oPool), m_bDate1904(bDate1904), m_nBufferedCells(0), m_bDisabled(false),
 				m_nNextSi(SharedFormula::c_nFirstSi)
 			{
 			}
@@ -1357,12 +1381,13 @@ namespace OOX
 							oFormula.m_oFormula.Clean();
 						}
 					}
-					oSlot.m_oCell.toXLSB(m_oStream);
+					oSlot.m_oCell.toXLSB(m_oStream, m_bDate1904);
 				}
 			}
 
 			NSBinPptxRW::CXlsbBinaryWriter& m_oStream;
 			Pool& m_oPool;
+			const bool m_bDate1904;
 			SharedFormula::CKeyBuilder m_oKeyBuilder;
 			std::deque<Row*> m_arQueue;
 			size_t m_nBufferedCells;
@@ -5276,7 +5301,10 @@ namespace OOX
 				NSBinPptxRW::CXlsbBinaryWriter& oStream = *xlsx->m_pXlsbWriter;
 				if (!xlsx->m_pSheetDataRowPool)
 					xlsx->m_pSheetDataRowPool = std::make_shared<CSheetDataRowPool>();
-				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool);
+				const CWorkbook* pWorkbook = xlsx->m_pWorkbook;
+				const bool bDate1904 = pWorkbook && pWorkbook->m_oWorkbookPr.IsInit() &&
+					pWorkbook->m_oWorkbookPr->m_oDate1904.IsInit() && pWorkbook->m_oWorkbookPr->m_oDate1904->ToBool();
+				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool, bDate1904);
 				m_oXlsbPos.Init();
 				m_oXlsbPos->SetValue(oStream.GetPositionAbsolute());
 
