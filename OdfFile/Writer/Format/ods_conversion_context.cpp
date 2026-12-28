@@ -1,26 +1,41 @@
 ﻿/*
- * (c) Copyright Ascensio System SIA 2010-2023
+ * Copyright (C) Ascensio System SIA, 2009-2026
  *
  * This program is a free software product. You can redistribute it and/or
  * modify it under the terms of the GNU Affero General Public License (AGPL)
- * version 3 as published by the Free Software Foundation. In accordance with
- * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
- * that Ascensio System SIA expressly excludes the warranty of non-infringement
- * of any third-party rights.
+ * version 3 as published by the Free Software Foundation, together with the
+ * additional terms provided in the LICENSE file.
  *
  * This program is distributed WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
- * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. For
+ * details, see the GNU AGPL at: https://www.gnu.org/licenses/agpl-3.0.html
  *
- * The  interactive user interfaces in modified source and object code versions
- * of the Program must display Appropriate Legal Notices, as required under
+ * You can contact Ascensio System SIA by email at info@onlyoffice.com
+ * or by postal mail at 20A-6 Ernesta Birznieka-Upisha Street, Riga,
+ * LV-1050, Latvia, European Union.
+ *
+ * The interactive user interfaces in modified versions of the Program
+ * are required to display Appropriate Legal Notices in accordance with
  * Section 5 of the GNU AGPL version 3.
  *
- * All the Product's GUI elements, including illustrations and icon sets, as
- * well as technical writing content are licensed under the terms of the
- * Creative Commons Attribution-ShareAlike 4.0 International. See the License
- * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
+ * No trademark rights are granted under this License.
  *
+ * All non-code elements of the Product, including illustrations,
+ * icon sets, and technical writing content, are licensed under the
+ * Creative Commons Attribution-ShareAlike 4.0 International License:
+ * https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ * This license applies only to such non-code elements and does not
+ * modify or replace the licensing terms applicable to the Program's
+ * source code, which remains licensed under the GNU Affero General
+ * Public License v3.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
 #include <boost/algorithm/string.hpp>
@@ -186,7 +201,7 @@ void ods_conversion_context::add_row_repeated()
 {
 	current_table()->add_row_repeated();
 }
-void ods_conversion_context::start_row(int _start_row, int repeated, int level, bool _default)
+void ods_conversion_context::start_row(int _start_row, int repeated, int level, bool _default, bool collapsed)
 {
 	if (_start_row > current_table()->current_row() + 1)
 	{
@@ -196,8 +211,15 @@ void ods_conversion_context::start_row(int _start_row, int repeated, int level, 
 	}
 	if (in_rows_) level += 1;
 //-------------------------------------------------------------------------------------------
+	// collapsed marks the row after a closed group (summary row below the group). Of the groups that end here, it
+	// belongs to the innermost one, as in LibreOffice.
 	while (level < current_table()->current_level())
 	{
+		if (collapsed)
+		{
+			current_table()->set_group_closed();
+			collapsed = false;
+		}
 		current_table()->end_group();
 	}
 	while (level > current_table()->current_level())
@@ -259,7 +281,12 @@ void ods_conversion_context::start_row(int _start_row, int repeated, int level, 
 			row_properties->style_table_row_properties_attlist_.common_break_attlist_.fo_break_before_ = fo_break(fo_break::Auto);
 	}
 	in_header_row_ = false;
-	if (_start_row == 1 && (false == current_table()->table_parts().empty()) && (false == current_table()->table_parts().back().columns.empty()))
+	// Header rows and columns mark the series names and categories of a chart's local table (the only
+	// converter that turns repeat_at_lasts_ off). In a sheet they would be print titles the XLSX file
+	// does not have.
+	if (_start_row == 1 && false == repeat_at_lasts_ &&
+		(false == current_table()->table_parts().empty()) &&
+		(false == current_table()->table_parts().back().columns.empty()))
 	{
 		in_header_row_ = true;
 		repeated = 1;
@@ -283,8 +310,9 @@ void ods_conversion_context::end_row()
 {
 	if (repeat_at_lasts_)
 	{
-		//add default last cells
-		int repeated = 1024;// max dimension columns???
+		//add default last cells up to the columns of the table (see end_columns), so that a row formatted
+		//to the end of the sheet stays formatted to its end
+		int repeated = current_table()->columns_count - current_table()->current_column();
 
 		current_table()->add_default_cell(repeated);
 	}
@@ -361,9 +389,10 @@ void ods_conversion_context::add_hyperlink(const std::wstring & ref, const std::
 		current_table()->add_hyperlink(ref, col, row, link, location);
 	}
 }
-void ods_conversion_context::start_pivot_table(const std::wstring &name)
+office_element_ptr ods_conversion_context::start_pivot_table(const std::wstring &name, const std::wstring &target_ref,
+													   const std::wstring &source_sheet, const std::wstring &source_ref)
 {
-	return table_context_.start_pivot_table(name);
+	return table_context_.start_pivot_table(name, target_ref, source_sheet, source_ref);
 }
 void ods_conversion_context::end_pivot_table()
 {
@@ -508,11 +537,15 @@ void ods_conversion_context::end_columns()
 	}
 	if (repeat_at_lasts_)
 	{
-		int repeat = (std::max)(current_table()->dimension_columns, 1024) - current_table()->current_column();
-		if (repeat < 0) repeat = 1;
+		//default columns not past the last column of a sheet (XFD)
+		int columns = (std::min)((std::max)(current_table()->dimension_columns, 1024), 16384);
+		int repeat = columns - current_table()->current_column();
 
-		add_column(current_table()->current_column() + 1, repeat, 0, true);
+		if (repeat > 0)
+			add_column(current_table()->current_column() + 1, repeat, 0, true);
 	}
+	//rows are padded up to here (end_row); a <col> past XFD in the source must not take them past it
+	current_table()->columns_count = (std::min)(current_table()->current_column(), 16384);
 }
 void ods_conversion_context::add_repeated_cells(int repeated, int xfd_style)
 {
@@ -595,7 +628,7 @@ void ods_conversion_context::end_rows()
 		current_table()->end_rows();
 	}
 }
-void ods_conversion_context::add_column(int start_column, int repeated, int level, bool _default)
+void ods_conversion_context::add_column(int start_column, int repeated, int level, bool _default, bool collapsed)
 {
 	if (start_column > current_table()->current_column() + 1)
 	{
@@ -603,8 +636,14 @@ void ods_conversion_context::add_column(int start_column, int repeated, int leve
 		add_column(start_column - repeated_default, repeated_default, 0, true);
 	}
 //-------------------------------------------------------------------------------------------
+	// collapsed marks the column after a closed group, see start_row
 	while (level < current_table()->current_level())
 	{
+		if (collapsed)
+		{
+			current_table()->set_group_closed();
+			collapsed = false;
+		}
 		current_table()->end_group();
 	}
 	while (level > current_table()->current_level())
@@ -664,7 +703,10 @@ void ods_conversion_context::add_column(int start_column, int repeated, int leve
 	office_element_ptr column_elm;
 	create_element(L"table", L"table-column", column_elm, this);
 
-	if (start_column == 1 && (false == current_table()->table_parts().empty()) && (false == current_table()->table_parts().back().columns.empty()))
+	// Chart local tables only, see start_row.
+	if (start_column == 1 && false == repeat_at_lasts_ &&
+		(false == current_table()->table_parts().empty()) &&
+		(false == current_table()->table_parts().back().columns.empty()))
 	{
 		office_element_ptr column_headers_elm;
 		create_element(L"table", L"table-header-columns", column_headers_elm, this);

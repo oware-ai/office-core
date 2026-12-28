@@ -1,4 +1,9 @@
-﻿#ifndef _BUILD_NATIVE_CONTROL_V8_BASE_H_
+﻿/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
+#ifndef _BUILD_NATIVE_CONTROL_V8_BASE_H_
 #define _BUILD_NATIVE_CONTROL_V8_BASE_H_
 
 #ifdef V8_INSPECTOR
@@ -13,6 +18,9 @@
 #include <stack>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <mutex>
+#include <set>
 
 #ifdef __ANDROID__
 #ifndef DISABLE_MEMORY_LIMITATION
@@ -35,6 +43,11 @@
 #define V8IsolateFirstArg CV8Worker::GetCurrent(),
 #define V8IsolateOneArg CV8Worker::GetCurrent()
 #define V8ToChecked ToChecked
+#ifdef V8_VERSION_121_PLUS
+#define V8ExternalValue(field) (field)->Value(v8::kExternalPointerTypeTagDefault)
+#else
+#define V8ExternalValue(field) (field)->Value()
+#endif
 #else
 #define kV8NormalString v8::NewStringType::kNormal
 #define kV8ProduceCodeCache v8::ScriptCompiler::kProduceCodeCache
@@ -47,25 +60,26 @@
 #else
 #define V8ToChecked ToChecked
 #endif
+#define V8ExternalValue(field) (field)->Value()
 #endif
 
 v8::Local<v8::String> CreateV8String(v8::Isolate* i, const char* str, const int& len = -1);
 v8::Local<v8::String> CreateV8String(v8::Isolate* i, const std::string& str);
 
-// The embedded object in field 0 of obj, or NULL when there is none. Objects
+// The embedded object in field 0 of obj, or nullptr when there is none. Objects
 // of the script can have fields of their own (array buffers, typed arrays,
 // data views). One the script freed with FreeEmbedObject counts as none,
-// unless bWithFreed (for deleting it when the context ends).
+// unless bWithFreed. Newer V8 returns internal fields as v8::Data, not v8::Value.
 inline NSJSBase::CJSEmbedObject* GetEmbedObjectOf(const v8::Local<v8::Object>& obj, bool bWithFreed = false)
 {
 	if (obj.IsEmpty() || obj->InternalFieldCount() < 1)
-		return NULL;
-	v8::Local<v8::Value> field = obj->GetInternalField(0);
+		return nullptr;
+	v8::Local<v8::Value> field = obj->GetInternalField(0).As<v8::Value>();
 	if (field.IsEmpty() || !field->IsExternal())
-		return NULL;
-	NSJSBase::CJSEmbedObject* pEmbed = static_cast<NSJSBase::CJSEmbedObject*>(field.As<v8::External>()->Value());
+		return nullptr;
+	NSJSBase::CJSEmbedObject* pEmbed = static_cast<NSJSBase::CJSEmbedObject*>(V8ExternalValue(field.As<v8::External>()));
 	if (pEmbed && !bWithFreed && pEmbed->IsFreedByScript())
-		return NULL;
+		return nullptr;
 	return pEmbed;
 }
 
@@ -215,8 +229,15 @@ public:
 
 #ifndef DISABLE_MEMORY_LIMITATION
 		int64_t nMaxVirtualMemory = v8::base::SysInfo::AmountOfVirtualMemory();
+#ifdef V8_VERSION_121_PLUS
+		// V8 makes the code range 1/8 of this limit and requires that to be
+		// page aligned, so keep the limit a multiple of 8 MB. 0 (no limit)
+		// leaves the code range at V8's default.
+		nMaxVirtualMemory &= ~(int64_t)(8 * 1024 * 1024 - 1);
+#else
 		if (0 == nMaxVirtualMemory)
 			nMaxVirtualMemory = 4000000000; // 4Gb
+#endif
 
 		create_params.constraints.ConfigureDefaults(
 					v8::base::SysInfo::AmountOfPhysicalMemory(),
@@ -541,7 +562,7 @@ namespace NSJSBase
 			CJSValueV8* _return = new CJSValueV8();
 			if (bFound && _func->IsFunction())
 			{
-				v8::Handle<v8::Function> _funcN = v8::Handle<v8::Function>::Cast(_func);
+				v8::Local<v8::Function> _funcN = v8::Local<v8::Function>::Cast(_func);
 
 				if (0 == argc)
 				{
@@ -747,7 +768,9 @@ namespace NSJSBase
 
 		virtual void Detach()
 		{
-#ifdef V8_ARRAY_BUFFER_USE_BACKING_STORE
+#if defined(V8_VERSION_121_PLUS)
+			value->Buffer()->Detach(v8::Local<v8::Value>()).Check();
+#elif defined(V8_ARRAY_BUFFER_USE_BACKING_STORE)
 			value->Buffer()->Detach();
 #else
 			value->Buffer()->Neuter();
@@ -962,9 +985,25 @@ namespace NSJSBase
 	{
 	public:
 		v8::Persistent<v8::Object> handle;
-		// contstant id for all weak native handles
-		static const uint16_t kWeakHandleId = 1;
 
+	private:
+		v8::Isolate* m_isolate = nullptr;
+		CJSEmbedObject* m_native = nullptr;
+
+		// All live embedded objects per isolate, so that the ones V8 never
+		// collected can be destroyed on isolate disposal
+		static std::mutex& registryMutex()
+		{
+			static std::mutex mutex;
+			return mutex;
+		}
+		static std::map<v8::Isolate*, std::set<CJSEmbedObjectPrivate*>>& registry()
+		{
+			static std::map<v8::Isolate*, std::set<CJSEmbedObjectPrivate*>> objects;
+			return objects;
+		}
+
+	public:
 		CJSEmbedObjectPrivate(v8::Local<v8::Object> obj)
 		{
 			SetWeak(obj);
@@ -972,18 +1011,31 @@ namespace NSJSBase
 		virtual ~CJSEmbedObjectPrivate()
 		{
 			ClearWeak();
+
+			std::lock_guard<std::mutex> lock(registryMutex());
+			auto it = registry().find(m_isolate);
+			if (it != registry().end())
+			{
+				it->second.erase(this);
+				if (it->second.empty())
+					registry().erase(it);
+			}
 		}
 
 	public:
 		void SetWeak(v8::Local<v8::Object> obj)
 		{
-			v8::Handle<v8::External> field = v8::Handle<v8::External>::Cast(obj->GetInternalField(0));
-			CJSEmbedObject* pEmbedObject = (NSJSBase::CJSEmbedObject*)field->Value();
+			CJSEmbedObject* pEmbedObject = GetEmbedObjectOf(obj);
 
-			handle.Reset(CV8Worker::GetCurrent(), obj);
+			m_isolate = CV8Worker::GetCurrent();
+			m_native = pEmbedObject;
+			handle.Reset(m_isolate, obj);
 			handle.SetWeak(pEmbedObject, EmbedObjectWeakCallback, v8::WeakCallbackType::kParameter);
-			// set class_id for being able to iterate over all these handles to destroy them on isolate disposal
-			handle.SetWrapperClassId(kWeakHandleId);
+
+			{
+				std::lock_guard<std::mutex> lock(registryMutex());
+				registry()[m_isolate].insert(this);
+			}
 
 			pEmbedObject->embed_native_internal = this;
 		}
@@ -993,6 +1045,23 @@ namespace NSJSBase
 				return;
 			handle.ClearWeak();
 			handle.Reset();
+		}
+
+		// destroys the native objects still alive in this isolate
+		static void DestroyAll(v8::Isolate* isolate)
+		{
+			std::set<CJSEmbedObjectPrivate*> objects;
+			{
+				std::lock_guard<std::mutex> lock(registryMutex());
+				auto it = registry().find(isolate);
+				if (it == registry().end())
+					return;
+				objects.swap(it->second);
+				registry().erase(it);
+			}
+			// deleting the native object deletes its CJSEmbedObjectPrivate too
+			for (CJSEmbedObjectPrivate* pPrivate : objects)
+				delete pPrivate->m_native;
 		}
 
 		static void EmbedObjectWeakCallback(const v8::WeakCallbackInfo<CJSEmbedObject>& data)
@@ -1026,7 +1095,7 @@ inline NSJSBase::CJSEmbedObject* unwrap_native(const v8::Local<v8::Object>& valu
 inline NSJSBase::CJSEmbedObject* unwrap_native2(const v8::Local<v8::Value>& value)
 {
 	if (value.IsEmpty() || !value->IsObject())
-		return NULL;
+		return nullptr;
 	return GetEmbedObjectOf(value.As<v8::Object>());
 }
 
@@ -1058,9 +1127,9 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 }
 
 #define PROPERTY_GET(NAME, NAME_EMBED)                                                      \
-	void NAME(v8::Local<v8::String> _name, const v8::PropertyCallbackInfo<v8::Value>& info) \
+	void NAME(v8::Local<v8::Name> _name, const v8::PropertyCallbackInfo<v8::Value>& info)   \
 {                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(info.Holder()));    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(info.HolderV2()));  \
 	if (!_this) return;                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED();                                            \
 	js_return(info, ret);                                                                   \
@@ -1069,7 +1138,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_0(NAME, NAME_EMBED)                                             \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                              \
 {                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));    \
 	if (!_this) return;                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED();                                            \
 	js_return(args, ret);                                                                   \
@@ -1080,7 +1149,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_1(NAME, NAME_EMBED)                                             \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                              \
 {                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));    \
 	if (!_this) return;                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]));                           \
 	js_return(args, ret);                                                                   \
@@ -1088,7 +1157,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_2(NAME, NAME_EMBED)                                             \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                              \
 {                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));    \
 	if (!_this) return;                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]));        \
 	js_return(args, ret);                                                                   \
@@ -1096,7 +1165,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_3(NAME, NAME_EMBED)                                                             \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                              \
 {                                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                    \
 	if (!_this) return;                                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]));     \
 	js_return(args, ret);                                                                                   \
@@ -1104,7 +1173,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_4(NAME, NAME_EMBED)                                                                             \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                              \
 {                                                                                                                           \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                    \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                    \
 	if (!_this) return;                                                                                                     \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]));  \
 	js_return(args, ret);                                                                                                   \
@@ -1112,7 +1181,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_5(NAME, NAME_EMBED)                                                                                                 \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                  \
 {                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                        \
 	if (!_this) return;                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]));   \
 	js_return(args, ret);                                                                                                                       \
@@ -1120,7 +1189,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_6(NAME, NAME_EMBED)                                                                                                                    \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                                     \
 {                                                                                                                                                                  \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                                           \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                                           \
 	if (!_this) return;                                                                                                                                            \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]), js_value(args[5]));   \
 	js_return(args, ret);                                                                                                                                          \
@@ -1128,7 +1197,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_7(NAME, NAME_EMBED)                                                                                                 \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                  \
 {                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                        \
 	if (!_this) return;                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]),    \
 	js_value(args[5]), js_value(args[6]));                                                                                                      \
@@ -1137,7 +1206,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_8(NAME, NAME_EMBED)                                                                                                 \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                  \
 {                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                        \
 	if (!_this) return;                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]),    \
 	js_value(args[5]), js_value(args[6]), js_value(args[7]));                                                                                   \
@@ -1146,7 +1215,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_9(NAME, NAME_EMBED)                                                                                                 \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                  \
 {                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                        \
 	if (!_this) return;                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]),    \
 	js_value(args[5]), js_value(args[6]), js_value(args[7]), js_value(args[8]));                                                                \
@@ -1155,7 +1224,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_10(NAME, NAME_EMBED)                                                                                                                \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                                  \
 {                                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                                        \
 	if (!_this) return;                                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]), js_value(args[5]), \
 	js_value(args[6]), js_value(args[7]), js_value(args[8]), js_value(args[9]));                                                                                \
@@ -1164,7 +1233,7 @@ inline void js_return(const v8::PropertyCallbackInfo<v8::Value>& info, JSSmart<N
 #define FUNCTION_WRAPPER_V8_13(NAME, NAME_EMBED)                                                                                                                \
 	void NAME(const v8::FunctionCallbackInfo<v8::Value>& args)                                                                                                  \
 {                                                                                                                                                               \
-	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.Holder()));                                                                        \
+	CURRENTWRAPPER* _this = dynamic_cast<CURRENTWRAPPER*>(unwrap_native(args.This()));                                                                        \
 	if (!_this) return;                                                                                                                                         \
 	JSSmart<CJSValue> ret = _this->NAME_EMBED(js_value(args[0]), js_value(args[1]), js_value(args[2]), js_value(args[3]), js_value(args[4]), js_value(args[5]), \
 	js_value(args[6]), js_value(args[7]), js_value(args[8]), js_value(args[9]), js_value(args[10]), js_value(args[11]),                                         \

@@ -1,26 +1,41 @@
 ﻿/*
- * (c) Copyright Ascensio System SIA 2010-2023
+ * Copyright (C) Ascensio System SIA, 2009-2026
  *
  * This program is a free software product. You can redistribute it and/or
  * modify it under the terms of the GNU Affero General Public License (AGPL)
- * version 3 as published by the Free Software Foundation. In accordance with
- * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
- * that Ascensio System SIA expressly excludes the warranty of non-infringement
- * of any third-party rights.
+ * version 3 as published by the Free Software Foundation, together with the
+ * additional terms provided in the LICENSE file.
  *
  * This program is distributed WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
- * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. For
+ * details, see the GNU AGPL at: https://www.gnu.org/licenses/agpl-3.0.html
  *
- * The  interactive user interfaces in modified source and object code versions
- * of the Program must display Appropriate Legal Notices, as required under
+ * You can contact Ascensio System SIA by email at info@onlyoffice.com
+ * or by postal mail at 20A-6 Ernesta Birznieka-Upisha Street, Riga,
+ * LV-1050, Latvia, European Union.
+ *
+ * The interactive user interfaces in modified versions of the Program
+ * are required to display Appropriate Legal Notices in accordance with
  * Section 5 of the GNU AGPL version 3.
  *
- * All the Product's GUI elements, including illustrations and icon sets, as
- * well as technical writing content are licensed under the terms of the
- * Creative Commons Attribution-ShareAlike 4.0 International. See the License
- * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
+ * No trademark rights are granted under this License.
  *
+ * All non-code elements of the Product, including illustrations,
+ * icon sets, and technical writing content, are licensed under the
+ * Creative Commons Attribution-ShareAlike 4.0 International License:
+ * https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ * This license applies only to such non-code elements and does not
+ * modify or replace the licensing terms applicable to the Program's
+ * source code, which remains licensed under the GNU Affero General
+ * Public License v3.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "FontCidTT.h"
 #include "Document.h"
@@ -44,7 +59,7 @@ namespace PdfWriter
 	static int GetSymbolicCmapIndex(FT_Face pFace)
 	{
 		TT_OS2 *pOs2 = (TT_OS2 *)FT_Get_Sfnt_Table(pFace, ft_sfnt_os2);
-		if (NULL == pOs2 || 0xFFFF == pOs2->version)
+		if (nullptr == pOs2 || 0xFFFF == pOs2->version)
 			return -1;
 
 		// Checking whether bit 31 is set
@@ -94,8 +109,8 @@ namespace PdfWriter
 		else
 			CreateCIDFont2(pFont);
 
-		m_pFace         = NULL;
-		m_pFaceMemory   = NULL;
+		m_pFace         = nullptr;
+		m_pFaceMemory   = nullptr;
 		m_nGlyphsCount  = 0;
 		m_nSymbolicCmap = -1;
 		m_ushCodesCount = 0;
@@ -288,7 +303,7 @@ namespace PdfWriter
 				return;
 
 			CStream* pStream = m_pFontFileDict->GetStream();
-			m_pFontFile->WriteTTF(pStream, NULL, pCodeToGid, m_ushCodesCount, pGlyphs, unGlyphsCount);
+			m_pFontFile->WriteTTF(pStream, nullptr, pCodeToGid, m_ushCodesCount, pGlyphs, unGlyphsCount);
 			m_pFontFileDict->SetFilter(STREAM_FILTER_FLATE_DECODE);
 
 			CArrayObject* pWArray = new CArrayObject();
@@ -328,9 +343,9 @@ namespace PdfWriter
 	}
 	bool CFontCidTrueType::GetWidthsAndGids(unsigned short** ppCodeToGid, unsigned int** ppWidths, unsigned char** ppGlyphs, unsigned int& unGlyphsCount)
 	{
-		*ppCodeToGid  = NULL;
-		*ppWidths     = NULL;
-		*ppGlyphs     = NULL;
+		*ppCodeToGid  = nullptr;
+		*ppWidths     = nullptr;
+		*ppGlyphs     = nullptr;
 		unGlyphsCount = 0;
 		
 		if (!m_nGlyphsCount)
@@ -429,7 +444,7 @@ namespace PdfWriter
 		if (m_pFace)
 		{
 			FT_Done_Face(m_pFace);
-			m_pFace = NULL;
+			m_pFace = nullptr;
 		}
 
 		RELEASEARRAYOBJECTS(m_pFaceMemory);
@@ -450,7 +465,7 @@ namespace PdfWriter
 			return false;
 
 		DWORD dwFileSize;
-		m_pFaceMemory = NULL;
+		m_pFaceMemory = nullptr;
 		NSFile::CFileBinary::ReadAllBytes(m_wsFontPath, &m_pFaceMemory, dwFileSize);
 		if (!m_pFaceMemory)
 			return false;
@@ -571,7 +586,7 @@ namespace PdfWriter
 
 				m_mGlyphs.insert(std::pair<unsigned short, bool>(nSubGID, false));
 
-				EncodeGID(nSubGID, NULL, 0);
+				EncodeGID(nSubGID, nullptr, 0);
 				FT_Load_Glyph(m_pFace, unGID, FT_LOAD_NO_SCALE | FT_LOAD_NO_RECURSE);
 			}
 		}

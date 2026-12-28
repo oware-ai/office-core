@@ -1,5 +1,5 @@
 
-[![License](https://img.shields.io/badge/License-GNU%20AGPL%20V3-green.svg?style=flat)](https://www.gnu.org/licenses/agpl-3.0.en.html)     ![x2tconverter](https://img.shields.io/badge/x2tconverter-v2.0.2.376-blue.svg?style=flat) ![Platforms Windows | OS X | Linux](https://img.shields.io/badge/Platforms-Windows%20%7C%20OS%20X%20%7C%20Linux%20-lightgray.svg?style=flat)
+![x2tconverter](https://img.shields.io/badge/x2tconverter-v2.0.2.376-blue.svg?style=flat) ![Platforms Windows | OS X | Linux](https://img.shields.io/badge/Platforms-Windows%20%7C%20OS%20X%20%7C%20Linux%20-lightgray.svg?style=flat)
 
 ## Core
 Server core components which are a part of [Document Server][1] and [Desktop Editors][2]. Enable the conversion between the most popular office document formats: DOC, DOCX, ODT, RTF, TXT, PDF, HTML, EPUB, XPS, DjVu, XLS, XLSX, ODS, CSV, PPT, PPTX, ODP.
@@ -41,29 +41,16 @@ In CI, pull request builds only read. To upload new or bumped dependencies, run 
 
 | Workflow | Uploads |
 | --- | --- |
-| Build | Linux x64/arm64, macOS arm64 |
-| Build (Windows x64) | Windows x64 and arm64 |
+| Build | Linux x64/arm64, macOS arm64 (with the desktop libraries) |
+| Build (macOS arm64) | macOS arm64 |
+| Build (Windows) | Windows x64 and arm64 |
 | Build (Android) | Android arm64-v8a, x86_64 |
 
 ```sh
 gh workflow run build.yml -R Euro-Office/core --ref main
 ```
 
-## Build heavy dependencies for vcpkg
-
-`Common/3dParty/build_dependencies.sh` builds CEF, libvlc, Boost, Qt and V8 (this takes 5 hours or more), uploads them to `vcpkg/<PKG_NAME>/<VERSION>/<TARGET_TRIPLET>/<PKG_NAME>_binary.tar.bz2` in the bucket and records their SHA512 in the dependency's `hashes.txt`. Set `REMOTE_CACHE_S3_ACCESS_KEY` and `REMOTE_CACHE_S3_SECRET_KEY`, then run
-
-```sh
-./build_dependencies.sh
-```
-
-To use another remote, pass
-
-```sh
--DVCPKG_BINARY_REMOTE="https://my-remote.corp/repository/vcpkg"
-```
-
-to the cmake command of the core or desktop build.
+Runs waiting for approval: [Actions > is:waiting](https://github.com/Euro-Office/core/actions?query=is%3Awaiting). Cache contents: [bucket listing](https://s3.eu-central-4.ionoscloud.com/eo-build-assets/?list-type=2&prefix=3rdparty/).
 
 ## Build for Android
 
@@ -81,4 +68,6 @@ Configuring runs `Common/3dParty/build_3rdparty.py --target=android-arm64` (or `
 
 ## License
 
-Core is released under the GNU AGPL v3.0 license. See the LICENSE file for more information.
+Core is based on the original ONLYOFFICE software developed by Ascensio System SIA ([ONLYOFFICE/core](https://github.com/ONLYOFFICE/core)). Euro-Office is not affiliated with, endorsed by, or sponsored by Ascensio System SIA. ONLYOFFICE is a trademark of Ascensio System SIA.
+
+Core is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only) with the additional terms under its Section 7 in [LICENSE](LICENSE): retention of notices and attribution, modification notices, legal notices in user interfaces, no trademark licence, and CC BY-SA 4.0 for non-code content. The changes made by the Euro-Office contributors are tracked in the git history, see `MODIFICATIONS.txt`.

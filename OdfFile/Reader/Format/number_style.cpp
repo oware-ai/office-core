@@ -1,26 +1,41 @@
 ﻿/*
- * (c) Copyright Ascensio System SIA 2010-2023
+ * Copyright (C) Ascensio System SIA, 2009-2026
  *
  * This program is a free software product. You can redistribute it and/or
  * modify it under the terms of the GNU Affero General Public License (AGPL)
- * version 3 as published by the Free Software Foundation. In accordance with
- * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
- * that Ascensio System SIA expressly excludes the warranty of non-infringement
- * of any third-party rights.
+ * version 3 as published by the Free Software Foundation, together with the
+ * additional terms provided in the LICENSE file.
  *
  * This program is distributed WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
- * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. For
+ * details, see the GNU AGPL at: https://www.gnu.org/licenses/agpl-3.0.html
  *
- * The  interactive user interfaces in modified source and object code versions
- * of the Program must display Appropriate Legal Notices, as required under
+ * You can contact Ascensio System SIA by email at info@onlyoffice.com
+ * or by postal mail at 20A-6 Ernesta Birznieka-Upisha Street, Riga,
+ * LV-1050, Latvia, European Union.
+ *
+ * The interactive user interfaces in modified versions of the Program
+ * are required to display Appropriate Legal Notices in accordance with
  * Section 5 of the GNU AGPL version 3.
  *
- * All the Product's GUI elements, including illustrations and icon sets, as
- * well as technical writing content are licensed under the terms of the
- * Creative Commons Attribution-ShareAlike 4.0 International. See the License
- * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
+ * No trademark rights are granted under this License.
  *
+ * All non-code elements of the Product, including illustrations,
+ * icon sets, and technical writing content, are licensed under the
+ * Creative Commons Attribution-ShareAlike 4.0 International License:
+ * https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ * This license applies only to such non-code elements and does not
+ * modify or replace the licensing terms applicable to the Program's
+ * source code, which remains licensed under the GNU Affero General
+ * Public License v3.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
 #include "number_style.h"
@@ -30,12 +45,17 @@
 #include <xml/xmlchar.h>
 #include <xml/utils.h>
 
+#include <vector>
+
 #include "../../Common/CPColorUtils.h"
 
 #include "serialize_elements.h"
 #include "paragraph_elements.h"
 #include "style_text_properties.h"
 #include "style_map.h"
+
+#include <algorithm>
+#include <cwctype>
 
 namespace cpdoccore { 
 
@@ -99,10 +119,47 @@ void number_style_base::oox_convert_impl(oox::num_format_context & Context)
     Context.end_format();
 }
 
+namespace
+{
+// A style:map condition in lower case and without blanks, as num_format_context compares it.
+std::wstring plain_condition(std::wstring condition)
+{
+    condition.erase(std::remove_if(condition.begin(), condition.end(),
+                                   [](wchar_t c) { return c == L' ' || c == L'\t'; }),
+                    condition.end());
+    std::transform(condition.begin(), condition.end(), condition.begin(),
+                   [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    return condition;
+}
+
+// True when the maps have a format for the positive numbers and one for the negative numbers.
+bool maps_cover_positive_and_negative(const office_element_ptr_array & maps)
+{
+    bool positive = false;
+    bool negative = false;
+    for (const office_element_ptr & map : maps)
+    {
+        if (const style_map * styleMap = dynamic_cast<const style_map *>(map.get()))
+        {
+            const std::wstring condition = plain_condition(styleMap->style_condition_);
+            positive = positive || condition == L"value()>0" || condition == L"value()>=0";
+            negative = negative || condition == L"value()<0" || condition == L"value()<=0";
+        }
+    }
+    return positive && negative;
+}
+}
+
 void number_style_base::oox_convert(oox::num_format_context & Context)
 {
     if (!style_map_.empty())
     {
+        // LibreOffice reads the last map of a text style as "all other numbers", whatever its condition says.
+        // When the maps cover the positive and the negative numbers, their conditions are kept: zero then goes to
+        // the first part, as in LibreOffice, which shows zero with the first part for maps "value()>0", "value()<0".
+        const bool lastMapForOtherNumbers =
+            get_type() == typeNumberTextStyle && !maps_cover_positive_and_negative(style_map_);
+
 		for (size_t i = 0; i < style_map_.size(); i++)
 		{
             if (const style_map * styleMap = dynamic_cast<const style_map *>(style_map_[i].get()))
@@ -116,8 +173,10 @@ void number_style_base::oox_convert(oox::num_format_context & Context)
                     {
                         concrete_num_style->oox_convert_impl(Context);
 
+                        const bool otherNumbers = lastMapForOtherNumbers && i + 1 == style_map_.size();
+
                         const std::wstring num_format = Context.get_last_format();
-                        Context.add_format(condition, num_format);
+                        Context.add_format(otherNumbers ? L"" : condition, num_format);
                     }
                 }
             }
@@ -126,8 +185,12 @@ void number_style_base::oox_convert(oox::num_format_context & Context)
 
     oox_convert_impl(Context);
     const std::wstring num_format = Context.get_last_format();
-    Context.add_format(L"", num_format);
 
+    // The content of a text style with maps is the text part; it must not replace the number part of the maps.
+    if (get_type() == typeNumberTextStyle && !style_map_.empty())
+        return;
+
+    Context.add_format(L"", num_format);
 }
 
 
@@ -257,6 +320,37 @@ void number_embedded_text::add_space(const std::wstring & Text)
 void number_embedded_text::oox_convert(oox::num_format_context & Context)
 {
 }
+// number:fill-character
+//////////////////////////////////////////////////////////////////////////////////////////////////
+const wchar_t * number_fill_character::ns = L"number";
+const wchar_t * number_fill_character::name = L"fill-character";
+
+void number_fill_character::add_attributes( const xml::attributes_wc_ptr & Attributes )
+{
+}
+
+void number_fill_character::add_child_element( xml::sax * Reader, const std::wstring & Ns, const std::wstring & Name)
+{
+    CP_NOT_APPLICABLE_ELM();
+}
+
+void number_fill_character::add_text(const std::wstring & Text)
+{
+    text_ += Text;
+}
+
+void number_fill_character::add_space(const std::wstring & Text)
+{
+    text_ += Text;
+}
+
+// The character repeats to fill the cell width: "*" and the character in a spreadsheet format code.
+// An empty element fills nothing, as in LibreOffice.
+void number_fill_character::oox_convert(oox::num_format_context & Context)
+{
+    if (!text_.empty())
+        Context.output() << L'*' << text_[0];
+}
 // number:number
 //////////////////////////////////////////////////////////////////////////////////////////////////
 const wchar_t * number_number::ns = L"number";
@@ -384,15 +478,34 @@ const wchar_t * number_percentage_style::name = L"percentage-style";
 
 //////////////////////////////
 
-namespace 
+namespace
 {
+// A digit count from the document (min-integer-digits, decimal-places, min-numerator-digits, ...) becomes a run of that many
+// '0' or '?' in the Excel format code. Excel shows at most 30 decimal places and a format code has at most 255 characters,
+// so a count is kept in 0..30: a negative or huge value must not make a huge (or impossible) string.
+int digit_count(int count)
+{
+    return (std::max)(0, (std::min)(count, 30));
+}
+
+// A fixed fraction denominator (number:denominator-value) is written only when it is a usable one; LibreOffice also
+// rejects 0. Excel's own fixed denominators go up to hundredths (# ??/100); 99999 is the largest five-digit one.
+bool valid_denominator_value(int value)
+{
+    return value >= 1 && value <= 99999;
+}
+
 void format_number_number(
 						std::wostream & strm,
 						bool number_grouping_,
 						int number_min_integer_digits_,
 						_CP_OPT(int) number_decimal_places_
-                        )    
+                        )
 {
+    number_min_integer_digits_ = digit_count(number_min_integer_digits_);
+    if (number_decimal_places_)
+        number_decimal_places_ = digit_count(*number_decimal_places_);
+
     if (number_grouping_)
     {
         if (number_min_integer_digits_ >= 4)
@@ -430,6 +543,80 @@ void number_number::oox_convert(oox::num_format_context & Context)
         number_decimal_places_);
 }
 
+namespace
+{
+// Literal text of a percentage style goes into the XLSX format code as it is only where it is a
+// "%" sign or made of characters that Excel shows without quotes (spaces and $-+/():!^&'~{}<>=).
+// Any other run is quoted, so that its letters are not read as format tokens:
+// "Rendite " 0.00 "%" must give "Rendite "0.00%, not Rendite 0.00% (d and e are date tokens).
+// The text arrives XML-encoded (text_to_stream): an entity counts as the one character it stands
+// for and is written out unchanged; a quote inside quoted text is written as "\"" (close the
+// quote, an escaped quote, open again).
+std::wstring quote_percentage_text(const std::wstring & text)
+{
+	struct token
+	{
+		wchar_t c;          // the character the token stands for
+		std::wstring xml;   // how it is written
+	};
+	std::wstring result;
+	std::vector<token> run;
+	auto flush = [&]()
+	{
+		if (run.empty())
+			return;
+		bool plain = true;
+		for (const token & t : run)
+		{
+			if (std::wstring(L" \u00A0\u202F$-+/():!^&'~{}<>=").find(t.c) == std::wstring::npos)
+				plain = false;
+		}
+		if (!plain)
+			result += L'"';
+		for (const token & t : run)
+		{
+			if (!plain && t.c == L'"')
+				result += L"\"\\" + t.xml + L"\"";
+			else
+				result += t.xml;
+		}
+		if (!plain)
+			result += L'"';
+		run.clear();
+	};
+	for (size_t i = 0; i < text.size(); ++i)
+	{
+		token t{text[i], std::wstring(1, text[i])};
+		if (text[i] == L'&')
+		{
+			static const std::pair<const wchar_t *, wchar_t> entities[] = {
+				{L"&quot;", L'"'}, {L"&apos;", L'\''}, {L"&lt;", L'<'}, {L"&gt;", L'>'}, {L"&amp;", L'&'}};
+			for (const auto & e : entities)
+			{
+				const std::wstring name(e.first);
+				if (text.compare(i, name.size(), name) == 0)
+				{
+					t = token{e.second, name};
+					i += name.size() - 1;
+					break;
+				}
+			}
+		}
+		if (t.c == L'%')
+		{
+			flush();
+			result += t.xml;
+		}
+		else
+		{
+			run.push_back(t);
+		}
+	}
+	flush();
+	return result;
+}
+}
+
 void number_text::oox_convert(oox::num_format_context & Context)
 {
 	std::wstringstream strm;
@@ -441,10 +628,13 @@ void number_text::oox_convert(oox::num_format_context & Context)
 
 	std::wstring text_ = strm.str();
 
-	if (odf_types::office_value_type::Date == Context.type() || 
+	if (odf_types::office_value_type::Percentage == Context.type())
+	{
+		text_ = quote_percentage_text(text_);
+	}
+	else if (odf_types::office_value_type::Date == Context.type() ||
 		odf_types::office_value_type::Time == Context.type() ||
-		odf_types::office_value_type::Currency == Context.type() || 
-		odf_types::office_value_type::Percentage == Context.type())
+		odf_types::office_value_type::Currency == Context.type())
 	{
 	}
 	else
@@ -718,10 +908,10 @@ void number_seconds::oox_convert(oox::num_format_context & Context)
         strm << L"ss";
     }
 
-    if (int dec = number_decimal_places_.get_value_or(0))
+    if (int dec = digit_count(number_decimal_places_.get_value_or(0)))
     {
         strm << L".";
-        strm << std::wstring(dec, L'0');                    
+        strm << std::wstring(dec, L'0');
     }
 }
 
@@ -780,21 +970,34 @@ void number_fraction::oox_convert(oox::num_format_context & Context)
 
     std::wostream & strm = Context.output();
 
-    format_number_number(strm, 
-        number_grouping_.get_value_or(false),
-        number_min_integer_digits_.get_value_or(0), boost::none);
+    const int numerator_digits = digit_count(number_min_numerator_digits_.get_value_or(0));
+    const int denominator_digits = digit_count(number_min_denominator_digits_.get_value_or(0));
+    // LibreOffice writes number:denominator-value without number:min-denominator-digits for a fixed denominator.
+    const bool fraction = numerator_digits &&
+        (denominator_digits || number_denominator_value_.is_initialized());
+    const int integer_digits = digit_count(number_min_integer_digits_.get_value_or(0));
+    // Without number:min-integer-digits a fraction has no integer part (?/16), as in LibreOffice.
+    const bool integer_part = !fraction || number_min_integer_digits_.is_initialized();
+    // format_number_number writes "General" for 0 or 1 integer digits, which is no valid Excel code in front of a
+    // fraction: "General ?/8". The integer part of # ?/8 is '#', of 0 ?/8 '0'.
+    if (fraction && integer_part && false == number_grouping_.get_value_or(false) && integer_digits <= 1)
+        strm << (integer_digits == 1 ? L'0' : L'#');
+    else if (integer_part)
+        format_number_number(strm,
+            number_grouping_.get_value_or(false),
+            integer_digits, boost::none);
 
-    if (number_min_numerator_digits_.get_value_or(0) &&
-        number_min_denominator_digits_.get_value_or(0))
+    if (fraction)
     {
-        strm << L' ';
-        strm << std::wstring(number_min_numerator_digits_.get_value_or(0), L'?');
+        if (integer_part)
+            strm << L' ';
+        strm << std::wstring(numerator_digits, L'?');
         strm << L'/';
-        
-        if (!number_denominator_value_)
-            strm << std::wstring(number_min_denominator_digits_.get_value_or(0), L'?');    
-        else
+
+        if (number_denominator_value_ && valid_denominator_value(*number_denominator_value_))
             strm << *number_denominator_value_;
+        else // no fixed denominator, or one that is out of range: at least one '?'
+            strm << std::wstring((std::max)(1, denominator_digits), L'?');
     }
 }
 
@@ -809,7 +1012,7 @@ void number_scientific_number::oox_convert(oox::num_format_context & Context)
         number_min_integer_digits_.get_value_or(0),
         number_decimal_places_);
 
-    if (int e = number_min_exponent_digits_.get_value_or(0))
+    if (int e = digit_count(number_min_exponent_digits_.get_value_or(0)))
     {
         strm << L"E+" << std::wstring(e, L'0');    
     }
