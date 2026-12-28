@@ -1141,6 +1141,14 @@ int BinaryTableReader::ReadTableColumn(BYTE type, long length, void* poResult)
 	{
 		pTableColumn->m_oCalculatedColumnFormula = m_oBufferedStream.GetString4(length);
 	}
+	else if (c_oSer_TableColumns::CalculatedColumnFormulaArray == type)
+	{
+		pTableColumn->m_oCalculatedColumnFormulaArray = m_oBufferedStream.GetBool();
+	}
+	else if (c_oSer_TableColumns::TotalsRowFormulaArray == type)
+	{
+		pTableColumn->m_oTotalsRowFormulaArray = m_oBufferedStream.GetBool();
+	}
 	else if (c_oSer_TableColumns::DataCellStyle == type)
 	{
 		pTableColumn->m_oDataCellStyle = m_oBufferedStream.GetString4(length);

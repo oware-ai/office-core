@@ -1187,7 +1187,9 @@ namespace BinXlsxRW
 		MapId = 16,
 		Xpath = 17,
 		Denormalized = 18,
-		XmlDataType = 19
+		XmlDataType = 19,
+		CalculatedColumnFormulaArray = 20,
+		TotalsRowFormulaArray = 21
 	};}
 	namespace c_oSer_SortState{enum c_oSer_SortState
 	{

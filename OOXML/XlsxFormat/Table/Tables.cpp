@@ -319,6 +319,20 @@ namespace Spreadsheet
 		writer.WriteString(L"/>");
 	}
 	
+	static void WriteTableFormula(NSStringUtils::CStringBuilder& writer, const std::wstring& sName, const std::wstring& sFormula, const nullable_bool& oArray)
+	{
+		writer.WriteString(L"<" + sName);
+		WritingStringNullableAttrBool2(L"array", oArray);
+		writer.WriteString(L">");
+		writer.WriteEncodeXmlString(sFormula);
+		writer.WriteString(L"</" + sName + L">");
+	}
+	static void ReadTableFormulaArray(XmlUtils::CXmlLiteReader& oReader, nullable_bool& oArray)
+	{
+		WritingElement_ReadAttributes_Start( oReader )
+			WritingElement_ReadAttributes_Read_if     ( oReader, (L"array"),	oArray )
+		WritingElement_ReadAttributes_End( oReader )
+	}
 	void CTableColumn::toXML(NSStringUtils::CStringBuilder& writer) const
 	{
 		writer.WriteString(L"<tableColumn");
@@ -346,11 +360,11 @@ namespace Spreadsheet
 			}
 			if (m_oCalculatedColumnFormula.IsInit())
 			{
-				WritingStringValEncodeXmlString(L"calculatedColumnFormula", m_oCalculatedColumnFormula.get());
+				WriteTableFormula(writer, L"calculatedColumnFormula", *m_oCalculatedColumnFormula, m_oCalculatedColumnFormulaArray);
 			}
 			if (m_oTotalsRowFormula.IsInit())
 			{
-				WritingStringValEncodeXmlString(L"totalsRowFormula", m_oTotalsRowFormula.get());
+				WriteTableFormula(writer, L"totalsRowFormula", *m_oTotalsRowFormula, m_oTotalsRowFormulaArray);
 			}
 
 			writer.WriteString(L"</tableColumn>");
@@ -373,9 +387,15 @@ namespace Spreadsheet
 			std::wstring sName = XmlUtils::GetNameNoNS(oReader.GetName());
 
 			if (L"totalsRowFormula" == sName)
+			{
+				ReadTableFormulaArray(oReader, m_oTotalsRowFormulaArray);
 				m_oTotalsRowFormula = oReader.GetText3();
+			}
 			else if (L"calculatedColumnFormula" == sName)
+			{
+				ReadTableFormulaArray(oReader, m_oCalculatedColumnFormulaArray);
 				m_oCalculatedColumnFormula = oReader.GetText3();
+			}
 			else if (L"xmlColumnPr" == sName)
 				m_oXmlColumnPr = oReader;
 		}

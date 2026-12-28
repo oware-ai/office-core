@@ -959,6 +959,18 @@ void BinaryTableWriter::WriteTableColumn(const OOX::Spreadsheet::CTableColumn& o
 		m_oBcw.m_oStream.WriteBYTE(c_oSer_TableColumns::CalculatedColumnFormula);
 		m_oBcw.m_oStream.WriteStringW(*oTableColumn.m_oCalculatedColumnFormula);
 	}
+	if(oTableColumn.m_oCalculatedColumnFormulaArray.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_TableColumns::CalculatedColumnFormulaArray);
+		m_oBcw.m_oStream.WriteBOOL(*oTableColumn.m_oCalculatedColumnFormulaArray);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if(oTableColumn.m_oTotalsRowFormulaArray.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_TableColumns::TotalsRowFormulaArray);
+		m_oBcw.m_oStream.WriteBOOL(*oTableColumn.m_oTotalsRowFormulaArray);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
 	if(oTableColumn.m_oDataCellStyle.IsInit())
 	{
 		m_oBcw.m_oStream.WriteBYTE(c_oSer_TableColumns::DataCellStyle);
