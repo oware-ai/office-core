@@ -3180,6 +3180,16 @@ int Binary_NumberingTableReader::ReadAbstractNum(BYTE type, long length, void* p
 		odocANum->m_oTmpl->m_oVal.Init();
 		odocANum->m_oTmpl->m_oVal->SetValue(m_oBufferedStream.GetULong());
 	}
+	else if (c_oSerNumTypes::RestartAfterBreak == type)
+	{
+		odocANum->m_oRestartAfterBreak.Init();
+		odocANum->m_oRestartAfterBreak->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (c_oSerNumTypes::AbstractNum_Name == type)
+	{
+		odocANum->m_oName.Init();
+		odocANum->m_oName->m_sVal = m_oBufferedStream.GetString3(length);
+	}
 	else if (c_oSerNumTypes::Nsid == type)
 	{
 		odocANum->m_oNsid.Init();
@@ -3999,6 +4009,7 @@ int Binary_SettingsTableReader::ReadSettings(BYTE type, long length, void* poRes
 	{
 		const std::wstring sKept = m_oBufferedStream.GetString3(length);
 		m_oSettingWriter.SetKept(sKept);
+		m_oFileWriter.get_style_writers().m_sKept = sKept;
 		m_oFileWriter.get_font_table_writer().SetKept(sKept, m_oBufferedStream.m_strFolder + FILE_SEPARATOR_STR + L"media");
 		for (const wchar_t* sExtension : {L"odttf", L"ttf"})
 		{

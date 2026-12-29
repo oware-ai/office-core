@@ -3186,6 +3186,17 @@ void BinaryNumberingTableWriter::WriteAbstractNum(const OOX::Numbering::CAbstrac
 		m_oBcw.m_oStream.WriteULONG(num.m_oTmpl->m_oVal->GetValue());
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
+	if (num.m_oRestartAfterBreak.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::RestartAfterBreak);
+		m_oBcw.m_oStream.WriteBOOL(num.m_oRestartAfterBreak->ToBool());
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (num.m_oName.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerNumTypes::AbstractNum_Name);
+		m_oBcw.m_oStream.WriteStringW(num.m_oName.get().ToString2());
+	}
 	if (num.m_oNsid.IsInit() && num.m_oNsid->m_oVal.IsInit())
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::Nsid);

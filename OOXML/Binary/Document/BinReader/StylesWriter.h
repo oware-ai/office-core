@@ -56,6 +56,8 @@ namespace Writers
 		// The styles Word uses for comments, empty when the document doesn't have them
 		std::wstring					m_sCommentTextId;
 		std::wstring					m_sCommentReferenceId;
+		// See KeptSettings.h
+		std::wstring					m_sKept;
 
 		StylesWriter(std::wstring sDir, int nVersion);
 

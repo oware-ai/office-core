@@ -171,6 +171,20 @@ TEST_F(KeptSettings, MergedInOrder)
 		L"<w:themeFontLang w:val=\"da-DK\"/><w:decimalSymbol w:val=\".\"/><w14:docId w14:val=\"24062061\"/><w15:chartTrackingRefBased/>");
 }
 
+TEST_F(KeptSettings, LatentStyles)
+{
+	const std::wstring latent = L"<w:latentStyles w:defQFormat=\"0\" w:count=\"376\"><w:lsdException w:name=\"Smart Link\" w:semiHidden=\"1\"/></w:latentStyles>";
+	const std::wstring start  = L"<w:styles" + BinDocxRW::KeptSettings::GetNamespaces() + L"><w:docDefaults/>";
+	const std::wstring end    = L"<w:style w:type=\"paragraph\" w:styleId=\"a\"/></w:styles>";
+	Save(L"settings.xml", GetSettings(L"<w:zoom w:percent=\"120\"/>"));
+	Save(L"styles.xml", start + latent + end);
+	EXPECT_EQ(BinDocxRW::KeptSettings::GetLatentStyles(BinDocxRW::KeptSettings::Collect(GetPath()), L"default"), latent);
+
+	Save(L"styles.xml", start + end);
+	EXPECT_EQ(BinDocxRW::KeptSettings::GetLatentStyles(BinDocxRW::KeptSettings::Collect(GetPath()), L"default"), L"");
+	EXPECT_EQ(BinDocxRW::KeptSettings::GetLatentStyles(L"", L"default"), L"default");
+}
+
 TEST_F(KeptSettings, NewDocumentKeepsDefaults)
 {
 	const std::wstring settings = GetSettings(L"<w:zoom w:percent=\"100\"/>");

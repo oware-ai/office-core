@@ -195,7 +195,9 @@ extern int g_nCurFormatVersion;
 		LegacySpace = 36,
 		lvl_Jc = 37,
 		Nsid = 38,
-		Tmpl = 39
+		Tmpl = 39,
+		RestartAfterBreak = 40,
+		AbstractNum_Name = 41
 	};}
 	namespace c_oSerOtherTableTypes{enum c_oSerOtherTableTypes
 	{

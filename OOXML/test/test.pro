@@ -117,6 +117,7 @@ SOURCES += main.cpp\
            xlsx_date_cells.cpp\
            pptx_custgeom_handles.cpp\
            chart_defaults.cpp\
+           docx_lists_and_styles.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\

@@ -215,6 +215,7 @@ namespace OOX
 			nullable<ComplexTypes::Word::String>			m_oNumStyleLink;
 			nullable<ComplexTypes::Word::String>			m_oStyleLink;
 			nullable<ComplexTypes::Word::CLongHexNumber>	m_oTmpl;
+			nullable<SimpleTypes::COnOff>					m_oRestartAfterBreak;
 			
 			std::map<int, size_t>							m_mapLvl; //ilvl, index m_arrLvl
 		};

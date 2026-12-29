@@ -17,8 +17,8 @@
 #include "../../../../DesktopEditor/xml/include/xmlutils.h"
 #include "../../KeptFonts.h"
 
-// Settings and descriptions of fonts that the editor doesn't use. They go through it as one piece of XML
-// <w:kept><w:content><w:settings/><w:rels/><w:fonts/></w:content></w:kept> and are merged into what it saves.
+// Settings, latent styles and descriptions of fonts that the editor doesn't use. They go through it as one piece of XML
+// <w:kept><w:content><w:settings/><w:rels/><w:styles/><w:fonts/></w:content></w:kept> and are merged into what it saves.
 namespace BinDocxRW
 {
 namespace KeptSettings
@@ -216,7 +216,13 @@ namespace KeptSettings
 				fonts += element.second;
 		}
 		fonts = KeptFonts::Store(fonts, directory + separator + L"fontTable.xml", mediaDirectory);
-		return L"<w:kept><w:content><w:settings>" + settings + L"</w:settings><w:rels>" + rels + L"</w:rels><w:fonts>" + fonts
+		std::wstring styles;
+		for (const Element& element : GetFileChildren(directory + separator + L"styles.xml"))
+		{
+			if (L"w:latentStyles" == element.first)
+				styles = element.second;
+		}
+		return L"<w:kept><w:content><w:settings>" + settings + L"</w:settings><w:rels>" + rels + L"</w:rels><w:styles>" + styles + L"</w:styles><w:fonts>" + fonts
 			   + L"</w:fonts></w:content></w:kept>";
 	}
 
@@ -282,6 +288,14 @@ namespace KeptSettings
 		NSDirectory::CreateDirectory(relsDirectory);
 		NSFile::CFileBinary::SaveToFile(relsDirectory + FILE_SEPARATOR_STR + NSFile::GetFileName(settingsPath) + L".rels", xml);
 		return parts;
+	}
+	// What Word shows of the styles that the document doesn't contain. A new document gets the defaults
+	inline std::wstring GetLatentStyles(const std::wstring& kept, const std::wstring& defaults)
+	{
+		if (std::wstring::npos == kept.find(L"<w:styles>") && std::wstring::npos == kept.find(L"<w:styles/>"))
+			return defaults;
+		const Elements styles = GetPart(kept, L"w:styles");
+		return styles.empty() ? L"" : styles.front().second;
 	}
 	// In the order of the file
 	inline Elements GetFonts(const std::wstring& kept)
