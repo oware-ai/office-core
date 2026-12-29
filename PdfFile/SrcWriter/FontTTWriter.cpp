@@ -634,8 +634,8 @@ namespace PdfWriter
 			arrNewCmapTable[17] = 0;          //
 			arrNewCmapTable[18] = 0;          // firstCode
 			arrNewCmapTable[19] = 0;          //
-			arrNewCmapTable[20] = 0x01;       // entryCount
-			arrNewCmapTable[21] = 0x00;       //
+			arrNewCmapTable[20] = (unCodesCount >> 8) & 0xFF;   // entryCount
+			arrNewCmapTable[21] = unCodesCount & 0xFF;          //
 
 			for (i = 0; i < unEntries; ++i)
 			{
