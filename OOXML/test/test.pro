@@ -123,6 +123,7 @@ SOURCES += main.cpp\
            docx_lists_and_styles.cpp\
            docx_drawing_ext.cpp\
            docx_symbols.cpp\
+           old_formats.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\

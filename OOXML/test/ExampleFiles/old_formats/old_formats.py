@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Euro-Office contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Generate the sources of nested_table.doc, wrap_side.doc, freeform.ppt and rules.xls.
+
+    python3 old_formats.py <folder>
+    soffice --headless --convert-to doc nested_table.docx wrap_side.docx
+    soffice --headless --convert-to ppt freeform.pptx
+    soffice --headless --convert-to xls rules.xlsx
+"""
+import os
+import sys
+import zipfile
+
+HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+X = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+CT = 'application/vnd.openxmlformats-officedocument.'
+
+
+def save(name, parts, rels):
+    """parts: {name: (content type, xml)}, rels: {part: [(type, target)]}"""
+    with zipfile.ZipFile(os.path.join(sys.argv[1], name), 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   + ''.join(f'<Override PartName="/{n}" ContentType="{CT}{t}+xml"/>' for n, (t, _) in parts.items()) + '</Types>')
+        for part, items in rels.items():
+            folder, base = os.path.split(part)
+            z.writestr(os.path.join(folder, '_rels', base + '.rels'), HEAD
+                       + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       + ''.join(f'<Relationship Id="rId{i}" Type="{OD}/{t}" Target="{target}"/>' for i, (t, target) in enumerate(items, 1))
+                       + '</Relationships>')
+        for n, (_, xml) in parts.items():
+            z.writestr(n, HEAD + xml)
+
+
+# A table in the last cell of the text, without a paragraph after it
+par = lambda text: f'<w:p><w:r><w:t>{text}</w:t></w:r></w:p>'
+cell = lambda content, width: f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr>{content}</w:tc>'
+table = lambda rows, *widths: ('<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>'
+                              + ''.join(f'<w:gridCol w:w="{w}"/>' for w in widths) + '</w:tblGrid>'
+                              + ''.join('<w:tr>' + ''.join(cell(c, w) for c, w in zip(row, widths)) + '</w:tr>' for row in rows) + '</w:tbl>')
+inner = table([[par('Inner 1'), par('Inner 2')], [par('Inner 3'), par('Inner 4')]], 1500, 2500)
+save('nested_table.docx', {'word/document.xml': ('wordprocessingml.document.main',
+     f'<w:document xmlns:w="{W}"><w:body>{par("Before")}{table([[par("Outer 1"), inner + par("Outer 2")]], 3000, 5000)}<w:sectPr/></w:body></w:document>')},
+     {'': [('officeDocument', 'word/document.xml')]})
+
+# Text only to the right of a text box
+WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'
+WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape'
+box = (f'<w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+       '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>1000000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+       '<wp:extent cx="1500000" cy="900000"/><wp:wrapSquare wrapText="right"/><wp:docPr id="1" name="Box"/><wp:cNvGraphicFramePr/>'
+       f'<a:graphic><a:graphicData uri="{WPS}"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1500000" cy="900000"/></a:xfrm>'
+       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr>'
+       f'<wps:txbx><w:txbxContent>{par("In the box")}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r><w:r><w:t>Beside it</w:t></w:r></w:p>')
+save('wrap_side.docx', {'word/document.xml': ('wordprocessingml.document.main',
+     f'<w:document xmlns:w="{W}" xmlns:wp="{WP}" xmlns:wps="{WPS}" xmlns:a="{A}"><w:body>{box}<w:sectPr/></w:body></w:document>')},
+     {'': [('officeDocument', 'word/document.xml')]})
+
+# A freeform with text and one without
+points = [(0, 0), (900000, 300000), (700000, 900000), (100000, 700000)]
+geometry = ('<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="900000" h="900000">'
+            + ''.join(f'<a:{"lnTo" if i else "moveTo"}><a:pt x="{x}" y="{y}"/></a:{"lnTo" if i else "moveTo"}>' for i, (x, y) in enumerate(points))
+            + '<a:close/></a:path></a:pathLst></a:custGeom>')
+shape = lambda i, text: (f'<p:sp><p:nvSpPr><p:cNvPr id="{i}" name="Freeform {i}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{i}000000" y="1000000"/>'
+                         f'<a:ext cx="900000" cy="900000"/></a:xfrm>{geometry}<a:solidFill><a:srgbClr val="00B050"/></a:solidFill></p:spPr>'
+                         f'<p:txBody><a:bodyPr/><a:p>{text and f"<a:r><a:rPr lang=\"en-US\"/><a:t>{text}</a:t></a:r>"}</a:p></p:txBody></p:sp>')
+group = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+tree = lambda tag, shapes, rest: f'<p:{tag} xmlns:a="{A}" xmlns:p="{P}" xmlns:r="{OD}"><p:cSld><p:spTree>{group}{shapes}</p:spTree></p:cSld>{rest}</p:{tag}>'
+colours = ''.join(f'<a:{n}><a:srgbClr val="{v}"/></a:{n}>' for n, v in zip(
+    'dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink'.split(),
+    '000000 FFFFFF 1F497D EEECE1 4F81BD C0504D 9BBB59 8064A2 4BACC6 F79646 0000FF 800080'.split()))
+font = '<a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/>'
+fill, line = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>', '<a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'
+effect = '<a:effectStyle><a:effectLst/></a:effectStyle>'
+theme = (f'<a:theme xmlns:a="{A}" name="T"><a:themeElements><a:clrScheme name="T">{colours}</a:clrScheme><a:fontScheme name="T"><a:majorFont>{font}</a:majorFont>'
+         f'<a:minorFont>{font}</a:minorFont></a:fontScheme><a:fmtScheme name="T"><a:fillStyleLst>{fill * 3}</a:fillStyleLst><a:lnStyleLst>{line * 3}</a:lnStyleLst>'
+         f'<a:effectStyleLst>{effect * 3}</a:effectStyleLst><a:bgFillStyleLst>{fill * 3}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>')
+mapping = ('<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" '
+           'accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>')
+own = '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>'
+# Only the slide shows its number, not the whole presentation
+number = ('<p:sp><p:nvSpPr><p:cNvPr id="9" name="Slide number"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="9"/></p:nvPr></p:nvSpPr>'
+          '<p:spPr><a:xfrm><a:off x="6500000" y="6300000"/><a:ext cx="2000000" cy="360000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'
+          '<p:txBody><a:bodyPr/><a:p><a:fld id="{A359B368-D1A6-4AB5-87D2-BB589802B32F}" type="slidenum"><a:rPr lang="en-US"/><a:t>1</a:t></a:fld></a:p></p:txBody></p:sp>')
+save('freeform.pptx', {
+    'ppt/presentation.xml': ('presentationml.presentation.main', f'<p:presentation xmlns:a="{A}" xmlns:p="{P}" xmlns:r="{OD}"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/>'
+                             '</p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'),
+    'ppt/slides/slide1.xml': ('presentationml.slide', tree('sld', shape(2, 'Text in a freeform') + shape(4, '') + number, own)),
+    'ppt/slideLayouts/slideLayout1.xml': ('presentationml.slideLayout', tree('sldLayout', number, own)),
+    'ppt/slideMasters/slideMaster1.xml': ('presentationml.slideMaster', tree('sldMaster', number, mapping)),
+    'ppt/theme/theme1.xml': ('theme', theme)},
+    {'': [('officeDocument', 'ppt/presentation.xml')], 'ppt/presentation.xml': [('slideMaster', 'slideMasters/slideMaster1.xml'), ('slide', 'slides/slide1.xml')],
+     'ppt/slides/slide1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml')], 'ppt/slideLayouts/slideLayout1.xml': [('slideMaster', '../slideMasters/slideMaster1.xml')],
+     'ppt/slideMasters/slideMaster1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml'), ('theme', '../theme/theme1.xml')]})
+
+# LibreOffice writes a record of its own for the colour scale in the middle
+rule = lambda column, xml: f'<conditionalFormatting sqref="{column}1:{column}3">{xml}</conditionalFormatting>'
+scale = '<colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00B050"/></colorScale>'
+formulas = ('<row r="5"><c r="A5" t="b"><f>A1=1</f><v>1</v></c><c r="B5"><f t="array" ref="B5:C5">A1:B1*2</f><v>2</v></c><c r="C5"><v>2</v></c></row>'
+            '<row r="7"><c r="A7"><f>A1*10</f><v>10</v></c><c r="B7"><v>4</v></c><c r="C7"><v>5</v></c></row>'
+            '<row r="8"><c r="A8"/><c r="B8"><f t="dataTable" ref="B8:C8" dt2D="0" dtr="1" r1="A1"/><v>40</v></c><c r="C8"><v>50</v></c></row>')
+save('rules.xlsx', {
+    'xl/workbook.xml': ('spreadsheetml.sheet.main', f'<workbook xmlns="{X}" xmlns:r="{OD}"><sheets><sheet name="Rules" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    'xl/worksheets/sheet1.xml': ('spreadsheetml.worksheet', f'<worksheet xmlns="{X}"><sheetData>'
+        + ''.join(f'<row r="{r}">' + ''.join(f'<c r="{c}{r}"><v>{r}</v></c>' for c in 'ABC') + '</row>' for r in (1, 2, 3)) + formulas + '</sheetData>'
+        + rule('A', '<cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>1</formula></cfRule>')
+        + rule('B', f'<cfRule type="colorScale" priority="2">{scale}</cfRule>')
+        + rule('C', '<cfRule type="expression" dxfId="0" priority="3"><formula>$C1=2</formula></cfRule>') + '</worksheet>'),
+    'xl/styles.xml': ('spreadsheetml.styles', f'<styleSheet xmlns="{X}"><fonts count="1"><font><sz val="11"/><name val="Arial"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills>'
+        '<borders count="1"><border/></borders><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellXfs>'
+        '<dxfs count="1"><dxf><font><color rgb="FFFF0000"/></font></dxf></dxfs></styleSheet>')},
+    {'': [('officeDocument', 'xl/workbook.xml')], 'xl/workbook.xml': [('worksheet', 'worksheets/sheet1.xml'), ('styles', 'styles.xml')]})

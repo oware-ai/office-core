@@ -115,6 +115,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_lists_and_styles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_drawing_ext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_kept_parts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_modern_comments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_untyped_cell_text.cpp
