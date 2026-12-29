@@ -345,6 +345,7 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/reference_ref_field.odt",
     "OdfFile/Test/test_odf/ExampleFiles/pageref_field.docx",
     "OdfFile/Test/test_odf/ExampleFiles/bookmark_ref_page.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/form_control_labels.odt",
     "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
     "OdfFile/Test/test_odf/ExampleFiles/sequence_simple_field.docx",
