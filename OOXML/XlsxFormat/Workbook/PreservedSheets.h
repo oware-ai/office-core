@@ -62,7 +62,8 @@ namespace Spreadsheet
 	void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir);
 
 	// Editor.bin -> xlsx: puts the sheets from workbook.m_arPreservedSheets back at their
-	// original positions once the editor's sheets are in place, and adds the preserved parts.
-	void RestorePreservedSheets(CWorkbook& workbook, bool bSheets);
+	// original positions once the editor's sheets are in place, and adds the preserved parts. A file without macros can
+	// have dialog sheets, but no macro sheets.
+	void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets);
 }
 }

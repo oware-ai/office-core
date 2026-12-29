@@ -72,6 +72,16 @@ TEST(XlsxKeptItems, OfTheSheet)
 	EXPECT_EQ(value.substr(0, 4), std::string("v\0a\0", 4));
 }
 
+TEST(XlsxKeptItems, DialogSheets)
+{
+	std::string workbook, sheet;
+	std::wstring result;
+	ASSERT_TRUE(SaveFromEditor(workbook, sheet, result));
+	ExpectInOrder(workbook, {"name=\"Kept\"", "name=\"Second\"", "name=\"Dialog\""});
+	const std::string types = ReadFileBytes(result + SEP + L"[Content_Types].xml");
+	EXPECT_EQ(Count(types, "spreadsheetml.dialogsheet+xml\""), 1u) << types;
+}
+
 TEST(XlsxKeptItems, OfTheWorkbook)
 {
 	std::string workbook, sheet;

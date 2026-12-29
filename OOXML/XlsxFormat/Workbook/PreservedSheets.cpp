@@ -1011,7 +1011,7 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 	}
 }
 
-void RestorePreservedSheets(CWorkbook& workbook, bool bSheets)
+void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets)
 {
 	std::vector<CPreservedSheet> arSheets;
 	arSheets.swap(workbook.m_arPreservedSheets);
@@ -1024,7 +1024,9 @@ void RestorePreservedSheets(CWorkbook& workbook, bool bSheets)
 		workbook.Add(pFile);
 	}
 	arSheets.erase(itParts, arSheets.end());
-	if (arSheets.empty() || !bSheets)
+	if (!bMacroSheets)
+		arSheets.erase(std::remove_if(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return !IsDialogSheetRelType(oSheet.sRelType); }), arSheets.end());
+	if (arSheets.empty())
 		return;
 	if (!workbook.m_oSheets.IsInit())
 		workbook.m_oSheets.Init();
