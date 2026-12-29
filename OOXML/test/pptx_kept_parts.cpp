@@ -98,6 +98,9 @@ TEST_F(PptxKeptParts, ThemesKeepTheirFamilyAndOwnColours)
 	const std::string theme = Part(L"theme" FILE_SEPARATOR_STR L"theme1.xml");
 	EXPECT_TRUE(Has(theme, "<a:custClr name=\"Brand\"><a:srgbClr val=\"13579B\"/></a:custClr>")) << theme;
 	EXPECT_TRUE(Has(theme, "<thm15:themeFamily ")) << theme;
+	// The empty name lets Office choose a font for the language
+	EXPECT_TRUE(Has(theme, "<a:ea typeface=\"\"")) << theme;
+	EXPECT_TRUE(Has(theme, "<a:cs typeface=\"\"")) << theme;
 	EXPECT_LT(theme.find("</a:objectDefaults>"), theme.find("<a:custClrLst>"));
 	EXPECT_LT(theme.find("</a:custClrLst>"), theme.find("<a:extLst><a:ext uri=\"{05A4C25C"));
 }

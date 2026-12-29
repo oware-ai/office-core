@@ -114,8 +114,8 @@ namespace PPTX
 		void FontCollection::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{
 			pWriter->WriteRecord1(0, latin);
-			pWriter->WriteRecord1(1, ea);
-			pWriter->WriteRecord1(2, cs);
+			ea.ToThemePPTY(1, pWriter);
+			cs.ToThemePPTY(2, pWriter);
 			pWriter->WriteRecordArray(3, 0, Fonts);
 		}
 		void FontCollection::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
