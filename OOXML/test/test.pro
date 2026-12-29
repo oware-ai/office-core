@@ -74,6 +74,7 @@ SOURCES += main.cpp\
            xlsb_pivot_date_records.cpp\
            pivot_show_data_as.cpp\
            xlsb_range_list_count.cpp\
+           xlsb_externsheet_count.cpp\
            xlsb_sort_conditions.cpp\
            xlsb_default_row_height.cpp\
            vml_shape_size.cpp\
