@@ -1539,8 +1539,11 @@ namespace PPTX
 					sOleNodeName = L"w:object";
 					pWriter->StartNode(sOleNodeName);
 					pWriter->StartAttributes();
-					pWriter->WriteAttribute(L"w:dxaOrig", oleObject->m_oDxaOrig);
-					pWriter->WriteAttribute(L"w:dyaOrig", oleObject->m_oDyaOrig);
+					if (*oleObject->m_oDxaOrig > 0 && *oleObject->m_oDyaOrig > 0)
+					{
+						pWriter->WriteAttribute(L"w:dxaOrig", oleObject->m_oDxaOrig);
+						pWriter->WriteAttribute(L"w:dyaOrig", oleObject->m_oDyaOrig);
+					}
 					pWriter->EndAttributes();
 				}
 				else
