@@ -4771,6 +4771,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 
 		if (pConditionalFormatting->IsExtended())
 		{
+			pConditionalFormatting->SplitDataBar(oStreamWriter);
 			pOfficeArtExtensionCF->m_arrConditionalFormatting.push_back(pConditionalFormatting); 
 		}
 		else
@@ -4800,7 +4801,6 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		READ1_DEF(length, res, this->ReadDataValidations, &oDataValidations);
 	SEEK_TO_POS_END2();
 
-			pConditionalFormatting->SplitDataBar(oStreamWriter);
 	OOX::Drawing::COfficeArtExtension* pOfficeArtExtensionDV = new OOX::Drawing::COfficeArtExtension();
 	pOfficeArtExtensionDV->m_oDataValidations.Init();
 	pOfficeArtExtensionDV->m_oDataValidations->m_oDisablePrompts = oDataValidations.m_oDisablePrompts;
