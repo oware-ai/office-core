@@ -59,6 +59,7 @@
 #include "../Format/Logic/Biff_unions/PAGESETUP.h"
 #include "../Format/Logic/Biff_unions/COLUMNS.h"
 #include "../Format/Logic/Biff_unions/SHAREDSTRINGS.h"
+#include "../Format/Logic/Biff_records/PhoneticInfo.h"
 #include "../Format/Logic/Biff_unions/HLINK.h"
 #include "../Format/Logic/Biff_unions/LBL.h"
 #include "../Format/Logic/Biff_unions/OBJECTS.h"
@@ -513,6 +514,12 @@ void XlsConverter::convert(XLS::WorkbookStreamObject* woorkbook)
 {
 	if (woorkbook == nullptr) return;
 
+    for (size_t i = 0 ; i < woorkbook->m_arWorksheetSubstream.size(); i++)
+	{
+		XLS::WorksheetSubstream* sheet = dynamic_cast<XLS::WorksheetSubstream*>(woorkbook->m_arWorksheetSubstream[i].get());
+		XLS::PhoneticInfo* phonetic = sheet ? dynamic_cast<XLS::PhoneticInfo*>(sheet->m_PhoneticInfo.get()) : nullptr;
+		if (phonetic && xls_global_info) phonetic->registerFont(*xls_global_info);
+	}
 	convert(dynamic_cast<XLS::GlobalsSubstream*>(woorkbook->m_GlobalsSubstream.get()));
 
     for (size_t i = 0 ; i < woorkbook->m_arWorksheetSubstream.size(); i++)
@@ -672,7 +679,9 @@ void XlsConverter::convert (XLS::WorksheetSubstream* sheet)
 			xlsx_context->set_sheet_type(2);
 	}
 
+	xls_global_info->m_PhoneticInfo = sheet->m_PhoneticInfo;
 	convert_common(dynamic_cast<XLS::CommonSubstream*>(sheet));
+	xls_global_info->m_PhoneticInfo.reset();
 
 	convert((XLS::OBJECTS*)sheet->m_OBJECTS.get(), sheet);
 
@@ -692,6 +701,11 @@ void XlsConverter::convert (XLS::WorksheetSubstream* sheet)
 				}
 			}
 		}
+	}
+	// It follows the merged cells in the file
+	if (sheet->m_PhoneticInfo)
+	{
+		sheet->m_PhoneticInfo->serialize(xlsx_context->current_sheet().mergeCells());
 	}
     for (size_t i = 0 ; i < sheet->m_arHLINK.size(); i++)
 	{
@@ -784,6 +798,10 @@ void XlsConverter::convert(XLS::GlobalsSubstream* globals)
 	
 	convert_theme();
 	
+	// Fonts that only the phonetic texts use. The fonts are written next
+	XLS::SHAREDSTRINGS* strings = dynamic_cast<XLS::SHAREDSTRINGS*>(globals->m_SHAREDSTRINGS.get());
+	if (strings) strings->registerPhoneticFonts();
+
 	convert((XLS::FORMATTING*)globals->m_Formating.get());	
 
 	convert((XLS::SHAREDSTRINGS*)globals->m_SHAREDSTRINGS.get());

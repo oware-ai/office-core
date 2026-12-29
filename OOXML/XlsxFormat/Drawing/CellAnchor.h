@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../WritingElement.h"
@@ -100,6 +105,10 @@ namespace OOX
 
 			virtual void setAnchorType (SimpleTypes::Spreadsheet::ECellAnchorType eType);
 			virtual SimpleTypes::Spreadsheet::ECellAnchorType getAnchorType () const;
+
+			// Two cells: moves and sizes with the cells, one cell: only moves
+			SimpleTypes::Spreadsheet::ECellAnchorType GetPlacement() const;
+			void SetPlacement(SimpleTypes::Spreadsheet::ECellAnchorType ePlacement);
 
 			bool isValid() const;
 			void getAnchorPos(_INT32 &colL, _INT32 &dxL, _INT32 &rwT, _INT32 &dyT, _INT32 &colR, _INT32 &dxR, _INT32 &rwB, _INT32 &dyB);

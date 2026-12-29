@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SHAREDSTRINGS.h"
 #include "..//Biff_records/SST.h"
 #include "../Biff_records/Continue.h"
@@ -108,6 +113,14 @@ const bool SHAREDSTRINGS::saveContent(BinProcessor& proc)
     return true;
 }
 
+void SHAREDSTRINGS::registerPhoneticFonts()
+{
+	for (BaseObjectPtr & item : elements_)
+	{
+		SST* sst = dynamic_cast<SST*>(item.get());
+		if (sst) sst->registerPhoneticFonts();
+	}
+}
 int SHAREDSTRINGS::serialize(std::wostream & stream)
 {
 	for (std::list<XLS::BaseObjectPtr>::iterator it = elements_.begin(); it != elements_.end(); ++it)

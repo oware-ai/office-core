@@ -65,6 +65,7 @@ namespace OOX
 		class CDxf;
 		class CSortCondition;
 		class CFilterColumn;
+		class CFonts;
 	}
 }
 
@@ -318,6 +319,8 @@ namespace BinXlsxRW
 		std::wstring m_sCommentText;
 	public:
 		BinaryCommentReader(NSBinPptxRW::CBinaryFileReader& oBufferedStream, OOX::Spreadsheet::CWorksheet* pCurWorksheet);
+
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
 		int Read(long length, void* poResult);
 		int ReadExternal(long length, void* poResult);
 		int ReadCommentDatasExternal(BYTE type, long length, void* poResult);
@@ -366,6 +369,8 @@ namespace BinXlsxRW
 
         boost::unordered_map<long, NSCommon::smart_ptr<OOX::File>>&	m_mapPivotCacheDefinitions;
 	public:
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
+
 		BinaryWorksheetsTableReader(NSBinPptxRW::CBinaryFileReader& oBufferedStream, OOX::Spreadsheet::CWorkbook& oWorkbook,
 			OOX::Spreadsheet::CSharedStrings* pSharedStrings, std::vector<OOX::Spreadsheet::CWorksheet*>& arWorksheets, std::map<std::wstring, OOX::Spreadsheet::CWorksheet*>& mapWorksheets,
             boost::unordered_map<long, ImageObject*>& mapMedia, const std::wstring& sDestinationDir, const std::wstring& sMediaDir, SaveParams& oSaveParams,

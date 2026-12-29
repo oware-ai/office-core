@@ -252,7 +252,7 @@ namespace SimpleTypes
 		{
 			if      ( L"fullwidthKatakana"	== sValue ) this->m_eValue = phonetictypeFullwidthKatakana;
 			else if ( L"halfwidthKatakana"	== sValue ) this->m_eValue = phonetictypeHalfwidthKatakana;
-			else if ( L"hiragana"			== sValue ) this->m_eValue = phonetictypeHiragana;
+			else if ( L"Hiragana"			== sValue ) this->m_eValue = phonetictypeHiragana;
 			else                                             this->m_eValue = phonetictypeNoConversion;
 
 			return this->m_eValue;
@@ -264,7 +264,7 @@ namespace SimpleTypes
 			{
 			case phonetictypeFullwidthKatakana :	return L"fullwidthKatakana";
 			case phonetictypeHalfwidthKatakana :	return L"halfwidthKatakana";
-			case phonetictypeHiragana :				return L"hiragana";
+			case phonetictypeHiragana :				return L"Hiragana";
 			case phonetictypeNoConversion :
 			default :								return L"noConversion";
 			}
@@ -2877,7 +2877,7 @@ namespace SimpleTypes
 
 		EChecked CChecked::FromString(const std::wstring &sValue)
 		{
-			if      ( L"Mixed" ==  sValue )	this->m_eValue = valMixed;
+			if ((L"Mixed" ==  sValue) || (L"2" ==  sValue))	this->m_eValue = valMixed;
 			else if ((L"Checked" ==  sValue) || (L"1" ==  sValue)) this->m_eValue = valChecked;
 			else									this->m_eValue = valUnchecked;
 			return this->m_eValue;

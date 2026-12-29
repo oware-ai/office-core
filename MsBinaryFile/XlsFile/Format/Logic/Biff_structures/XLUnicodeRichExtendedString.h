@@ -65,6 +65,10 @@ public:
 	int serialize		(std::wostream & _stream);	
 	int serialize_rPr	(std::wostream & _stream, int iFmt);
 
+	// How the text is read (furigana). Its font has to be known before the fonts are written
+	void registerPhoneticFont	();
+	void serialize_phonetic		(std::wostream & _stream);
+
 	void set_code_page(short cp) ;
 	
 	virtual void load	(CFRecord& record);
@@ -88,6 +92,7 @@ public:
 	std::vector<FormatRun> rgRun;
 	
 	ExtRst extRst;
+	int phoneticFontId = -1;
 	std::list<CFRecordPtr>& cont_recs_;
     bool mark_set_start = false;
 

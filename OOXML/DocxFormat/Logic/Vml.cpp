@@ -1546,6 +1546,14 @@ namespace OOX
 				else if (L"JustLastX"		== sName )	m_oJustLastX = sContent.empty() ? L"t" : sContent;
 				else if (L"SecretEdit"		== sName )	m_oSecretEdit = sContent.empty() ? L"t" : sContent;
 				else if (L"SelType"		== sName )	m_oSelType = sContent;
+				else if (L"Checked"		== sName )	m_oChecked = sContent;
+				else if (L"MultiSel"		== sName )	m_oMultiSel = sContent;
+				else if (L"VTEdit"		== sName )	m_oEditVal = (SimpleTypes::Spreadsheet::EEditValidation)XmlUtils::GetInteger(sContent);
+				else if (L"ListItem"		== sName )	m_arListItems.push_back(sContent);
+				else if (L"PrintObject"	== sName )	m_oPrintObject = sContent.empty() ? L"t" : sContent;
+				else if (L"Locked"			== sName )	m_oLocked = sContent.empty() ? L"t" : sContent;
+				else if (L"Disabled"		== sName )	m_oDisabled = sContent.empty() ? L"t" : sContent;
+				else if (L"RecalcAlways"	== sName )	m_oRecalcAlways = sContent.empty() ? L"t" : sContent;
 				else if (L"Visible"		== sName )	m_oVisible = sContent.empty() ? L"t" : sContent;
 			}
 		}
@@ -1635,35 +1643,35 @@ namespace OOX
 			}
 			if(m_oCf.IsInit())
 			{
-                sResult += L"<x:CF>" + (*m_oCf) + L"</x:CF>";
+                sResult += L"<x:CF>" + XmlUtils::EncodeXmlString(*m_oCf) + L"</x:CF>";
 			}
 			if(m_oMultiSel.IsInit())
 			{
-                sResult += L"<x:MultiSel>" + (*m_oMultiSel) + L"</x:MultiSel>";
+                sResult += L"<x:MultiSel>" + XmlUtils::EncodeXmlString(*m_oMultiSel) + L"</x:MultiSel>";
 			}			
 			if (m_oChecked.IsInit())
 			{
-				sResult += L"<x:Checked>" + m_oChecked->ToString() + L"</x:Checked>";
+				sResult += L"<x:Checked>" + std::to_wstring(m_oChecked->GetValue()) + L"</x:Checked>";
 			}
 			if (m_oFmlaLink.IsInit())
 			{
-				sResult += L"<x:FmlaLink>" + *m_oFmlaLink + L"</x:FmlaLink>";
+				sResult += L"<x:FmlaLink>" + XmlUtils::EncodeXmlString(*m_oFmlaLink) + L"</x:FmlaLink>";
 			}
 			if (m_oFmlaRange.IsInit())
 			{
-				sResult += L"<x:FmlaRange>" + *m_oFmlaRange + L"</x:FmlaRange>";
+				sResult += L"<x:FmlaRange>" + XmlUtils::EncodeXmlString(*m_oFmlaRange) + L"</x:FmlaRange>";
 			}
 			if (m_oFmlaMacro.IsInit())
 			{
-				sResult += L"<x:FmlaMacro>" + *m_oFmlaMacro + L"</x:FmlaMacro>";
+				sResult += L"<x:FmlaMacro>" + XmlUtils::EncodeXmlString(*m_oFmlaMacro) + L"</x:FmlaMacro>";
 			}
 			if (m_oFmlaTxbx.IsInit())
 			{
-				sResult += L"<x:FmlaTxbx>" + *m_oFmlaTxbx + L"</x:FmlaTxbx>";
+				sResult += L"<x:FmlaTxbx>" + XmlUtils::EncodeXmlString(*m_oFmlaTxbx) + L"</x:FmlaTxbx>";
 			}
 			if (m_oFmlaGroup.IsInit())
 			{
-				sResult += L"<x:FmlaGroup>" + *m_oFmlaGroup + L"</x:FmlaGroup>";
+				sResult += L"<x:FmlaGroup>" + XmlUtils::EncodeXmlString(*m_oFmlaGroup) + L"</x:FmlaGroup>";
 			}
 			if (m_oMin.IsInit())
 			{
@@ -1750,7 +1758,19 @@ namespace OOX
 			pCellAnchor->m_oTo->m_oRowOff.Init();
 			pCellAnchor->m_oTo->m_oRowOff->FromPx(XmlUtils::GetInteger(sAnchors[7]));
 
+			// Office writes these elements for an object that does NOT move or size with the cells
+			if (!m_oSizeWithCells.get_value_or(false))
+				pCellAnchor->SetPlacement(SimpleTypes::Spreadsheet::cellanchorTwoCell);
+			else
+				pCellAnchor->SetPlacement(m_oMoveWithCells.get_value_or(false) ? SimpleTypes::Spreadsheet::cellanchorAbsolute : SimpleTypes::Spreadsheet::cellanchorOneCell);
+
 			return true;
+		}
+		void CClientData::SetPlacement(const OOX::Spreadsheet::CCellAnchor& oCellAnchor)
+		{
+			const SimpleTypes::Spreadsheet::ECellAnchorType ePlacement = oCellAnchor.GetPlacement();
+			m_oMoveWithCells = SimpleTypes::Spreadsheet::cellanchorAbsolute == ePlacement;
+			m_oSizeWithCells = SimpleTypes::Spreadsheet::cellanchorTwoCell != ePlacement;
 		}
 		void CClientData::toFormControlPr(OOX::Spreadsheet::CFormControlPr* pFormControlPr)
 		{
@@ -1770,7 +1790,7 @@ namespace OOX
 			if (!pFormControlPr->m_oTextVAlign.IsInit())	pFormControlPr->m_oTextVAlign = m_oTextVAlign;
 			if (!pFormControlPr->m_oVal.IsInit())			pFormControlPr->m_oVal = m_oVal;
 			if (!pFormControlPr->m_oWidthMin.IsInit())		pFormControlPr->m_oWidthMin = m_oWidthMin;
-//			if (!pFormControlPr->m_oEditVal.IsInit())		pFormControlPr->m_oEditVal = m_oEditVal;
+			if (!pFormControlPr->m_oEditVal.IsInit())		pFormControlPr->m_oEditVal = m_oEditVal;
 			if (!pFormControlPr->m_oFmlaGroup.IsInit())		pFormControlPr->m_oFmlaGroup = m_oFmlaGroup;
 			if (!pFormControlPr->m_oFmlaLink.IsInit())		pFormControlPr->m_oFmlaLink = m_oFmlaLink;
 			if (!pFormControlPr->m_oFmlaRange.IsInit())		pFormControlPr->m_oFmlaRange = m_oFmlaRange;
@@ -1787,6 +1807,52 @@ namespace OOX
 			if (!pFormControlPr->m_oVerticalBar.IsInit())	pFormControlPr->m_oVerticalBar = m_oVScroll;
 			if (!pFormControlPr->m_oPasswordEdit.IsInit())	pFormControlPr->m_oPasswordEdit = m_oSecretEdit;
 		}		
+		bool CClientData::toControl(OOX::Spreadsheet::CControl& oControl)
+		{
+			if (!m_oObjectType.IsInit()) return false;
+
+			SimpleTypes::Spreadsheet::EObjectType eType;
+			switch (m_oObjectType->GetValue())
+			{
+			case SimpleTypes::Vml::vmlclientdataobjecttypeButton:	eType = SimpleTypes::Spreadsheet::objectButton;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeCheckbox:	eType = SimpleTypes::Spreadsheet::objectCheckBox;	break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeDrop:		eType = SimpleTypes::Spreadsheet::objectDrop;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeGBox:		eType = SimpleTypes::Spreadsheet::objectGBox;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeLabel:	eType = SimpleTypes::Spreadsheet::objectLabel;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeList:		eType = SimpleTypes::Spreadsheet::objectList;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeRadio:	eType = SimpleTypes::Spreadsheet::objectRadio;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeScroll:	eType = SimpleTypes::Spreadsheet::objectScroll;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeSpin:		eType = SimpleTypes::Spreadsheet::objectSpin;		break;
+			case SimpleTypes::Vml::vmlclientdataobjecttypeEdit:		eType = SimpleTypes::Spreadsheet::objectEditBox;	break;
+			default: return false;
+			}
+			oControl.m_oFormControlPr.Init();
+			oControl.m_oFormControlPr->m_oObjectType = eType;
+			toFormControlPr(oControl.m_oFormControlPr.GetPointer());
+			if (!m_arListItems.empty())
+			{
+				oControl.m_oFormControlPr->m_oItemLst.Init();
+				for (const std::wstring& sItem : m_arListItems)
+				{
+					nullable<OOX::Spreadsheet::CListItem> oItem; oItem.Init();
+					oItem->m_oVal = sItem;
+					oControl.m_oFormControlPr->m_oItemLst->m_arrItems.push_back(oItem);
+				}
+			}
+
+			oControl.m_oControlPr.Init();
+			oControl.m_oControlPr->m_oMacro = m_oFmlaMacro;
+			oControl.m_oControlPr->m_oCf = m_oCf;
+			oControl.m_oControlPr->m_oDefaultSize = m_oDefaultSize;
+			oControl.m_oControlPr->m_oAutoFill = m_oAutoFill;
+			oControl.m_oControlPr->m_oAutoLine = m_oAutoLine;
+			oControl.m_oControlPr->m_oAutoPict = m_oAutoPict;
+			oControl.m_oControlPr->m_oPrint = m_oPrintObject;
+			oControl.m_oControlPr->m_oLocked = m_oLocked;
+			oControl.m_oControlPr->m_oDisabled = m_oDisabled;
+			oControl.m_oControlPr->m_oRecalcAlways = m_oRecalcAlways;
+			return true;
+		}
 
 		//--------------------------------------------------------------------------------
 		// CTextbox 14.1.2.22 (Part4)

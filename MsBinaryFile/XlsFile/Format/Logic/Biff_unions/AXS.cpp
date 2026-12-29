@@ -274,7 +274,7 @@ int AXS::serialize(std::wostream & _stream)
 						_CP_OPT(_UINT32) color;
 						if (tick) color = ( tick->rgb.red << 16) + (tick->rgb.green << 8) + tick->rgb.blue;
 						
-                        int iFont = font ? (_UINT16)font->iFont : 0;
+                        int iFont = font ? (_UINT16)font->iFont : -1;
 
 						serialize_rPr (CP_XML_STREAM(), iFont, color, rtl, true);
 					}
@@ -290,11 +290,7 @@ int AXS::serialize_rPr (std::wostream & _stream, int iFmt, _CP_OPT(unsigned int)
 {
 	if (!pGlobalWorkbookInfoPtr) return 0;
 
-	Font * font = NULL;
-	int sz = pGlobalWorkbookInfoPtr->m_arFonts.size();
-	
-	if (iFmt > 0 && iFmt <= sz)
-		font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->m_arFonts.at(iFmt-1).get());
+	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->GetFont(iFmt).get());
 
 	if (font)
 	{

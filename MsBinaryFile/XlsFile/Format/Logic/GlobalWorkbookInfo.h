@@ -66,6 +66,7 @@ namespace XLS
 {
 
 class BaseObject;
+class CellRef;
 typedef boost::shared_ptr<BaseObject> BaseObjectPtr;
 
 static const std::wstring DefaultPalette[] = {
@@ -95,6 +96,10 @@ public:
 	const size_t	RegisterBorderId	(const BorderInfo& border);
 	const size_t	RegisterFillId		(const FillInfo& fill);	
 	const size_t	RegisterFontId		(const FontInfo& font);
+	// By the number in the file, where 4 is never used. Null if there is no such font
+	BaseObjectPtr	GetFont				(int ifnt) const;
+	// If the cell of the current sheet shows how its text is read (furigana)
+	bool			ShowsPhonetic		(const CellRef& cell) const;
 	const int		RegistrDxfn			(const std::wstring& dx_style);
 	_UINT16			RegisterNumFormat	(_UINT16 ifmt, const std::wstring & format_code);
 	void			RegisterNumFormat	(BaseObjectPtr element);
@@ -123,6 +128,7 @@ public:
 	std::map<int,  std::wstring>			colors_palette;
 
 	std::vector<BaseObjectPtr>				m_arFonts;
+	BaseObjectPtr							m_PhoneticInfo; // of the current sheet
 	PPTX::ThemePtr							m_pTheme;
 	
 	_UINT32									current_sheet;

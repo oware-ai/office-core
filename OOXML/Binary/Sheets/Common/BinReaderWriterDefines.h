@@ -224,6 +224,7 @@ namespace BinXlsxRW
 		Run = 1,
 		RPr = 2,
 		Text = 3,
+		Phonetic = 4
 	};}
 	namespace c_oSerWorkbookTypes{enum c_oSerWorkbookTypes
 	{
@@ -287,7 +288,8 @@ namespace BinXlsxRW
 		DefinedName = 10,
 		DefinedNameXml = 11,
 		DefinedNameLocal = 12,
-		DefinedNameScope = 13
+		DefinedNameScope = 13,
+		Styles = 14
 	};}
 	namespace c_oSerWorkbookProtection {enum c_oSerWorkbookProtection{
 		AlgorithmName = 0,
@@ -672,7 +674,12 @@ namespace BinXlsxRW
 		Print = 54,
 		ItemLst = 55,
 		Item = 56,
-		Shape = 57
+		Shape = 57,
+		Cf = 58,
+		Dde = 59,
+		UiObject = 60,
+		LinkedCell = 61,
+		ListFillRange = 62
 	};}
 	namespace c_oSerCellTypes{enum c_oSerCellTypes
 	{

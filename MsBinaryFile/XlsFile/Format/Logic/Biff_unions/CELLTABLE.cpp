@@ -301,6 +301,10 @@ int CELLTABLE::serialize(std::wostream & stream)
 						if (row->fDyZero)
 						{
 							CP_XML_ATTR(L"hidden", true);
+						}
+						if (row->fPhonetic)
+						{
+							CP_XML_ATTR(L"ph", true);
 						}						
 					}
 					for ( std::map<int, BaseObjectPtr>::iterator it_cell = it_row->second.mapCells.begin(); it_cell != it_row->second.mapCells.end(); it_cell++)

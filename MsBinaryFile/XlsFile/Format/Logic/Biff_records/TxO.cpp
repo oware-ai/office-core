@@ -359,10 +359,7 @@ int TxO::serialize_rPr	(std::wostream & _stream, int iFmt, std::wstring namespac
 {
 	if (!global_info)			return 0;
 
-	int sz = global_info->m_arFonts.size();
-	if (iFmt - 1 >= sz || iFmt < 1) return 0;
-
-	Font * font = dynamic_cast<Font*>(global_info->m_arFonts[iFmt-1].get());
+	Font * font = dynamic_cast<Font*>(global_info->GetFont(iFmt).get());
 
 	if (!font) return 0;
 

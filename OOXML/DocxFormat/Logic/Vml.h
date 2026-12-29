@@ -733,7 +733,10 @@ namespace OOX
 			void getAnchorArray(std::vector<int>& aAnchor) const;
 
 			bool toCellAnchor(OOX::Spreadsheet::CCellAnchor* pCellAnchor);
+			void SetPlacement(const OOX::Spreadsheet::CCellAnchor& oCellAnchor);
 			void toFormControlPr(OOX::Spreadsheet::CFormControlPr* pFormControlPr);
+			// Excel 2007 has only this data for a form control. false: it is something else
+			bool toControl(OOX::Spreadsheet::CControl& oControl);
 
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
 			
@@ -776,6 +779,12 @@ namespace OOX
 			nullable_string											m_oCf;
 			nullable<SimpleTypes::Spreadsheet::CChecked>			m_oChecked;
 			nullable_string											m_oMultiSel;
+			nullable<SimpleTypes::Spreadsheet::CEditValidation>		m_oEditVal;
+			std::vector<std::wstring>								m_arListItems;
+			nullable_bool											m_oPrintObject;
+			nullable_bool											m_oLocked;
+			nullable_bool											m_oDisabled;
+			nullable_bool											m_oRecalcAlways;
 			nullable<SimpleTypes::Spreadsheet::CSelType>			m_oSelType;
 			nullable_int											m_oVal;
 			nullable<SimpleTypes::Spreadsheet::CHorizontalAlignment>m_oTextHAlign;
@@ -790,16 +799,11 @@ namespace OOX
 //x:ColHidden
 //x:DDE
 //x:Default
-//x:Disabled
 //x:Dismiss
 //x:FmlaPict
 //x:Help
 //x:LCT
-//x:ListItem
-//x:Locked
 //x:MapOCX
-//x:PrintObject
-//x:RecalcAlways
 //x:RowHidden
 //x:ScriptExtended
 //x:ScriptLanguage
@@ -807,7 +811,6 @@ namespace OOX
 //x:ScriptText
 //x:UIObj
 //x:ValidIds
-//x:VTEdit
 		};
 
 		//--------------------------------------------------------------------------------

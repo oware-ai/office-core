@@ -227,6 +227,7 @@ int FORMULA::serialize(std::wostream & stream)
 		CP_XML_NODE(L"c")
 		{
 			CP_XML_ATTR(L"r", ref);
+			if (m_global_info->ShowsPhonetic(formula->cell.getLocation())) CP_XML_ATTR(L"ph", true);
 
 			if (formula)
 			{

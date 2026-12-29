@@ -5,6 +5,7 @@
 #include "PreservedSheets.h"
 
 #include "Workbook.h"
+#include "../Styles/KeptStyles.h"
 
 #include "../../Common/SimpleTypes_Shared.h"
 #include "../../Common/SimpleTypes_Spreadsheet.h"
@@ -478,10 +479,81 @@ namespace
 		return arItems;
 	}
 
+	// Replaces the number of a format by its number in the other style sheet. Without that format, the attribute goes.
+	bool RenumberFormat(std::string& sTag, const std::string& sName, const bool bDifferential, CStylesCopy* pCopy)
+	{
+		std::string sValue;
+		if (!GetAttr(sTag, sName, sValue))
+			return false;
+		const bool bNumber = !sValue.empty() && sValue.size() < 10 && std::string::npos == sValue.find_first_not_of("0123456789");
+		int nFormat = -1;
+		if (pCopy && bNumber)
+			nFormat = bDifferential ? pCopy->CopyDifferentialFormat(std::stoul(sValue)) : pCopy->CopyCellFormat(std::stoul(sValue));
+		if (nFormat < 0)
+			RemoveAttr(sTag, sName);
+		else
+			SetAttrValue(sTag, sName, std::to_string(nFormat));
+		return nFormat >= 0;
+	}
+	// The sheet uses the formats of the other style sheet then. Without pCopy it has none.
+	void RenumberFormats(std::string& sXml, CStylesCopy* pCopy)
+	{
+		std::string sResult;
+		sResult.reserve(sXml.size());
+		size_t nCopied = 0;
+		CTag oTag;
+		size_t nPos = 0;
+		while (NextStartTag(sXml, nPos, oTag))
+		{
+			nPos = oTag.nEnd;
+			std::string sTag = sXml.substr(oTag.nStart, oTag.nEnd - oTag.nStart);
+			if (oTag.sName == "c")
+				RenumberFormat(sTag, "s", false, pCopy);
+			else if (oTag.sName == "row")
+			{
+				if (!RenumberFormat(sTag, "s", false, pCopy))
+					RemoveAttr(sTag, "customFormat");
+			}
+			else if (oTag.sName == "col")
+				RenumberFormat(sTag, "style", false, pCopy);
+			else if (oTag.sName == "cfRule" || oTag.sName == "sortCondition" || oTag.sName == "colorFilter")
+				RenumberFormat(sTag, "dxfId", true, pCopy);
+			else
+				continue;
+			sResult.append(sXml, nCopied, oTag.nStart - nCopied);
+			sResult += sTag;
+			nCopied = oTag.nEnd;
+		}
+		sResult.append(sXml, nCopied, std::string::npos);
+		sXml.swap(sResult);
+	}
+	std::wstring TakeFormats(std::string& sXml, const CStyles* pStyles)
+	{
+		if (!pStyles)
+		{
+			RenumberFormats(sXml, NULL);
+			return L"";
+		}
+		CStyles oUsed(NULL);
+		CStylesCopy oCopy(*pStyles, oUsed);
+		RenumberFormats(sXml, &oCopy);
+		return oUsed.m_oCellXfs.IsInit() || oUsed.m_oDxfs.IsInit() ? CStylesCopy::ToXml(oUsed) : L"";
+	}
+	void PutFormats(CPreservedSheet& oSheet, CStyles* pStyles)
+	{
+		CStyles oUsed(NULL);
+		if (!pStyles || !CStylesCopy::FromXml(oSheet.sStyles, oUsed))
+		{
+			RenumberFormats(oSheet.arParts[0].sData, NULL);
+			return;
+		}
+		CStylesCopy oCopy(oUsed, *pStyles);
+		RenumberFormats(oSheet.arParts[0].sData, &oCopy);
+	}
+
 	// Makes the sheet part independent of workbook-level tables the editor rewrites on
-	// save: shared-string cells become inline strings, style indices are dropped (they
-	// would point at different or missing formats), and the tab is no longer selected
-	// (Excel would otherwise open with two sheets grouped).
+	// save: shared-string cells become inline strings, and the tab is no longer selected
+	// (Excel would otherwise open with two sheets grouped). For the style indices, see RenumberFormats.
 	void DetachSheetXml(std::string& sXml, const std::vector<CSharedString>& arSharedStrings)
 	{
 		std::string sResult;
@@ -492,23 +564,15 @@ namespace
 		while (NextStartTag(sXml, nPos, oTag))
 		{
 			nPos = oTag.nEnd;
-			if (oTag.sName != "c" && oTag.sName != "row" && oTag.sName != "col" && oTag.sName != "sheetView")
+			if (oTag.sName != "c" && oTag.sName != "sheetView")
 				continue;
 
 			std::string sTag = sXml.substr(oTag.nStart, oTag.nEnd - oTag.nStart);
 			size_t nReplaceEnd = oTag.nEnd;
-			if (oTag.sName == "row")
-			{
-				RemoveAttr(sTag, "s");
-				RemoveAttr(sTag, "customFormat");
-			}
-			else if (oTag.sName == "col")
-				RemoveAttr(sTag, "style");
-			else if (oTag.sName == "sheetView")
+			if (oTag.sName == "sheetView")
 				RemoveAttr(sTag, "tabSelected");
 			else
 			{
-				RemoveAttr(sTag, "s");
 				std::string sType;
 				if (!oTag.bSelfClosing && GetAttr(sTag, "t", sType) && sType == "s")
 				{
@@ -889,7 +953,7 @@ void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir)
 	workbook.m_arPreservedSheets.insert(workbook.m_arPreservedSheets.end(), arParts.begin(), arParts.end());
 }
 
-void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir)
+void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir, const CStyles* pStyles)
 {
 	workbook.m_arPreservedSheets.clear();
 	if (!workbook.m_oSheets.IsInit() || !workbook.m_pCurRels.IsInit())
@@ -938,6 +1002,7 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 			arSharedStrings = ReadSharedStrings(sPackageRoot, sSharedStringsPart);
 			bSharedStringsRead = true;
 		}
+		oSheet.sStyles = TakeFormats(oSheet.arParts[0].sData, pStyles);
 		DetachSheetXml(oSheet.arParts[0].sData, arSharedStrings);
 		workbook.m_arPreservedSheets.push_back(oSheet);
 	}
@@ -1011,7 +1076,7 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 	}
 }
 
-void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets)
+void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets, CStyles* pStyles)
 {
 	std::vector<CPreservedSheet> arSheets;
 	arSheets.swap(workbook.m_arPreservedSheets);
@@ -1028,6 +1093,8 @@ void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets)
 		arSheets.erase(std::remove_if(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return !IsDialogSheetRelType(oSheet.sRelType); }), arSheets.end());
 	if (arSheets.empty())
 		return;
+	for (CPreservedSheet& oSheet : arSheets)
+		PutFormats(oSheet, pStyles);
 	if (!workbook.m_oSheets.IsInit())
 		workbook.m_oSheets.Init();
 

@@ -406,10 +406,8 @@ int ATTACHEDLABEL::serialize_rPr (std::wostream & _stream, int iFnt, bool rtl, b
 {
 	if (!pGlobalWorkbookInfoPtr) return 0;
 
-	int sz = pGlobalWorkbookInfoPtr->m_arFonts.size();
-	if (iFnt > sz  || iFnt < 1) return 0;
-
-	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->m_arFonts[iFnt - 1].get());
+	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->GetFont(iFnt).get());
+	if (!font) return 0;
 
 	Text * text_props = dynamic_cast<Text*>(m_TextProperties.get());
 	

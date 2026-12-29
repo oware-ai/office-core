@@ -62,6 +62,8 @@ SOURCES += main.cpp\
            xlsx_rules_for_all.cpp\
            kept_package.cpp\
            xlsx_kept_items.cpp\
+           xlsx_macro_sheet_formats.cpp\
+           xlsx_phonetic.cpp\
            xlsb_cfvo_formula.cpp\
            conversion.cpp\
            xlsb_password_data_length.cpp\
@@ -122,12 +124,15 @@ SOURCES += main.cpp\
            kept_objects.cpp\
            docx_lists_and_styles.cpp\
            docx_drawing_ext.cpp\
+           docx_comment_text.cpp\
            docx_links.cpp\
            docx_page_settings.cpp\
+           docx_shape_defaults.cpp\
            docx_symbols.cpp\
            old_formats.cpp\
            schema_order.cpp\
            xlsx_chart_extensions.cpp\
+           xlsx_control_placement.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\

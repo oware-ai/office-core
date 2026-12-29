@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecordContinued.h"
@@ -59,6 +64,7 @@ public:
 	static const ElementType	type = typeSST;
 
 	int serialize(std::wostream & stream);
+	void registerPhoneticFonts();
 
 //-----------------------------
     _INT32	cstTotal = 0;

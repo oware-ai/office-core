@@ -43,6 +43,8 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_rules_for_all.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/kept_package.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_kept_items.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_macro_sheet_formats.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_phonetic.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_cfvo_formula.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/conversion.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_import.cpp
@@ -116,10 +118,13 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_drawing_ext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_links.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_page_settings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_shape_defaults.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/schema_order.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_chart_extensions.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_control_placement.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_comment_text.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_kept_parts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_modern_comments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_untyped_cell_text.cpp

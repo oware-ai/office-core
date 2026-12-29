@@ -276,6 +276,16 @@ namespace OOX
 		{
 			return m_oAnchorType.GetValue();
 		}
+		SimpleTypes::Spreadsheet::ECellAnchorType CCellAnchor::GetPlacement() const
+		{
+			return m_oEditAs.IsInit() ? m_oEditAs->GetValue() : m_oAnchorType.GetValue();
+		}
+		void CCellAnchor::SetPlacement(SimpleTypes::Spreadsheet::ECellAnchorType ePlacement)
+		{
+			m_oAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorTwoCell);
+			m_oEditAs.Init();
+			m_oEditAs->SetValue(ePlacement);
+		}
 		bool CCellAnchor::isValid() const
 		{
 			if(!((m_oFrom.IsInit() && m_oTo.IsInit()) || (m_oFrom.IsInit() && m_oExt.IsInit()) || (m_oPos.IsInit() && m_oExt.IsInit())))

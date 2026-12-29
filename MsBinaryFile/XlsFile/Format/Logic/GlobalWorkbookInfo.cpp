@@ -41,6 +41,7 @@
 
 #include "Biff_records/Font.h"
 #include "Biff_records/Format.h"
+#include "Biff_records/PhoneticInfo.h"
 
 #include "../../../../DesktopEditor/graphics/pro/Fonts.h"
 #include "../../../../OOXML/Base/Unit.h"
@@ -242,6 +243,16 @@ const size_t GlobalWorkbookInfo::RegisterFontId(const FontInfo& font)
 	{
 		return it_find->second;
 	}
+}
+BaseObjectPtr GlobalWorkbookInfo::GetFont(int ifnt) const
+{
+	const int index = ifnt < 4 ? ifnt : ifnt - 1;
+	return index >= 0 && index < (int)m_arFonts.size() ? m_arFonts[index] : BaseObjectPtr();
+}
+bool GlobalWorkbookInfo::ShowsPhonetic(const CellRef& cell) const
+{
+	const PhoneticInfo* info = dynamic_cast<const PhoneticInfo*>(m_PhoneticInfo.get());
+	return info && info->IsShown(cell);
 }
 const size_t GlobalWorkbookInfo::RegisterFillId(const FillInfo& fill)
 {

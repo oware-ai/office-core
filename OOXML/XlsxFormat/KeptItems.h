@@ -85,9 +85,6 @@ namespace Spreadsheet
 				else
 					sXml = sStored;
 			}
-			// The numbers of the fonts are not the same in the saved file, 0 is always there
-			else if (L"phoneticPr" == sName)
-				ReplaceAttribute(sXml, L"fontId", L"0");
 			else if (L"customProperties" == sName)
 				sXml = KeptProperties::Store(sXml, oPart);
 
@@ -228,12 +225,6 @@ namespace Spreadsheet
 			size_t nStart = 0, nEnd = 0;
 			while (FindAttribute(sXml, sName, nStart, nEnd))
 				sXml.erase(nStart, nEnd + 1 - nStart);
-		}
-		static void ReplaceAttribute(std::wstring& sXml, const std::wstring& sName, const std::wstring& sValue)
-		{
-			size_t nStart = 0, nEnd = 0;
-			if (FindAttribute(sXml, sName, nStart, nEnd))
-				sXml.replace(nStart, nEnd + 1 - nStart, L" " + sName + L"=\"" + sValue + L"\"");
 		}
 	};
 }

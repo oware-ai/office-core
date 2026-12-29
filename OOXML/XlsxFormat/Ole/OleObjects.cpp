@@ -109,6 +109,21 @@ namespace OOX
 		{
 			return et_x_ExtAnchor;
 		}
+		SimpleTypes::Spreadsheet::ECellAnchorType CExtAnchor::GetPlacement() const
+		{
+			if (m_oSizeWithCells.get_value_or(false))
+				return SimpleTypes::Spreadsheet::cellanchorTwoCell;
+			return m_oMoveWithCells.get_value_or(false) ? SimpleTypes::Spreadsheet::cellanchorOneCell : SimpleTypes::Spreadsheet::cellanchorAbsolute;
+		}
+		void CExtAnchor::SetPlacement(SimpleTypes::Spreadsheet::ECellAnchorType ePlacement)
+		{
+			m_oMoveWithCells.reset();
+			m_oSizeWithCells.reset();
+			if (SimpleTypes::Spreadsheet::cellanchorAbsolute != ePlacement)
+				m_oMoveWithCells = true;
+			if (SimpleTypes::Spreadsheet::cellanchorTwoCell == ePlacement)
+				m_oSizeWithCells = true;
+		}
 		void CExtAnchor::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )

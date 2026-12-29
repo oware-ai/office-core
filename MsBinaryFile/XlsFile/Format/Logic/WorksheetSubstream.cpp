@@ -468,7 +468,15 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 					count--;
 				}
 			}break;
-			case rt_PhoneticInfo:	proc.optional<PHONETICINFO>	();			break;			
+			case rt_PhoneticInfo:
+			{
+				if (proc.optional<PHONETICINFO>())
+				{
+					PHONETICINFO* phonetic = dynamic_cast<PHONETICINFO*>(elements_.back().get());
+					if (phonetic) m_PhoneticInfo = phonetic->m_PhoneticInfo;
+					elements_.pop_back();
+				}
+			}break;
 			case rt_CondFmt:
 			case rt_CondFmt12:
 			{				

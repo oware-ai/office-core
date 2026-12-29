@@ -33,7 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Phs.h"
+#include "../GlobalWorkbookInfo.h"
+#include "../Biff_records/Font.h"
+
+#include "../../../../Common/Utils/simple_xml_writer.h"
 
 namespace XLS
 {
@@ -54,6 +63,34 @@ void Phs::save(CFRecord& record)
 {
     record << ifnt;
     record.storeAnyData(data);
+}
+
+int Phs::registerFont(GlobalWorkbookInfo& info) const
+{
+	Font* font = dynamic_cast<Font*>(info.GetFont(ifnt).get());
+	if (!font) return -1;
+
+	FontInfo font_info;
+	font->set(font_info);
+	return info.RegisterFontId(font_info);
+}
+
+void Phs::serialize(std::wostream & stream, int fontId) const
+{
+	if (fontId < 0) return;
+
+	static const wchar_t* types[] = {L"halfwidthKatakana", L"fullwidthKatakana", L"Hiragana", L"noConversion"};
+	static const wchar_t* alignments[] = {L"noControl", L"left", L"center", L"distributed"};
+
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(L"phoneticPr")
+		{
+			CP_XML_ATTR(L"fontId", fontId);
+			CP_XML_ATTR(L"type", types[data.phType]);
+			CP_XML_ATTR(L"alignment", alignments[data.alcH]);
+		}
+	}
 }
 
 

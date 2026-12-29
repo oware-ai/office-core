@@ -42,6 +42,11 @@
 #include "../../../XlsxFormat/Worksheets/ChartSheetXml.h"
 #include "../Writer/BinaryReaderS.h"
 
+#include <map>
+#include <set>
+#include <utility>
+#include <vector>
+
 #include "../../../../Common/OfficeFileFormats.h"
 #include "../../../../Common/Base64.h"
 #include "../../../../Common/OfficeFileErrorDescription.h"
@@ -63,6 +68,7 @@
 #include "../../../DocxFormat/CustomXml.h"
 #include "../../../DocxFormat/Drawing/DrawingExt.h"
 #include "../../../XlsxFormat/SharedStrings/SharedStrings.h"
+#include "../../../XlsxFormat/SharedStrings/KeptPhonetic.h"
 #include "../../../XlsxFormat/ExternalLinks/ExternalLinkPath.h"
 #include "../../../XlsxFormat/Comments/ThreadedComments.h"
 #include "../../../XlsxFormat/Slicer/SlicerCache.h"
@@ -2096,6 +2102,13 @@ void BinarySharedStringTableWriter::WriteSharedString(OOX::Spreadsheet::CSi& si,
 				m_pEmbeddedFontsManager->CheckString(pText->m_sText);
 		}
 	}
+
+	const std::wstring sPhonetic = OOX::Spreadsheet::CKeptPhonetic(m_pFonts).Store(si);
+	if (!sPhonetic.empty())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerSharedStringTypes::Phonetic);
+		m_oBcw.m_oStream.WriteStringW(sPhonetic);
+	}
 }
 void BinarySharedStringTableWriter::WriteRun(OOX::Spreadsheet::CRun& run, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor)
 {
@@ -4020,6 +4033,11 @@ void BinaryWorkbookTableWriter::WritePreservedSheets(const std::vector<OOX::Spre
 			}
 			m_oBcw.WriteItemWithLengthEnd(nNamePos);
 		}
+		if (!oSheet.sStyles.empty())
+		{
+			m_oBcw.m_oStream.WriteBYTE(c_oSerPreservedSheetTypes::Styles);
+			m_oBcw.m_oStream.WriteStringW(oSheet.sStyles);
+		}
 		m_oBcw.WriteItemWithLengthEnd(nSheetPos);
 	}
 }
@@ -4915,7 +4933,7 @@ void BinaryWorksheetTableWriter::WriteWorksheet(OOX::Spreadsheet::CSheet* pSheet
 		for (const auto& oItem : oWorksheet.m_oKeptItems.GetItems())
 		{
 			const int nItemPos = m_oBcw.WriteItemStart(0);
-			m_oBcw.m_oStream.WriteStringW3(oItem.second);
+			m_oBcw.m_oStream.WriteStringW3(L"phoneticPr" == oItem.first ? OOX::Spreadsheet::CKeptPhonetic(m_pFonts).Store(oItem.second) : oItem.second);
 			m_oBcw.WriteItemEnd(nItemPos);
 		}
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
@@ -6528,14 +6546,8 @@ void BinaryWorksheetTableWriter::WriteOleObjects(const OOX::Spreadsheet::CWorksh
 
 			if (oAnchor.m_oFrom.IsInit() && oAnchor.m_oTo.IsInit())
 			{
-				if (oAnchor.m_oMoveWithCells.IsInit() && *oAnchor.m_oMoveWithCells)
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorOneCell);
-				else if (oAnchor.m_oSizeWithCells.IsInit() && *oAnchor.m_oSizeWithCells)
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorTwoCell);
-				else
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorAbsolute);
-
 				oCellAnchor.reset(new OOX::Spreadsheet::CCellAnchor(eAnchorType));
+				oCellAnchor->SetPlacement(oAnchor.GetPlacement());
 
 				oCellAnchor->m_oFrom = oAnchor.m_oFrom.get();
 				oCellAnchor->m_oTo = oAnchor.m_oTo.get();
@@ -6591,8 +6603,10 @@ void BinaryWorksheetTableWriter::WriteOleObjects(const OOX::Spreadsheet::CWorksh
 					OOX::Vml::CClientData* pClientData = static_cast<OOX::Vml::CClientData*>(pChildElemShape);
 					pClientData->toCellAnchor(oCellAnchor.GetPointer());
 
-					olePic->oleObject->m_oMoveWithCells = pClientData->m_oMoveWithCells;
-					olePic->oleObject->m_oSizeWithCells = pClientData->m_oSizeWithCells;
+					OOX::Spreadsheet::CExtAnchor oAnchor;
+					oAnchor.SetPlacement(oCellAnchor->GetPlacement());
+					olePic->oleObject->m_oMoveWithCells = oAnchor.m_oMoveWithCells;
+					olePic->oleObject->m_oSizeWithCells = oAnchor.m_oSizeWithCells;
 				}
 				if (OOX::et_v_imagedata == pChildElemShape->getType())
 				{
@@ -6659,16 +6673,75 @@ void BinaryWorksheetTableWriter::WriteOleObjects(const OOX::Spreadsheet::CWorksh
 		}
 	}
 }
+namespace
+{
+	// In an id Excel writes the characters that are not allowed there as _x0020_
+	std::wstring DecodeVmlName(const std::wstring& sId)
+	{
+		std::wstring sName;
+		for (size_t i = 0; i < sId.length(); ++i)
+		{
+			const bool bCode = 0 == sId.compare(i, 2, L"_x") && i + 6 < sId.length() && L'_' == sId[i + 6]
+				&& std::wstring::npos == sId.substr(i + 2, 4).find_first_not_of(L"0123456789abcdefABCDEF");
+			sName += bCode ? (wchar_t)std::stoi(sId.substr(i + 2, 4), nullptr, 16) : sId[i];
+			if (bCode)
+				i += 6;
+		}
+		return sName;
+	}
+	// The form controls that are only in the VML, by the ids of their shapes. That is how Excel 2007 saves all of them
+	std::map<std::wstring, nullable<OOX::Spreadsheet::CControl>> GetVmlControls(const OOX::Spreadsheet::CWorksheet& oWorksheet, OOX::CVmlDrawing* pVmlDrawing)
+	{
+		std::map<std::wstring, nullable<OOX::Spreadsheet::CControl>> mapControls;
+		if (!pVmlDrawing) return mapControls;
+
+		std::set<std::wstring> arKnown;
+		if (oWorksheet.m_oControls.IsInit())
+		{
+			for (const auto& oControl : oWorksheet.m_oControls->m_mapControls)
+				arKnown.insert(L"_x0000_s" + std::to_wstring(oControl.first));
+		}
+		for (const auto& oItem : pVmlDrawing->m_mapShapes)
+		{
+			OOX::Vml::CShape* pShape = dynamic_cast<OOX::Vml::CShape*>(oItem.second.pElement);
+			if (!pShape || oItem.second.bUsed || arKnown.count(oItem.first)) continue;
+
+			for (OOX::WritingElement* pChild : pShape->m_arrItems)
+			{
+				nullable<OOX::Spreadsheet::CControl> oControl; oControl.Init();
+				if (!pChild || OOX::et_v_ClientData != pChild->getType() || !static_cast<OOX::Vml::CClientData*>(pChild)->toControl(*oControl)) continue;
+
+				if (pShape->m_sSpId.IsInit() && pShape->m_sId.IsInit() && *pShape->m_sSpId != *pShape->m_sId)
+					oControl->m_oName = DecodeVmlName(*pShape->m_sId);
+				oControl->m_oControlPr->m_oAltText = pShape->m_sAlt;
+				mapControls.insert(std::make_pair(oItem.first, oControl));
+				break;
+			}
+		}
+		return mapControls;
+	}
+}
 void BinaryWorksheetTableWriter::WriteControls(const OOX::Spreadsheet::CWorksheet& oWorksheet, OOX::CVmlDrawing *pVmlDrawing)
 {
-	if (!oWorksheet.m_oControls.IsInit()) return;
-	if (oWorksheet.m_oControls->m_mapControls.empty()) return;
+	std::map<std::wstring, nullable<OOX::Spreadsheet::CControl>> mapVmlControls = GetVmlControls(oWorksheet, pVmlDrawing);
+
+	std::vector<std::pair<std::wstring, OOX::Spreadsheet::CControl*>> arControls;
+	if (oWorksheet.m_oControls.IsInit())
+	{
+		for (const auto& oItem : oWorksheet.m_oControls->m_mapControls)
+			arControls.push_back(std::make_pair(L"_x0000_s" + std::to_wstring(oItem.first), oItem.second.GetPointer()));
+	}
+	for (const auto& oItem : mapVmlControls)
+		arControls.push_back(std::make_pair(oItem.first, oItem.second.GetPointer()));
+
+	if (arControls.empty()) return;
 
 	int nCurPos = m_oBcw.WriteItemStart(c_oSerWorksheetsTypes::Controls);
 
-	for (std::map<unsigned int, nullable<OOX::Spreadsheet::CControl>>::const_iterator it = oWorksheet.m_oControls->m_mapControls.begin(); it != oWorksheet.m_oControls->m_mapControls.end(); ++it)
+	for (const std::pair<std::wstring, OOX::Spreadsheet::CControl*>& oItem : arControls)
 	{
-		OOX::Spreadsheet::CControl* pControl = it->second.GetPointer();
+		const std::wstring& sShapeId = oItem.first;
+		OOX::Spreadsheet::CControl* pControl = oItem.second;
 		
 		if (!pControl) continue;
 		
@@ -6682,13 +6755,18 @@ void BinaryWorksheetTableWriter::WriteControls(const OOX::Spreadsheet::CWorkshee
 		{			
 			pFileControl = oWorksheet.Find(OOX::RId(pControl->m_oRid->GetValue()));// rId relative to sheet
 		}
-		if (!pFileControl.IsInit()) continue;
+		const bool bOnlyVml = mapVmlControls.count(sShapeId) > 0;
+		if (!pFileControl.IsInit() && !bOnlyVml) continue;
 		
 		bool bSetAnchor = false;
 
 		smart_ptr<OOX::Spreadsheet::CCtrlPropFile> pFileCtrlProp = pFileControl.smart_dynamic_cast<OOX::Spreadsheet::CCtrlPropFile>();
 		
-		if (pFileCtrlProp.IsInit())
+		if (bOnlyVml)
+		{
+			pFormControlPr = pControl->m_oFormControlPr.GetPointer();
+		}
+		else if (pFileCtrlProp.IsInit())
 		{
 			pFormControlPr = pFileCtrlProp->m_oFormControlPr.GetPointer();
 		}
@@ -6713,7 +6791,6 @@ void BinaryWorksheetTableWriter::WriteControls(const OOX::Spreadsheet::CWorkshee
 			}
 		}
 		
-		std::wstring sShapeId = L"_x0000_s" + std::to_wstring(pControl->m_oShapeId->GetValue());
 		OOX::Vml::CShape* pShape = nullptr;
 		std::map<std::wstring, OOX::CVmlDrawing::_vml_shape>::iterator pFind;
 		
@@ -6735,14 +6812,8 @@ void BinaryWorksheetTableWriter::WriteControls(const OOX::Spreadsheet::CWorkshee
 			
 			if (oAnchor.m_oFrom.IsInit() && oAnchor.m_oTo.IsInit())
 			{
-				if(oAnchor.m_oMoveWithCells.IsInit() && *oAnchor.m_oMoveWithCells)
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorOneCell);
-				else if(oAnchor.m_oSizeWithCells.IsInit() && *oAnchor.m_oSizeWithCells)
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorTwoCell);
-				else
-					eAnchorType.SetValue(SimpleTypes::Spreadsheet::cellanchorAbsolute);
-				
 				oCellAnchor.reset(new OOX::Spreadsheet::CCellAnchor(eAnchorType));
+				oCellAnchor->SetPlacement(oAnchor.GetPlacement());
 
 				oCellAnchor->m_oFrom = oAnchor.m_oFrom.get();
 				oCellAnchor->m_oTo = oAnchor.m_oTo.get();
@@ -6883,6 +6954,33 @@ void BinaryWorksheetTableWriter::WriteControlPr(OOX::Spreadsheet::CControlPr* pC
 	{
 		m_oBcw.m_oStream.WriteBYTE(c_oSerControlTypes::Macro);
 		m_oBcw.m_oStream.WriteStringW(*pControlPr->m_oMacro);
+	}
+	if (pControlPr && pControlPr->m_oDde.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerControlTypes::Dde);
+		m_oBcw.m_oStream.WriteBOOL(*pControlPr->m_oDde);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (pControlPr && pControlPr->m_oUiObject.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerControlTypes::UiObject);
+		m_oBcw.m_oStream.WriteBOOL(*pControlPr->m_oUiObject);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (pControlPr && pControlPr->m_oCf.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerControlTypes::Cf);
+		m_oBcw.m_oStream.WriteStringW(*pControlPr->m_oCf);
+	}
+	if (pControlPr && pControlPr->m_oLinkedCell.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerControlTypes::LinkedCell);
+		m_oBcw.m_oStream.WriteStringW(*pControlPr->m_oLinkedCell);
+	}
+	if (pControlPr && pControlPr->m_oListFillRange.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerControlTypes::ListFillRange);
+		m_oBcw.m_oStream.WriteStringW(*pControlPr->m_oListFillRange);
 	}
 	if(pFormControlPr && pFormControlPr->m_oFmlaGroup.IsInit())
 	{
@@ -7731,8 +7829,9 @@ void BinaryWorksheetTableWriter::WriteComment(OOX::Spreadsheet::CCommentItem& oC
 		m_oBcw.m_oStream.WriteBYTE(c_oSer_Comments::Note);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
 		nCurPos = m_oBcw.WriteItemWithLengthStart();
+		const std::wstring sText = OOX::Spreadsheet::CKeptPhonetic(m_pFonts).StoreFont(oComment.m_oNote->sText);
 		const std::pair<int, const std::wstring*> aItems[] = {
-			{c_oSer_Note::Text, &oComment.m_oNote->sText}, {c_oSer_Note::Shape, &oComment.m_oNote->sShape},
+			{c_oSer_Note::Text, &sText}, {c_oSer_Note::Shape, &oComment.m_oNote->sShape},
 			{c_oSer_Note::Image, &oComment.m_oNote->sImage}, {c_oSer_Note::ImageExt, &oComment.m_oNote->sImageExt},
 			{c_oSer_Note::Author, &oComment.m_oNote->sAuthor}};
 		for (const auto& oItem : aItems)
@@ -9389,7 +9488,7 @@ NSBinPptxRW::CDrawingConverter* pOfficeDrawingConverter, const std::wstring& sXM
 		// left, it replaces the sheet list with an empty sheet for the editor
 		if (pXlsx->m_pWorkbook)
 		{
-			OOX::Spreadsheet::CollectPreservedSheets(*pXlsx->m_pWorkbook, sInputDir);
+			OOX::Spreadsheet::CollectPreservedSheets(*pXlsx->m_pWorkbook, sInputDir, pXlsx->m_pStyles);
 			OOX::Spreadsheet::CollectPreservedParts(*pXlsx->m_pWorkbook, sInputDir);
 		}
 
@@ -9524,6 +9623,8 @@ void BinaryFileWriter::WriteContent(OOX::Document *pDocument, NSFontCutter::CEmb
 		pSharedStrings = pXlsxFlat->m_pSharedStrings.GetPointer();
 	}
 
+	OOX::Spreadsheet::CFonts* pFonts = pStyles && pStyles->m_oFonts.IsInit() ? pStyles->m_oFonts.GetPointer() : nullptr;
+
 	int nCurPos;
 //SharedString
 	OOX::Spreadsheet::CIndexedColors* pIndexedColors = nullptr;
@@ -9563,6 +9664,7 @@ void BinaryFileWriter::WriteContent(OOX::Document *pDocument, NSFontCutter::CEmb
 	{
 		nCurPos = WriteTableStart(c_oSerTableTypes::SharedStrings);
 		BinarySharedStringTableWriter oBinarySharedStringTableWriter(m_oBcw->m_oStream, pEmbeddedFontsManager);
+		oBinarySharedStringTableWriter.m_pFonts = pFonts;
 		oBinarySharedStringTableWriter.Write(*pSharedStrings, pIndexedColors, pXlsx ? pXlsx->GetTheme() : nullptr, m_oFontProcessor);
 		WriteTableEnd(nCurPos);
 	}
@@ -9633,6 +9735,7 @@ void BinaryFileWriter::WriteContent(OOX::Document *pDocument, NSFontCutter::CEmb
 	//Worksheets
 		nCurPos = WriteTableStart(c_oSerTableTypes::Worksheets);
 		BinaryWorksheetTableWriter oBinaryWorksheetTableWriter(m_oBcw->m_oStream, pEmbeddedFontsManager, pIndexedColors, pXlsx->GetTheme(), m_oFontProcessor, pOfficeDrawingConverter);
+		oBinaryWorksheetTableWriter.m_pFonts = pFonts;
 		oBinaryWorksheetTableWriter.Write(*pXlsx->m_pWorkbook, pXlsx->m_mapWorksheets); 
 		WriteTableEnd(nCurPos);
 	
@@ -9652,6 +9755,7 @@ void BinaryFileWriter::WriteContent(OOX::Document *pDocument, NSFontCutter::CEmb
 	{
 		nCurPos = WriteTableStart(c_oSerTableTypes::Worksheets);
 		BinaryWorksheetTableWriter oBinaryWorksheetTableWriter(m_oBcw->m_oStream, pEmbeddedFontsManager, pIndexedColors, nullptr, m_oFontProcessor, pOfficeDrawingConverter);
+		oBinaryWorksheetTableWriter.m_pFonts = pFonts;
 		oBinaryWorksheetTableWriter.Write(*pXlsxFlat->m_pWorkbook.GetPointer(), pXlsxFlat->m_arWorksheets); 
 		WriteTableEnd(nCurPos);
 	}

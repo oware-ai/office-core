@@ -111,6 +111,14 @@ void SST::writeFields(CFRecord& record)
 
 }
 
+void SST::registerPhoneticFonts()
+{
+	for (BiffStructurePtr & item : rgb)
+	{
+		XLUnicodeRichExtendedString *text = dynamic_cast<XLUnicodeRichExtendedString *>(item.get());
+		if (text) text->registerPhoneticFont();
+	}
+}
 int SST::serialize(std::wostream & stream)
 {
 	CP_XML_WRITER(stream)    
@@ -147,6 +155,7 @@ int SST::serialize(std::wostream & stream)
 							}
 						}
 					}
+					richText->serialize_phonetic(CP_XML_STREAM());
 				}
 				catch(...)
 				{

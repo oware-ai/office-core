@@ -59,17 +59,30 @@ namespace OOX
 		}
 		std::wstring CPhonetic::toXML() const
 		{
-			return _T("");
+			NSStringUtils::CStringBuilder writer;
+			toXML(writer);
+			return writer.GetData();
 		}
 		void CPhonetic::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			writer.WriteString(L"<phoneticPr fontId=\"" + std::to_wstring(m_oFontId.IsInit() ? m_oFontId->GetValue() : 0) + L"\"");
+			WritingStringNullableAttrString(L"type", m_oType, m_oType->ToString());
+			WritingStringNullableAttrString(L"alignment", m_oAlignment, m_oAlignment->ToString());
+			writer.WriteString(L"/>");
 		}
 		void CPhonetic::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
 			ReadAttributes( oReader );
 
-			if ( !oReader.IsEmptyNode() )
-				oReader.ReadTillEnd();
+			if ( oReader.IsEmptyNode() )
+				return;
+
+			int nCurDepth = oReader.GetDepth();
+			while( oReader.ReadNextSiblingNode( nCurDepth ) )
+			{
+				if ( L"font" == XmlUtils::GetNameNoNS(oReader.GetName()) )
+					m_sFont = oReader.GetOuterXml();
+			}
 		}
 		void CPhonetic::fromBin(XLS::BiffStructure& obj)
 		{
@@ -78,6 +91,10 @@ namespace OOX
 		void CPhonetic::toBin(XLS::BiffStructure* obj)
 		{
 			auto ptr = static_cast<XLSB::PhRun*>(obj);
+			// Full-width katakana and left, if nothing is said
+			ptr->phType = 1;
+			ptr->alcH = 1;
+			ptr->ifnt = 0;
 			if(m_oAlignment.IsInit())
 			{
 				if(m_oAlignment == SimpleTypes::Spreadsheet::phoneticalignmentNoControl)
@@ -192,10 +209,19 @@ namespace OOX
 		}
 		std::wstring CRPh::toXML() const
 		{
-			return _T("");
+			NSStringUtils::CStringBuilder writer;
+			toXML(writer);
+			return writer.GetData();
 		}
 		void CRPh::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			writer.WriteString(L"<rPh sb=\"" + std::to_wstring(m_oSb.IsInit() ? m_oSb->GetValue() : 0) + L"\" eb=\"" + std::to_wstring(m_oEb.IsInit() ? m_oEb->GetValue() : 0) + L"\">");
+			for (CText* pText : m_arrItems)
+			{
+				if (nullptr != pText)
+					pText->toXML(writer);
+			}
+			writer.WriteString(L"</rPh>");
 		}
 		void CRPh::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -232,10 +258,9 @@ namespace OOX
 			{
 				result = m_arrItems.back()->ToString();
 			}
-			if(m_oEb.IsInit())
-				ptr->ichMom = m_oEb->GetValue();
-			if(m_oSb.IsInit())
-				ptr->ichFirst = m_oSb->GetValue();
+			// The characters of the text that this is for
+			ptr->ichMom = m_oSb.IsInit() ? m_oSb->GetValue() : 0;
+			ptr->cchMom = m_oEb.IsInit() && m_oEb->GetValue() > ptr->ichMom ? m_oEb->GetValue() - ptr->ichMom : 0;
 			return result;
 		}
 		EElementType CRPh::getType () const
@@ -258,8 +283,8 @@ namespace OOX
 
 				if(ptr != nullptr)
 				{
-					m_oEb = ptr->ichMom;
-					m_oSb = ptr->ichFirst;
+					m_oSb = ptr->ichMom;
+					m_oEb = ptr->ichMom + ptr->cchMom;
 				}
 			}
 

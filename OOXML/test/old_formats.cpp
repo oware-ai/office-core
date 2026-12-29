@@ -173,6 +173,44 @@ TEST(OldFormats, CalculatedCells)
 	EXPECT_EQ(cell("C8").find("<f"), std::string::npos) << cell("C8");
 }
 
+TEST(OldFormats, HowTextsAreRead)
+{
+	const std::wstring xl = L"xl" FILE_SEPARATOR_STR;
+	std::string texts, styles, sheet;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"phonetic.xls", L"xlsx", xl + L"sharedStrings.xml", texts));
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"phonetic.xls", L"xlsx", xl + L"styles.xml", styles));
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"phonetic.xls", L"xlsx", xl + L"worksheets" FILE_SEPARATOR_STR L"sheet1.xml", sheet));
+
+	// The font with the number in the first settings from here on
+	auto font = [&](const std::string& xml, size_t from)
+	{
+		const std::string attribute = "<phoneticPr fontId=\"";
+		const size_t settings = xml.find(attribute, from);
+		if (std::string::npos == settings)
+			return std::string("no settings");
+		size_t start = styles.find("<fonts");
+		for (unsigned long n = std::stoul(xml.substr(settings + attribute.size())) + 1; n > 0 && std::string::npos != start; --n)
+			start = styles.find("<font>", start + 1);
+		return std::string::npos == start ? std::string("no font") : styles.substr(start, styles.find("</font>", start) - start);
+	};
+	const size_t second = texts.find("</si>");
+	EXPECT_NE(texts.find("<rPh sb=\"0\" eb=\"2\"><t>\u30c8\u30a6\u30ad\u30e7\u30a6</t></rPh><rPh sb=\"2\" eb=\"3\"><t>\u30c8</t></rPh><phoneticPr "), std::string::npos) << texts;
+	EXPECT_NE(texts.find(" type=\"Hiragana\" alignment=\"center\"/></si>"), std::string::npos) << texts;
+	EXPECT_NE(font(texts, 0).find("\"Verdana\""), std::string::npos) << font(texts, 0);
+	EXPECT_NE(texts.find("<rPh sb=\"0\" eb=\"2\"><t>\u30aa\u30aa\u30b5\u30ab</t></rPh><phoneticPr "), std::string::npos) << texts;
+	EXPECT_NE(font(texts, second).find("\"Georgia\""), std::string::npos) << font(texts, second);
+	EXPECT_EQ(Count(texts, "<phoneticPr "), 2u) << texts;
+
+	// The second character is in the font with the number 1
+	const size_t run = texts.find("<r>", texts.find("<r>") + 1);
+	ASSERT_NE(run, std::string::npos) << texts;
+	EXPECT_NE(texts.substr(run, texts.find("</r>", run) - run).find("\"Georgia\""), std::string::npos) << texts;
+
+	EXPECT_EQ(Count(sheet, " ph=\""), 2u) << sheet;
+	EXPECT_NE(font(sheet, 0).find("\"Verdana\""), std::string::npos) << sheet;
+	EXPECT_NE(sheet.find(" type=\"noConversion\""), std::string::npos) << sheet;
+}
+
 TEST(OldFormats, AxesOfCharts)
 {
 	std::string xml;

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -40,6 +45,7 @@ namespace XLS
 {
 
 class CFRecord;
+class GlobalWorkbookInfo;
 
 #pragma pack(1)
 class Phs : public BiffStructure
@@ -53,6 +59,9 @@ public:
 	virtual void load(CFRecord& record);
     virtual void save(CFRecord& record);
 
+	// The number of the font in the new file, -1 if there is none
+	int registerFont(GlobalWorkbookInfo& info) const;
+	void serialize(std::wostream & stream, int fontId) const;
 
     unsigned short ifnt = 0;
 	struct Phs_Data
@@ -61,7 +70,7 @@ public:
 		unsigned short alcH : 2;
 		unsigned short set_one : 2;
 		unsigned short unused : 10;
-	} data;
+	} data = {};
 };
 #pragma pack()
 

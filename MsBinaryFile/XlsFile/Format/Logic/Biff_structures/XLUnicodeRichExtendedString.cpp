@@ -117,7 +117,7 @@ BiffStructurePtr XLUnicodeRichExtendedString::clone()
 int XLUnicodeRichExtendedString::serialize (std::wostream & _stream)
 {
 	int start_string = 0;
-	int Fmt = 0; //shift formats!!! .. the first one is the one defined in the cell.
+	int Fmt = -1; //shift formats!!! .. the first one is the one defined in the cell.
 	
 	CP_XML_WRITER(_stream)    
 	{
@@ -160,20 +160,50 @@ int XLUnicodeRichExtendedString::serialize_rPr	(std::wostream & _stream, int iFm
 {
 	if (!pGlobalWorkbookInfoPtr) return 0;
 
-	int sz = pGlobalWorkbookInfoPtr->m_arFonts.size();
-	if (iFmt > sz || iFmt < 1) return 0;
+	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->GetFont(iFmt).get());
+	if (!font) return 0;
 
 	CP_XML_WRITER(_stream)    
 	{
 		CP_XML_NODE(L"rPr")
 		{
-			Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->m_arFonts[iFmt - 1].get());
-
-			if (font) font->serialize_properties(CP_XML_STREAM(), true);
+			font->serialize_properties(CP_XML_STREAM(), true);
 		}
 	}
 	
 	return 0;
+}
+void XLUnicodeRichExtendedString::registerPhoneticFont()
+{
+	if (fExtSt && pGlobalWorkbookInfoPtr)
+		phoneticFontId = extRst.phs.registerFont(*pGlobalWorkbookInfoPtr);
+}
+void XLUnicodeRichExtendedString::serialize_phonetic(std::wostream & _stream)
+{
+	if (phoneticFontId < 0) return;
+
+	const std::wstring text = extRst.rphssub.st.value();
+	CP_XML_WRITER(_stream)
+	{
+		for (size_t i = 0; i < extRst.rgphruns.size(); ++i)
+		{
+			const PhRuns& run = extRst.rgphruns[i];
+			const int end = i + 1 < extRst.rgphruns.size() ? extRst.rgphruns[i + 1].ichFirst : (int)text.size();
+			if (run.ichFirst < 0 || run.ichFirst >= end || end > (int)text.size() || run.ichMom < 0 || run.cchMom < 0)
+				continue;
+
+			CP_XML_NODE(L"rPh")
+			{
+				CP_XML_ATTR(L"sb", run.ichMom);
+				CP_XML_ATTR(L"eb", run.ichMom + run.cchMom);
+				CP_XML_NODE(L"t")
+				{
+					CP_XML_STREAM() << STR::escape_ST_Xstring(XmlUtils::EncodeXmlString(text.substr(run.ichFirst, end - run.ichFirst)));
+				}
+			}
+		}
+	}
+	extRst.phs.serialize(_stream, phoneticFontId);
 }
 
 void XLUnicodeRichExtendedString::load(CFRecord& record)
@@ -299,7 +329,7 @@ void XLUnicodeRichExtendedString::save(CFRecord& record)
         record << extRst;
         auto rstend = record.getRdPtr();
         record.RollRdPtrBack(rstend - cbExtPos);
-        int cbExtRst  = rstBegin -  rstend;
+        int cbExtRst = rstend - rstBegin;
         record << cbExtRst;
         record.skipNunBytes(rstend  - record.getRdPtr());
     }

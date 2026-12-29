@@ -49,9 +49,12 @@ TEST(ChartSheet, OnlyWhatAChartSheetCanHave)
 {
 	EXPECT_EQ(OOX::Spreadsheet::ChartSheetXml::FromWorksheet(L"<?xml version=\"1.0\"?><worksheet xmlns=\"urn:m\">"
 		L"<sheetPr codeName=\"a&amp;b\" filterMode=\"1\"><tabColor rgb=\"FF00FF00\"/><outlinePr/></sheetPr>"
-		L"<sheetViews><sheetView showGridLines=\"0\" zoomScale=\"90\" workbookViewId=\"0\"><selection/></sheetView></sheetViews><sheetFormatPr/><sheetData/>"
-		L"<pageSetup orientation=\"landscape\" scale=\"50\"/></worksheet>", false),
+		L"<sheetViews><sheetView showGridLines=\"0\" zoomScale=\"90\" workbookViewId=\"0\"><selection/></sheetView></sheetViews><sheetFormatPr/><sheetData/><scenarios/>"
+		L"<customSheetViews><customSheetView guid=\"{1}\" zoomToFit=\"1\"/></customSheetViews>"
+		L"<pageSetup orientation=\"landscape\" scale=\"50\" r:id=\"rId1\"/><webPublishItems count=\"1\"/></worksheet>", false),
 		L"<?xml version=\"1.0\"?><chartsheet xmlns=\"urn:m\"><sheetPr codeName=\"a&amp;b\"><tabColor rgb=\"FF00FF00\"></tabColor></sheetPr>"
-		L"<sheetViews><sheetView workbookViewId=\"0\" zoomScale=\"90\"/></sheetViews><pageSetup orientation=\"landscape\"/></chartsheet>");
+		L"<sheetViews><sheetView workbookViewId=\"0\" zoomScale=\"90\"/></sheetViews>"
+		L"<customSheetViews><customSheetView guid=\"{1}\" zoomToFit=\"1\"></customSheetView></customSheetViews>"
+		L"<pageSetup orientation=\"landscape\" r:id=\"rId1\"/><webPublishItems count=\"1\"></webPublishItems></chartsheet>");
 	EXPECT_TRUE(OOX::Spreadsheet::ChartSheetXml::FromWorksheet(L"<other/>", false).empty());
 }

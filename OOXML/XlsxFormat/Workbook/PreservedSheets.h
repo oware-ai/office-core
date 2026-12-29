@@ -11,6 +11,7 @@ namespace OOX
 {
 namespace Spreadsheet
 {
+	class CStyles;
 	class CWorkbook;
 
 	// A part of the original package, copied byte for byte.
@@ -41,6 +42,7 @@ namespace Spreadsheet
 
 		std::vector<CPreservedPart> arParts; // arParts[0] is the sheet part itself
 		std::vector<CPreservedDefinedName> arDefinedNames;
+		std::wstring sStyles; // a style sheet with the formats that the sheet uses, see CStylesCopy
 	};
 
 	// A picture that is shown in a cell. The cell points to it by the position among those with the same bWeb
@@ -59,11 +61,11 @@ namespace Spreadsheet
 
 	// xlsx -> Editor.bin: moves sheets the editor cannot represent out of the workbook
 	// model into workbook.m_arPreservedSheets and adjusts sheet indices accordingly.
-	void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir);
+	void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir, const CStyles* pStyles);
 
 	// Editor.bin -> xlsx: puts the sheets from workbook.m_arPreservedSheets back at their
 	// original positions once the editor's sheets are in place, and adds the preserved parts. A file without macros can
 	// have dialog sheets, but no macro sheets.
-	void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets);
+	void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets, CStyles* pStyles);
 }
 }

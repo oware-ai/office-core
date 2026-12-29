@@ -50,8 +50,9 @@ namespace OOX
 					{L"sheetView", {L"tabSelected", L"zoomScale", L"workbookViewId"}},
 					{L"sheetProtection", {L"algorithmName", L"hashValue", L"saltValue", L"spinCount", L"password", L"content", L"objects"}},
 					{L"pageSetup", {L"paperSize", L"paperHeight", L"paperWidth", L"firstPageNumber", L"orientation", L"usePrinterDefaults",
-						L"blackAndWhite", L"draft", L"useFirstPageNumber", L"horizontalDpi", L"verticalDpi", L"copies"}}};
-				static const std::set<std::wstring> same = {L"pageMargins", L"headerFooter", L"drawing", L"legacyDrawing", L"legacyDrawingHF", L"picture"};
+						L"blackAndWhite", L"draft", L"useFirstPageNumber", L"horizontalDpi", L"verticalDpi", L"copies", L"r:id"}}};
+				static const std::set<std::wstring> same = {L"customSheetViews", L"pageMargins", L"headerFooter", L"drawing", L"legacyDrawing",
+					L"legacyDrawingHF", L"picture", L"webPublishItems"};
 
 				const size_t start = xml.find(L"<worksheet");
 				const size_t startEnd = std::wstring::npos == start ? start : xml.find(L'>', start);

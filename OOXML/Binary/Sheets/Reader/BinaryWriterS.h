@@ -203,6 +203,8 @@ namespace BinXlsxRW
 		BinaryCommonWriter m_oBcw;
 		NSFontCutter::CEmbeddedFontsManager* m_pEmbeddedFontsManager;
 	public:
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
+
 		BinarySharedStringTableWriter(NSBinPptxRW::CBinaryFileWriter &oCBufferedStream, NSFontCutter::CEmbeddedFontsManager* pEmbeddedFontsManager);
 		void Write(OOX::Spreadsheet::CSharedStrings& sharedString, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor);
 		void WriteSharedStrings(OOX::Spreadsheet::CSharedStrings& sharedString, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor);
@@ -318,6 +320,8 @@ namespace BinXlsxRW
 		DocWrapper::FontProcessor&				m_oFontProcessor;
 		NSBinPptxRW::CDrawingConverter*			m_pOfficeDrawingConverter;
 	public:
+		OOX::Spreadsheet::CFonts*				m_pFonts = nullptr;
+
 		BinaryWorksheetTableWriter(NSBinPptxRW::CBinaryFileWriter &oCBufferedStream, NSFontCutter::CEmbeddedFontsManager* pEmbeddedFontsManager, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor, NSBinPptxRW::CDrawingConverter* pOfficeDrawingConverter);
 		
 		void Write(OOX::Spreadsheet::CWorkbook& workbook, std::map<std::wstring, OOX::Spreadsheet::CWorksheet*>& mapWorksheets);

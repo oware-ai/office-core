@@ -134,6 +134,7 @@ int MulBlank::serialize(std::wostream & stream)
 			CP_XML_NODE(L"c")
 			{
 				CP_XML_ATTR(L"r", ref);
+				if (global_info_->ShowsPhonetic(CellRef(row, i, true, true))) CP_XML_ATTR(L"ph", true);
 				
 				if ( (static_cast<size_t>(i-colFirst) < rgixfe.rgixfe.size()) && (rgixfe.rgixfe[i - colFirst] < global_info_->cellStyleXfs_count +
 																							 global_info_->cellXfs_count))
