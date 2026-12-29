@@ -877,6 +877,8 @@ bool COfficeFileFormatChecker::isOfficeFile(const std::wstring &_fileName)
 		//------------------------------------------------------------------------------------------------
 		file.CloseFile();
 	}
+	const bool bStartsAsOfficeFile = isOfficeFileSignature(bufferDetect, (int)dwDetectdBytes);
+
 	if (bufferDetect)
 		delete[] bufferDetect;
 	bufferDetect = nullptr;
@@ -918,6 +920,12 @@ bool COfficeFileFormatChecker::isOfficeFile(const std::wstring &_fileName)
 			nFileType = AVS_OFFICESTUDIO_FILE_DOCUMENT_ODT;
 		else if (0 == sExt.compare(L".odp"))
 			nFileType = AVS_OFFICESTUDIO_FILE_PRESENTATION_ODP;
+	}
+	else if (bStartsAsOfficeFile && (0 == sExt.compare(L".doc") || 0 == sExt.compare(L".docx") || 0 == sExt.compare(L".xls")
+		|| 0 == sExt.compare(L".xlsx") || 0 == sExt.compare(L".xlsb")))
+	{
+		// a zip package or compound file that none of the checks above could read, for example one that was cut off
+		// during a download: its bytes are no text, so it isn't offered as a text or csv file
 	}
 	else if (0 == sExt.compare(L".mht") || 0 == sExt.compare(L".mhtml"))
 		nFileType = AVS_OFFICESTUDIO_FILE_DOCUMENT_MHT;
@@ -1585,6 +1593,16 @@ bool COfficeFileFormatChecker::isOpenOfficeFlatFormatFile(unsigned char *pBuffer
 		return true;
 
 	return false;
+}
+
+bool COfficeFileFormatChecker::isOfficeFileSignature(const unsigned char *pBuffer, int dwBytes)
+{
+	if (nullptr == pBuffer || dwBytes < 4)
+		return false;
+
+	const unsigned char zipSignature[4] = {'P', 'K', 3, 4};
+	const unsigned char compoundSignature[4] = {0xd0, 0xcf, 0x11, 0xe0};
+	return 0 == memcmp(pBuffer, zipSignature, 4) || 0 == memcmp(pBuffer, compoundSignature, 4);
 }
 
 bool COfficeFileFormatChecker::isHwpmlFile(unsigned char *pBuffer, int dwBytes)

@@ -105,6 +105,8 @@ public:
 	bool isPdfOformFormatFile(unsigned char* pBuffer, int dwBytes);
 	bool isOpenOfficeFlatFormatFile(unsigned char* pBuffer, int dwBytes);
 	bool isHwpmlFile(unsigned char* pBuffer, int dwBytes);
+	// Whether a file starts like a zip package or a compound file, also if the rest of it is damaged
+	bool isOfficeFileSignature(const unsigned char *pBuffer, int dwBytes);
 
 	bool isBinaryDoctFormatFile(unsigned char* pBuffer, int dwBytes);
 	bool isBinaryXlstFormatFile(unsigned char* pBuffer, int dwBytes);

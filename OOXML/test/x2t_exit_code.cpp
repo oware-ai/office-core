@@ -107,3 +107,65 @@ TEST(X2tExitCode, HugeTextSpaceCountOpens)
 	EXPECT_EQ(0, ConvertFile(CreateParamsFile(source, bin, tempDir, 0, AVS_OFFICESTUDIO_FILE_CANVAS_SPREADSHEET)));
 	EXPECT_TRUE(NSFile::CFileBinary::Exists(bin));
 }
+
+namespace
+{
+	void WriteBytes(const std::wstring& path, const std::string& data)
+	{
+		NSFile::CFileBinary file;
+		ASSERT_TRUE(file.CreateFileW(path));
+		file.WriteFile((const BYTE*)data.data(), (DWORD)data.size());
+		file.CloseFile();
+	}
+
+	// Opens the first `size` bytes of `source` (all of it if 0) as a file named `name`, as the document server does:
+	// without the format of the source. Returns the exit code
+	int OpenFirstBytes(const std::wstring& source, size_t size, const std::wstring& name, bool& hasResult)
+	{
+		std::string data;
+		EXPECT_TRUE(NSFile::CFileBinary::ReadAllTextUtf8A(source, data));
+		if (0 != size)
+			data.resize(size);
+
+		std::wstring workDir = GetWorkDir();
+		std::wstring tempDir = workDir + FILE_SEPARATOR_STR + L"temp";
+		std::wstring file = workDir + FILE_SEPARATOR_STR + name;
+		std::wstring bin = workDir + FILE_SEPARATOR_STR + L"Editor.bin";
+		NSDirectory::CreateDirectory(tempDir);
+		WriteBytes(file, data);
+
+		bool isSheet = std::wstring::npos != name.find(L".xls");
+		int code = ConvertFile(CreateParamsFile(file, bin, tempDir, 0,
+												isSheet ? AVS_OFFICESTUDIO_FILE_CANVAS_SPREADSHEET : AVS_OFFICESTUDIO_FILE_CANVAS_WORD));
+		hasResult = NSFile::CFileBinary::Exists(bin);
+		return code;
+	}
+}
+
+// A package that was cut off has no central directory, so it isn't recognised as one. It was offered as a text or csv
+// file because of its extension: the editor asked for the encoding (89) and then opened the bytes of the zip as text.
+TEST(X2tExitCode, CutOffPackageIsNotText)
+{
+	std::wstring source = L"ExampleFiles" FILE_SEPARATOR_STR L"ods2bin" FILE_SEPARATOR_STR L"untyped.ods";
+	for (const wchar_t* name : {L"cut.docx", L"cut.xlsx", L"cut.xlsb", L"cut.doc", L"cut.xls"})
+	{
+		bool hasResult = true;
+		int code = OpenFirstBytes(source, 200, name, hasResult);
+		EXPECT_NE(0, code) << NSFile::CUtf8Converter::GetUtf8StringFromUnicode(name);
+		EXPECT_NE(89, code) << NSFile::CUtf8Converter::GetUtf8StringFromUnicode(name);
+		EXPECT_FALSE(hasResult);
+	}
+}
+
+// Text in a file with an Office extension is still read as text
+TEST(X2tExitCode, TextWithAnOfficeExtensionIsText)
+{
+	std::wstring text = GetWorkDir() + FILE_SEPARATOR_STR + L"plain.txt";
+	WriteBytes(text, "PK is not a package\nname;value\n");
+	for (const wchar_t* name : {L"text.docx", L"text.xlsx"})
+	{
+		bool hasResult = false;
+		EXPECT_EQ(0, OpenFirstBytes(text, 0, name, hasResult)) << NSFile::CUtf8Converter::GetUtf8StringFromUnicode(name);
+		EXPECT_TRUE(hasResult);
+	}
+}
