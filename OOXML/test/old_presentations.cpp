@@ -172,3 +172,12 @@ TEST(OldPresentations, empty_last_paragraph)
 	EXPECT_EQ(shape.find("<a:r>", last), std::string::npos);
 	EXPECT_NE(shape.find("<a:endParaRPr lang=\"en-US\" sz=\"4000\"", last), std::string::npos);
 }
+
+// New footers take their formatting from the master, not from the text on it
+TEST(OldPresentations, formatting_of_footers_on_the_master)
+{
+	const std::string master = Converted(L"kept_comments").Part({ L"slideMasters", L"slideMaster1.xml" });
+	const std::string footer = Element(master, "<p:ph type=\"ftr\"", "p:sp");
+	const std::string level = footer.substr(0, footer.find("</a:lvl1pPr>"));
+	ExpectParts(level, { "<a:lvl1pPr ", " algn=\"ctr\"", "<a:defRPr sz=\"1200\"" });
+}
