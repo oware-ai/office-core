@@ -81,6 +81,7 @@ SOURCES += main.cpp\
            vml_shape_size.cpp\
            xlsb_data_bar_extension.cpp\
            vml_colour_default.cpp\
+           xlsx_external_cell_number.cpp\
            vml_fill_relationship_id.cpp\
            xlsb_workbook_flags.cpp\
            xlsb_array_constant.cpp\

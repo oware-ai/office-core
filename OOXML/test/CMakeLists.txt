@@ -75,6 +75,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_short_cells.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_protected_range_title.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_shape_size.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_external_cell_number.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_integer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_data_bar_extension.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_colour_default.cpp
