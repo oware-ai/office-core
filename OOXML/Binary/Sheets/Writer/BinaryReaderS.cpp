@@ -2471,6 +2471,9 @@ int BinaryWorkbookTableReader::ReadWorkbookTableContent(BYTE type, long length, 
 	}
 	else if (c_oSerWorkbookTypes::TimelineCaches == type)
 	{
+		if (0 == length) // written by older editors for every workbook; an extension without contents is not valid
+			return res;
+
 		OOX::Drawing::COfficeArtExtension* pOfficeArtExtension = new OOX::Drawing::COfficeArtExtension();
 		pOfficeArtExtension->m_oTimelineCacheRefs.Init();
 

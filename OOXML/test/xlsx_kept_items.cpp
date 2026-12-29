@@ -7,6 +7,8 @@
 
 #include "common.h"
 
+#include "../../DesktopEditor/common/File.h"
+
 #include <gtest/gtest.h>
 
 #include <string>
@@ -115,4 +117,15 @@ TEST(XlsxKeptItems, OfTheWorkbook)
 	ASSERT_NE(pos, std::string::npos) << workbook;
 	const size_t start = pos + attribute.size();
 	EXPECT_EQ(Count(workbook, " sheetId=\"" + workbook.substr(start, workbook.find('"', start) - start) + "\""), 1u) << workbook;
+}
+
+// A default theme that nothing refers to used to be written beside the theme of the workbook
+TEST(XlsxKeptItems, OneTheme)
+{
+	std::string workbook, sheet;
+	std::wstring result;
+	ASSERT_TRUE(SaveFromEditor(workbook, sheet, result));
+	const std::wstring theme = result + SEP + L"xl" + SEP + L"theme" + SEP;
+	EXPECT_FALSE(NSFile::CFileBinary::Exists(theme + L"theme.xml"));
+	EXPECT_TRUE(NSFile::CFileBinary::Exists(theme + L"theme1.xml"));
 }
