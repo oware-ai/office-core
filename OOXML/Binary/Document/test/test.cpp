@@ -155,6 +155,21 @@ protected:
 	}
 };
 
+// What the editor writes for them is only for files without them
+TEST_F(KeptSettings, ShapeDefaults)
+{
+	const std::wstring header = L"<w:hdrShapeDefaults><o:shapedefaults v:ext=\"edit\" spidmax=\"2052\"/></w:hdrShapeDefaults>";
+	const std::wstring body   = L"<w:shapeDefaults><o:shapedefaults v:ext=\"edit\" spidmax=\"184321\" fillcolor=\"yellow\"><v:fill color=\"yellow\"/></o:shapedefaults></w:shapeDefaults>";
+	const std::wstring editor = L"<w:shapeDefaults><o:shapedefaults v:ext=\"edit\" spidmax=\"1026\"/></w:shapeDefaults><w:decimalSymbol w:val=\".\"/>";
+
+	Save(L"settings.xml", GetSettings(header + body + L"<w:decimalSymbol w:val=\",\"/>"));
+	EXPECT_EQ(GetContent(BinDocxRW::KeptSettings::MergeSettings(GetSettings(editor), BinDocxRW::KeptSettings::Collect(GetPath()))),
+		header + body + L"<w:decimalSymbol w:val=\".\"/>");
+
+	Save(L"settings.xml", GetSettings(L"<w:decimalSymbol w:val=\",\"/>"));
+	EXPECT_EQ(GetContent(BinDocxRW::KeptSettings::MergeSettings(GetSettings(editor), BinDocxRW::KeptSettings::Collect(GetPath()))), editor);
+}
+
 TEST_F(KeptSettings, MergedInOrder)
 {
 	Save(L"settings.xml", GetSettings(

@@ -122,9 +122,13 @@ TEST(XlsxKeptItems, OfTheWorkbook)
 // A default theme that nothing refers to used to be written beside the theme of the workbook
 TEST(XlsxKeptItems, OneTheme)
 {
-	std::string workbook, sheet;
-	std::wstring result;
-	ASSERT_TRUE(SaveFromEditor(workbook, sheet, result));
+	std::string error;
+	const std::wstring bin    = GetWorkDir() + SEP + L"Editor.bin";
+	const std::wstring saved  = GetWorkDir() + SEP + L"theme.xlsx";
+	const std::wstring result = GetWorkDir() + SEP + L"theme";
+	ASSERT_TRUE(ConvertTo(L"ExampleFiles" + SEP + L"xlsb2xlsx" + SEP + L"simple1.xlsx", bin, GetWorkDir(), error) &&
+				ConvertTo(bin, saved, GetWorkDir(), error) && Unpack(saved, result, error)) << error;
+
 	const std::wstring theme = result + SEP + L"xl" + SEP + L"theme" + SEP;
 	EXPECT_FALSE(NSFile::CFileBinary::Exists(theme + L"theme.xml"));
 	EXPECT_TRUE(NSFile::CFileBinary::Exists(theme + L"theme1.xml"));

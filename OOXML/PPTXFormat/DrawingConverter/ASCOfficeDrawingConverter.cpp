@@ -4041,8 +4041,9 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
         else if (L"bottom-margin-area" == pFind->second)	sVRelativeFrom = L"bottomMargin";
         else if (L"inner-margin-area" == pFind->second)		sVRelativeFrom = L"insideMargin";
         else if (L"outer-margin-area" == pFind->second)		sVRelativeFrom = L"outsideMargin";
+        else if (L"line" == pFind->second)					sVRelativeFrom = L"line";
 		else
-            sVRelativeFrom = L"line";
+            sVRelativeFrom = L"paragraph";
 	}
 	else
 	{
