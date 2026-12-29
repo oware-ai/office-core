@@ -359,6 +359,7 @@ public:
 	bool Edited;
 	CDrawingPropertyWrapPoint Start;
 	std::vector<CDrawingPropertyWrapPoint*> Points;
+	SimpleTypes::CWrapText WrapText; // both sides, if Editor.bin has no value
 
 	bool bWrappingType;
 	bool bEdited;

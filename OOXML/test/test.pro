@@ -96,6 +96,7 @@ SOURCES += main.cpp\
            csv_export_time.cpp\
            docx_flat_missing_elements.cpp\
            docx_picture_no_nvpr.cpp\
+           docx_wrap_text.cpp\
            workbook_facts.cpp\
            xlsb_workbook_protection.cpp\
            xlsb_dde_links.cpp\

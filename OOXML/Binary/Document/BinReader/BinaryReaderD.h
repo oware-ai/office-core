@@ -472,6 +472,7 @@ public:
 	int ReadSimplePos(BYTE type, long length, void* poResult);
 	int ReadSizeRelH(BYTE type, long length, void* poResult);
 	int ReadSizeRelV(BYTE type, long length, void* poResult);
+	int ReadWrapSquare(BYTE type, long length, void* poResult);
 	int ReadWrapThroughTight(BYTE type, long length, void* poResult);
 	int ReadWrapPolygon(BYTE type, long length, void* poResult);
 	int ReadLineTo(BYTE type, long length, void* poResult);

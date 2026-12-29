@@ -930,6 +930,7 @@ w15:paraIdParent=\"" + pComment->sParaIdParent + L"\" w15:done=\"" + sDone + L"\
 		bWrappingType = false;
 		bEdited = false;
 		bStart = false;
+		WrapText.SetValue(SimpleTypes::wraptextBothSides);
 	}
 	CDrawingPropertyWrap::~CDrawingPropertyWrap()
 	{
@@ -1201,7 +1202,7 @@ allowOverlap=\"1\">";
 							c_oSerImageType2::WrapThrough	== DrawingPropertyWrap.WrappingType		||
 							c_oSerImageType2::WrapTight		== DrawingPropertyWrap.WrappingType)
 						{
-							sXml += L"<wp:" + sTagName + L" wrapText=\"bothSides\">";
+							sXml += L"<wp:" + sTagName + L" wrapText=\"" + DrawingPropertyWrap.WrapText.ToString() + L"\">";
 						}
 						else
 							sXml += L"<wp:" + sTagName + L">";
@@ -1234,7 +1235,7 @@ allowOverlap=\"1\">";
 								c_oSerImageType2::WrapThrough	== DrawingPropertyWrap.WrappingType		||
 								c_oSerImageType2::WrapTight		== DrawingPropertyWrap.WrappingType)
 						{
-							sXml += L"<wp:wrapSquare wrapText=\"bothSides\"/>";
+							sXml += L"<wp:wrapSquare wrapText=\"" + DrawingPropertyWrap.WrapText.ToString() + L"\"/>";
 						}
 						else
 							sXml += L"<wp:" + sTagName + L"/>";

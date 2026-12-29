@@ -9245,7 +9245,7 @@ int Binary_DocumentTableReader::ReadPptxDrawing(BYTE type, long length, void* po
 		pDrawingProperty->bDrawingPropertyWrap = true;
 		pDrawingProperty->DrawingPropertyWrap.bWrappingType = true;
 		pDrawingProperty->DrawingPropertyWrap.WrappingType = type;
-		READ2_DEF(length, res, this->ReadEmptyWrap, poResult);
+		READ2_DEF(length, res, this->ReadWrapSquare, &pDrawingProperty->DrawingPropertyWrap);
 	}
 	else if ( c_oSerImageType2::WrapThrough == type )
 	{
@@ -9651,10 +9651,21 @@ int Binary_DocumentTableReader::ReadSizeRelV(BYTE type, long  /*length*/, void* 
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+int Binary_DocumentTableReader::ReadWrapSquare(BYTE type, long length, void* poResult)
+{
+	if ( c_oSerWrapSquare::WrapText != type )
+		return c_oSerConstants::ReadUnknown;
+	static_cast<CDrawingPropertyWrap*>(poResult)->WrapText.SetValueFromByte(m_oBufferedStream.GetUChar());
+	return c_oSerConstants::ReadOk;
+}
 int Binary_DocumentTableReader::ReadWrapThroughTight(BYTE type, long length, void* poResult)
 {
 	int res = c_oSerConstants::ReadOk;
-	if ( c_oSerWrapThroughTight::WrapPolygon == type )
+	if ( c_oSerWrapThroughTight::WrapText == type )
+	{
+		static_cast<CDrawingPropertyWrap*>(poResult)->WrapText.SetValueFromByte(m_oBufferedStream.GetUChar());
+	}
+	else if ( c_oSerWrapThroughTight::WrapPolygon == type )
 	{
 		READ2_DEF(length, res, this->ReadWrapPolygon, poResult);
 	}
