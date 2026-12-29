@@ -222,6 +222,7 @@ add_core_gtest(
             pptx2odp_master_name.cpp
             xlsx2ods_chart_many_series.cpp
             xlsx2ods_chart_marker_points.cpp
+            docx2odt_chart_export.cpp
             docx2odt_endnote_page.cpp
             odt2docx_endnote_page.cpp
             odt2docx_tracked_inserted_table.cpp
