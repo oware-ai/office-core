@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Euro-Office contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt, rules.xls and charts.xls.
+"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt, show.ppt, rules.xls and charts.xls.
 
     python3 old_formats.py <folder>
     soffice --headless --convert-to doc nested_table.docx wrap_side.docx bookmarks.docx
-    soffice --headless --convert-to ppt freeform.pptx
+    soffice --headless --convert-to ppt freeform.pptx show.pptx
     soffice --headless --convert-to xls rules.xlsx charts.xlsx
 """
 import os
@@ -113,6 +113,67 @@ save('freeform.pptx', {
     'ppt/theme/theme1.xml': ('theme', theme)},
     {'': [('officeDocument', 'ppt/presentation.xml')], 'ppt/presentation.xml': [('slideMaster', 'slideMasters/slideMaster1.xml'), ('slide', 'slides/slide1.xml')],
      'ppt/slides/slide1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml')], 'ppt/slideLayouts/slideLayout1.xml': [('slideMaster', '../slideMasters/slideMaster1.xml')],
+     'ppt/slideMasters/slideMaster1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml'), ('theme', '../theme/theme1.xml')]})
+
+# Connectors between shapes, shadows in several directions, a custom show, a slide of its own size, transitions, animations and fields, links and languages in a text
+def item(i, preset, x, y, more='', text=''):
+    return (f'<p:sp><p:nvSpPr><p:cNvPr id="{i}" name="Item {i}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="1000000" cy="800000"/></a:xfrm>'
+            f'<a:prstGeom prst="{preset}"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill>{more}</p:spPr>'
+            f'<p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>{text or f"Item {i}"}</a:t></a:r></a:p></p:txBody></p:sp>')
+
+
+def connector(i, preset, ends, x, y, cx, cy):
+    return (f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{i}" name="Connector {i}"/><p:cNvCxnSpPr>{ends}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/>'
+            f'<a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="{preset}"><a:avLst/></a:prstGeom><a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></p:spPr></p:cxnSp>')
+
+
+def shadow(distance, direction):
+    return f'<a:effectLst><a:outerShdw dist="{distance}" dir="{direction}" algn="ctr" rotWithShape="0"><a:srgbClr val="808080"/></a:outerShdw></a:effectLst>'
+
+
+def effect_node(i, shape, preset, kind, behaviour):
+    return (f'<p:par><p:cTn id="{i}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{i + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+            f'<p:childTnLst><p:par><p:cTn id="{i + 2}" presetID="{preset}" presetClass="{kind}" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+            f'<p:childTnLst>{behaviour(i + 3, f"<p:tgtEl><p:spTgt spid=\"{shape}\"/></p:tgtEl>")}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>')
+
+
+fade = lambda i, target: (f'<p:set><p:cBhvr><p:cTn id="{i}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>{target}<p:attrNameLst><p:attrName>style.visibility</p:attrName>'
+                          f'</p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{i + 1}" dur="700"/>{target}</p:cBhvr></p:animEffect>')
+move = lambda i, target: (f'<p:animMotion origin="layout" path="M 0 0 L 0.25 0.1 E" pathEditMode="relative" ptsTypes="AA"><p:cBhvr><p:cTn id="{i}" dur="2000" fill="hold"/>{target}<p:attrNameLst>'
+                          '<p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>')
+spin = lambda i, target: (f'<p:animRot by="21600000"><p:cBhvr><p:cTn id="{i}" dur="2000" fill="hold"/>{target}<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>')
+timing = ('<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq">'
+          f'<p:childTnLst>{effect_node(3, 2, 10, "entr", fade)}{effect_node(10, 3, 0, "path", move)}{effect_node(20, 2, 8, "emph", spin)}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+          '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>')
+field = lambda kind, text: f'<a:fld id="{{B897A1C4-0B58-4A4E-9B1C-5E0C1D3A7F20}}" type="{kind}"><a:rPr lang="en-US"/><a:t>{text}</a:t></a:fld>'
+words = lambda text: f'<a:r><a:rPr lang="en-US"/><a:t>{text}</a:t></a:r>'
+fields = words('5 * 3, slide ') + field('slidenum', '7') + words(' on ') + field('datetime1', '9/9/2026') + words(', the end')
+# A link after a line break, a word in another language and an empty last paragraph
+jump = '<a:hlinkClick r:id="" action="ppaction://hlinkshowjump?jump=firstslide"/>'
+lines = (words('One') + '<a:br><a:rPr lang="en-US"/></a:br>' + words('two ') + f'<a:r><a:rPr lang="en-US">{jump}</a:rPr><a:t>link</a:t></a:r>' + words(' and ') + '<a:r><a:rPr lang="da-DK"/><a:t>dansk</a:t></a:r></a:p>'
+         '<a:p><a:endParaRPr lang="en-US" sz="4000"/>')
+slides = [
+    tree('sld', item(2, 'rect', 500000, 500000) + item(3, 'ellipse', 4000000, 500000) + item(4, 'rect', 4000000, 3000000)
+         + connector(5, 'straightConnector1', '<a:stCxn id="2" idx="3"/><a:endCxn id="3" idx="2"/>', 1500000, 900000, 2500000, 0)
+         + connector(6, 'bentConnector3', '<a:stCxn id="2" idx="3"/><a:endCxn id="4" idx="1"/>', 1500000, 900000, 2500000, 2500000)
+         + connector(7, 'straightConnector1', '', 500000, 4500000, 2000000, 500000), own),
+    tree('sld', item(2, 'rect', 500000, 500000, shadow(100000, 5400000)) + item(3, 'rect', 3000000, 500000, shadow(100000, 19800000))
+         + item(4, 'rect', 500000, 3000000, shadow(100000, 0)) + item(5, 'rect', 3000000, 3000000, shadow(100000, 12600000)), own + '<p:transition spd="slow" advClick="0" advTm="3000"><p:push dir="u"/></p:transition>' + timing),
+    tree('sld', item(2, 'rect', 500000, 500000).replace('<a:r><a:rPr lang="en-US"/><a:t>Item 2</a:t></a:r>', fields)
+         + item(3, 'rect', 3000000, 3000000).replace('<a:r><a:rPr lang="en-US"/><a:t>Item 3</a:t></a:r>', lines), own + '<p:transition><p:split orient="vert" dir="in"/></p:transition>').replace('<p:sld ', '<p:sld show="0" ', 1)]
+save('show.pptx', {
+    'ppt/presentation.xml': ('presentationml.presentation.main', f'<p:presentation xmlns:a="{A}" xmlns:p="{P}" xmlns:r="{OD}" firstSlideNum="5"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/>'
+                             '</p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/></p:sldIdLst><p:sldSz cx="10080625" cy="5670550"/>'
+                             '<p:notesSz cx="6858000" cy="9144000"/><p:custShowLst><p:custShow name="Short &amp; sweet" id="0"><p:sldLst><p:sld r:id="rId4"/><p:sld r:id="rId2"/></p:sldLst></p:custShow></p:custShowLst></p:presentation>'),
+    'ppt/presProps.xml': ('presentationml.presProps', f'<p:presentationPr xmlns:a="{A}" xmlns:p="{P}" xmlns:r="{OD}"><p:showPr loop="1" showNarration="1" useTimings="0"><p:kiosk restart="120000"/><p:custShow id="0"/>'
+                          '<p:penClr><a:srgbClr val="00FF00"/></p:penClr></p:showPr></p:presentationPr>'),
+    **{f'ppt/slides/slide{i}.xml': ('presentationml.slide', xml) for i, xml in enumerate(slides, 1)},
+    'ppt/slideLayouts/slideLayout1.xml': ('presentationml.slideLayout', tree('sldLayout', '', own)),
+    'ppt/slideMasters/slideMaster1.xml': ('presentationml.slideMaster', tree('sldMaster', '', mapping)),
+    'ppt/theme/theme1.xml': ('theme', theme)},
+    {'': [('officeDocument', 'ppt/presentation.xml')],
+     'ppt/presentation.xml': [('slideMaster', 'slideMasters/slideMaster1.xml')] + [('slide', f'slides/slide{i}.xml') for i in (1, 2, 3)] + [('presProps', 'presProps.xml')],
+     **{f'ppt/slides/slide{i}.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml')] for i in (1, 2, 3)}, 'ppt/slideLayouts/slideLayout1.xml': [('slideMaster', '../slideMasters/slideMaster1.xml')],
      'ppt/slideMasters/slideMaster1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml'), ('theme', '../theme/theme1.xml')]})
 
 # LibreOffice writes a record of its own for the colour scale in the middle

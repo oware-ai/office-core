@@ -1,0 +1,174 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Euro-Office contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+// What is kept of a presentation in the old format. In ExampleFiles/old_formats the files kept_*.ppt were saved by PowerPoint,
+// show.ppt by LibreOffice from show.pptx of old_formats.py.
+
+#include "common.h"
+
+#include <gtest/gtest.h>
+
+#include <initializer_list>
+#include <map>
+#include <string>
+
+namespace
+{
+	class Presentation
+	{
+	public:
+		explicit Presentation(const std::wstring& name)
+		{
+			const std::wstring work = GetWorkDir();
+			const std::wstring result = work + FILE_SEPARATOR_STR + name + L".pptx";
+			std::string error;
+			EXPECT_TRUE(ConvertTo(L"ExampleFiles" FILE_SEPARATOR_STR L"old_formats" FILE_SEPARATOR_STR + name + L".ppt", result, work, error)) << error;
+			m_folder = work + FILE_SEPARATOR_STR + name;
+			EXPECT_TRUE(Unpack(result, m_folder, error)) << error;
+		}
+		// a part of the folder ppt
+		std::string Part(std::initializer_list<std::wstring> path) const
+		{
+			std::wstring file = m_folder + FILE_SEPARATOR_STR L"ppt";
+			for (const std::wstring& name : path)
+				file += FILE_SEPARATOR_STR + name;
+			return ReadFileBytes(file);
+		}
+		std::string Slide(int number) const
+		{
+			return Part({ L"slides", L"slide" + std::to_wstring(number) + L".xml" });
+		}
+
+	private:
+		std::wstring m_folder;
+	};
+
+	// one conversion of each file for all tests
+	const Presentation& Converted(const std::wstring& name)
+	{
+		static std::map<std::wstring, Presentation> presentations;
+		auto found = presentations.find(name);
+		if (found == presentations.end())
+			found = presentations.emplace(name, Presentation(name)).first;
+		return found->second;
+	}
+
+	void ExpectParts(const std::string& xml, std::initializer_list<const char*> texts)
+	{
+		ASSERT_FALSE(xml.empty());
+		for (const char* text : texts)
+			EXPECT_NE(xml.find(text), std::string::npos) << text << "\n" << xml.substr(0, 6000);
+	}
+
+	// from the start tag before this text to the end tag
+	std::string Element(const std::string& xml, const std::string& text, const std::string& name)
+	{
+		const size_t inside = xml.find(text);
+		if (inside == std::string::npos)
+			return "";
+		const size_t start = xml.rfind("<" + name + ">", inside);
+		const size_t end = xml.find("</" + name + ">", inside);
+		return start == std::string::npos || end == std::string::npos ? "" : xml.substr(start, end - start);
+	}
+
+	std::string Id(const std::string& xml, const std::string& name)
+	{
+		const std::string shape = Element(xml, "name=\"" + name + "\"", "p:sp");
+		const size_t start = shape.find("<p:cNvPr id=\"") + 13;
+		return shape.empty() ? "" : shape.substr(start, shape.find('"', start) - start);
+	}
+}
+
+TEST(OldPresentations, connectors_keep_their_ends)
+{
+	const std::string slide = Converted(L"show").Slide(1);
+	const std::string first = "<a:stCxn id=\"" + Id(slide, "Item 2") + "\" idx=\"3\"/>";
+	ExpectParts(Element(slide, "name=\"Connector 5\"", "p:cxnSp"), { first.c_str(), "<a:prstGeom prst=\"straightConnector1\">" });
+	const std::string last = "<a:endCxn id=\"" + Id(slide, "Item 4") + "\" idx=\"1\"/>";
+	ExpectParts(Element(slide, "name=\"Connector 6\"", "p:cxnSp"), { first.c_str(), last.c_str(), "<a:prstGeom prst=\"bentConnector3\">" });
+	EXPECT_EQ(Element(slide, "name=\"Connector 7\"", "p:cxnSp").find("Cxn id="), std::string::npos);
+}
+
+TEST(OldPresentations, shadows_keep_their_direction)
+{
+	const std::string slide = Converted(L"show").Slide(2);
+	ExpectParts(Element(slide, "name=\"Item 2\"", "p:sp"), { "dir=\"5400000\"" });
+	ExpectParts(Element(slide, "name=\"Item 4\"", "p:sp"), { "dir=\"0\"" });
+	EXPECT_EQ(slide.find("kx="), std::string::npos);
+}
+
+TEST(OldPresentations, transitions_and_animations)
+{
+	const Presentation& show = Converted(L"show");
+	ExpectParts(show.Slide(2), { "spd=\"slow\"", "<p:push  dir=\"u\"/>", "filter=\"fade\"", "path=\"M 0 0 L 0.25 0.1\"", "by=\"21600000\"" });
+	ExpectParts(show.Slide(3), { " show=\"0\"", "<p:split  dir=\"in\" orient=\"vert\"/>" });
+}
+
+TEST(OldPresentations, custom_show_and_slide_size)
+{
+	const Presentation& show = Converted(L"show");
+	ExpectParts(show.Part({ L"presentation.xml" }), { "<p:sldSz cx=\"10080625\" cy=\"5670550\"/>", "<p:custShow name=\"Short &amp; sweet\" id=\"0\">" });
+	ExpectParts(show.Part({ L"presProps.xml" }), { "<p:showPr loop=\"1\"", "useTimings=\"0\"", "<p:custShow id=\"0\"/>" });
+}
+
+// Only the asterisk that stands for the number is replaced
+TEST(OldPresentations, slide_number_inside_a_text)
+{
+	ExpectParts(Converted(L"show").Slide(3), { "<a:t>5 * 3, slide </a:t>", "type=\"slidenum\"", "<a:t> on </a:t>", "<a:t>, the end</a:t>" });
+}
+
+TEST(OldPresentations, comments)
+{
+	const Presentation& comments = Converted(L"kept_comments");
+	ExpectParts(comments.Part({ L"commentAuthors.xml" }), { "name=\"Alice Author\"", "name=\"Bob Builder\"", "name=\"Carol Carter\"" });
+	ExpectParts(comments.Part({ L"comments", L"comment1.xml" }), { "<p:cm authorId=", " dt=\"", "<p:pos x=\"", "Comment" });
+}
+
+// PowerPoint keeps the theme, the styles and the layouts of a newer file next to the old records
+TEST(OldPresentations, theme_and_text_styles_of_a_newer_file)
+{
+	const Presentation& theme = Converted(L"kept_theme");
+	const std::string xml = theme.Part({ L"theme", L"theme1.xml" });
+	ExpectParts(xml, { "<a:fmtScheme", "<a:accent6>" });
+	ExpectParts(theme.Part({ L"slideMasters", L"slideMaster1.xml" }), { "+mj-lt", "+mn-lt", "<p:titleStyle>", "indent=\"-228600\"" });
+}
+
+TEST(OldPresentations, layouts_of_a_newer_file)
+{
+	const Presentation& layouts = Converted(L"kept_layouts");
+	ExpectParts(layouts.Part({ L"slideLayouts", L"slideLayout2.xml" }), { "<p:sldLayout ", " type=\"", "<p:cSld name=\"" });
+	ExpectParts(layouts.Part({ L"slideMasters", L"slideMaster1.xml" }), { "type=\"datetimeFigureOut\"", "type=\"slidenum\"" });
+}
+
+// The records count the first line from the edge of the text, OOXML from the margin
+TEST(OldPresentations, first_line_of_text_styles)
+{
+	ExpectParts(Converted(L"show").Part({ L"slideMasters", L"slideMaster1.xml" }), { "marL=\"742950\" indent=\"-285750\"", "marL=\"1143000\" indent=\"-228600\"" });
+}
+
+TEST(OldPresentations, link_after_a_line_break)
+{
+	const std::string shape = Element(Converted(L"show").Slide(3), "name=\"Item 3\"", "p:sp");
+	ExpectParts(shape, { "<a:t>One</a:t>", "<a:br>", "<a:t>two </a:t>", "<a:hlinkClick ", "<a:t>link</a:t>", "<a:t> and </a:t>" });
+	EXPECT_EQ(shape.find("<a:hlinkClick "), shape.rfind("<a:hlinkClick "));
+}
+
+TEST(OldPresentations, language_of_a_word)
+{
+	const std::string shape = Element(Converted(L"show").Slide(3), "name=\"Item 3\"", "p:sp");
+	const size_t danish = shape.find("<a:rPr lang=\"da-DK\"");
+	ASSERT_NE(danish, std::string::npos);
+	EXPECT_EQ(shape.find("<a:t>", danish), shape.find("<a:t>dansk</a:t>"));
+	EXPECT_EQ(danish, shape.rfind("lang=\"da-DK\"") - std::string("<a:rPr ").length());
+}
+
+// An empty last paragraph stays, with the size of the text that would be typed there
+TEST(OldPresentations, empty_last_paragraph)
+{
+	const std::string shape = Element(Converted(L"show").Slide(3), "name=\"Item 3\"", "p:sp");
+	const size_t last = shape.rfind("<a:p>");
+	EXPECT_NE(last, shape.find("<a:p>"));
+	EXPECT_EQ(shape.find("<a:r>", last), std::string::npos);
+	EXPECT_NE(shape.find("<a:endParaRPr lang=\"en-US\" sz=\"4000\"", last), std::string::npos);
+}
