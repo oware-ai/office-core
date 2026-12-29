@@ -37,6 +37,7 @@
  * SPDX-FileCopyrightText: Euro-Office contributors
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
+#include <algorithm>
 #include "TextSpecInfoAtom.h"
 
 using namespace PPT;
@@ -78,27 +79,46 @@ void CRecordTextSpecInfoAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Strea
 
 void CRecordTextSpecInfoAtom::ApplyProperties(CTextAttributesEx *pText)
 {
-    if (m_arrSIs.size() < 1) return;
-
-    int pos_text = 0, pos_si = 0;
     size_t ind = 0;
+    size_t used = 0; // characters of the current item
 
-    for (size_t i = 0; i < pText->m_arParagraphs.size(); i++)
+    for (CParagraph& paragraph : pText->m_arParagraphs)
     {
-        if (ind >= m_arrSIs.size()) break;
-
-        for (size_t j = 0 ; j < pText->m_arParagraphs[i].m_arSpans.size(); j++)
+        std::vector<CSpan> arSpans;
+        for (const CSpan& span : paragraph.m_arSpans)
         {
-            if (pos_text + pText->m_arParagraphs[i].m_arSpans[j].m_strText.length() > pos_si + m_arrSIs[ind].lCount )
+            if (span.m_strText.empty())
             {
-                pos_si += m_arrSIs[ind].lCount;
-                ind++;
+                arSpans.push_back(span);
+                continue;
             }
-            if (ind >= m_arrSIs.size()) break;
-            if (m_arrSIs[ind].bLang)
-                pText->m_arParagraphs[i].m_arSpans[j].m_oRun.Language = m_arrSIs[ind].Lang;
-            pos_text += pText->m_arParagraphs[i].m_arSpans[j].m_strText.length() ;
-        }
+            // the language may change inside a span
+            size_t pos = 0;
+            while (pos < span.m_strText.length())
+            {
+                while (ind < m_arrSIs.size() && used >= m_arrSIs[ind].lCount)
+                {
+                    ++ind;
+                    used = 0;
+                }
+                CSpan part = span;
+                size_t length = span.m_strText.length() - pos;
+                if (ind < m_arrSIs.size())
+                {
+                    length = (std::min)(length, (size_t)m_arrSIs[ind].lCount - used);
+                    used += length;
+                    if (m_arrSIs[ind].bLang)
+                        part.m_oRun.Language = m_arrSIs[ind].Lang;
+                }
+                part.m_strText = span.m_strText.substr(pos, length);
 
+                const bool bSame = pos > 0 && arSpans.back().m_oRun.Language.is_init() == part.m_oRun.Language.is_init() &&
+                        (!part.m_oRun.Language.is_init() || arSpans.back().m_oRun.Language.get() == part.m_oRun.Language.get());
+                if (bSame)	arSpans.back().m_strText += part.m_strText;
+                else		arSpans.push_back(part);
+                pos += length;
+            }
+        }
+        paragraph.m_arSpans = arSpans;
     }
 }
