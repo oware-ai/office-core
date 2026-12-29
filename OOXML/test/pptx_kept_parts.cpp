@@ -56,6 +56,17 @@ TEST_F(PptxKeptParts, CustomShowsPointToTheirSlides)
 	EXPECT_EQ(RelTarget(rels, XmlAttribute(xml, "r:id", xml.find("<p:sld ", second))), "slides/slide1.xml");
 }
 
+TEST_F(PptxKeptParts, SectionsPointToTheirSlides)
+{
+	const std::string xml = Part(L"presentation.xml");
+	const size_t intro = xml.find("name=\"Intro\"");
+	const size_t rest  = xml.find("name=\"Rest &amp; end\"");
+	ASSERT_NE(std::string::npos, intro);
+	ASSERT_NE(std::string::npos, rest);
+	EXPECT_LT(intro, xml.find("p14:sldId id=\"256\""));
+	EXPECT_LT(rest, xml.find("p14:sldId id=\"257\"")) << "The slide had id 999, slides are numbered again on saving";
+}
+
 TEST_F(PptxKeptParts, SettingsKeepTheirXmlAndNamespaces)
 {
 	const std::string presentation = Part(L"presentation.xml");

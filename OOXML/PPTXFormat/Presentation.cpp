@@ -240,7 +240,26 @@ namespace PPTX
 		pWriter->WriteRecord2(5, sldSz);
 
 		pWriter->WriteRecord2(6, commentAuthors);
-		pWriter->WriteRecord2(7, sectionLst);
+		if (sectionLst.IsInit())
+		{
+			// The saved slides are numbered by their index, see CPPTXWriter::ConvertPPTXToOOXML
+			nullable<nsPresentation::SectionLst> oSections = sectionLst;
+			for (nsPresentation::Section& oSection : oSections->arSectionLst)
+			{
+				for (Logic::XmlId& oId : oSection.arSldIdLst)
+				{
+					for (size_t i = 0; i < sldIdLst.size(); ++i)
+					{
+						if (sldIdLst[i].id == oId.id)
+						{
+							oId.id = std::to_wstring(256 + i);
+							break;
+						}
+					}
+				}
+			}
+			pWriter->WriteRecord2(7, oSections);
+		}
 
 		if (m_pVbaProject.IsInit())
 		{

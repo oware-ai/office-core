@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Generate kept_parts.pptx: a presentation with the parts that the editor only saves again.
 
-A handout master, custom shows, guides, print and show settings, animations of a master, own colours of a theme,
+A handout master, custom shows, sections, guides, print and show settings, animations of a master, own colours of a theme,
 tags, a decorative shape with 3D settings, and objects with a picture for other programs (3D model, ink, add-in).
 presentation.xml doesn't list the notes master, as in files of python-pptx.
 
@@ -47,6 +47,8 @@ notes=re.search(r'<p:notesSz[^>]*/>',p).group(0)
 p=p.replace(notes,notes+f'<p:custShowLst><p:custShow name="Short &amp; sweet" id="0"><p:sldLst><p:sld r:id="{ids[1]}"/><p:sld r:id="{ids[0]}"/></p:sldLst></p:custShow><p:custShow name="Two" id="3"><p:sldLst><p:sld r:id="{ids[0]}"/></p:sldLst></p:custShow></p:custShowLst><p:photoAlbum bw="1" frame="frameStyle2"/><p:kinsoku lang="ja-JP" invalStChars="!%)" invalEndChars="$(["/>')
 p=re.sub(r'<p:extLst>.*?</p:extLst>','',p,flags=re.S)
 p=p.replace('</p:presentation>','<p:modifyVerifier algorithmName="SHA-512" hashValue="AAAA" saltValue="BBBB" spinCount="100000"/><p:extLst><p:ext uri="{EFAFB233-063F-42B5-8137-9DF3F51BA10A}"><p15:sldGuideLst><p15:guide id="1" orient="horz" pos="2160"><p15:clr><a:srgbClr val="A4A3A4"/></p15:clr></p15:guide></p15:sldGuideLst></p:ext></p:extLst></p:presentation>')
+nums=re.findall(r'<p:sldId id="(\d+)"',p)
+p=p.replace('</p:extLst></p:presentation>',f'<p:ext uri="{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"><p14:section name="Intro" id="{{11111111-2222-4333-8444-555555555555}}"><p14:sldIdLst><p14:sldId id="{nums[0]}"/></p14:sldIdLst></p14:section><p14:section name="Rest &amp; end" id="{{66666666-2222-4333-8444-555555555555}}"><p14:sldIdLst><p14:sldId id="{nums[1]}"/></p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst></p:presentation>')
 f['ppt/presentation.xml']=p.encode()
 f['ppt/presProps.xml']=f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentationPr {NS} xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"><p:prnPr prnWhat="handouts3" clrMode="gray" frameSlides="1"/><p:showPr loop="1" showNarration="1"><p:present/><p:custShow id="3"/><p:penClr><a:srgbClr val="00FF00"/></p:penClr><p:extLst><p:ext uri="{{EC167BDD-8182-4AB7-AECC-EB403E3ABB37}}"><p14:laserClr><a:srgbClr val="FF0000"/></p14:laserClr></p:ext></p:extLst></p:showPr><p:clrMru><a:srgbClr val="CCFFCC"/><a:srgbClr val="123456"/></p:clrMru><p:extLst><p:ext uri="{{D31A062A-798A-4329-ABDD-BBA856620510}}"><p14:defaultImageDpi val="32767"/></p:ext></p:extLst></p:presentationPr>'''.encode()
 m='ppt/slideMasters/slideMaster1.xml'; s=f[m].decode()
