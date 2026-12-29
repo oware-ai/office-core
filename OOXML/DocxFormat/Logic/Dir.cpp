@@ -211,7 +211,7 @@ namespace OOX
 		void CDir::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, _T("val"), m_oVal )
+			WritingElement_ReadAttributes_Read_if     ( oReader, _T("w:val"), m_oVal )
 			WritingElement_ReadAttributes_End( oReader )
 		}
 

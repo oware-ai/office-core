@@ -3445,6 +3445,32 @@ BinaryDocumentTableWriter::BinaryDocumentTableWriter(ParamsWriter& oParamsWriter
 	pJsaProject		= nullptr;
 	m_bWriteSectPr	= false;
 }
+namespace
+{
+	const wchar_t c_cDirectionEnd = L'\x202C';
+
+	std::wstring GetSymbolText(const OOX::Logic::CSym& oSym)
+	{
+		if (!oSym.m_oChar.IsInit())
+			return L"";
+		const int nChar = oSym.m_oChar->GetValue();
+		// F000-F0FF are the characters of symbol fonts. 80-9F would be control characters without F000
+		const bool bSymbol = 0xF000 == (nChar & 0xFF00) && 0x80 != (nChar & 0xE0);
+		return std::wstring(1, static_cast<wchar_t>(bSymbol ? nChar & 0xFF : nChar));
+	}
+	// Word writes the character at the end of the content
+	bool HasDirectionEnd(const std::vector<OOX::WritingElement*>& arrItems)
+	{
+		if (arrItems.empty() || OOX::et_w_r != arrItems.back()->getType())
+			return false;
+		const OOX::Logic::CRun* pRun = static_cast<OOX::Logic::CRun*>(arrItems.back());
+		if (pRun->m_arrItems.empty() || OOX::et_w_t != pRun->m_arrItems.back()->getType())
+			return false;
+		const std::wstring& sText = static_cast<OOX::Logic::CText*>(pRun->m_arrItems.back())->m_sText;
+		return !sText.empty() && c_cDirectionEnd == sText.back();
+	}
+}
+
 void BinaryDocumentTableWriter::Write(OOX::Logic::CDocPartPr* pDocPartPr)
 {
 	if (!pDocPartPr) return;
@@ -4066,12 +4092,12 @@ void BinaryDocumentTableWriter::WriteParagraphContent(const std::vector<OOX::Wri
 			case OOX::et_w_dir:
 			{
 				OOX::Logic::CDir* pDir = static_cast<OOX::Logic::CDir*>(item);
-				WriteParagraphContent(pDir->m_arrItems);				
+				WriteDirection(pDir->m_arrItems, pDir->m_oVal.IsInit() && SimpleTypes::dirRtl == pDir->m_oVal->GetValue() ? L'\x202B' : L'\x202A', bHyperlink);
 			}break;
 		case OOX::et_w_bdo:
 			{
 				OOX::Logic::CBdo* pBdo = static_cast<OOX::Logic::CBdo*>(item);
-				WriteParagraphContent(pBdo->m_arrItems);
+				WriteDirection(pBdo->m_arrItems, SimpleTypes::directionRTL == pBdo->m_oVal.GetValue() ? L'\x202E' : L'\x202D', bHyperlink);
 				break;
 			}
 		case OOX::et_w_del:
@@ -4813,6 +4839,22 @@ void BinaryDocumentTableWriter::WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 }
+// Word sees no difference between these elements and the direction characters of Unicode
+void BinaryDocumentTableWriter::WriteDirection(const std::vector<OOX::WritingElement*>& arrItems, wchar_t cStart, bool bHyperlink)
+{
+	auto WriteCharacter = [this, bHyperlink] (wchar_t cValue)
+	{
+		OOX::Logic::CText* pText = new OOX::Logic::CText();
+		pText->m_sText = std::wstring(1, cValue);
+		OOX::Logic::CRun oRun;
+		oRun.m_arrItems.push_back(pText);
+		WriteRun(&oRun, bHyperlink, false);
+	};
+	WriteCharacter(cStart);
+	WriteParagraphContent(arrItems, bHyperlink);
+	if (!HasDirectionEnd(arrItems))
+		WriteCharacter(c_cDirectionEnd);
+}
 void BinaryDocumentTableWriter::WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink)
 {
 	if (!oRuby.IsText())
@@ -5326,8 +5368,7 @@ void BinaryDocumentTableWriter::WriteMathRunContent(OOX::Logic::CMRun* pMRun)
 			case OOX::et_w_sym:
 			{
 				OOX::Logic::CSym* oSym = static_cast<OOX::Logic::CSym*>(item);
-				wchar_t ch = 0x0FFF & oSym->m_oChar->GetValue();
-				std::wstring sText(&ch, 1);
+				const std::wstring sText = GetSymbolText(*oSym);
 				WriteText(sText, c_oSerRunType::run);  // TODO determine what to write c_oSerRunType::run or c_oSerRunType::delText - 66333
 				
 			}break;
@@ -6658,6 +6699,7 @@ void BinaryDocumentTableWriter::WritePreparedRun(OOX::Logic::CRun *pRun, bool bH
 
 	int							nCurPos		= 0;
 	OOX::Logic::CRunProperty*	oCur_rPr	= pRun->m_oRunProperty;
+	std::unique_ptr<OOX::Logic::CRunProperty> pSymbolProperty;
 
 //If the first element is a symbol, need to set the font in its settings
 	if (start != pRun->m_arrItems.end() && OOX::et_w_sym == (*start)->getType())
@@ -6666,8 +6708,9 @@ void BinaryDocumentTableWriter::WritePreparedRun(OOX::Logic::CRun *pRun, bool bH
 		if (oSym->m_oFont.IsInit())
 		{
 			const std::wstring& sFont = oSym->m_oFont.get();
-			if (nullptr == oCur_rPr)
-				oCur_rPr = new OOX::Logic::CRunProperty();
+			// A copy: the text around the symbol has the font of the run
+			pSymbolProperty.reset(oCur_rPr ? new OOX::Logic::CRunProperty(*oCur_rPr) : new OOX::Logic::CRunProperty());
+			oCur_rPr = pSymbolProperty.get();
 
 			oCur_rPr->m_oRFonts.Init();
 			oCur_rPr->m_oRFonts->m_sAscii.Init();
@@ -6797,8 +6840,7 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 		case OOX::et_w_sym:
 			{
 				OOX::Logic::CSym* oSym = static_cast<OOX::Logic::CSym*>(item);
-				wchar_t ch = 0x0FFF & oSym->m_oChar->GetValue();
-				std::wstring sText(&ch, 1);
+				const std::wstring sText = GetSymbolText(*oSym);
 				WriteText(sText, c_oSerRunType::run);  // TODO determine what to write c_oSerRunType::run or c_oSerRunType::delText - 66333
 				break;
 			}
