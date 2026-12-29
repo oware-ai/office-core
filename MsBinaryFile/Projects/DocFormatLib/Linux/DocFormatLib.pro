@@ -98,6 +98,8 @@ SOURCES += \
 	../../../DocFile/RevisionData.cpp \
 	../../../DocFile/SectionPropertiesMapping.cpp \
 	../../../DocFile/ExtraPartsMapping.cpp \
+	../../../DocFile/ShapeDetails.cpp \
+	../../../DocFile/ShapeTypeDefinitions.cpp \
 	../../../DocFile/SettingsMapping.cpp \
 	../../../DocFile/SinglePropertyModifier.cpp \
 	../../../DocFile/StyleSheet.cpp \
@@ -275,6 +277,8 @@ HEADERS +=  \
 	../../../DocFile/SectionPropertyExceptions.h \
 	../../../DocFile/BuiltInStyleNames.h \
 	../../../DocFile/ExtraPartsMapping.h \
+	../../../DocFile/ShapeDetails.h \
+	../../../DocFile/ShapeTypeDefinitions.h \
 	../../../DocFile/SettingsMapping.h \
 	../../../DocFile/TableStyleCellMapping.h \
 	../../../DocFile/ShadingDescriptor.h \

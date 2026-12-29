@@ -280,6 +280,8 @@
     <ClInclude Include="..\..\..\DocFile\SectionPropertyExceptions.h" />
     <ClInclude Include="..\..\..\DocFile\SettingsMapping.h" />
     <ClInclude Include="..\..\..\DocFile\ExtraPartsMapping.h" />
+    <ClInclude Include="..\..\..\DocFile\ShapeDetails.h" />
+    <ClInclude Include="..\..\..\DocFile\ShapeTypeDefinitions.h" />
     <ClInclude Include="..\..\..\DocFile\BuiltInStyleNames.h" />
     <ClInclude Include="..\..\..\DocFile\TableStyleCellMapping.h" />
     <ClInclude Include="..\..\..\DocFile\ShadingDescriptor.h" />
@@ -410,6 +412,8 @@
     <ClCompile Include="..\..\..\DocFile\SectionPropertyExceptions.cpp" />
     <ClCompile Include="..\..\..\DocFile\SettingsMapping.cpp" />
     <ClCompile Include="..\..\..\DocFile\ExtraPartsMapping.cpp" />
+    <ClCompile Include="..\..\..\DocFile\ShapeDetails.cpp" />
+    <ClCompile Include="..\..\..\DocFile\ShapeTypeDefinitions.cpp" />
     <ClCompile Include="..\..\..\DocFile\ShadingDescriptor.cpp" />
     <ClCompile Include="..\..\..\DocFile\SinglePropertyModifier.cpp" />
     <ClCompile Include="..\..\..\DocFile\Spa.cpp" />

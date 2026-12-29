@@ -39,6 +39,7 @@
  */
 
 #include "VMLShapeTypeMapping.h"
+#include "ShapeTypeDefinitions.h"
 #include "OfficeDrawing/Shapetypes/OvalType.h"
 #include "OfficeDrawing/Shapetypes/WordArtText.h"
 #include "../XlsFile/Format/Logic/Biff_structures/ODRAW/OfficeArtFOPTE.h"
@@ -62,7 +63,11 @@ namespace DocFileFormat
 	{
 		ShapeType* pShape = static_cast<ShapeType*>( visited );
 
-		if (pShape && ( typeid(*pShape) != typeid(OvalType)))
+		if (const wchar_t* sDefinition = pShape ? GetShapeTypeDefinition(pShape->GetTypeCode()) : nullptr)
+		{
+			m_pXmlWriter->WriteString(sDefinition);
+		}
+		else if (pShape && ( typeid(*pShape) != typeid(OvalType)))
 		{
             m_pXmlWriter->WriteNodeBegin( L"v:shapetype", true );
 

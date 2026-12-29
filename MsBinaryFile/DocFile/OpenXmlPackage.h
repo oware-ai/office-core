@@ -191,6 +191,7 @@ namespace DocFileFormat
 		int RegisterHyperlink		( const IMapping* mapping, const std::wstring& link);
 		int RegisterOLEObject		( const IMapping* mapping, const std::wstring& objectType );
 		int RegisterPackage			( const IMapping* mapping, const std::wstring& objectType);
+		int RegisterExternalImage( const IMapping* mapping, const std::wstring& uri );
 		int RegisterExternalOLEObject( const IMapping* mapping, const std::wstring& objectType, const std::wstring& uri );
 		int RegisterVbaProject();
 	};

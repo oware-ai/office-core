@@ -1102,7 +1102,7 @@ namespace DocFileFormat
 	class UpArrowCallout : public ShapeType		
 	{
 	public:
-		UpArrowCallout () : ShapeType(msosptLeftArrowCallout)
+		UpArrowCallout () : ShapeType(msosptUpArrowCallout)
 		{
 			ShapeConcentricFill	=	false;
 			Joins				=	miter;
@@ -1201,7 +1201,7 @@ namespace DocFileFormat
 	class LeftRightArrowCallout : public ShapeType		
 	{
 	public:
-		LeftRightArrowCallout () : ShapeType(msosptDownArrowCallout)
+		LeftRightArrowCallout () : ShapeType(msosptLeftRightArrowCallout)
 		{
 			ShapeConcentricFill	=	false;
 			Joins				=	miter;

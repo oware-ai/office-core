@@ -595,7 +595,6 @@ namespace DocFileFormat
 		(void)bPAGE;
 		bool bTOC			= search( f.begin(), f.end(), TOC.begin(),			TOC.end())				!= f.end();
 		bool bSHAPE			= search( f.begin(), f.end(), SHAPE.begin(),		SHAPE.end())			!= f.end();
-		(void)bSHAPE;
 		bool bNREF			= search( f.begin(), f.end(), NREF.begin(),			NREF.end())				!= f.end();
 		(void)bNREF;
 
@@ -611,6 +610,11 @@ namespace DocFileFormat
         if (bTOC || bTocn)
 			_bContentWrite = true;
 
+		if (bSHAPE && isInlineShapeField(cpFieldStart, cpFieldEnd))
+		{
+			_fieldLevels.back().bInlineShape = true;
+			return;
+		}
 		if (bQUOTE && isEquationField(cpFieldStart, cpFieldEnd))
 		{
 			_fieldLevels.back().bEquation = true;
@@ -865,7 +869,7 @@ namespace DocFileFormat
 		{
 			wchar_t c = chars->at(i), code = c;
 
-			if (!_fieldLevels.empty() && _fieldLevels.back().bEquation && !_fieldLevels.back().bSeparate
+			if (!_fieldLevels.empty() && (_fieldLevels.back().bEquation || _fieldLevels.back().bInlineShape) && !_fieldLevels.back().bSeparate
 				&& TextMark::FieldSeparator != code && TextMark::FieldEndMark != code)
 			{
 				continue;
@@ -959,7 +963,7 @@ namespace DocFileFormat
 				{
 					_fieldLevels.back().bSeparate = true;
                     
-					if (!_fieldLevels.back().bEquation)
+					if (!_fieldLevels.back().bEquation && !_fieldLevels.back().bInlineShape)
 					{
 						XMLTools::XMLElement elem( L"w:fldChar" );
 						elem.AppendAttribute( L"w:fldCharType", L"separate" );
@@ -1046,7 +1050,8 @@ namespace DocFileFormat
 
 					if (pShape) ///*&& (false == pShape->isLastIdentify())
 					{
-						VMLShapeMapping oVmlWriter (m_context, m_pXmlWriter, pSpa, &pictDiscr,  _caller);
+						const bool bInlineShape = !_fieldLevels.empty() && _fieldLevels.back().bInlineShape;
+						VMLShapeMapping oVmlWriter (m_context, m_pXmlWriter, pSpa, &pictDiscr,  _caller, bInlineShape);
 						
 						std::wstring strNode = pShape->m_bOLE ? L"w:object" : L"w:pict";
 
@@ -1072,6 +1077,10 @@ namespace DocFileFormat
 
 				if ((!_fieldLevels.empty()) && (_fieldLevels.back().bSeparate))
 					_fieldLevels.back().bResult = bPicture;
+			}
+			else if (TextMark::Picture == code && fSpec && !_fieldLevels.empty() && _fieldLevels.back().bInlineShape && _fieldLevels.back().bResult)
+			{
+				// an empty picture for versions which don't know shapes in the line of text; the shape itself is written
 			}
 			else if (TextMark::Picture == code && fSpec)
 			{
@@ -1130,11 +1139,6 @@ namespace DocFileFormat
                                     //m_pXmlWriter->WriteString(oVmlMapper.m_equationXml);
                                     _writeAfterRun = (!oVmlMapper.m_equationParaXml.empty() && isOnlyTextOfParagraph(cp + (int)i))
                                         ? oVmlMapper.m_equationParaXml : oVmlMapper.m_equationXml;
-                                    bFormula = true;
-                                }
-                                else if (oVmlMapper.m_isBlob)
-                                {
-                                    _writeAfterRun = oVmlMapper.m_blobXml;
                                     bFormula = true;
                                 }
                             }
@@ -1835,6 +1839,20 @@ namespace DocFileFormat
 		return cpCellEnd;
 	}
 	// Word writes an equation in the text for older versions as { QUOTE equation } with the equation again as the result
+	// A shape in the line of text is stored as the result of a SHAPE field: the shape and an empty picture
+	bool DocumentMapping::isInlineShapeField(int cpFieldStart, int cpFieldEnd)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+		if (m_document->nWordVersion > 0 || cpFieldEnd >= (int)oText.size()) return false;
+
+		const std::wstring sField(oText.begin() + cpFieldStart + 1, oText.begin() + cpFieldEnd);
+		const size_t nStart = sField.find_first_not_of(L' ');
+		const size_t nSeparator = sField.find((wchar_t)TextMark::FieldSeparator);
+		if (std::wstring::npos == nStart || std::wstring::npos == nSeparator || 0 != sField.compare(nStart, 6, L"SHAPE ")) return false;
+
+		return sField.substr(nSeparator + 1) == std::wstring{ (wchar_t)TextMark::DrawnObject, (wchar_t)TextMark::Picture };
+	}
+
 	bool DocumentMapping::isEquationField(int cpFieldStart, int cpFieldEnd)
 	{
 		const std::vector<wchar_t>& oText = *m_document->Text;

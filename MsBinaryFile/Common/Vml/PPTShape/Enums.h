@@ -1251,7 +1251,7 @@ namespace ODRAW
 
         //Signature
         wzSigSetupId=1921,
-        wzSigSetupProvId=192,
+        wzSigSetupProvId=1922,
         wzSigSetupSuggSigner=1923,
         wzSigSetupSuggSigner2=1924,
         wzSigSetupSuggSignerEmail=1925,

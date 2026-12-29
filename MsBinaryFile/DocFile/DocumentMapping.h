@@ -136,6 +136,7 @@ namespace DocFileFormat
 		bool writeNotesReferences(int cp);
 		// Writes the separators of the footnotes or endnotes as the file has them
 		void writeNoteSeparators(const std::wstring& sNode, bool bEndnotes);
+		bool isInlineShapeField(int cpFieldStart, int cpFieldEnd);
 		bool isEquationField(int cpFieldStart, int cpFieldEnd);
 		bool isOnlyTextOfParagraph(int cp);
 
@@ -193,6 +194,7 @@ namespace DocFileFormat
 			//bool bInstrText = false;
 			bool bEnd = false;
 			bool bEquation = false; // the field only wraps an equation: its instruction repeats the equation
+			bool bInlineShape = false; // the field only places a shape in the line of text
 		};
 		std::vector<fieldLevels> _fieldLevels;
 		bool _bContentWrite;

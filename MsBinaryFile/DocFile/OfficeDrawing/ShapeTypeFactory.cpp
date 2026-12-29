@@ -41,6 +41,7 @@
 
 #include "ShapeTypeFactory.h"
 #include "PresetShapeTypes.h"
+#include "../ShapeTypeDefinitions.h"
 
 namespace DocFileFormat
 {
@@ -230,7 +231,7 @@ namespace DocFileFormat
 		case msosptTextPlainText				:	
 													{	pShape	=	new WordArtTextType(TypeCode);			}	break;
 
-		default									:	{	pShape	=	nullptr;									}	break;
+		default									:	{	pShape	=	GetShapeTypeDefinition(TypeCode) ? new ShapeType(TypeCode) : nullptr;	}	break;
 		}
 
 		return pShape;

@@ -41,6 +41,7 @@
 
 #include "VMLShapeMapping.h"
 #include "TextboxMapping.h"
+#include "ShapeDetails.h"
 
 #include "OfficeDrawing/Shapetypes/LineType.h"
 #include "OfficeDrawing/Shapetypes/OvalType.h"
@@ -154,10 +155,14 @@ namespace DocFileFormat
 			
 			std::vector<ODRAW::OfficeArtFOPTEPtr> options = groupShape->ExtractOptions();
 
+			const ShapeDetails oDetails(options);
+			m_isInlineShape = m_isInlineShape || oDetails.IsInline();
+
 			m_shapeId = GetShapeID(shape);
 
 			m_pXmlWriter->WriteNodeBegin( L"v:group", true );
-			m_pXmlWriter->WriteAttribute( L"id", m_shapeId);
+			WriteShapeName(oDetails.GetName());
+			oDetails.WriteAttributes(*m_pXmlWriter);
 			
 			bool layoutInCell = true;
 			bool twistDimensions = false;
@@ -195,6 +200,7 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteAttribute(L"o:allowincell", L"f");
 			}
 			m_pXmlWriter->WriteNodeEnd(L"", true, false);
+			oDetails.WriteElements(*m_pXmlWriter);
 
 			// Convert the shapes/groups in the group
 			
@@ -216,26 +222,16 @@ namespace DocFileFormat
 					else if (typeid(*pChildRecord) == typeid(GroupContainer))
 					{
 						GroupContainer* pChildGroup = static_cast<GroupContainer*>(container->Children[i]);
+						Spa* pSpa = m_pSpa; // only the outer group has a place on the page
 						m_pSpa = nullptr;
 						WriteGroup(pChildGroup);
+						m_pSpa = pSpa;
 					}
 				}
 			}
 
-			// Write wrap
-
-			if (m_pSpa)
-			{
-				std::wstring wrap = getWrapType(m_pSpa);
-				if (wrap != L"none")
-				{
-					m_pXmlWriter->WriteNodeBegin( L"w10:wrap",	true );
-					m_pXmlWriter->WriteAttribute( L"type",		wrap);
-					if (!getWrapSide(m_pSpa).empty())
-						m_pXmlWriter->WriteAttribute( L"side", getWrapSide(m_pSpa) );
-					m_pXmlWriter->WriteNodeEnd	( L"w10:wrap",	true );
-				}
-			}
+			if (nullptr == anchor)
+				WriteWrap();
 
 			m_pXmlWriter->WriteNodeEnd( L"v:group" );
 		}
@@ -258,6 +254,18 @@ namespace DocFileFormat
 		ClientAnchor* clientAnchor = pContainer->FirstChildWithType<ClientAnchor>();
 		(void)clientAnchor;
 
+		const bool bPictureType = pShape->GetShapeType() && msosptPictureFrame == pShape->GetShapeType()->GetTypeCode();
+		const ShapeDetails oDetails(options, bPictureType);
+		m_isInlineShape = m_isInlineShape || oDetails.IsInline();
+
+		// These have an element of their own and need no type: Word takes a definition of the type for one more shape
+		const bool bOwnElement = pShape->is<OvalType>() || pShape->is<RoundedRectangleType>() || pShape->is<RectangleType>() || pShape->is<LineType>();
+		// before the shape, as it refers to its type
+		if (nullptr != pShape->GetShapeType() && !pShape->fBackground && !bOwnElement)
+		{
+			VMLShapeTypeMapping oXmlMapper(m_pXmlWriter, bPictureType);
+			pShape->GetShapeType()->Convert(&oXmlMapper);
+		}
 		WriteBeginShapeNode(pShape);
 
 		m_shapeId = GetShapeID(pShape);
@@ -268,15 +276,32 @@ namespace DocFileFormat
 			m_shapeId = std::wstring(L"_x0000_s") + std::to_wstring(m_context->_doc->GetOfficeArt()->m_uLastShapeId);
 		}
 
-		m_pXmlWriter->WriteAttribute(L"id", m_shapeId);
+		// an object finds its shape by the id
+		WriteShapeName(pShape->fOleShape ? L"" : oDetails.GetName());
 
-		if (!pShape->fBackground)
+		oDetails.CompleteFill(m_fill);
+		oDetails.CompleteStroke(m_stroke);
+		oDetails.CompleteShadow(m_shadow);
+		oDetails.CompleteExtrusion(m_3dstyle);
+		oDetails.CompleteTextPath(m_textpath);
+		oDetails.CompleteImage(m_imagedata);
+		const std::wstring sPictureLink = oDetails.GetPictureLink();
+		if (!sPictureLink.empty())
+			appendValueAttribute(&m_imagedata, L"r:href", L"rId" + std::to_wstring(m_context->_docx->RegisterExternalImage(m_pCaller, sPictureLink)));
+
+		if (pShape->fBackground)
+			oDetails.WriteBlackWhite(*m_pXmlWriter);
+		else
 		{
+			oDetails.WriteAttributes(*m_pXmlWriter);
+			oDetails.WriteBorderColors(*m_pXmlWriter);
+
 			bool twistDimensions = false;
 			if (pShape->GetShapeType())
 			{
 				freeform = false;
-				m_pXmlWriter->WriteAttribute(L"type", (std::wstring(L"#") + VMLShapeTypeMapping::GenerateTypeId(pShape->GetShapeType())));
+				if (!bOwnElement)
+					m_pXmlWriter->WriteAttribute(L"type", (std::wstring(L"#") + VMLShapeTypeMapping::GenerateTypeId(pShape->GetShapeType())));
 			}
 			m_pXmlWriter->WriteAttribute(L"style", FormatUtils::XmlEncode(buildStyle(pShape, pAnchor, options, pContainer->m_nIndex, twistDimensions)));
 
@@ -297,12 +322,7 @@ namespace DocFileFormat
 		std::optional<EmuValue> ShadowOffsetY;
 		std::optional<EmuValue> SecondShadowOffsetX;
 		std::optional<EmuValue> SecondShadowOffsetY;
-		std::optional<EmuValue> ViewPointX;
-		std::optional<EmuValue> ViewPointY;
-		std::optional<EmuValue> ViewPointZ;
 
-		std::optional<double> viewPointOriginX;
-		std::optional<double> viewPointOriginY;
 		std::optional<double> ShadowOriginX;
 		std::optional<double> ShadowOriginY;
 		// still boost: passed to ODRAW::PathParser, which takes _CP_OPT(size_t) (boost::optional)
@@ -310,14 +330,13 @@ namespace DocFileFormat
 		boost::optional<size_t> yCoord;
 		std::optional<size_t> xCoord2;
 		std::optional<size_t> yCoord2;
-		std::optional<int> matrix[4];
 
 		bool bStroked = true;
 		bool bFilled = true;
 		bool hasTextbox = false;
 		bool layoutInCell = true; //anmeldebogenfos.doc
-		bool b3D = false;
-		bool bShadow = false;
+		const bool b3D = oDetails.Flag(ODRAW::threeDObjectBooleanProperties, 3).value_or(false);
+		const bool bShadow = oDetails.Flag(ODRAW::shadowStyleBooleanProperties, 1).value_or(false);
 		bool bPicturePresent = false;
 
 		int ndxTextLeft = -1;
@@ -332,7 +351,7 @@ namespace DocFileFormat
 
 		int nProperty = 0;
 
-		std::wstring				sTextboxStyle;
+		std::wstring				sTextboxStyle = oDetails.GetTextboxStyle();
 
 		ODRAW::OfficeArtFOPTEPtr	opSegmentInfo;
 		ODRAW::OfficeArtFOPTEPtr	opVerticles;
@@ -353,15 +372,6 @@ namespace DocFileFormat
 		{
 			ODRAW::OfficeArtFOPTEPtr& iter = options[i];
 
-			// how the shape is printed in black and white
-			if ((int)iter->opid == 0x0304)
-			{
-				static const wchar_t* arModes[] = { L"color", L"auto", L"grayScale", L"lightGrayscale", L"inverseGray", L"grayOutline",
-					L"blackTextAndLines", L"highContrast", L"black", L"white", L"undrawn" };
-				if (iter->op > 1 && iter->op < 11)
-					m_pXmlWriter->WriteAttribute(L"o:bwmode", arModes[iter->op]);
-				continue;
-			}
 			switch (iter->opid)
 			{
 				//BOOLEANS
@@ -375,14 +385,6 @@ namespace DocFileFormat
 				if (booleans->fUsefFillOK && !booleans->fFillOK)
 				{
 					bFilled = false;
-				}
-				if (booleans->fUsef3DOK && booleans->f3DOK)
-				{
-					b3D = true;
-				}
-				if (booleans->fUsefShadowOK && booleans->fShadowOK)
-				{
-					bShadow = true;
 				}
 			}
 			break;
@@ -531,8 +533,9 @@ namespace DocFileFormat
 			{
 				ODRAW::OfficeArtCOLORREF lineColor((_UINT32)iter->op);
 				m_context->_doc->CorrectColor(lineColor, nColorRGBBase, 5);
-				if (!lineColor.sColorRGB.empty() && !pShape->fBackground)
-					m_pXmlWriter->WriteAttribute(L"strokecolor", (std::wstring(L"#") + lineColor.sColorRGB));
+				const std::wstring sColor = GetColor((int)iter->op, lineColor);
+				if (!sColor.empty() && !pShape->fBackground)
+					m_pXmlWriter->WriteAttribute(L"strokecolor", sColor);
 			}break;
 			case ODRAW::lineWidth:
 			{
@@ -595,8 +598,9 @@ namespace DocFileFormat
 			{
 				ODRAW::OfficeArtCOLORREF fillColor((_UINT32)iter->op);
 				m_context->_doc->CorrectColor(fillColor, nColorRGBBase, 1);
-				if (!fillColor.sColorRGB.empty())
-					m_pXmlWriter->WriteAttribute(L"fillcolor", (std::wstring(L"#") + fillColor.sColorRGB));
+				const std::wstring sColor = GetColor((int)iter->op, fillColor);
+				if (!sColor.empty())
+					m_pXmlWriter->WriteAttribute(L"fillcolor", sColor);
 
 				nColorRGBBase = fillColor.nColorRGB;
 			}break;
@@ -605,17 +609,14 @@ namespace DocFileFormat
 				ODRAW::OfficeArtCOLORREF fillBackColor((_UINT32)iter->op);
 				m_context->_doc->CorrectColor(fillBackColor, nColorRGBBase, 2);
 
-				if (!fillBackColor.sColorRGB.empty())
-					appendValueAttribute(&m_fill, L"color2", (std::wstring(L"#") + fillBackColor.sColorRGB));
+				const std::wstring sColor = GetColor((int)iter->op, fillBackColor);
+				if (!sColor.empty())
+					appendValueAttribute(&m_fill, L"color2", sColor);
 			}break;
 			case ODRAW::fillAngle:
 			{
 				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
 				if (point) appendValueAttribute(&m_fill, L"angle", FormatUtils::DoubleToWideString(point->dVal));
-			}break;
-			case ODRAW::fillShadeType:
-			{
-				appendValueAttribute(&m_fill, L"method", getFillMethod(iter->op));
 			}break;
 			case ODRAW::fillShadeColors:
 			{
@@ -624,7 +625,6 @@ namespace DocFileFormat
 			case ODRAW::fillFocus:
 			{
 				appendValueAttribute(&m_fill, L"focus", (std::to_wstring(iter->op) + L"%"));
-				appendValueAttribute(&m_fill, L"focussize", L"");
 			}break;
 			case ODRAW::fillType:
 			{
@@ -715,8 +715,9 @@ namespace DocFileFormat
 			{
 				ODRAW::OfficeArtCOLORREF shadowColor((_UINT32)iter->op);
 				m_context->_doc->CorrectColor(shadowColor, nColorRGBBase, 3);
-				if (!shadowColor.sColorRGB.empty())
-					appendValueAttribute(&m_shadow, L"color", (std::wstring(L"#") + shadowColor.sColorRGB));
+				const std::wstring sColor = GetColor((int)iter->op, shadowColor);
+				if (!sColor.empty())
+					appendValueAttribute(&m_shadow, L"color", sColor);
 			}break;
 			case ODRAW::shadowOffsetX:
 			{
@@ -742,38 +743,11 @@ namespace DocFileFormat
 			{
 				ShadowOriginY = (iter->op / pow((double)2, (double)16));
 			}break;
-			case ODRAW::shadowScaleXToX:
-			{
-				matrix[0] = iter->op;
-			}break;
-			case ODRAW::shadowScaleYToX:
-			{
-				matrix[1] = iter->op;
-			}break;
-			case ODRAW::shadowScaleXToY:
-			{
-				matrix[2] = iter->op;
-			}break;
-			case ODRAW::shadowScaleYToY:
-			{
-				matrix[3] = iter->op;
-			}break;
 			case ODRAW::shadowOpacity:
 			{
 				double shadowOpa = (iter->op / pow((double)2, (double)16));
 
 				appendValueAttribute(&m_shadow, L"opacity", FormatUtils::DoubleToFormattedWideString(shadowOpa, L"%.2f"));
-			}break;
-			case ODRAW::shadowStyleBooleanProperties:
-			{
-				ODRAW::ShadowStyleBooleanProperties* booleans = dynamic_cast<ODRAW::ShadowStyleBooleanProperties*>(iter.get());
-				if (booleans)
-				{
-					if (booleans->fUsefShadow && booleans->fShadow)
-					{
-						bShadow = true;
-					}
-				}
 			}break;
 			// OLE
 			case ODRAW::pictureId:
@@ -802,10 +776,6 @@ namespace DocFileFormat
 				{
 					appendValueAttribute(&m_imagedata, L"o:title", str->string_);
 				}
-			}break;
-			case ODRAW::pictureTransparent:
-			{
-
 			}break;
 			case ODRAW::pictureContrast:
 			{
@@ -849,21 +819,6 @@ namespace DocFileFormat
 			}
 			break;
 			// 3D STYLE
-			case ODRAW::threeDStyleBooleanProperties:
-			{
-				ODRAW::ThreeDStyleBooleanProperties* booleans = dynamic_cast<ODRAW::ThreeDStyleBooleanProperties*>(iter.get());
-				(void)booleans;
-			}break;
-			case ODRAW::threeDObjectBooleanProperties:
-			{
-				ODRAW::ThreeDObjectBooleanProperties* booleans = dynamic_cast<ODRAW::ThreeDObjectBooleanProperties*>(iter.get());
-
-				if ((booleans) && (booleans->fUsef3D && !booleans->f3D))
-					b3D = false;
-			}break;
-			case ODRAW::c3DRenderMode:
-			{
-			}break;
 			case ODRAW::c3DExtrudeBackward:
 			{
 				EmuValue backwardValue((int)iter->op);
@@ -885,46 +840,6 @@ namespace DocFileFormat
 				std::wstring amt = std::to_wstring((int)iter->op) + L"f";
 				appendValueAttribute(&m_3dstyle, L"diffusity", amt);
 			}break;
-			case ODRAW::c3DKeyIntensity:
-			{
-				std::wstring amt = std::to_wstring((int)iter->op);
-				appendValueAttribute(&m_3dstyle, L"lightlevel", amt);
-			}break;
-			case ODRAW::c3DExtrusionColor:
-			{
-				std::wstring color = FormatUtils::IntToFormattedWideString(iter->op, L"#%06x");
-				appendValueAttribute(&m_3dstyle, L"color", color);
-			}break;
-			case ODRAW::c3DSkewAngle:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) appendValueAttribute(&m_3dstyle, L"skewangle", FormatUtils::DoubleToWideString(point->dVal));
-			}break;
-			case ODRAW::c3DXViewpoint:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) ViewPointX = EmuValue((int)point->dVal);
-			}break;
-			case ODRAW::c3DYViewpoint:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) ViewPointY = EmuValue((int)point->dVal);
-			}break;
-			case ODRAW::c3DZViewpoint:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) ViewPointZ = EmuValue((int)point->dVal);
-			}break;
-			case ODRAW::c3DOriginX:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) viewPointOriginX = point->dVal;
-			}break;
-			case ODRAW::c3DOriginY:
-			{
-				ODRAW::FixedPoint* point = dynamic_cast<ODRAW::FixedPoint*>(iter.get());
-				if (point) viewPointOriginY = point->dVal;
-			}break;
 			// TEXTBOX
 			case ODRAW::lTxid:
 			{
@@ -935,28 +850,17 @@ namespace DocFileFormat
 			case ODRAW::dyTextTop: {ndyTextTop = (int)iter->op;	break; }
 			case ODRAW::dxTextRight: {ndxTextRight = (int)iter->op;	break; }
 			case ODRAW::dyTextBottom: {ndyTextBottom = (int)iter->op;	break; }
-			case ODRAW::txflTextFlow:
-			{
-				switch (iter->op)
-				{
-				case 0:
-				case 4://regular
-					break;
-				case 1:
-				case 3:
-				case 5://vert (tilt your head to the right)
-					appendStyleProperty(sTextboxStyle, L"layout-flow", L"vertical");
-					break;
-				case 2://vert (tilt your head to the left)
-					appendStyleProperty(sTextboxStyle, L"layout-flow", L"vertical");
-					appendStyleProperty(sTextboxStyle, L"mso-layout-flow-alt", L"bottom-to-top");
-					break;
-				default: break;
-				}
-			}break;
 			case ODRAW::hspNext:
 			{
-				appendStyleProperty(sTextboxStyle, L"mso-next-textbox", std::wstring(L"_x0000_s") + std::to_wstring((unsigned int)iter->op));
+				// the id of the shape in which the text goes on
+				std::wstring sNext = L"_x0000_s" + std::to_wstring((unsigned int)iter->op);
+				if (ShapeContainer* pNext = m_context->_doc->GetOfficeArt()->GetShapeContainer((unsigned int)iter->op))
+				{
+					const std::wstring sName = ShapeDetails(pNext->ExtractOptions()).GetName();
+					if (!sName.empty())
+						sNext = sName;
+				}
+				appendStyleProperty(sTextboxStyle, L"mso-next-textbox", L"#" + sNext);
 			}break;
 			case ODRAW::textBooleanProperties:
 			{
@@ -981,12 +885,12 @@ namespace DocFileFormat
 				ODRAW::AnyString* str = dynamic_cast<ODRAW::AnyString*>(iter.get());
 				if (str)
 				{
-					appendStyleProperty(m_textPathStyle, L"font-family", str->string_);
+					appendStyleProperty(m_textPathStyle, L"font-family", L"\"" + str->string_ + L"\"");
 				}
 			}break;
 			case ODRAW::gtextSize:
 			{
-				std::wstring fontSize = std::to_wstring(iter->op / 65535);
+				std::wstring fontSize = FormatUtils::DoubleToWideString(iter->op / 65536.);
 				appendStyleProperty(m_textPathStyle, L"font-size", fontSize + L"pt");
 			}break;
 			case ODRAW::gtextSpacing:
@@ -1070,12 +974,12 @@ namespace DocFileFormat
 			xCoord = 21600;
 			yCoord = 21600;
 		}
-		if (!bFilled)
+		if (!bFilled && !bPictureType)
 		{
 			m_pXmlWriter->WriteAttribute(L"filled", L"f");
 		}
 
-		if (!bStroked)
+		if (!bStroked && !bPictureType)
 		{
 			m_pXmlWriter->WriteAttribute(L"stroked", L"f");
 		}
@@ -1114,7 +1018,7 @@ namespace DocFileFormat
 		}
 		else if (DocFileFormat::msosptPictureFrame == nCode)
 		{
-			if (!bPicturePresent)
+			if (!bPicturePresent && sPictureLink.empty())
 				m_isPictureBroken = true;
 		}
 		else
@@ -1178,57 +1082,6 @@ namespace DocFileFormat
 		{
 			appendValueAttribute(&m_shadow, L"origin", FormatUtils::DoubleToWideString(*ShadowOriginX) + std::wstring(L",") + FormatUtils::DoubleToWideString(*ShadowOriginY));
 		}
-		//build shadow matrix scale
-		if (matrix[0] || matrix[1] || matrix[2] || matrix[3])
-		{
-			std::wstring matrix_str;
-			for (auto m : matrix)
-			{
-				matrix_str += L",";
-				if (m) matrix_str += std::to_wstring(*m) + L"f";
-			}
-			appendValueAttribute(&m_shadow, L"matrix", matrix_str.substr(1));
-		}
-//write the viewpoint
-		if ( ViewPointX || ViewPointY || ViewPointZ )
-		{
-			std::wstring viewPoint;
-
-			if ( ViewPointX )
-			{
-                viewPoint += std::to_wstring( *ViewPointX ) + L"pt";
-			}
-			viewPoint += L",";
-			if ( ViewPointY)
-			{
-                viewPoint += std::to_wstring( *ViewPointY ) + L"pt";
-			}
-			viewPoint += L",";
-			if ( ViewPointZ)
-			{
-                viewPoint += std::to_wstring( *ViewPointZ ) + L"pt";
-			}
-
-			appendValueAttribute(&m_3dstyle, L"viewpoint", viewPoint);
-		}
-// write the viewpointorigin
-		if ( viewPointOriginX || viewPointOriginY)
-		{
-			std::wstring viewPointOrigin;
-
-			if ( viewPointOriginX )
-			{
-				viewPointOrigin += FormatUtils::DoubleToFormattedWideString( *viewPointOriginX, L"%.2f" );
-			}
-			if ( viewPointOriginY )
-			{
-				viewPointOrigin += L",";
-				viewPointOrigin += FormatUtils::DoubleToFormattedWideString( *viewPointOriginY, L"%.2f" );
-			}
-
-			appendValueAttribute(&m_3dstyle, L"viewpointorigin", viewPointOrigin);
-		}
-
 //write 3d style 
 		if (m_3dstyle.GetAttributeCount() > 0)
 		{
@@ -1238,20 +1091,6 @@ namespace DocFileFormat
 			}
 			appendValueAttribute(&m_3dstyle, L"on", b3D ? L"t" : L"f" );
 			m_pXmlWriter->WriteString(m_3dstyle.GetXMLString());
-		}
-// write wrap
-		if (m_pSpa)
-		{
-			std::wstring wrap = getWrapType(m_pSpa);
-
-			if (wrap != L"none")
-			{
-				m_pXmlWriter->WriteNodeBegin( L"w10:wrap", true );
-				m_pXmlWriter->WriteAttribute( L"type", wrap );
-				if (!getWrapSide(m_pSpa).empty())
-					m_pXmlWriter->WriteAttribute( L"side", getWrapSide(m_pSpa) );
-				m_pXmlWriter->WriteNodeEnd	( L"w10:wrap", true );
-			}
 		}
 // write fill
 		if (m_fill.GetAttributeCount())
@@ -1284,32 +1123,37 @@ namespace DocFileFormat
 // text path
 		if (m_textpath.GetAttributeCount())
 		{
-			appendValueAttribute(&m_textpath, L"style", FormatUtils::XmlEncode(m_textPathStyle));
+			appendValueAttribute(&m_textpath, L"style", FormatUtils::XmlEncode(m_textPathStyle + oDetails.GetTextPathStyle()));
 			m_pXmlWriter->WriteString(m_textpath.GetXMLString());
 		}
+		XMLTools::XMLElement oPath(L"v:path");
 		if (freeform)
 		{
-			if (opInscribe || opConnectAngles || opConnectLocs)
-			{
-				std::vector<std::wstring>	arrInscribe			= GetTextRectangles(opInscribe);
-				std::wstring				strConnectAngles	= GetConnectAngles(opConnectAngles);
-				std::wstring				strConnectLocs		= GetConnectLocs(opConnectLocs);
-				
-				m_pXmlWriter->WriteNodeBegin(L"v:path", true);
-				if (!arrInscribe.empty())
-					m_pXmlWriter->WriteAttribute(L"textboxrect", arrInscribe[0]);
-				if (!strConnectAngles.empty() || !strConnectLocs.empty())
-				{
-					m_pXmlWriter->WriteAttribute(L"o:connecttype", L"custom");
-					if (!strConnectLocs.empty())
-						m_pXmlWriter->WriteAttribute(L"o:connectlocs", strConnectLocs);
-					if (!strConnectAngles.empty())
-						m_pXmlWriter->WriteAttribute(L"o:connectangles", strConnectAngles);
-				}
+			const std::vector<std::wstring> arrInscribe = GetTextRectangles(opInscribe);
+			const std::wstring strConnectAngles = GetConnectAngles(opConnectAngles);
+			const std::wstring strConnectLocs = GetConnectLocs(opConnectLocs);
 
-				m_pXmlWriter->WriteNodeEnd(L"", true);
+			if (!arrInscribe.empty())
+			{
+				std::wstring sRectangles;
+				for (const std::wstring& sRectangle : arrInscribe)
+					sRectangles += (sRectangles.empty() ? L"" : L";") + sRectangle;
+				appendValueAttribute(&oPath, L"textboxrect", sRectangles);
+			}
+			if (!strConnectAngles.empty() || !strConnectLocs.empty())
+			{
+				appendValueAttribute(&oPath, L"o:connecttype", L"custom");
+				if (!strConnectLocs.empty())
+					appendValueAttribute(&oPath, L"o:connectlocs", strConnectLocs);
+				if (!strConnectAngles.empty())
+					appendValueAttribute(&oPath, L"o:connectangles", strConnectAngles);
 			}
 		}
+		oDetails.CompletePath(oPath);
+		if (oPath.GetAttributeCount())
+			m_pXmlWriter->WriteString(oPath.GetXMLString());
+
+		oDetails.WriteElements(*m_pXmlWriter);
 // TEXTBOX
 		OfficeArtClientTextbox* pTextBox = pContainer->FirstChildWithType<OfficeArtClientTextbox>();
 		if (pTextBox)
@@ -1335,15 +1179,19 @@ namespace DocFileFormat
 			{
 				TextboxMapping textboxMapping(m_context, nLTxID - 1, m_pXmlWriter, m_pCaller);
 				textboxMapping.SetInset(ndxTextLeft, ndyTextTop, ndxTextRight, ndyTextBottom);
+				textboxMapping.SetTextboxStyle(sTextboxStyle);
 				m_context->_doc->Convert(&textboxMapping);
 			}
 			else
 			{
 				TextboxMapping textboxMapping(m_context, m_pXmlWriter, m_pCaller);
 				textboxMapping.SetInset(ndxTextLeft, ndyTextTop, ndxTextRight, ndyTextBottom);
+				textboxMapping.SetTextboxStyle(sTextboxStyle);
 				m_context->_doc->Convert(&textboxMapping);
 			}
 		}
+		if (!m_inGroup)
+			WriteWrap();
 		WriteEndShapeNode(pShape);
 // OLE
 		if (indexOLE >= 0 && pShape->fOleShape) //4571833.doc
@@ -1366,13 +1214,47 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteString(txtBoxWrapper.GetXmlString());
 			}
 		}
+	}
 
-//ShapeType 
-		if (nullptr != pShape->GetShapeType() /* && !m_isInlineShape*/) //bullete only???
+	// The name the user gave the shape is its id in VML, the number of the shape is beside it then
+	void VMLShapeMapping::WriteShapeName(const std::wstring& sName)
+	{
+		m_pXmlWriter->WriteAttribute(L"id", sName.empty() ? m_shapeId : sName);
+		if (!sName.empty())
+			m_pXmlWriter->WriteAttribute(L"o:spid", m_shapeId);
+	}
+
+	// How the text flows around the shape and what its position counts from
+	void VMLShapeMapping::WriteWrap()
+	{
+		if (!m_pSpa || m_isInlineShape)
+			return;
+
+		XMLTools::XMLElement oWrap(L"w10:wrap");
+		const std::wstring sType = getWrapType(m_pSpa);
+		if (sType != L"none")
 		{
-			VMLShapeTypeMapping oXmlMapper(m_pXmlWriter, m_isInlineShape);
-			pShape->GetShapeType()->Convert(&oXmlMapper);
+			appendValueAttribute(&oWrap, L"type", sType);
+			if (!getWrapSide(m_pSpa).empty())
+				appendValueAttribute(&oWrap, L"side", getWrapSide(m_pSpa));
 		}
+		if (m_pSpa->bx == MARGIN || m_pSpa->bx == PAGE)
+			appendValueAttribute(&oWrap, L"anchorx", m_pSpa->bx == PAGE ? L"page" : L"margin");
+		if (m_pSpa->by == MARGIN || m_pSpa->by == PAGE)
+			appendValueAttribute(&oWrap, L"anchory", m_pSpa->by == PAGE ? L"page" : L"margin");
+		if (oWrap.GetAttributeCount())
+			m_pXmlWriter->WriteString(oWrap.GetXMLString());
+
+		if (m_pSpa->fAnchorLock)
+			m_pXmlWriter->WriteString(L"<w10:anchorlock/>");
+	}
+
+	std::wstring VMLShapeMapping::GetColor(int nColor, const ODRAW::OfficeArtCOLORREF& oColor)
+	{
+		const std::wstring sName = ShapeDetails::GetColorName(nColor);
+		if (!sName.empty())
+			return sName;
+		return oColor.sColorRGB.empty() ? L"" : L"#" + oColor.sColorRGB;
 	}
 
 	//
@@ -1734,8 +1616,11 @@ namespace DocFileFormat
 				top		=	TwipsValue((pSpa->yaBottom	+	pSpa->yaTop)  * 0.5 - (pSpa->xaRight	-	pSpa->xaLeft) * 0.5);
 			}
 
-			appendStyleProperty (style, L"margin-left", ( FormatUtils::DoubleToWideString(left.ToPoints())		+ std::wstring( L"pt" )  ));
-			appendStyleProperty (style, L"margin-top",	 ( FormatUtils::DoubleToWideString(top.ToPoints())		+ std::wstring( L"pt" )  ));
+			if (!m_isInlineShape)
+			{
+				appendStyleProperty (style, L"margin-left", ( FormatUtils::DoubleToWideString(left.ToPoints())		+ std::wstring( L"pt" )  ));
+				appendStyleProperty (style, L"margin-top",	 ( FormatUtils::DoubleToWideString(top.ToPoints())		+ std::wstring( L"pt" )  ));
+			}
 			appendStyleProperty (style, L"width",		 ( FormatUtils::DoubleToWideString(width.ToPoints())	+ std::wstring( L"pt" )  ));
 			appendStyleProperty (style, L"height",		 ( FormatUtils::DoubleToWideString(height.ToPoints())	+ std::wstring( L"pt" )  ));
 		}
@@ -1876,7 +1761,7 @@ namespace DocFileFormat
 			return L"square";
 		}
 	}
-	void VMLShapeMapping::AppendOptionsToStyle (std::wstring& oStyle, const std::vector<ODRAW::OfficeArtFOPTEPtr>& options, int zIndex) const
+	void VMLShapeMapping::AppendOptionsToStyle (std::wstring& oStyle, const std::vector<ODRAW::OfficeArtFOPTEPtr>& options, int zIndex, bool bTurnedOver) const
 	{
 		int nRelH = -1;
 		int nRelV = -1;
@@ -1947,10 +1832,12 @@ namespace DocFileFormat
 // GEOMETRY
 			case ODRAW::ePropertyId_rotation:
 				{
-					double dAngle = (double)((int)iter->op) / 65535.0;
+					double dAngle = (double)((int)iter->op) / 65536.0;
 
 					if (dAngle < -360.0)
 						dAngle += 360.0;
+					if (bTurnedOver) // counted the other way round then
+						dAngle = -dAngle;
 
 					appendStyleProperty(oStyle, L"rotation", FormatUtils::DoubleToWideString(dAngle));
 				}break;
@@ -2007,10 +1894,6 @@ namespace DocFileFormat
 			else if (m_pSpa->by == TEXT)
 				appendStyleProperty(oStyle, L"mso-position-vertical-relative", mapHorizontalPositionRelative(msoprvText));
 		}
-		if (nRelH == 3 && nRelV == 3)
-		{
-			m_isInlineShape = true;
-		}	
 		if (!m_isInlineShape && !bZIndex  && !m_inGroup)
 		{
 			appendStyleProperty( oStyle, L"z-index", FormatUtils::IntToWideString(zIndex + 0x7ffff));
@@ -2041,19 +1924,9 @@ namespace DocFileFormat
 		{
 			const ODRAW::OfficeArtFOPTEPtr & iter = options[i];
 
-			if (ODRAW::geometryTextBooleanProperties ==  iter->opid)
+			if (ODRAW::ePropertyId_rotation ==  iter->opid)
 			{
-				ODRAW::GeometryTextBooleanProperties* booleans = dynamic_cast<ODRAW::GeometryTextBooleanProperties*>(iter.get());
-
-				if (booleans->fUsegFVertical && booleans->fVertical)
-				{
-					twistDimensions = true;
-				}
-			}
-
-			else if (ODRAW::ePropertyId_rotation ==  iter->opid)
-			{
-				double dAngle = (double)((int)iter->op) / 65535.0;
+				double dAngle = (double)((int)iter->op) / 65536.0;
 
 				if (dAngle < -360.0)
 					dAngle += 360.0;
@@ -2066,17 +1939,11 @@ namespace DocFileFormat
 			}
 		}
 
-		if ( shape->fFlipH )
-		{
-			appendStyleProperty( style, L"flip", L"x" );
-		}
+		if (shape->fFlipH || shape->fFlipV)
+			appendStyleProperty(style, L"flip", shape->fFlipH ? (shape->fFlipV ? L"x y" : L"x") : L"y");
 
-		if ( shape->fFlipV )
-		{
-			appendStyleProperty( style, L"flip", L"y" );
-		}
-
-		AppendOptionsToStyle( style, options, zIndex );
+		AppendOptionsToStyle( style, options, zIndex, shape->fFlipH != shape->fFlipV );
+		style += ShapeDetails(options).GetStyle();
 		
 		//don't append the dimension info to lines,
 		// because they have "from" and "to" attributes to decline the dimension
@@ -2131,8 +1998,8 @@ namespace DocFileFormat
 		{
 			case 0:		return L"single";
 			case 1:		return L"thinThin";
-			case 2:		return L"thinThick";
-			case 3:		return L"thickThin";
+			case 2:		return L"thickThin";
+			case 3:		return L"thinThick";
 			case 4:		return L"thickBetweenThin";
 			default:	return L"single";
 		}
@@ -2168,21 +2035,6 @@ namespace DocFileFormat
 			case 1:		return L"medium";
 			case 2:		return L"wide";
 			default:	return L"narrow";
-		}
-	}
-
-	std::wstring VMLShapeMapping::getFillMethod(unsigned int p) const
-	{
-		short val = (short)( ( p & 0xFFFF0000 ) >> 28 );
-
-		switch ( val )
-		{
-		case 0:	return L"none";
-		case 1:	return L"any";
-		case 2:	return L"linear";
-		case 4:	return L"linear sigma";
-		default:
-			return L"any";
 		}
 	}
 
@@ -2370,7 +2222,7 @@ namespace DocFileFormat
 			rc.right	= UpdateFromGuides(pInscribe->complex.data[i].r);
 			rc.bottom	= UpdateFromGuides(pInscribe->complex.data[i].b);
 
-			rectangles.push_back(	std::to_wstring(rc.top)		+ L","	+ std::to_wstring(rc.left) + L"," + 
+			rectangles.push_back(	std::to_wstring(rc.left)		+ L","	+ std::to_wstring(rc.top) + L"," + 
 									std::to_wstring(rc.right)	+ L","	+ std::to_wstring(rc.bottom));
 		}
 		return rectangles;

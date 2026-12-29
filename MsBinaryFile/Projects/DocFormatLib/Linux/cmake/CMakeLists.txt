@@ -51,6 +51,8 @@ add_library(DocFormatLib STATIC
     ${DOC_FILE_SOURCES_DIR}/RevisionData.cpp
     ${DOC_FILE_SOURCES_DIR}/SectionPropertiesMapping.cpp
     ${DOC_FILE_SOURCES_DIR}/ExtraPartsMapping.cpp
+    ${DOC_FILE_SOURCES_DIR}/ShapeDetails.cpp
+    ${DOC_FILE_SOURCES_DIR}/ShapeTypeDefinitions.cpp
     ${DOC_FILE_SOURCES_DIR}/SettingsMapping.cpp
     ${DOC_FILE_SOURCES_DIR}/SinglePropertyModifier.cpp
     ${DOC_FILE_SOURCES_DIR}/StyleSheet.cpp
@@ -224,6 +226,8 @@ add_library(DocFormatLib STATIC
     ${DOC_FILE_SOURCES_DIR}/SectionPropertyExceptions.h
     ${DOC_FILE_SOURCES_DIR}/BuiltInStyleNames.h
     ${DOC_FILE_SOURCES_DIR}/ExtraPartsMapping.h
+    ${DOC_FILE_SOURCES_DIR}/ShapeDetails.h
+    ${DOC_FILE_SOURCES_DIR}/ShapeTypeDefinitions.h
     ${DOC_FILE_SOURCES_DIR}/SettingsMapping.h
     ${DOC_FILE_SOURCES_DIR}/TableStyleCellMapping.h
     ${DOC_FILE_SOURCES_DIR}/ShadingDescriptor.h

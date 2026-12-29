@@ -484,6 +484,10 @@ namespace DocFileFormat
 
         return AddPart( mapping, L"word", fileName, VMLPictureMapping::GetContentType( blipType ), OpenXmlRelationshipTypes::Image );
 	}
+	int OpenXmlPackage::RegisterExternalImage(const IMapping* mapping, const std::wstring& uri)
+	{
+		return AddPart(mapping, L"", uri, L"", OpenXmlRelationshipTypes::Image, L"External");
+	}
 	int OpenXmlPackage::RegisterHyperlink(const IMapping* mapping, const std::wstring& link)
 	{
         return AddPart(mapping, L"", link, L"", OpenXmlRelationshipTypes::Hyperlink, L"External");

@@ -39,6 +39,7 @@
  */
 
 #include "FileMoniker.h"
+#include "URLMoniker.h"
 
 namespace OSHARED
 {
@@ -78,6 +79,28 @@ void FileMoniker::load(XLS::CFRecord& record)
         unicodePath = convertUtf16ToWString(record.getCurData<UTF16>(), cbUnicodePathBytes / 2);
 #endif
 		record.skipNunBytes(cbUnicodePathBytes);
+	}
+}
+
+void FileMoniker::load(IBinaryReader* reader)
+{
+	cAnti = reader->ReadUInt16();
+
+	const _UINT32 ansiLength = reader->ReadUInt32();
+	if (ansiLength > reader->GetSize() - reader->GetPosition()) return;
+	const boost::shared_array<unsigned char> ansi(reader->ReadBytes(ansiLength, true));
+	for (_UINT32 i = 0; ansi && i < ansiLength && ansi[i]; ++i)
+		ansiPath += (char)ansi[i];
+
+	endServer = reader->ReadUInt16();
+	versionNumber = reader->ReadUInt16();
+	reader->ReadBytes(20, false); // reserved
+	cbUnicodePathSize = reader->ReadUInt32();
+	if (cbUnicodePathSize)
+	{
+		const _UINT32 size = reader->ReadUInt32();
+		usKeyValue = reader->ReadUInt16();
+		unicodePath = URLMoniker::readText(reader, size);
 	}
 }
 

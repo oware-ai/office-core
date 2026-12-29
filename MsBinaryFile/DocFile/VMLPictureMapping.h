@@ -78,7 +78,6 @@ namespace DocFileFormat
 		static std::wstring GetTargetExt (Global::BlipType nType);
 		static std::wstring GetContentType (Global::BlipType nType);
 
-		bool m_isBlob = false;
 		bool m_isBullete = false;
 		bool m_isEquation = false;
 		bool m_isEmbedded = false;
@@ -88,7 +87,6 @@ namespace DocFileFormat
 
 		std::wstring m_equationXml;
 		std::wstring m_equationParaXml; // the equation with its own line, empty if the file has it only in the text
-		std::wstring m_blobXml;
 		
 		std::wstring m_shapeId;
 	private:

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -52,6 +57,7 @@ public:
 	static const XLS::ElementType	type = XLS::typeFileMoniker;
 
 	virtual void load(XLS::CFRecord& record);
+	virtual void load(IBinaryReader* reader);
     virtual void save(XLS::CFRecord& record);
 
 
