@@ -1073,6 +1073,14 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
     }
     std::multimap<int, int>::iterator it;
 
+    // A slide can show what is off for the whole presentation, its layout doesn't have the placeholder then
+    const std::pair<bool, int> arShown[] = {{bHasSlideNumber, PT_MasterSlideNumber}, {bHasDate, PT_MasterDate}, {bHasFooter, PT_MasterFooter}};
+    for (const std::pair<bool, int>& shown : arShown)
+    {
+        if (shown.first && pLayout->m_mapPlaceholders.find(shown.second) == pLayout->m_mapPlaceholders.end())
+            AddThemeLayoutPlaceholder(pLayout, shown.second, pTheme, true);
+    }
+
     if (bHasSlideNumber)	AddLayoutSlidePlaceholder(pSlide, PT_MasterSlideNumber, pLayout, true);
 
     if (bHasDate)

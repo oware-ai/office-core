@@ -1462,6 +1462,9 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
     GetRecordsByType(&oArrayOptions, true, /*true*/false/*secondary & tetriary*/);
 
     PPTShapes::ShapeType eType = (PPTShapes::ShapeType)oArrayShape[0]->m_oHeader.RecInstance;
+    // A freeform. PowerPoint writes "not primitive" for these, other programs "no type"
+    if (sptNil == static_cast<ODRAW::eSPT>(eType))
+        eType = (PPTShapes::ShapeType)sptNotPrimitive;
     PPT::ElementType elType = GetTypeElem((ODRAW::eSPT)oArrayShape[0]->m_oHeader.RecInstance);
 
     int lMasterID = -1;
