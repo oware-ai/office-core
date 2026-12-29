@@ -4907,6 +4907,8 @@ void BinaryWorksheetTableWriter::WriteWorksheet(OOX::Spreadsheet::CSheet* pSheet
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 	//What the editor does not use
+	if (oWorksheet.m_oPageSetup.IsInit() && oWorksheet.m_oPageSetup->m_oRId.IsInit())
+		oWorksheet.m_oKeptItems.ReadPrinterSettings(oWorksheet.m_oPageSetup->m_oRId->GetValue(), oWorksheet.m_oReadPath);
 	if (!oWorksheet.m_oKeptItems.GetItems().empty())
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerWorksheetsTypes::KeptItems);
@@ -5582,6 +5584,12 @@ void BinaryWorksheetTableWriter::WriteCol(const OOX::Spreadsheet::CCol& oCol)
 		m_oBcw.m_oStream.WriteBYTE(c_oSerWorksheetColTypes::Collapsed);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBOOL(oCol.m_oCollapsed->ToBool());
+	}
+	if (oCol.m_oPhonetic.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerWorksheetColTypes::Phonetic);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+		m_oBcw.m_oStream.WriteBOOL(oCol.m_oPhonetic->ToBool());
 	}
 }
 

@@ -148,6 +148,7 @@ namespace OOX
 			_UINT32 m_nS;
 			SimpleTypes::COnOff m_oCustomFormat;
 			double m_dHt;
+			double m_dDyDescent = 0;
 			SimpleTypes::COnOff m_oHidden;
 			SimpleTypes::COnOff m_oCustomHeight;
 			BYTE m_nOutlineLevel;

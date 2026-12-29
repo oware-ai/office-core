@@ -59,17 +59,31 @@ TEST(XlsxKeptItems, OfTheSheet)
 						  "<dataRef ref=\"A1:A2\" sheet=\"Second\"", "<customSheetView guid=\"{55555555-5555-5555-5555-555555555555}\"", "<pageSetup paperSize=\"9\" orientation=\"landscape\"",
 						  "<mergeCells", "<phoneticPr fontId=\"0\" type=\"Hiragana\"", "<dataValidations",
 						  "<customPr name=\"Add-in &amp; more\" r:id=\"", "<cellWatches", "<ignoredError sqref=\"A1:A2\" numberStoredAsText=\"1\"", "</worksheet>"});
-	// The settings of a printer are not kept, so nothing may point to them
-	EXPECT_EQ(Count(sheet, "r:id="), 1u) << sheet;
+	EXPECT_EQ(Count(sheet, "r:id="), 3u) << sheet;
+	EXPECT_EQ(Count(sheet, " data="), 0u) << sheet;
 
 	result += SEP;
 	const std::string rels = ReadFileBytes(result + L"xl" + SEP + L"worksheets" + SEP + L"_rels" + SEP + L"sheet1.xml.rels");
+	EXPECT_EQ(Count(rels, "/relationships/printerSettings\""), 2u) << rels;
+	const std::wstring printers = result + L"xl" + SEP + L"printerSettings" + SEP;
+	EXPECT_EQ(ReadFileBytes(printers + L"printerSettings1.bin"), "settings of the view");
+	EXPECT_EQ(ReadFileBytes(printers + L"printerSettings2.bin"), "settings of the sheet");
 	EXPECT_EQ(Count(rels, "/relationships/customProperty\""), 1u) << rels;
 	const std::string types = ReadFileBytes(result + L"[Content_Types].xml");
 	EXPECT_EQ(Count(types, "PartName=\"/xl/customProperty/customProperty1.bin\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.customProperty\""), 1u) << types;
 	const std::string value = ReadFileBytes(result + L"xl" + SEP + L"customProperty" + SEP + L"customProperty1.bin");
 	EXPECT_EQ(value.size(), 36u);
 	EXPECT_EQ(value.substr(0, 4), std::string("v\0a\0", 4));
+}
+
+TEST(XlsxKeptItems, OfRowsAndColumns)
+{
+	std::string workbook, sheet;
+	std::wstring result;
+	ASSERT_TRUE(SaveFromEditor(workbook, sheet, result));
+
+	ExpectInOrder(sheet, {"<sheetFormatPr defaultRowHeight=\"15\" thickBottom=\"1\" x14ac:dyDescent=\"0.25\"/>", " phonetic=\"1\"",
+						  "<row r=\"1\" thickBot=\"1\" x14ac:dyDescent=\"0.25\">", "<row r=\"2\" thickTop=\"1\" ph=\"1\" x14ac:dyDescent=\"14.4\">"});
 }
 
 TEST(XlsxKeptItems, DialogSheets)

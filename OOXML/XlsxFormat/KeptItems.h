@@ -43,6 +43,12 @@ namespace Spreadsheet
 				   L"showInkAnnotation" == sName || L"showObjects" == sName;
 		}
 
+		// The x14ac prefix isn't known in an item of its own, so dyDescent comes without it
+		static bool IsSheetFormatPrAttribute(const std::wstring& sName)
+		{
+			return L"thickTop" == sName || L"thickBottom" == sName || L"x14ac:dyDescent" == sName;
+		}
+
 		static bool IsWorkbookExtension(const std::wstring& sUri)
 		{
 			return L"{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}" == sUri // the tables of the data model
@@ -71,7 +77,13 @@ namespace Spreadsheet
 			std::wstring sXml = oReader.GetOuterXml();
 			// The settings of a printer (optional) are another part
 			if (L"customSheetViews" == sName)
-				RemoveAttribute(sXml, L"r:id");
+			{
+				const std::wstring sStored = KeptProperties::Store(sXml, oPart, KeptProperties::PrinterSettings());
+				if (sStored.empty())
+					RemoveAttribute(sXml, L"r:id");
+				else
+					sXml = sStored;
+			}
 			// The numbers of the fonts are not the same in the saved file, 0 is always there
 			else if (L"phoneticPr" == sName)
 				ReplaceAttribute(sXml, L"fontId", L"0");
@@ -82,34 +94,69 @@ namespace Spreadsheet
 				Add(sXml);
 			return sXml;
 		}
+		// Of the page setup of the sheet
+		void ReadPrinterSettings(const std::wstring& sId, const CPath& oPart)
+		{
+			std::wstring sData;
+			if (KeptProperties::ReadBase64(oPart, sId, KeptProperties::PrinterSettings().RelationType(), sData))
+				Add(L"<printerSettings data=\"" + sData + L"\"/>");
+		}
+		template<class TId> void RestorePrinterSettings(nullable<TId>& oId, OOX::IFileContainer& oSheet, OOX::Document* pMain) const
+		{
+			const std::wstring sXml = KeptProperties::Restore(Get(L"printerSettings"), oSheet, pMain, KeptProperties::PrinterSettings());
+			size_t nStart = 0, nEnd = 0;
+			if (!FindAttribute(sXml, L"r:id", nStart, nEnd))
+				return;
+			nStart += std::wstring(L" r:id=\"").length();
+			oId.Init();
+			oId->SetValue(sXml.substr(nStart, nEnd - nStart));
+		}
 		// Attributes of workbookPr that the editor doesn't use. The reader stays at the element
 		void ReadWorkbookPr(XmlUtils::CXmlLiteReader& oReader)
+		{
+			ReadAttributes(oReader, L"workbookPr", IsWorkbookPrAttribute);
+		}
+		void ReadSheetFormatPr(XmlUtils::CXmlLiteReader& oReader)
+		{
+			ReadAttributes(oReader, L"sheetFormatPr", IsSheetFormatPrAttribute);
+		}
+		std::wstring MergeWorkbookPr(const std::wstring& sXml) const
+		{
+			return MergeAttributes(sXml, L"workbookPr", IsWorkbookPrAttribute);
+		}
+		std::wstring MergeSheetFormatPr(const std::wstring& sXml) const
+		{
+			return MergeAttributes(sXml, L"sheetFormatPr", IsSheetFormatPrAttribute);
+		}
+		template<class TIsKept> void ReadAttributes(XmlUtils::CXmlLiteReader& oReader, const std::wstring& sElement, TIsKept isKept)
 		{
 			std::wstring sAttributes;
 			for (bool bNext = oReader.MoveToFirstAttribute(); bNext; bNext = oReader.MoveToNextAttribute())
 			{
 				const std::wstring sName = oReader.GetName();
-				if (IsWorkbookPrAttribute(sName))
-					sAttributes += L" " + sName + L"=\"" + XmlUtils::EncodeXmlString(oReader.GetText()) + L"\"";
+				if (isKept(sName))
+					sAttributes += L" " + sName.substr(sName.find(L':') + 1) + L"=\"" + XmlUtils::EncodeXmlString(oReader.GetText()) + L"\"";
 			}
 			oReader.MoveToElement();
 			if (!sAttributes.empty())
-				Add(L"<workbookPr" + sAttributes + L"/>");
+				Add(L"<" + sElement + sAttributes + L"/>");
 		}
 		// sXml: the element that is going to be written, or nothing
-		std::wstring MergeWorkbookPr(const std::wstring& sXml) const
+		template<class TIsKept> std::wstring MergeAttributes(const std::wstring& sXml, const std::wstring& sElement, TIsKept isKept) const
 		{
-			const std::wstring sKept = Get(L"workbookPr");
+			const std::wstring sKept = Get(sElement);
 			XmlUtils::CXmlLiteReader oReader;
 			if (sKept.empty() || !oReader.FromString(sKept) || !oReader.ReadNextNode())
 				return sXml;
 
-			std::wstring sResult = sXml.empty() ? L"<workbookPr/>" : sXml;
+			std::wstring sResult = sXml.empty() ? L"<" + sElement + L"/>" : sXml;
 			for (bool bNext = oReader.MoveToFirstAttribute(); bNext; bNext = oReader.MoveToNextAttribute())
 			{
-				const std::wstring sName = oReader.GetName();
+				std::wstring sName = oReader.GetName();
+				if (L"dyDescent" == sName)
+					sName = L"x14ac:dyDescent";
 				const size_t nEnd = sResult.find(L"/>");
-				if (IsWorkbookPrAttribute(sName) && std::wstring::npos != nEnd && std::wstring::npos == sResult.find(L" " + sName + L"=\""))
+				if (isKept(sName) && std::wstring::npos != nEnd && std::wstring::npos == sResult.find(L" " + sName + L"=\""))
 					sResult.insert(nEnd, L" " + sName + L"=\"" + XmlUtils::EncodeXmlString(oReader.GetText()) + L"\"");
 			}
 			return sResult;

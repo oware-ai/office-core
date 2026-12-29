@@ -4730,7 +4730,9 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	{
 		oSheetFormatPr.m_oDefaultRowHeight = 15.;
 	}
-	oSheetFormatPr.toXML(oStreamWriter);
+	NSStringUtils::CStringBuilder oSheetFormatPrXml;
+	oSheetFormatPr.toXML(oSheetFormatPrXml);
+	oStreamWriter.WriteString(oKeptItems.MergeSheetFormatPr(oSheetFormatPrXml.GetData()));
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Cols);
 		OOX::Spreadsheet::CCols oCols;
@@ -4783,7 +4785,8 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	SEEK_TO_POS_END(oSortState);
 //-------------------------------------------------------------------------------------------------------------
 	oStreamWriter.WriteString(oKeptItems.Get(L"dataConsolidate"));
-	oStreamWriter.WriteString(oKeptItems.Get(L"customSheetViews"));
+	oStreamWriter.WriteString(OOX::Spreadsheet::KeptProperties::Restore(oKeptItems.Get(L"customSheetViews"), *m_pCurWorksheet,
+		m_pCurWorksheet->OOX::File::m_pMainDocument, OOX::Spreadsheet::KeptProperties::PrinterSettings()));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::MergeCells);
 		OOX::Spreadsheet::CMergeCells oMergeCells;
 		READ1_DEF(length, res, this->ReadMergeCells, &oMergeCells);
@@ -4890,6 +4893,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::PageSetup);
 		OOX::Spreadsheet::CPageSetup oPageSetup;
 		READ2_DEF_SPREADSHEET(length, res, this->ReadPageSetup, &oPageSetup);
+		oKeptItems.RestorePrinterSettings(oPageSetup.m_oRId, *m_pCurWorksheet, m_pCurWorksheet->OOX::File::m_pMainDocument);
 	SEEK_TO_POS_END(oPageSetup);
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::HeaderFooter);
@@ -5764,6 +5768,11 @@ int BinaryWorksheetsTableReader::ReadWorksheetCol(BYTE type, long  /*length*/, v
 	{
 		pCol->m_oCollapsed.Init();
 		pCol->m_oCollapsed->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (c_oSerWorksheetColTypes::Phonetic == type)
+	{
+		pCol->m_oPhonetic.Init();
+		pCol->m_oPhonetic->FromBool(m_oBufferedStream.GetBool());
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;

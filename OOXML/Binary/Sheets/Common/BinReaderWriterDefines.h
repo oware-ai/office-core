@@ -590,7 +590,8 @@ namespace BinXlsxRW
 		Width		= 5,
 		CustomWidth = 6,
 		OutLevel	= 7,
-		Collapsed	= 8
+		Collapsed	= 8,
+		Phonetic	= 9
 	};}
 	namespace c_oSerHyperlinkTypes{enum c_oSerWorksheetColTypes
 	{

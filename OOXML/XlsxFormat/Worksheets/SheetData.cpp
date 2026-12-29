@@ -849,6 +849,7 @@ namespace OOX
 			m_nS = 0;
 			m_oCustomFormat.FromBool(false);
 			m_dHt = 0;
+			m_dDyDescent = 0;
 			m_oHidden.FromBool(false);
 			m_oCustomHeight.FromBool(false);
 			m_nOutlineLevel = 0;
@@ -883,9 +884,12 @@ namespace OOX
 				}
 			}
 		}
+		// Of dyDescent in Editor.bin
+		static const double c_dDyDescentUnits = 1000000.;
+
 		void CRowXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream)
 		{
-            oStream.XlsbStartRecord(XLSB::rt_RowHdr, 17);
+            oStream.XlsbStartRecord(XLSB::rt_RowHdr, 21);
 			oStream.WriteULONG(m_nR & 0xFFFFF);
 			oStream.WriteULONG(m_nS);
 			oStream.WriteUSHORT(((_UINT16)(m_dHt * 20)) & 0x1FFF);//pt to twips;
@@ -895,7 +899,7 @@ namespace OOX
 			{
 				byteExtra1 |= 0x1;
 			}
-			if(m_oThickTop.ToBool())
+			if(m_oThickBot.ToBool())
 			{
 				byteExtra1 |= 0x2;
 			}
@@ -926,6 +930,8 @@ namespace OOX
 			oStream.WriteBYTE(byteExtra3);
 			//ccolspan
 			oStream.WriteULONG(0);
+			// Not in xlsb. Rows of Editor.bin have it at the end
+			oStream.WriteULONG((_UINT32)(m_dDyDescent * c_dDyDescentUnits + 0.5));
 
 			oStream.XlsbEndRecord();
 		}
@@ -975,10 +981,10 @@ namespace OOX
 			{
 				m_oCollapsed.FromStringA(sValue);
 			}
-//			else if ( strcmp("x14ac:dyDescent", sName) == 0 )
-//			{
-//				m_dDyDescent = atof(sValue);
-//			}
+			else if ( strcmp("x14ac:dyDescent", sName) == 0 )
+			{
+				m_dDyDescent = (std::min)((std::max)(atof(sValue), 0.), 1000.);
+			}
 			else if ( strcmp("thickBot", sName) == 0 )
 			{
 				m_oThickBot.FromStringA(sValue);
@@ -4645,6 +4651,7 @@ namespace OOX
 				WritingStringNullableAttrBool(L"thickTop", m_oThickTop);
 				WritingStringNullableAttrBool(L"thickBot", m_oThickBot);
 				WritingStringNullableAttrBool(L"ph", m_oPh);
+				WritingStringNullableAttrDouble(L"x14ac:dyDescent", m_oDyDescent, m_oDyDescent->GetValue());
 			writer.WriteString(_T(">"));
 		}
 		void CRow::toXMLEnd(NSStringUtils::CStringBuilder& writer) const
@@ -5023,6 +5030,13 @@ namespace OOX
 				m_oPh->FromBool(true);
 			}
 			//todo ccolspan
+			oStream.GetULong();
+			const _UINT32 nDyDescent = nEnd - oStream.GetPos() >= 4 ? oStream.GetULong() : 0;
+			if (0 != nDyDescent)
+			{
+				m_oDyDescent.Init();
+				m_oDyDescent->SetValue(nDyDescent / c_dDyDescentUnits);
+			}
 			oStream.Seek(nEnd);
 		}
 		void CRow::CheckIndex()

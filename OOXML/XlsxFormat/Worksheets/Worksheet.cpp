@@ -833,7 +833,10 @@ namespace OOX
 					m_arrConditionalFormatting.push_back(pConditionalFormatting);
 				}
 				else if (L"sheetFormatPr" == sName)
+				{
+					m_oKeptItems.ReadSheetFormatPr(oReader);
 					m_oSheetFormatPr = oReader;
+				}
 				else if (L"sheetViews" == sName)
 					m_oSheetViews = oReader;
 				else if (L"protectedRanges" == sName)
