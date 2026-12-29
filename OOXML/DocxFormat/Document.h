@@ -171,7 +171,7 @@ namespace OOX
 //---------------------------------------------------------------------------------------------
 		bool									m_bMacroEnabled = false;
 		CPath									m_oReadPath;
-		unsigned int							m_nDrawingMaxZIndex = 0;
+		std::map<std::wstring, std::wstring>	m_mapNextTextBoxes; // VML text boxes: name of a shape -> name of the shape where its text goes on
 
 		SimpleTypes::CConformanceClass			m_oConformance;
 

@@ -394,6 +394,8 @@ public:
 	_INT64 DistR;
 	_INT64 DistB;
     bool LayoutInCell;
+	bool AllowOverlap = true;
+	bool Locked = false;
 	_UINT32 RelativeHeight;
     bool BSimplePos;
 	_INT64 EffectExtentL;

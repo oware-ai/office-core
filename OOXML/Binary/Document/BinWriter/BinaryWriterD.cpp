@@ -10290,7 +10290,14 @@ void BinaryFileWriter::intoBindoc(const std::wstring& sSrcPath)
 		return;
 	}
 
-	m_oParamsWriter.m_pOfficeDrawingConverter->m_nDrawingMaxZIndex = pDocument->m_nDrawingMaxZIndex;
+	m_oParamsWriter.m_pOfficeDrawingConverter->m_pNextTextBoxes = &pDocument->m_mapNextTextBoxes;
+	if (pDocument->m_oSectPr.IsInit() && pDocument->m_oSectPr->m_oPgSz.IsInit() && pDocument->m_oSectPr->m_oPgSz->m_oW.IsInit() &&
+		pDocument->m_oSectPr->m_oPgMar.IsInit() && pDocument->m_oSectPr->m_oPgMar->m_oLeft.IsInit() && pDocument->m_oSectPr->m_oPgMar->m_oRight.IsInit())
+	{
+		const double dWidth = pDocument->m_oSectPr->m_oPgSz->m_oW->ToPoints() - pDocument->m_oSectPr->m_oPgMar->m_oLeft->ToPoints() - pDocument->m_oSectPr->m_oPgMar->m_oRight->ToPoints();
+		if (dWidth > 0)
+			m_oParamsWriter.m_pOfficeDrawingConverter->m_nTextWidth = static_cast<int>(dWidth * 12700);
+	}
 
 	this->WriteMainTableStart();
 

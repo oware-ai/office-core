@@ -1084,9 +1084,9 @@ distR=\"" + std::to_wstring(emuDistR) + L"\" \
 simplePos=\"" + std::to_wstring(nSimplePos) + L"\" \
 relativeHeight=\"" + std::to_wstring(nRelativeHeight) + L"\" \
 behindDoc=\"" + std::to_wstring(nBehindDoc) + L"\" \
-locked=\"0\" \
+locked=\"" + (Locked ? L"1" : L"0") + L"\" \
 layoutInCell=\"" + std::to_wstring(nLayoutInCell) + L"\" \
-allowOverlap=\"1\">";
+allowOverlap=\"" + (AllowOverlap ? L"1" : L"0") + L"\">";
 
 				_INT64 emuX = 0;
 				if (bSimplePosX)

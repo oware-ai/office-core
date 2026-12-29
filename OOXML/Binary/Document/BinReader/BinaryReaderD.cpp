@@ -9242,6 +9242,14 @@ int Binary_DocumentTableReader::ReadPptxDrawing(BYTE type, long length, void* po
 		pDrawingProperty->bBehindDoc = true;
 		pDrawingProperty->BehindDoc = m_oBufferedStream.GetBool();
 	}
+	else if ( c_oSerImageType2::AllowOverlap == type )
+	{
+		pDrawingProperty->AllowOverlap = m_oBufferedStream.GetBool();
+	}
+	else if ( c_oSerImageType2::Locked == type )
+	{
+		pDrawingProperty->Locked = m_oBufferedStream.GetBool();
+	}
 	else if ( c_oSerImageType2::DistL == type )
 	{
 		pDrawingProperty->bDistL = true;

@@ -42,6 +42,7 @@
 #include <cmath>
 
 #include "ASCOfficeDrawingConverter.h"
+#include "../../DocxFormat/External/HyperLink.h"
 
 #include "../../PPTXFormat/Logic/SpTreeElem.h"
 #include "../../PPTXFormat/Logic/Geometry.h"
@@ -77,6 +78,7 @@
 #include "../../Common/SimpleTypes_Vml.h"
 
 #include "../../Binary/Presentation/BinWriters.h"
+#include "VmlDetails.h"
 
 const double g_emu_koef	= 25.4 * 36000 / 72.0;
 
@@ -930,6 +932,27 @@ namespace NS_DWC_Common
 			color.B = (BYTE)(RGB);
 			color.A = 0;
 		}
+		else
+		{
+			static const std::map<std::wstring, int> mapSystem = {
+				{L"window", 0xFFFFFF}, {L"windowtext", 0x000000}, {L"windowframe", 0x646464}, {L"menu", 0xF0F0F0}, {L"menutext", 0x000000},
+				{L"infobackground", 0xFFFFE1}, {L"infotext", 0x000000}, {L"highlight", 0x3399FF}, {L"highlighttext", 0xFFFFFF},
+				{L"graytext", 0x6D6D6D}, {L"buttonface", 0xF0F0F0}, {L"buttontext", 0x000000}, {L"buttonshadow", 0xA0A0A0},
+				{L"buttonhighlight", 0xFFFFFF}, {L"threedface", 0xF0F0F0}, {L"threedshadow", 0xA0A0A0}, {L"threeddarkshadow", 0x696969},
+				{L"threedlightshadow", 0xE3E3E3}, {L"threedhighlight", 0xFFFFFF}, {L"activecaption", 0x99B4D1}, {L"inactivecaption", 0xBFCDDB},
+				{L"captiontext", 0x000000}, {L"inactivecaptiontext", 0x000000}, {L"activeborder", 0xB4B4B4}, {L"inactiveborder", 0xF4F7FC},
+				{L"scrollbar", 0xC8C8C8}, {L"background", 0x000000}, {L"appworkspace", 0xABABAB}};
+
+			const auto pFind = mapSystem.find(VmlDetails::ToLower(colorStr.substr(0, colorStr.find(L' '))));
+			if (mapSystem.end() != pFind)
+			{
+				color.R = (BYTE)(pFind->second >> 16);
+				color.G = (BYTE)(pFind->second >> 8);
+				color.B = (BYTE)(pFind->second);
+				color.A = 0;
+				bSet = true;
+			}
+		}
 		return bSet;
 	}
 }
@@ -1524,6 +1547,7 @@ void CDrawingConverter::ConvertVml(const std::wstring& sXml, std::vector<nullabl
 							L"background" == strNameP ||
 							L"roundrect" == strNameP ||
 							L"image" == strNameP ||
+							L"curve" == strNameP ||
 							L"polyline" == strNameP)
 						{
 							if (false == pElem.IsInit())
@@ -1706,6 +1730,7 @@ bool CDrawingConverter::ParceObject(const std::wstring& strXml, std::wstring* pM
                             L"background"== strNameP ||
                             L"roundrect" == strNameP ||
                             L"image"	 == strNameP ||
+                            L"curve" == strNameP ||
                             L"polyline"  == strNameP)
 						{
 							if(NULL == pElem)
@@ -1930,7 +1955,9 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 			}
 			else
 			{
-				if (value.GetValue() < 1)
+				if (L'f' == strArc.back())
+					pPPTShape->SetAdjustment(0, NS_DWC_Common::getFractionFromString(strArc) * 10000);
+				else if (value.GetValue() < 1)
 					pPPTShape->SetAdjustment(0, value.GetValue() * 10000);
 				else
 					pPPTShape->SetAdjustment(0, value.GetValue() / 10.);
@@ -1996,74 +2023,80 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 			}
 		}
 	}
-    else if (L"v:polyline" == strNameNode)
+	else if (L"v:polyline" == strNameNode || L"v:curve" == strNameNode)
 	{
-        std::wstring strPoints = oNodeShape.GetAttributeOrValue(L"points");
-        if (L"" != strPoints)
+		const bool bCurve = L"v:curve" == strNameNode;
+
+		std::wstring strPoints = oNodeShape.GetAttributeOrValue(L"points");
+		if (bCurve)
+		{
+			strPoints.clear();
+			const wchar_t* const arNames[] = {L"from", L"control1", L"control2", L"to"};
+			const wchar_t* const arDefault[] = {L"0,0", L"10,10", L"20,0", L"30,20"};
+			for (size_t i = 0; i < 4; ++i)
+			{
+				const std::wstring sPoint = oNodeShape.GetAttributeOrValue(arNames[i]);
+				strPoints += (strPoints.empty() ? L"" : L",") + (sPoint.empty() ? std::wstring(arDefault[i]) : sPoint);
+			}
+		}
+		if (!strPoints.empty())
 		{
 			std::vector<std::wstring> oArray;
-            boost::algorithm::split(oArray, strPoints, boost::algorithm::is_any_of(L","), boost::algorithm::token_compress_on);
+			boost::algorithm::split(oArray, strPoints, boost::algorithm::is_any_of(L", "), boost::algorithm::token_compress_on);
 
-			int nSize = (int)oArray.size();
-			if ((nSize % 2 == 0) && nSize > 3)
+			std::vector<double> arPoints;
+			for (const std::wstring& sNumber : oArray)
 			{
-				int* _POINTS = new int[nSize];
-				double dKoef = 25.4 * 36000 / 72.0;
-
-				for (int k = 0; k < nSize; ++k)
+				SimpleTypes::CPoint parserPoint;
+				arPoints.push_back(parserPoint.FromString(sNumber));
+			}
+			if (arPoints.size() % 2 == 0 && arPoints.size() > 3)
+			{
+				double dLeft = arPoints[0], dRight = arPoints[0], dTop = arPoints[1], dBottom = arPoints[1];
+				auto fAdd = [&](double x, double y)
 				{
-                    if (L"" == oArray[k])
+					dLeft = (std::min)(dLeft, x);
+					dRight = (std::max)(dRight, x);
+					dTop = (std::min)(dTop, y);
+					dBottom = (std::max)(dBottom, y);
+				};
+				if (bCurve)
+				{
+					for (int i = 1; i <= 100; ++i)
 					{
-						_POINTS[k] = 0;
-					}
-					else
-					{
-						SimpleTypes::CPoint parserPoint;
-						_POINTS[k] = (int)(dKoef * parserPoint.FromString(oArray[k]));
+						const double t = i / 100., u = 1 - t;
+						const double k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+						fAdd(k0 * arPoints[0] + k1 * arPoints[2] + k2 * arPoints[4] + k3 * arPoints[6],
+							 k0 * arPoints[1] + k1 * arPoints[3] + k2 * arPoints[5] + k3 * arPoints[7]);
 					}
 				}
-
-				// now we define bounds
-				int _x = INT_MAX;
-				int _y = INT_MAX;
-				int _r = INT_MIN;
-				int _b = INT_MIN;
-
-				for (int k = 0; k < nSize; k += 2)
+				else
 				{
-					int tmpx = _POINTS[k];
-					int tmpy = _POINTS[k + 1];
-					if (tmpx < _x)
-						_x = tmpx;
-					if (tmpx > _r)
-						_r = tmpx;
-					if (tmpy < _y)
-						_y = tmpy;
-					if (tmpy > _b)
-						_b = tmpy;
+					for (size_t k = 0; k < arPoints.size(); k += 2)
+						fAdd(arPoints[k], arPoints[k + 1]);
 				}
 
-				int nOffsetX = _POINTS[0] - _x;
-				int nOffsetY = _POINTS[1] - _y;
-
-                strStyleAdvenced += L";margin-left:" + std::to_wstring(_x) + L";margin-top:" + std::to_wstring(_y)
-                        + L";width:" + std::to_wstring(_r - _x) + L";height:" + std::to_wstring(_b - _y) + L";polyline_correct:true;";
-
-                double dKoefX = 21600.0 / (std::max)((_r - _x), 1);
-                double dKoefY = 21600.0 / (std::max)((_b - _y), 1);
-                std::wstring strPath;
-				for (int k = 0; k < nSize; k += 2)
+				// in a group the points are coordinates of the group
+				const std::wstring sUnit = bIsTop ? L"pt" : L"";
+				auto fStyle = [&](const wchar_t* sName, double dValue)
 				{
-                    std::wstring _s;
-                    if (k == 0) _s = L"m";
-                    else        _s = L"l";
+					strStyleAdvenced += std::wstring(L";") + sName + L":" + XmlUtils::ToString(dValue, L"%.2lf") + sUnit;
+				};
+				fStyle(bIsTop ? L"margin-left" : L"left", dLeft);
+				fStyle(bIsTop ? L"margin-top" : L"top", dTop);
+				fStyle(L"width", dRight - dLeft);
+				fStyle(L"height", dBottom - dTop);
+				strStyleAdvenced += L";";
 
-                    strPath += _s + std::to_wstring((int)(dKoefX * (_POINTS[k] - _x))) + L"," + std::to_wstring((int)(dKoefY * (_POINTS[k + 1] - _y)));
-                }
-
-                strPath += L"e";
-
-				RELEASEARRAYOBJECTS(_POINTS);
+				const double dKoefX = dRight > dLeft ? 21600. / (dRight - dLeft) : 1;
+				const double dKoefY = dBottom > dTop ? 21600. / (dBottom - dTop) : 1;
+				std::wstring strPath;
+				for (size_t k = 0; k < arPoints.size(); k += 2)
+				{
+					strPath += 0 == k ? L"m" : (bCurve ? (2 == k ? L"c" : L",") : L"l");
+					strPath += std::to_wstring((int)std::lround(dKoefX * (arPoints[k] - dLeft))) + L"," + std::to_wstring((int)std::lround(dKoefY * (arPoints[k + 1] - dTop)));
+				}
+				strPath += L"e";
 
 				pPPTShape = new CPPTShape();
 				pPPTShape->SetShapeType((PPTShapes::ShapeType)1);
@@ -2074,7 +2107,7 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 				pPPTShape->ReCalculate();
 				bIsNeedCoordSizes = false;
 			}
-		}		
+		}
 	}
     else if (L"v:shape" == strNameNode)
 	{
@@ -2257,6 +2290,22 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 					ConvertTextVML(oNodeTextBox, pShape);
 				}
 
+				unsigned int nChain = 0, nPlace = 0;
+				if (m_pNextTextBoxes && VmlDetails::GetTextBoxChain(*m_pNextTextBoxes, oNodeShape.ReadAttribute(L"id"), nChain, nPlace))
+				{
+					if (0 == nPlace)
+					{
+						pShape->oTextBoxId = nChain;
+					}
+					else
+					{
+						pShape->oTextBoxShape.reset();
+						pShape->oTextBoxLinkedTxbx.Init();
+						pShape->oTextBoxLinkedTxbx->id = nChain;
+						pShape->oTextBoxLinkedTxbx->seq = nPlace;
+					}
+				}
+
 				std::wstring	sTextInset		= oNodeTextBox.GetAttribute(L"inset");
 				std::wstring	sTextInsetMode	= oNodeTextBox.GetAttribute(L"o:insetmode");
 								sTextboxStyle	= oNodeTextBox.GetAttribute(L"style");
@@ -2323,6 +2372,11 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 							{
 								pShape->oTextBoxBodyPr->vert = new PPTX::Limit::TextVerticalType();
 								pShape->oTextBoxBodyPr->vert->set(L"vert");
+							}
+							else if (oCssStyle.m_arrProperties[pFind->second]->get_Value().eLayoutFlow == SimpleTypes::Vml::csslayoutflowVerticalIdeographic)
+							{
+								pShape->oTextBoxBodyPr->vert = new PPTX::Limit::TextVerticalType();
+								pShape->oTextBoxBodyPr->vert->set(L"eaVert");
 							}
 						}
 						pFind = oCssStyle.m_mapProperties.find(SimpleTypes::Vml::cssptMsoLayoutFlowAlt);
@@ -2590,6 +2644,7 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 		{
 			pCNvPr->id = m_lNextId;
 			m_lNextId++;
+			VmlDetails::ReadNames(oNodeShape, *pCNvPr);
 		}
 		else
 		{
@@ -2601,6 +2656,15 @@ void CDrawingConverter::ConvertShape(PPTX::Logic::SpTreeElem *elem, XmlUtils::CX
 			pShape->signatureLine = pPPTShape->m_oSignatureLine;
 		}
 
+		VmlDetails::ReadLocks(oNodeShape, pShape, pPicture);
+		if (const wchar_t* sBlackWhite = VmlDetails::GetBlackWhite(oNodeShape.GetAttribute(L"o:bwmode")))
+			pSpPr->bwMode = sBlackWhite;
+
+		if (pPicture && VmlDetails::IsTrue(oNodeShape.GetAttribute(L"stroked")))
+		{
+			bStroked = true;
+			pPPTShape->m_bIsStroked = true;
+		}
 		if (bStroked)
 		{
 			CheckPenShape(elem, oNodeShape, pPPTShape);		
@@ -3066,6 +3130,25 @@ void CDrawingConverter::ConvertWordArtShape(PPTX::Logic::SpTreeElem* elem, XmlUt
 		if (bBold) strRPr += L"<w:b/><w:bCs/>";
 		if (bItalic) strRPr += L"<w:i/><w:iCs/>";
 		strRPr += L"<w:rFonts w:ascii=\"" + sFont + L"\" w:hAnsi=\"" + sFont + L"\"/>";
+		const std::wstring sPathStyle = pPPTShape->m_textPath.sStyle ? *pPPTShape->m_textPath.sStyle : L"";
+		const double dTracking = VmlDetails::GetFraction(VmlDetails::GetStyle(sPathStyle, L"v-text-spacing"), 1);
+		if (std::fabs(dTracking - 1) > 0.001)
+		{
+			// a factor of the width of the letters, which is about half of the size of the font
+			strRPr += L"<w:spacing w:val=\"" + std::to_wstring(std::lround((dTracking - 1) * nFontSize * 10)) + L"\"/>";
+		}
+		if (VmlDetails::IsTrue(VmlDetails::GetStyle(sPathStyle, L"v-text-kern")))
+			strRPr += L"<w:kern w:val=\"2\"/>";
+		if (VmlDetails::IsTrue(VmlDetails::GetStyle(sPathStyle, L"v-rotate-letters")))
+		{
+			pShape->oTextBoxBodyPr->vert = new PPTX::Limit::TextVerticalType();
+			pShape->oTextBoxBodyPr->vert->set(L"wordArtVert");
+		}
+		const std::wstring sPathAlign = VmlDetails::GetStyle(sPathStyle, L"v-text-align");
+		if (L"left" == sPathAlign || L"right" == sPathAlign)
+			strPPr = L"<w:jc w:val=\"" + sPathAlign + L"\"/>";
+		else if (std::wstring::npos != sPathAlign.find(L"justify"))
+			strPPr = L"<w:jc w:val=\"both\"/>";
 		strRPr += L"<w:sz w:val=\"" + std::to_wstring(nFontSize * 2) + L"\"/><w:szCs w:val=\"" + std::to_wstring(nFontSize * 2) + L"\"/>";
 
 		nullable_string sStrokeColor;
@@ -3338,6 +3421,7 @@ void CDrawingConverter::ConvertGroup(PPTX::Logic::SpTreeElem *result, XmlUtils::
                 L"rect"         == strNameP ||
                 L"oval"         == strNameP ||
                 L"line"         == strNameP ||
+                L"curve" == strNameP ||
                 L"polyline"     == strNameP ||
                 L"background"   == strNameP ||
                 L"roundrect"    == strNameP)
@@ -3370,31 +3454,20 @@ void CDrawingConverter::ConvertGroup(PPTX::Logic::SpTreeElem *result, XmlUtils::
 	LONG lCoordSizeW = oProps.Width;
 	LONG lCoordSizeH = oProps.Height;
 	
-    std::wstring strCoordSize = oNode.GetAttributeOrValue(L"coordsize");
-    if (strCoordSize != L"")
+	nullable_string sCoordSize;
+	XmlMacroReadAttributeBase(oNode, L"coordsize", sCoordSize);
+	if (sCoordSize.IsInit())
 	{
-		std::vector<std::wstring> oArray;
-        boost::algorithm::split(oArray, strCoordSize, boost::algorithm::is_any_of(L","), boost::algorithm::token_compress_on);
-
-		if (oArray.size() >= 2)
-		{
-			lCoordSizeW = XmlUtils::GetInteger(oArray[0]);
-			lCoordSizeH = XmlUtils::GetInteger(oArray[1]);
-		}
+		int nWidth = 0, nHeight = 0;
+		VmlDetails::GetPair(*sCoordSize, 1000, nWidth, nHeight);
+		lCoordSizeW = nWidth;
+		lCoordSizeH = nHeight;
 	}
 
-    std::wstring strCoordOrigin = oNode.GetAttributeOrValue(L"coordorigin");
-    if (strCoordOrigin != L"")
-	{
-		std::vector<std::wstring> oArray;
-        boost::algorithm::split(oArray, strCoordOrigin, boost::algorithm::is_any_of(L","), boost::algorithm::token_compress_on);
-
-		if (oArray.size() >= 2)
-		{
-			lCoordOriginX = XmlUtils::GetInteger(oArray[0]);
-			lCoordOriginY = XmlUtils::GetInteger(oArray[1]);
-		}
-	}
+	int nOriginX = 0, nOriginY = 0;
+	VmlDetails::GetPair(oNode.GetAttributeOrValue(L"coordorigin"), 0, nOriginX, nOriginY);
+	lCoordOriginX = nOriginX;
+	lCoordOriginY = nOriginY;
 
 	if (bIsTop)
 	{
@@ -3489,6 +3562,7 @@ void CDrawingConverter::ConvertGroup(PPTX::Logic::SpTreeElem *result, XmlUtils::
 	if (!bIsTop)
 	{
 		pTree->nvGrpSpPr.cNvPr.id = m_lNextId;
+		VmlDetails::ReadNames(oNode, pTree->nvGrpSpPr.cNvPr);
 		m_lNextId++;
 	}
 	else
@@ -3523,18 +3597,10 @@ void CDrawingConverter::LoadCoordPos(XmlUtils::CXmlNode& oNode, CShapePtr pShape
 	}
 	else
 	{
-        std::wstring strCoordSize = oNode.GetAttributeOrValue(L"coordorigin");
-        if (!strCoordSize.empty())
-		{
-			std::vector<std::wstring> oArray;
-            boost::algorithm::split(oArray, strCoordSize, boost::algorithm::is_any_of(L","), boost::algorithm::token_compress_on);
-
-			if (oArray.size() >= 2)
-			{
-                pShape->m_dXLogic = XmlUtils::GetInteger(oArray[0]);
-                pShape->m_dYLogic = XmlUtils::GetInteger(oArray[1]);
-			}
-		}
+		int nX = 0, nY = 0;
+		VmlDetails::GetPair(oNode.GetAttributeOrValue(L"coordorigin"), 0, nX, nY);
+		pShape->m_dXLogic = nX;
+		pShape->m_dYLogic = nY;
 	}
 	pShape->getBaseShape()->m_oPath.SetCoordpos((LONG)pShape->m_dXLogic, (LONG)pShape->m_dYLogic);
 }
@@ -3565,17 +3631,14 @@ void CDrawingConverter::LoadCoordSize(XmlUtils::CXmlNode& oNode, CShapePtr pShap
 	}
 	else
 	{
-        std::wstring strCoordSize = oNode.GetAttributeOrValue(L"coordsize");
-        if (!strCoordSize.empty())
+		nullable_string sCoordSize;
+		XmlMacroReadAttributeBase(oNode, L"coordsize", sCoordSize);
+		if (sCoordSize.IsInit())
 		{
-			std::vector<std::wstring> oArray;
-            boost::algorithm::split(oArray, strCoordSize, boost::algorithm::is_any_of(L","), boost::algorithm::token_compress_on);
-
-			if (oArray.size() >= 2)
-			{
-                pShape->m_dWidthLogic  = (std::max)(XmlUtils::GetInteger(oArray[0]), 1);
-                pShape->m_dHeightLogic = (std::max)(XmlUtils::GetInteger(oArray[1]), 1);
-			}
+			int nWidth = 0, nHeight = 0;
+			VmlDetails::GetPair(*sCoordSize, 1000, nWidth, nHeight);
+			pShape->m_dWidthLogic = (std::max)(nWidth, 1);
+			pShape->m_dHeightLogic = (std::max)(nHeight, 1);
 		}
 	}
 
@@ -3697,6 +3760,15 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 			height = (std::max)(0L, (LONG)(dKoefSize * parserPoint.FromString(pFind->second) + 0.5) - top);
 	}
 
+	if (VmlDetails::IsTrue(oNode.ReadAttribute(L"o:hr")))
+	{
+		// A horizontal line. Its width is a part of the width of the text
+		const int nPart = oNode.ReadAttribute(L"o:hrpct").empty() ? (width > 0 ? 0 : 1000) : XmlUtils::GetInteger(oNode.ReadAttribute(L"o:hrpct"));
+		if (nPart > 0)
+			width = (LONG)(m_nTextWidth * (nPart / 1000.));
+		height = (std::max)(height, (LONG)(0.75 * dKoef));
+	}
+
 	unsigned long margL = (unsigned long)(9 * dKoef + 0.5);
 	unsigned long margT = 0;
 	unsigned long margR = (unsigned long)(9 * dKoef + 0.5);
@@ -3724,15 +3796,22 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 	nullable_double rel_left;
 
     pFind = oCssStyles.m_mapSettings.find(L"mso-width-percent");
-	if (oCssStyles.m_mapSettings.end() != pFind)
+	if (oCssStyles.m_mapSettings.end() != pFind && parserPoint.FromString(pFind->second) > 0)
 	{
 		rel_width = parserPoint.FromString(pFind->second) / 1000.;
 	}
     pFind = oCssStyles.m_mapSettings.find(L"mso-height-percent");
-	if (oCssStyles.m_mapSettings.end() != pFind)
+	if (oCssStyles.m_mapSettings.end() != pFind && parserPoint.FromString(pFind->second) > 0)
 	{
 		rel_height = parserPoint.FromString(pFind->second) / 1000.;
 	}	
+	std::wstring sWidthRelative = L"page", sHeightRelative = L"page";
+	pFind = oCssStyles.m_mapSettings.find(L"mso-width-relative");
+	if (oCssStyles.m_mapSettings.end() != pFind)
+		sWidthRelative = VmlDetails::GetSizeRelative(pFind->second);
+	pFind = oCssStyles.m_mapSettings.find(L"mso-height-relative");
+	if (oCssStyles.m_mapSettings.end() != pFind)
+		sHeightRelative = VmlDetails::GetSizeRelative(pFind->second);
     pFind = oCssStyles.m_mapSettings.find(L"mso-top-percent");
 	if (oCssStyles.m_mapSettings.end() != pFind)
 	{
@@ -3765,7 +3844,33 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 			bExtendedSize = true;
 		}
 	}
-	std::wstring originalId = oNode.ReadAttribute(L"id");
+	std::wstring sDocPr = L" name=\"" + XmlUtils::EncodeXmlString(oNode.ReadAttribute(L"id")) + L"\"";
+	const std::wstring sLink = oNode.ReadAttribute(L"href");
+	const std::wstring sAlternativeText = oNode.ReadAttribute(L"alt");
+	const std::wstring sTitle = oNode.ReadAttribute(L"title");
+	if (!sAlternativeText.empty())
+		sDocPr += L" descr=\"" + XmlUtils::EncodeXmlString(sAlternativeText) + L"\"";
+	if (!sTitle.empty() && sLink.empty())
+		sDocPr += L" title=\"" + XmlUtils::EncodeXmlString(sTitle) + L"\"";
+	pFind = oCssStyles.m_mapSettings.find(L"visibility");
+	if (oCssStyles.m_mapSettings.end() != pFind && L"hidden" == pFind->second)
+		sDocPr += L" hidden=\"true\"";
+	if (!sLink.empty() && oProps.IsTop && m_pBinaryWriter && m_pBinaryWriter->GetRelsPtr())
+	{
+		const std::wstring sId = L"rIdVml" + std::to_wstring(m_lNextId);
+		smart_ptr<OOX::File> pLink(new OOX::HyperLink(NULL, OOX::CPath(sLink)));
+		m_pBinaryWriter->GetRelsPtr()->Add(OOX::RId(sId), pLink);
+
+		// the title of a shape with a link is the tip of the link
+		const std::wstring sFrame = oNode.ReadAttribute(L"target");
+		sDocPr += L"><a:hlinkClick xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"" + sId + L"\""
+			+ (sFrame.empty() ? L"" : L" tgtFrame=\"" + XmlUtils::EncodeXmlString(sFrame) + L"\"")
+			+ (sTitle.empty() ? L"" : L" tooltip=\"" + XmlUtils::EncodeXmlString(sTitle) + L"\"") + L"/></wp:docPr>";
+	}
+	else
+	{
+		sDocPr += L"/>";
+	}
 
 	if (bIsInline)
 	{
@@ -3800,7 +3905,7 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		{
 			oWriter.StartNode(L"wp14:sizeRelH");
 			oWriter.StartAttributes();
-				oWriter.WriteAttribute(L"relativeFrom", L"page");
+				oWriter.WriteAttribute(L"relativeFrom", sWidthRelative);
 			oWriter.EndAttributes();
 			oWriter.StartNode(L"wp14:pctWidth");
 			oWriter.EndAttributes();
@@ -3814,7 +3919,7 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		{
 			oWriter.StartNode(L"wp14:sizeRelV");
 			oWriter.StartAttributes();
-				oWriter.WriteAttribute(L"relativeFrom", L"page");
+				oWriter.WriteAttribute(L"relativeFrom", sHeightRelative);
 			oWriter.EndAttributes();
 			oWriter.StartNode(L"wp14:pctHeight");
 			oWriter.EndAttributes();
@@ -3825,7 +3930,7 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 			oWriter.EndNode(L"wp14:sizeRelV");
 		}
 
-		std::wstring strId = L"<wp:docPr id=\"" + std::to_wstring(m_lNextId) + L"\" name=\"" + originalId + L"\"/>";
+		std::wstring strId = L"<wp:docPr id=\"" + std::to_wstring(m_lNextId) + L"\"" + sDocPr;
 		m_lNextId++;
 
 		oWriter.WriteString(strId);
@@ -3859,10 +3964,6 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		{
 			// Behind the text
 			zIndex_ = (std::max)(zIndex_ + c_nBehindTextZIndex, (_INT64)0);
-		}
-		else if (m_nDrawingMaxZIndex == 0 && zIndex_ < 0xF000000 && zIndex_ > 0x80000)
-		{
-			zIndex_ = 0xF000000 - 0x80000 + zIndex_;
 		}
 		
 		oWriter.WriteAttribute(L"relativeHeight", std::to_wstring(zIndex_));
@@ -3969,6 +4070,9 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
         else
             oWriter.WriteAttribute(L"layoutInCell", L"0");
     }
+	XmlUtils::CXmlNode oNodeLock = oNode.ReadNode(L"w10:anchorlock");
+	if (oNodeLock.IsValid())
+		oWriter.WriteAttribute(L"locked", L"1");
 
 	oWriter.EndAttributes();
 
@@ -4142,18 +4246,11 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 	{
         oWriter.WriteString(L"<wp:wrapNone/>");
 	}	
-	bool bHidden = false;
-    pFind = oCssStyles.m_mapSettings.find(L"visibility");
-	if (oCssStyles.m_mapSettings.end() != pFind)
-	{
-		if (L"hidden" == pFind->second)
-			bHidden = true;
-	}
 	if (rel_width.is_init())
 	{
 		oWriter.StartNode(L"wp14:sizeRelH");
 		oWriter.StartAttributes();
-			oWriter.WriteAttribute(L"relativeFrom", *sHRelativeFrom);
+			oWriter.WriteAttribute(L"relativeFrom", sWidthRelative);
 		oWriter.EndAttributes();
 		oWriter.StartNode(L"wp14:pctWidth");
 		oWriter.EndAttributes();
@@ -4167,7 +4264,7 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 	{
 		oWriter.StartNode(L"wp14:sizeRelV");
 		oWriter.StartAttributes();
-			oWriter.WriteAttribute(L"relativeFrom", *sVRelativeFrom);
+			oWriter.WriteAttribute(L"relativeFrom", sHeightRelative);
 		oWriter.EndAttributes();
 		oWriter.StartNode(L"wp14:pctHeight");
 		oWriter.EndAttributes();
@@ -4177,14 +4274,8 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		oWriter.EndNode(L"wp14:pctHeight");
 		oWriter.EndNode(L"wp14:sizeRelV");
 	}
-	nullable_string alt_content;
-	XmlMacroReadAttributeBase(oNode, L"alt", alt_content);
+	std::wstring strId = L"<wp:docPr id=\"" + std::to_wstring(m_lNextId) + L"\"" + sDocPr;
 
-	std::wstring strId = L"<wp:docPr id=\"" + std::to_wstring(m_lNextId) + 
-		L"\" name=\"" + originalId + L"\"" + 
-		(alt_content.IsInit() ? L" descr=\"" + *alt_content + L"\"" : L"") + 
-		(bHidden ? L" hidden=\"true\"" : L"") + L"/>";
-	
 	m_lNextId++;
 
 	oWriter.WriteString(strId);
@@ -4227,7 +4318,6 @@ void CDrawingConverter::CheckEffectShape(PPTX::Logic::SpTreeElem* oElem, XmlUtil
 		nullable<SimpleTypes::CColorType> oColor;
 		nullable<SimpleTypes::CColorType> oColor2;
 		nullable_string											oId;
-		nullable<SimpleTypes::Vml::CVml_Matrix>					oMatrix;
 		nullable<SimpleTypes::CTrueFalse>						oObscured;
 		nullable<SimpleTypes::Vml::CVml_Vector2D_Units_Or_Percentage> oOffset;
 		nullable<SimpleTypes::Vml::CVml_Vector2D_Units_Or_Percentage> oOffset2;
@@ -4244,7 +4334,6 @@ void CDrawingConverter::CheckEffectShape(PPTX::Logic::SpTreeElem* oElem, XmlUtil
 		XmlMacroReadAttributeBase(oNodeShadow, L"obscured", oObscured);
 		XmlMacroReadAttributeBase(oNodeShadow, L"color2", oColor2);
 		XmlMacroReadAttributeBase(oNodeShadow, L"offset2", oOffset2);
-		XmlMacroReadAttributeBase(oNodeShadow, L"matrix", oMatrix);
 
 		if (false == pSpPr->EffectList.is_init())
 			pSpPr->EffectList.List = new PPTX::Logic::EffectLst();
@@ -4271,35 +4360,32 @@ void CDrawingConverter::CheckEffectShape(PPTX::Logic::SpTreeElem* oElem, XmlUtil
 			pEffectLst->outerShdw->Color.Color->Modifiers.push_back(oMod);
 		}
 
-		if (oOffset.IsInit())
-		{
-			double offsetX = oOffset->IsXinPoints() ? oOffset->GetX() : 0;
-			double offsetY = oOffset->IsYinPoints() ? oOffset->GetY() : 0;
+		// 2pt to the right and down, if nothing else is given
+		const double offsetX = oOffset.IsInit() ? (oOffset->IsXinPoints() ? oOffset->GetX() : 0) : 2;
+		const double offsetY = oOffset.IsInit() ? (oOffset->IsYinPoints() ? oOffset->GetY() : 0) : 2;
+		double dir = atan2(offsetY, offsetX) * 180. / 3.14159265358979;
+		if (dir < 0) dir += 360;
 
-			double dist = sqrt(offsetX * offsetX + offsetY * offsetY);
-			double dir = ((offsetX != 0) ? atan(offsetY / offsetX) : 1) * 180. / 3.1415926;
-			if (offsetX < 0) dir += 180;
-			if (dir < 0) dir += 360;
-
-			pEffectLst->outerShdw->dist = dist * (635 * 20);
-			pEffectLst->outerShdw->dir = (int)(dir * 60000);
-		}
+		pEffectLst->outerShdw->dist = (int)(sqrt(offsetX * offsetX + offsetY * offsetY) * 12700 + 0.5);
+		pEffectLst->outerShdw->dir = (int)(dir * 60000 + 0.5) % 21600000;
 
 		pEffectLst->outerShdw->rotWithShape = false;
 
-		if (oMatrix.IsInit())
-		{
-			if (oMatrix->m_dSxx > 1.001 || oMatrix->m_dSxx < 0.999)
-				pEffectLst->outerShdw->sx = (int)(oMatrix->m_dSxx / 65535. * 100000);
-			if (oMatrix->m_dSyy > 1.001 || oMatrix->m_dSyy < 0.999)
-				pEffectLst->outerShdw->sy = (int)(oMatrix->m_dSyy / 65535. * 100000);
-			if (oMatrix->m_dSxy > 0.001 || oMatrix->m_dSxy < 0)
-				pEffectLst->outerShdw->ky = (int)(oMatrix->m_dSxy / 65535. * 100000);
-			if (oMatrix->m_dSyx > 0.001 || oMatrix->m_dSyx < 0)
-				pEffectLst->outerShdw->kx = (int)(oMatrix->m_dSyx / 65535. * 100000);
-		}
+		VmlDetails::ReadShadowMatrix(oNodeShadow, *pEffectLst->outerShdw);
 	}
 
+	XmlUtils::CXmlNode oNodeExtrusion = oNode.ReadNode(L"o:extrusion");
+	if (oNodeExtrusion.IsValid() && VmlDetails::IsTrue(oNodeExtrusion.ReadAttribute(L"on")))
+	{
+		nullable_string sColor;
+		XmlMacroReadAttributeBase(oNodeExtrusion, L"color", sColor);
+		ODRAW::CColor oColor;
+		const bool bColor = sColor.is_init() && NS_DWC_Common::getColorFromString(*sColor, oColor);
+
+		const std::wstring sDepth = oNodeExtrusion.ReadAttribute(L"backdepth");
+		SimpleTypes::CPoint parserPoint;
+		VmlDetails::ReadExtrusion(oNodeExtrusion, bColor ? &oColor : nullptr, sDepth.empty() ? 36 : parserPoint.FromString(sDepth), *pSpPr);
+	}
 }
 void CDrawingConverter::CheckBorderShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::CXmlNode& oNode, CPPTShape* pPPTShape)
 {
@@ -4365,14 +4451,9 @@ void CDrawingConverter::CheckBorderShape(PPTX::Logic::SpTreeElem* oElem, XmlUtil
 				pSolid->m_namespace = L"a";
 				pSolid->Color.Color = new PPTX::Logic::SrgbClr();
 				
-				if (std::wstring::npos != sColorBorder->find(L"#"))
-				{
-					pSolid->Color.Color->SetHexString(sColorBorder->substr(1));
-				}
-				else
-				{
-					//"red", L"black" , .. to color
-				}
+				ODRAW::CColor oBorderColor;
+				if (NS_DWC_Common::getColorFromString(*sColorBorder, oBorderColor))
+					pSolid->Color.Color->SetRGB(oBorderColor.R, oBorderColor.G, oBorderColor.B);
 
 				pSpPr->ln->Fill.m_type	= PPTX::Logic::UniFill::solidFill;
 				pSpPr->ln->Fill.Fill	= pSolid;
@@ -4532,6 +4613,8 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 		XmlMacroReadAttributeBase(oNodeFill, L"rotate", sRotate);
 		XmlMacroReadAttributeBase(oNodeFill, L"opacity", sOpacity);
 		XmlMacroReadAttributeBase(oNodeFill, L"opacity2", sOpacity2);
+		if (!sOpacity2.is_init())
+			XmlMacroReadAttributeBase(oNodeFill, L"o:opacity2", sOpacity2);
 		XmlMacroReadAttributeBase(oNodeFill, L"color", sColor);
 		XmlMacroReadAttributeBase(oNodeFill, L"color2", sColor2);
 		XmlMacroReadAttributeBase(oNodeFill, L"type", oType);
@@ -4583,6 +4666,8 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 			pBlipFill->m_namespace = L"a";
 			pBlipFill->blip = new PPTX::Logic::Blip();
 			pBlipFill->blip->embed = new OOX::RId(*sRid);
+			if (sRotate.is_init())
+				pBlipFill->rotWithShape = VmlDetails::IsTrue(*sRotate);
 
 			if (oType.is_init() && ((oType->GetValue() == SimpleTypes::filltypeTile) || (oType->GetValue() == SimpleTypes::filltypePattern)))
 			{
@@ -4618,7 +4703,7 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 		{
 			PPTX::Logic::GradFill* pGradFill = new PPTX::Logic::GradFill();
 			pGradFill->m_namespace = L"a";
-			pGradFill->rotWithShape = false;
+			pGradFill->rotWithShape = sRotate.is_init() && VmlDetails::IsTrue(*sRotate);
 
 			int nAngle = oAngle.is_init() ? (oAngle->GetValue() < -90 ? oAngle->GetValue() + 180 : oAngle->GetValue() + 90) : 90;
 			if (sColors.is_init())
@@ -4707,21 +4792,26 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 
 			if (oType.IsInit() && oType->GetValue() == SimpleTypes::filltypeGradientRadial)
 			{
-				double x = 0, y = 0;
-				if (oFocusPosition.is_init())
+				const std::wstring sPosition = oNodeFill.GetAttribute(L"focusposition");
+				const std::wstring sSize = oNodeFill.GetAttribute(L"focussize");
+				auto fPart = [](const std::wstring& sPair, bool bSecond)
 				{
-					x = oFocusPosition->GetX();
-					y = oFocusPosition->GetY();
-				}
+					const size_t nComma = sPair.find(L',');
+					if (!bSecond)
+						return NS_DWC_Common::getFractionFromString(sPair.substr(0, nComma));
+					return std::wstring::npos == nComma ? 0. : NS_DWC_Common::getFractionFromString(sPair.substr(nComma + 1));
+				};
+				const double x = fPart(sPosition, false), y = fPart(sPosition, true);
+				const double dRight = x + fPart(sSize, false), dBottom = y + fPart(sSize, true);
 				pGradFill->path.Init();
 				pGradFill->path->path = 2;
 				pGradFill->path->rect.Init();
 				pGradFill->path->rect->m_name = L"a:fillToRect";
 
-				pGradFill->path->rect->b = XmlUtils::ToString(100 - int(y * 100)) + L"%";
-				pGradFill->path->rect->r = XmlUtils::ToString(100 - int(x * 100)) + L"%";
-				pGradFill->path->rect->t = XmlUtils::ToString(int(y * 100)) + L"%";
-				pGradFill->path->rect->l = XmlUtils::ToString(int(x * 100)) + L"%";
+				pGradFill->path->rect->b = XmlUtils::ToString(100 - int(dBottom * 100 + 0.5)) + L"%";
+				pGradFill->path->rect->r = XmlUtils::ToString(100 - int(dRight * 100 + 0.5)) + L"%";
+				pGradFill->path->rect->t = XmlUtils::ToString(int(y * 100 + 0.5)) + L"%";
+				pGradFill->path->rect->l = XmlUtils::ToString(int(x * 100 + 0.5)) + L"%";
 
 				pGradFill->tileRect.Init();
 				pGradFill->tileRect->m_name = L"a:tileRect";
@@ -4731,30 +4821,20 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 				pGradFill->lin = new PPTX::Logic::Lin();
 				pGradFill->lin->scaled = 1;
 
-				if (nAngle != 0)
-				{
-					pGradFill->lin->ang = (nAngle >= 0 ? nAngle : (360 + nAngle)) * 60000;
-				}
-				else if (sRotate.is_init())
-				{
-					pGradFill->lin = new PPTX::Logic::Lin();
-					pGradFill->lin->scaled = 1;
-
-					if (*sRotate == L"l") pGradFill->lin->ang = 0 * 60000;
-					if (*sRotate == L"t") pGradFill->lin->ang = 90 * 60000;
-					if (*sRotate == L"b") pGradFill->lin->ang = 270 * 60000;
-					if (*sRotate == L"r") pGradFill->lin->ang = 180 * 60000;
-				}
+				pGradFill->lin->ang = (nAngle >= 0 ? nAngle : (360 + nAngle)) * 60000;
 			}
 			pSpPr->Fill.m_type = PPTX::Logic::UniFill::gradFill;
 			pSpPr->Fill.Fill = pGradFill;
 		}
 
 
-		if ((oType.IsInit() && oType->GetValue() == SimpleTypes::filltypePattern) && pSpPr->Fill.m_type != PPTX::Logic::UniFill::blipFill)
+		const wchar_t* sPattern = VmlDetails::GetPattern(oNodeFill.ReadAttribute(L"o:title"));
+		if ((oType.IsInit() && oType->GetValue() == SimpleTypes::filltypePattern) && pShape && (sPattern || pSpPr->Fill.m_type != PPTX::Logic::UniFill::blipFill))
 		{
 			PPTX::Logic::PattFill* pPattFill = new PPTX::Logic::PattFill();
 			pPattFill->m_namespace = L"a";
+			if (sPattern)
+				pPattFill->prst = sPattern;
 
 			ConvertColor(pPattFill->fgClr, sColor, sOpacity);
 			ConvertColor(pPattFill->bgClr, sColor2, sOpacity2);
@@ -4806,7 +4886,11 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 			nullable_string sPictId;
 			XmlMacroReadAttributeBase(oNodeFillID, L"r:pict", sPictId);
 
-			if (sRid.is_init() || sRelid.is_init() || sPictId.is_init() || oElem->m_binaryData.IsInit() || (sTitle.IsInit() && !sTitle->empty()))
+			// a picture that isn't in the document
+			nullable_string sLinkId;
+			XmlMacroReadAttributeBase(oNodeFillID, L"r:href", sLinkId);
+
+			if (sRid.is_init() || sRelid.is_init() || sPictId.is_init() || sLinkId.is_init() || oElem->m_binaryData.IsInit() || (sTitle.IsInit() && !sTitle->empty()))
 			{
 				nullable_string sType;
 				XmlMacroReadAttributeBase(oNodeFillID, L"type", sType);
@@ -4837,7 +4921,10 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 				else
 				{
 					std::wstring sId = sRid.IsInit() ? *sRid : (sRelid.IsInit() ? *sRelid : (sPictId.IsInit() ? *sPictId : L""));
-					pBlipFill->blip->embed = new OOX::RId(sId);
+					if (!sId.empty() || !sLinkId.IsInit())
+						pBlipFill->blip->embed = new OOX::RId(sId);
+					if (sLinkId.IsInit())
+						pBlipFill->blip->link = new OOX::RId(*sLinkId);
 				}
 
 				PPTX::Logic::LumEffect* pLum = new PPTX::Logic::LumEffect();
@@ -4851,6 +4938,12 @@ void CDrawingConverter::CheckBrushShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils
 				{
 					delete pLum;
 				}
+
+				nullable_string sChromaKey;
+				XmlMacroReadAttributeBase(oNodeFillID, L"chromakey", sChromaKey);
+				ODRAW::CColor oTransparent;
+				const bool bTransparent = sChromaKey.is_init() && NS_DWC_Common::getColorFromString(*sChromaKey, oTransparent);
+				VmlDetails::ReadPictureEffects(oNodeFillID, bTransparent ? &oTransparent : nullptr, *pBlipFill->blip);
 
 				if (sType.is_init() && *sType == L"tile")
 				{
@@ -5009,6 +5102,8 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
 	{
 		sStrokeColor.reset();
         XmlMacroReadAttributeBase(oNodeStroke, L"strokecolor", sStrokeColor);
+		if (!sStrokeColor.is_init())
+			XmlMacroReadAttributeBase(oNodeStroke, L"color", sStrokeColor);
 		if (sStrokeColor.is_init())
 		{
 			pPPTShape->m_bIsStroked = true;
@@ -5040,18 +5135,7 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
 
 			pSpPr->ln->prstDash = new PPTX::Logic::PrstDash();
 
-            if		(*sStrokeDashStyle == L"solid")			pSpPr->ln->prstDash->val = L"solid";
-            else if (*sStrokeDashStyle == L"shortdash")		pSpPr->ln->prstDash->val = L"sysDash";
-            else if (*sStrokeDashStyle == L"shortdot")		pSpPr->ln->prstDash->val = L"sysDot";
-            else if (*sStrokeDashStyle == L"shortdashdot")	pSpPr->ln->prstDash->val = L"sysDashDot";
-            else if (*sStrokeDashStyle == L"shortdashdotdot")pSpPr->ln->prstDash->val = L"sysDashDotDot";
-            else if (*sStrokeDashStyle == L"dot")			pSpPr->ln->prstDash->val = L"dot";
-            else if (*sStrokeDashStyle == L"dash")			pSpPr->ln->prstDash->val = L"dash";
-            else if (*sStrokeDashStyle == L"longdash")		pSpPr->ln->prstDash->val = L"lgDash";
-            else if (*sStrokeDashStyle == L"dashdot")		pSpPr->ln->prstDash->val = L"dashDot";
-            else if (*sStrokeDashStyle == L"longdashdot")	pSpPr->ln->prstDash->val = L"lgDashDot";
-            else if (*sStrokeDashStyle == L"longdashdotdot")pSpPr->ln->prstDash->val = L"lgDashDotDot";
-			else											pSpPr->ln->prstDash->val = L"solid";
+			pSpPr->ln->prstDash->val = VmlDetails::GetDash(*sStrokeDashStyle);
 		}
 
 		nullable_string sEndArraw;
@@ -5178,6 +5262,48 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
             else if (*sLineJoin == L"miter")	pSpPr->ln->join->type = PPTX::Logic::JoinMiter;
             else if (*sLineJoin == L"round")	pSpPr->ln->join->type = PPTX::Logic::JoinRound;
 		}		
+
+		nullable_string sLineStyle;
+		XmlMacroReadAttributeBase(oNodeStroke, L"linestyle", sLineStyle);
+		if (sLineStyle.is_init())
+		{
+			if (!pSpPr->ln.is_init())
+				pSpPr->ln = new PPTX::Logic::Ln();
+			pSpPr->ln->cmpd = VmlDetails::GetCompound(*sLineStyle);
+		}
+		XmlMacroReadAttributeBase(oNodeStroke, L"opacity", sStrokeOpacity);
+
+		if (L"pattern" == oNodeStroke.ReadAttribute(L"filltype"))
+		{
+			nullable_string sColor = sStrokeColor, sColor2, sOpacity;
+			if (!sColor.is_init())
+				XmlMacroReadAttributeBase(oNode, L"strokecolor", sColor);
+			XmlMacroReadAttributeBase(oNodeStroke, L"color2", sColor2);
+			if (!sColor.is_init())
+				sColor = std::wstring(L"black");
+			if (!sColor2.is_init())
+				sColor2 = std::wstring(L"white");
+
+			// the title is translated, so it may be unknown
+			const wchar_t* sPattern = VmlDetails::GetPattern(oNodeStroke.ReadAttribute(L"o:title"));
+
+			PPTX::Logic::PattFill* pPattern = new PPTX::Logic::PattFill();
+			pPattern->m_namespace = L"a";
+			pPattern->prst = sPattern ? sPattern : L"pct50";
+			ConvertColor(pPattern->fgClr, sColor, sOpacity);
+			ConvertColor(pPattern->bgClr, sColor2, sOpacity);
+
+			if (!pSpPr->ln.is_init())
+				pSpPr->ln = new PPTX::Logic::Ln();
+			pSpPr->ln->Fill.m_type = PPTX::Logic::UniFill::pattFill;
+			pSpPr->ln->Fill.Fill = pPattern;
+		}
+	}
+	if (VmlDetails::IsTrue(oNode.GetAttribute(L"insetpen")))
+	{
+		if (!pSpPr->ln.is_init())
+			pSpPr->ln = new PPTX::Logic::Ln();
+		pSpPr->ln->algn = L"in";
 	}
 	nullable_string sStroked;
 	XmlMacroReadAttributeBase(oNode, L"stroked", sStroked);
@@ -5206,7 +5332,7 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
 		}
 	}
 	// default params
-	if (pShape) // not Picture
+	if (pShape || (pPicture && pPPTShape->m_bIsStroked))
 	{
 		if (!pSpPr->ln.is_init())
 			pSpPr->ln = new PPTX::Logic::Ln();
@@ -5220,6 +5346,13 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
 
 			pSpPr->ln->Fill.m_type = PPTX::Logic::UniFill::solidFill;
 			pSpPr->ln->Fill.Fill = pSolid;
+		}
+		if (sStrokeOpacity.is_init() && pSpPr->ln->Fill.is<PPTX::Logic::SolidFill>())
+		{
+			PPTX::Logic::ColorModifier oAlpha;
+			oAlpha.name = L"alpha";
+			oAlpha.val = (int)(NS_DWC_Common::getFractionFromString(*sStrokeOpacity) * 100000);
+			pSpPr->ln->Fill.as<PPTX::Logic::SolidFill>().Color.Color->Modifiers.push_back(oAlpha);
 		}
 	}
 	else

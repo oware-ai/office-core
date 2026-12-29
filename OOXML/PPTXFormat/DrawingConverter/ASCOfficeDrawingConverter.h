@@ -262,7 +262,8 @@ namespace NSBinPptxRW
 		NSBinPptxRW::CBinaryFileReader* m_pBinaryReader;
 
 		int m_lNextId;
-		unsigned int m_nDrawingMaxZIndex = 0; // for mixed pict & drawing entries
+		int m_nTextWidth = 5943600; // in EMU, for horizontal lines
+		const std::map<std::wstring, std::wstring>* m_pNextTextBoxes = nullptr; // name of a shape -> name of the shape where its text goes on
 
 		int m_lCurrentObjectTop;
 

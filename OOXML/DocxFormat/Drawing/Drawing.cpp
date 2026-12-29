@@ -921,28 +921,6 @@ namespace OOX
 			WritingElement_ReadAttributes_Read_else_if( oReader, _T("relativeHeight"), m_oRelativeHeight )
 			WritingElement_ReadAttributes_Read_else_if( oReader, _T("simplePos"),      m_bSimplePos )
 			WritingElement_ReadAttributes_End( oReader )
-
-			if (m_oRelativeHeight.IsInit() && m_pMainDocument)
-			{
-				CDocument *pDocument = nullptr;
-				OOX::CDocx* docx = dynamic_cast<OOX::CDocx*>(m_pMainDocument);
-				if (docx)
-				{
-					pDocument = docx->m_oMain.document;
-				}
-				OOX::CDocxFlat *docx_flat = dynamic_cast<OOX::CDocxFlat*>(m_pMainDocument);
-				if (docx_flat)
-				{
-					pDocument = docx_flat->m_pDocument.GetPointer();
-				}
-				if (pDocument)
-				{
-					if (m_oRelativeHeight->GetValue() > pDocument->m_nDrawingMaxZIndex)
-					{
-						pDocument->m_nDrawingMaxZIndex = m_oRelativeHeight->GetValue();
-					}
-				}
-			}
 		}
 		void CAnchor::ReadAttributes(XmlUtils::CXmlNode& oNode)
 		{
