@@ -110,6 +110,7 @@ SOURCES += main.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\
+           x2t_exit_code.cpp\
 
 HEADERS += common.h filled_heap.h workbook_facts.h
 
