@@ -80,6 +80,7 @@ SOURCES += main.cpp\
            xlsb_default_row_height.cpp\
            vml_shape_size.cpp\
            xlsb_data_bar_extension.cpp\
+           vml_colour_default.cpp\
            vml_fill_relationship_id.cpp\
            xlsb_workbook_flags.cpp\
            xlsb_array_constant.cpp\
