@@ -172,6 +172,9 @@ namespace DocFileFormat
 			}
 		}
 
+		writeBookmarks(countText - 1);
+		writeOpenBookmarks();
+
 		//write the section properties of the body with the last SEPX
 		if (m_document->AllSepx)
 		{

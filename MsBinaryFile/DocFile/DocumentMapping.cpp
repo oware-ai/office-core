@@ -47,6 +47,8 @@
 #include "../Common/Base/TextMark.h"
 #include "../Common/Base/FormatUtils.h"
 
+#include <algorithm>
+#include <memory>
 #include <boost/algorithm/string.hpp>
 
 namespace DocFileFormat
@@ -280,7 +282,6 @@ namespace DocFileFormat
 		int		cp							=	initialCp;
 		int		fc							=	m_document->FindFileCharPos(cp);
 		int		fcEnd						=	(cpEnd > initialCp) ? m_document->FindFileCharPosEnd(cpEnd) : m_document->FindFileCharPos(cpEnd);
-        bool    PBookmark                   = false;
 
 		ParagraphPropertyExceptions* papx	=	findValidPapx(fc);
 
@@ -379,72 +380,20 @@ namespace DocFileFormat
 
 				std::vector<wchar_t>* chpxChars = m_document->GetChars(fcChpxStart, fcChpxEnd, cp);
 
-				std::vector<int> annot = searchAnnotation(chpxChars, cp);
-				if (!annot.empty())
+				std::vector<std::vector<wchar_t>> runs = splitAtBookmarks(chpxChars, cp);
+				if (runs.empty())
 				{
-					std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &annot);
-					if (runs) 
-					{
-						for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-						{
-							if (writeAnnotations(cp))
-							{
-								cp = writeRun(&(*iter), chpxs->at(it), cp);
-							}
-						}
-
-						RELEASEOBJECT(runs);
-					}
+					cp = writeRun(chpxChars, chpxs->at(it), cp);
 				}
-				else
+				for (std::vector<wchar_t>& run : runs)
 				{
-					std::vector<int> bookmarks = searchBookmarks(chpxChars, cp);
+					writeAnnotations(cp);
+					writePermissions(cp);
 
-					if (!bookmarks.empty())
-					{
-						std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &bookmarks);
-						if (runs) 
-						{
-							for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-							{
-                                if (writeBookmarks(cp, PBookmark))
-								{
-									cp = writeRun(&(*iter), chpxs->at(it), cp);
-								}
-                                PBookmark = true;
-                                if (cp == m_document->FIB->m_RgLw97.ccpText - 1)
-                                    writeBookmarks(cp, PBookmark);
-							}
-
-							RELEASEOBJECT(runs);
-                            PBookmark = false;
-						}
-					}
+					if (writeBookmarks(cp))
+						cp = writeRun(&run, chpxs->at(it), cp);
 					else
-					{
-						std::vector<int> permissions = searchPermission(chpxChars, cp);
-
-						if (!permissions.empty())
-						{
-							std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &permissions);
-							if (runs)
-							{
-								for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-								{
-									if (writePermissions(cp))
-									{
-										cp = writeRun(&(*iter), chpxs->at(it), cp);
-									}
-								}
-
-								RELEASEOBJECT(runs);
-							}
-						}
-						else
-						{
-                            cp = writeRun(chpxChars, chpxs->at(it), cp);
-						}
-					}
+						cp += (int)run.size();
 				}
 
 				RELEASEOBJECT(chpxChars);
@@ -491,6 +440,17 @@ namespace DocFileFormat
         m_pXmlWriter->WriteNodeEnd(L"", true, false);
 	}
 
+	void DocumentMapping::writeRevisionBegin(const std::wstring& name, const RevisionData& rev)
+	{
+		WideString* author = m_document->RevisionAuthorTable ? dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt)) : nullptr;
+
+		m_pXmlWriter->WriteNodeBegin(name, true);
+		m_pXmlWriter->WriteAttribute(L"w:id", FormatUtils::IntToWideString(++m_document->RevisionId));
+		m_pXmlWriter->WriteAttribute(L"w:author", author ? FormatUtils::XmlEncode(*author) : L"");
+		m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
+		m_pXmlWriter->WriteNodeEnd(L"", true, false);
+	}
+
 	// Writes a run with the given characters and CHPX
 
 	int DocumentMapping::writeRun (std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp)
@@ -504,21 +464,11 @@ namespace DocFileFormat
 
 			if (Deleted == rev.Type)
 			{
-				WideString* author = dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt));
-
-                m_pXmlWriter->WriteNodeBegin(L"w:del", true);
-				m_pXmlWriter->WriteAttribute(L"w:author", FormatUtils::XmlEncode(*author));
-				m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
-				m_pXmlWriter->WriteNodeEnd(L"", true, false);
+				writeRevisionBegin(L"w:del", rev);
 			}
 			else if ( rev.Type == Inserted )
 			{
-				WideString* author = dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt));
-
-                m_pXmlWriter->WriteNodeBegin(L"w:ins", true);
-                m_pXmlWriter->WriteAttribute(L"w:author", FormatUtils::XmlEncode(*author));
-                m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
-                m_pXmlWriter->WriteNodeEnd(L"", true, false);
+				writeRevisionBegin(L"w:ins", rev);
 			}
 
 			//start run
@@ -1903,79 +1853,61 @@ namespace DocFileFormat
 		}
 		return true;
 	}
-    bool DocumentMapping::writeBookmarks(int cp, bool para)
+	// The characters up to each start or end of a bookmark, comment or permission. Empty if there is none
+	std::vector<std::vector<wchar_t>> DocumentMapping::splitAtBookmarks(std::vector<wchar_t>* chars, int initialCp)
 	{
-		bool result =	true;
-        static std::vector<int> openedInThisPara;
-        static std::set<int> allClosedIds;
-        static int nextIdForSequence = 0;
+		std::vector<int> positions;
+		for (const std::vector<int>& found : { searchAnnotation(chars, initialCp), searchBookmarks(chars, initialCp), searchPermission(chars, initialCp) })
+			positions.insert(positions.end(), found.begin(), found.end());
+		if (positions.empty())
+			return {};
 
-        for (size_t b = 0; b < m_document->BookmarkStartEndCPs.size(); ++b)
-        {
-            if (m_document->BookmarkStartEndCPs[b].start == cp)
-            {
-                int xmlId = b;
+		std::sort(positions.begin(), positions.end());
+		positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
 
-                result = writeBookmarkStart(xmlId);
-                openedInThisPara.push_back(xmlId);
-            }
-        }
+		std::unique_ptr<std::vector<std::vector<wchar_t>>> runs(splitCharList(chars, &positions));
+		return runs ? *runs : std::vector<std::vector<wchar_t>>();
+	}
+	// Also those that were in characters that are not written, like marks of paragraphs and cells.
+	// Returns false for the characters in the bookmark with the pictures of bullets
+	bool DocumentMapping::writeBookmarks(int cp)
+	{
+		if (_bookmarkCp < 0 && cp >= m_document->FIB->m_RgLw97.ccpText)
+			_bookmarkCp = cp - 1; // footnotes, headers and text boxes don't start with the bookmarks of the main text
 
-        bool hasPositionClosings = false;
-        int positionClosingCount = 0;
-
-        for (size_t b = 0; b < m_document->BookmarkStartEndCPs.size(); ++b)
-        {
-            if (m_document->BookmarkStartEndCPs[b].end == cp)
-            {
-                hasPositionClosings = true;
-                positionClosingCount++;
-            }
-        }
-
-        if (hasPositionClosings)
-        {
-
-            for (int i = 0; i < positionClosingCount; i++)
-            {
-                if (!openedInThisPara.empty())
-                {
-                    int idToClose = openedInThisPara[0];
-                    result = writeBookmarkEnd(idToClose);
-                    allClosedIds.insert(idToClose);
-                    openedInThisPara.erase(openedInThisPara.begin());
-                }
-                else
-                {
-                    while (allClosedIds.find(nextIdForSequence) != allClosedIds.end())
-                    {
-                        nextIdForSequence++;
-                    }
-
-                    result = writeBookmarkEnd(nextIdForSequence);
-                    allClosedIds.insert(nextIdForSequence);
-                    nextIdForSequence++;
-                }
-            }
-        }
-        else if (para)
-        {
-            while (allClosedIds.find(nextIdForSequence) != allClosedIds.end())
-            {
-                nextIdForSequence++;
-            }
-
-            result = writeBookmarkEnd(nextIdForSequence);
-            allClosedIds.insert(nextIdForSequence);
-            nextIdForSequence++;
-        }
-
-        if (para)
-        {
-            openedInThisPara.clear();
-        }
-
+		bool result = true;
+		for (size_t i = 0; i < m_document->BookmarkStartEndCPs.size(); ++i)
+		{
+			if (m_document->BookmarkStartEndCPs[i].end <= cp && _openBookmarks.erase(i))
+				writeBookmarkEnd(i);
+		}
+		for (size_t i = 0; i < m_document->BookmarkStartEndCPs.size(); ++i)
+		{
+			const int start = m_document->BookmarkStartEndCPs[i].start, end = m_document->BookmarkStartEndCPs[i].end;
+			if (start > _bookmarkCp && start <= cp)
+			{
+				if (writeBookmarkStart(i))
+				{
+					if (end <= cp)
+						writeBookmarkEnd(i);
+					else
+						_openBookmarks.insert(i);
+				}
+			}
+			if (start <= cp && cp < end)
+			{
+				WideString* name = static_cast<WideString*>(m_document->BookmarkNames->operator [](i));
+				result = result && !(name && *name == L"_PictureBullets");
+			}
+		}
+		_bookmarkCp = (std::max)(_bookmarkCp, cp);
 		return result;
+	}
+	void DocumentMapping::writeOpenBookmarks()
+	{
+		for (size_t i : _openBookmarks)
+			writeBookmarkEnd(i);
+		_openBookmarks.clear();
 	}
 	bool DocumentMapping::writeAnnotations(int cp)
 	{
@@ -2051,7 +1983,7 @@ namespace DocFileFormat
 
 		return result;
 	}
-	bool DocumentMapping::writeBookmarkStart(short id)
+	bool DocumentMapping::writeBookmarkStart(size_t id)
 	{
 		WideString* bookmarkName = static_cast<WideString*>(m_document->BookmarkNames->operator [](id));
 
@@ -2059,8 +1991,15 @@ namespace DocFileFormat
 		{
             XMLTools::XMLElement bookmarkElem(L"w:bookmarkStart");
 
-            bookmarkElem.AppendAttribute(L"w:id", FormatUtils::IntToWideString(id));
+            bookmarkElem.AppendAttribute(L"w:id", FormatUtils::IntToWideString((int)id));
             bookmarkElem.AppendAttribute(L"w:name", XmlUtils::EncodeXmlString(*bookmarkName));
+
+			BookmarkFirst* columns = static_cast<BookmarkFirst*>(m_document->BookmarkStartPlex->GetStruct(id));
+			if (columns && columns->fCol && columns->itcLim > columns->itcFirst)
+			{
+				bookmarkElem.AppendAttribute(L"w:colFirst", FormatUtils::IntToWideString(columns->itcFirst));
+				bookmarkElem.AppendAttribute(L"w:colLast", FormatUtils::IntToWideString(columns->itcLim - 1));
+			}
 
 			m_pXmlWriter->WriteString(bookmarkElem.GetXMLString());
 
@@ -2069,7 +2008,7 @@ namespace DocFileFormat
 		return false;
 	}
 
-	bool DocumentMapping::writeBookmarkEnd(short id)
+	bool DocumentMapping::writeBookmarkEnd(size_t id)
 	{
 		WideString* bookmarkName = static_cast<WideString*>( m_document->BookmarkNames->operator [] ( id ) );
 
@@ -2077,7 +2016,7 @@ namespace DocFileFormat
 		{
             XMLTools::XMLElement bookmarkElem( L"w:bookmarkEnd" );
 
-            bookmarkElem.AppendAttribute( L"w:id", FormatUtils::IntToWideString( id ));
+            bookmarkElem.AppendAttribute( L"w:id", FormatUtils::IntToWideString((int)id));
 
 			m_pXmlWriter->WriteString( bookmarkElem.GetXMLString()); 
 

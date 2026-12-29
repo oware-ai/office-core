@@ -97,6 +97,7 @@ namespace DocFileFormat
 
 		int writeParagraph( int cp, int cpEnd ); 
 		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0 );
+		void writeRevisionBegin( const std::wstring& name, const RevisionData& rev );
 		int writeRun( std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp );
 		int	writeText			( std::vector<wchar_t>* chars, int initialCp, CharacterPropertyExceptions* chpx, bool writeDeletedText );
 		void writeParagraphRsid	( const ParagraphPropertyExceptions* papx );
@@ -121,9 +122,11 @@ namespace DocFileFormat
 		std::vector<int> searchAnnotation(std::vector<wchar_t>* chars, int initialCp);
 		std::vector<int> searchPermission(std::vector<wchar_t>* chars, int initialCp);
 
-        bool writeBookmarks		( int cp, bool para );
-		bool writeBookmarkStart	( short id );
-		bool writeBookmarkEnd	( short id );
+		std::vector<std::vector<wchar_t>> splitAtBookmarks( std::vector<wchar_t>* chars, int initialCp );
+        bool writeBookmarks		( int cp );
+		void writeOpenBookmarks	();
+		bool writeBookmarkStart	( size_t index );
+		bool writeBookmarkEnd	( size_t index );
 
 		bool writeNotesReferences(int cp);
 
@@ -161,6 +164,8 @@ namespace DocFileFormat
 		int								_endnoteNr;
 		int								_commentNr;
 		int								_permissionNr;
+		int								_bookmarkCp = -1; // all starts and ends of bookmarks up to here are written
+		std::set<size_t>				_openBookmarks;
 		bool							_isTextBoxContent;
 //		int								_isSectionPageBreak; //0 - not set, 1 -page break, 2 - continues, -1 - already
 		bool							_writeWebHidden;

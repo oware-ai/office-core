@@ -2188,6 +2188,7 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = [
     "OOXML/test/ExampleFiles/docx2bin/drawing_ext.docx",
     "OOXML/test/ExampleFiles/docx2bin/symbols.docx",
+    "OOXML/test/ExampleFiles/old_formats/bookmarks.doc",
     "OOXML/test/ExampleFiles/old_formats/freeform.ppt",
     "OOXML/test/ExampleFiles/old_formats/nested_table.doc",
     "OOXML/test/ExampleFiles/old_formats/rules.xls",

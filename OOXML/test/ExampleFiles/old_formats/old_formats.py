@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Euro-Office contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Generate the sources of nested_table.doc, wrap_side.doc, freeform.ppt and rules.xls.
+"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt and rules.xls.
 
     python3 old_formats.py <folder>
-    soffice --headless --convert-to doc nested_table.docx wrap_side.docx
+    soffice --headless --convert-to doc nested_table.docx wrap_side.docx bookmarks.docx
     soffice --headless --convert-to ppt freeform.pptx
     soffice --headless --convert-to xls rules.xlsx
 """
@@ -47,6 +47,23 @@ inner = table([[par('Inner 1'), par('Inner 2')], [par('Inner 3'), par('Inner 4')
 save('nested_table.docx', {'word/document.xml': ('wordprocessingml.document.main',
      f'<w:document xmlns:w="{W}"><w:body>{par("Before")}{table([[par("Outer 1"), inner + par("Outer 2")]], 3000, 5000)}<w:sectPr/></w:body></w:document>')},
      {'': [('officeDocument', 'word/document.xml')]})
+
+# Bookmarks that overlap, and end in another order than they start, a tracked change and the numbers of footnotes
+start = lambda i, name: f'<w:bookmarkStart w:id="{i}" w:name="{name}"/>'
+end = lambda i: f'<w:bookmarkEnd w:id="{i}"/>'
+run = lambda text: f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>'
+note = lambda i, content: f'<w:footnote w:id="{i}"' + (' w:type="separator"' if i == 0 else ' w:type="continuationSeparator"' if i == 1 else '') + f'><w:p>{content}</w:p></w:footnote>'
+save('bookmarks.docx', {'word/document.xml': ('wordprocessingml.document.main',
+     f'<w:document xmlns:w="{W}"><w:body><w:p>{start(1, "Outer")}{run("One ")}{start(2, "First")}{run("two ")}{start(3, "Second")}{run("three ")}{end(2)}{run("four")}</w:p>'
+     f'<w:p>{end(3)}{run("Five ")}{start(4, "Short")}{run("six")}{end(4)}{run(" seven")}{end(1)}</w:p>'
+     f'<w:p><w:ins w:id="9" w:author="Ann" w:date="2026-09-09T09:09:00Z">{run("Eight")}</w:ins><w:r><w:footnoteReference w:id="2"/></w:r></w:p>'
+     f'<w:p>{start(5, "Last")}{run("Nine")}{end(5)}</w:p>'
+     '<w:sectPr><w:footnotePr><w:numFmt w:val="lowerRoman"/><w:numStart w:val="3"/></w:footnotePr></w:sectPr></w:body></w:document>'),
+     'word/footnotes.xml': ('wordprocessingml.footnotes', f'<w:footnotes xmlns:w="{W}">' + note(0, '<w:r><w:separator/></w:r>')
+                            + note(1, '<w:r><w:continuationSeparator/></w:r>') + note(2, '<w:r><w:footnoteRef/></w:r>' + run(' Note')) + '</w:footnotes>'),
+     'word/settings.xml': ('wordprocessingml.settings', f'<w:settings xmlns:w="{W}"><w:footnotePr><w:numFmt w:val="lowerRoman"/><w:numStart w:val="3"/>'
+                           '<w:footnote w:id="0"/><w:footnote w:id="1"/></w:footnotePr></w:settings>')},
+     {'': [('officeDocument', 'word/document.xml')], 'word/document.xml': [('footnotes', 'footnotes.xml'), ('settings', 'settings.xml')]})
 
 # Text only to the right of a text box
 WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'

@@ -52,6 +52,13 @@
 
 namespace DocFileFormat
 {
+	// The ends are sorted by position, each start has the index of its end
+	static int GetBookmarkEnd(const Plex<EmptyStructure>* ends, const BookmarkFirst* start, size_t index)
+	{
+		const int end = (*ends)[start->id]; // -1 if there is none
+		return end >= 0 ? end : (*ends)[(unsigned int)index];
+	}
+
 	static const int aCodePages[][2] = {
 		//charset	codepage
 		{0,	1252}, //ANSI
@@ -387,13 +394,13 @@ namespace DocFileFormat
 		TextboxBreakPlex					= new Plex<Tbkd> (Tbkd::STRUCTURE_SIZE, TableStream, FIB->m_FibWord97.fcPlcfTxbxBkd,	FIB->m_FibWord97.lcbPlcfTxbxBkd,	nWordVersion);
 		TextboxBreakPlexHeader				= new Plex<Tbkd> (Tbkd::STRUCTURE_SIZE, TableStream, FIB->m_FibWord97.fcPlcfTxbxHdrBkd, FIB->m_FibWord97.lcbPlcfTxbxHdrBkd, nWordVersion);
 		
-		BookmarkStartPlex					= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord97.fcPlcfBkf,		FIB->m_FibWord97.lcbPlcfBkf,		nWordVersion);
+		BookmarkStartPlex					= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord97.lcbPlcfBkf, FIB->m_FibWord97.lcbPlcfBkl),		TableStream, FIB->m_FibWord97.fcPlcfBkf,		FIB->m_FibWord97.lcbPlcfBkf,		nWordVersion);
 		BookmarkEndPlex						= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord97.fcPlcfBkl,		FIB->m_FibWord97.lcbPlcfBkl,		nWordVersion);
 
-		AnnotStartPlex						= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord97.fcPlcfAtnBkf,		FIB->m_FibWord97.lcbPlcfAtnBkf,		nWordVersion);
+		AnnotStartPlex						= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord97.lcbPlcfAtnBkf, FIB->m_FibWord97.lcbPlcfAtnBkl),		TableStream, FIB->m_FibWord97.fcPlcfAtnBkf,		FIB->m_FibWord97.lcbPlcfAtnBkf,		nWordVersion);
 		AnnotEndPlex						= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord97.fcPlcfAtnBkl,		FIB->m_FibWord97.lcbPlcfAtnBkl,		nWordVersion);
 		
-		BookmarkProtStartPlex				= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord2003.fcPlcfBkfProt,	FIB->m_FibWord2003.lcbPlcfBkfProt, nWordVersion);
+		BookmarkProtStartPlex				= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord2003.lcbPlcfBkfProt, FIB->m_FibWord2003.lcbPlcfBklProt),		TableStream, FIB->m_FibWord2003.fcPlcfBkfProt,	FIB->m_FibWord2003.lcbPlcfBkfProt, nWordVersion);
 		BookmarkProtEndPlex					= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord2003.fcPlcfBklProt,	FIB->m_FibWord2003.lcbPlcfBklProt, nWordVersion);
 		
 		for (size_t i = 0; i < BookmarkStartPlex->Elements.size(); ++i)
@@ -403,7 +410,7 @@ namespace DocFileFormat
 			{
 				_bmkStartEnd bmk;
 				bmk.start = BookmarkStartPlex->CharacterPositions[i];
-				bmk.end = BookmarkEndPlex->CharacterPositions[i];
+				bmk.end = GetBookmarkEnd(BookmarkEndPlex, pBookmark, i);
 				bmk.bookmarkId = pBookmark->id;
 
 				BookmarkStartEndCPs.push_back(bmk);
@@ -423,7 +430,7 @@ namespace DocFileFormat
 				{
 					_bmkStartEnd bmk;
 					bmk.start = AnnotStartPlex->CharacterPositions[i];
-					bmk.end = AnnotEndPlex->CharacterPositions[i];
+					bmk.end = GetBookmarkEnd(AnnotEndPlex, pBookmark, i);
 					bmk.bookmarkId = lTag;
 					
 					AnnotStartEndCPs.push_back(bmk);
@@ -439,7 +446,7 @@ namespace DocFileFormat
 				{
 					_bmkStartEnd bmk;
 					bmk.start = BookmarkProtStartPlex->CharacterPositions[i];
-					bmk.end = BookmarkProtEndPlex->CharacterPositions[i];
+					bmk.end = GetBookmarkEnd(BookmarkProtEndPlex, pBookmark, i);
 					bmk.bookmarkId = pBookmark->id;
 
 					BookmarkProtStartEndCPs.push_back(bmk);

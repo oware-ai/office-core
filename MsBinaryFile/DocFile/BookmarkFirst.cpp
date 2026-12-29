@@ -92,12 +92,16 @@ namespace DocFileFormat
 	  BookmarkFirst::~BookmarkFirst()
 	  {
 	  }
+	  int BookmarkFirst::GetSize(unsigned int lcbStarts, unsigned int lcbEnds)
+	  {
+		  const unsigned int count = lcbEnds < 8 ? 0 : lcbEnds / 4 - 1;
+		  return count > 0 && lcbStarts == 4 + count * (4 + 6) ? 6 : 4;
+	  }
 	  ByteStructure* BookmarkFirst::ConstructObject(VirtualStreamReader* reader, int length)
 	  {
-	  	(void)length;
 		  BookmarkFirst *newObject = new BookmarkFirst();
 
-		  newObject->id = reader->ReadUInt32();
+		  newObject->id = reader->ReadUInt16();
 		  
 		  newObject->itcFirst = reader->ReadByte();
 		  newObject->fPub = GETBIT(newObject->itcFirst, 7);
@@ -107,6 +111,9 @@ namespace DocFileFormat
 		  newObject->fNative = GETBIT(newObject->itcLim, 6);
 		  newObject->fCol = GETBIT(newObject->itcLim, 7);
 		  newObject->itcLim = GETBITS(newObject->itcLim, 0, 5);
+
+		  if (length > 4)
+			  reader->ReadUInt16(); // depth
 
 		  return static_cast<ByteStructure*>(newObject);
 	  }

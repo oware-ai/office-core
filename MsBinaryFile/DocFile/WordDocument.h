@@ -228,6 +228,7 @@ namespace DocFileFormat
 		OfficeArtContent* officeArtContent;		// info about the drawings in the document.
 
 		StringTable<WideString>* RevisionAuthorTable;
+		int RevisionId = 0; // of the last tracked change that was written
 		StringTable<FontFamilyName>* FontTable;		// A list of all font names, used in the doucument
 		StringTable<WideString>* BookmarkNames;
 		StringTable<WideString>* AutoTextNames;

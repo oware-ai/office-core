@@ -60,6 +60,60 @@ TEST(OldFormats, TextBesideAShape)
 	EXPECT_NE(xml.find("wrapText=\"right\""), std::string::npos) << xml;
 }
 
+// The characters between the start and the end of a bookmark, without the XML
+static std::string TextOfBookmark(const std::string& xml, const std::string& name)
+{
+	const size_t nameAt = xml.find("w:name=\"" + name + "\"");
+	if (std::string::npos == nameAt)
+		return "no start";
+	const size_t start = xml.rfind('<', nameAt), startEnd = xml.find('>', nameAt) + 1;
+	const std::string id = XmlAttribute(xml, "w:id", start);
+	size_t end = startEnd;
+	do
+		end = xml.find("<w:bookmarkEnd", end + 1);
+	while (std::string::npos != end && XmlAttribute(xml, "w:id", end) != id);
+	if (std::string::npos == end)
+		return "no end";
+
+	std::string text;
+	bool tag = false;
+	for (size_t i = startEnd; i < end; ++i)
+	{
+		if ('<' == xml[i])
+			tag = true;
+		if (!tag)
+			text += xml[i];
+		if ('>' == xml[i])
+			tag = false;
+	}
+	return text;
+}
+
+TEST(OldFormats, BookmarksKeepTheirText)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"bookmarks.doc", L"docx", L"word" FILE_SEPARATOR_STR L"document.xml", xml));
+	EXPECT_EQ(TextOfBookmark(xml, "Outer"), "One two three fourFive six seven");
+	EXPECT_EQ(TextOfBookmark(xml, "First"), "two three ");
+	EXPECT_EQ(TextOfBookmark(xml, "Second"), "three four");
+	EXPECT_EQ(TextOfBookmark(xml, "Short"), "six");
+	EXPECT_EQ(TextOfBookmark(xml, "Last"), "Nine");
+	EXPECT_EQ(Count(xml, "<w:bookmarkEnd "), Count(xml, "<w:bookmarkStart "));
+}
+
+TEST(OldFormats, TrackedChangesAndNotes)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"bookmarks.doc", L"docx", L"word" FILE_SEPARATOR_STR L"document.xml", xml));
+	const size_t change = xml.find("<w:ins ");
+	ASSERT_NE(change, std::string::npos) << xml;
+	EXPECT_EQ(XmlAttribute(xml, "w:date", change), "2026-09-09T09:09:00Z");
+	EXPECT_NE(XmlAttribute(xml, "w:id", change), "");
+
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"bookmarks.doc", L"docx", L"word" FILE_SEPARATOR_STR L"settings.xml", xml));
+	EXPECT_NE(xml.find("<w:footnotePr><w:pos w:val=\"pageBottom\"/><w:numFmt w:val=\"lowerRoman\"/><w:numStart w:val=\"3\"/>"), std::string::npos) << xml;
+}
+
 TEST(OldFormats, FreeformsOfOtherPrograms)
 {
 	std::string xml;

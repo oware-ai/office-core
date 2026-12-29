@@ -86,6 +86,7 @@ namespace DocFileFormat
 		if ((_revisionData) && (_revisionData->Type == Changed))
 		{
             XMLTools::XMLElement rPrChange( L"w:rPrChange");
+			rPrChange.AppendAttribute( L"w:id", FormatUtils::IntToWideString( ++_doc->RevisionId ) );
 
 			//TODO date - _revisionData->Dttm.Convert( new DateMapping( rPrChange ) );
 
