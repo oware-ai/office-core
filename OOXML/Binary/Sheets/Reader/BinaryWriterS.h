@@ -147,6 +147,7 @@ namespace BinXlsxRW
 		void WriteDynamicFilter(const OOX::Spreadsheet::CDynamicFilter& oDynamicFilter);
 		void WriteColorFilter(const OOX::Spreadsheet::CColorFilter& oColorFilter);
 		void WriteTop10(const OOX::Spreadsheet::CTop10& oTop10);
+		void WriteIcon(const nullable_string& oIconSet, const nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, const std::wstring& sExtUri);
 		void WriteSortCondition(const OOX::Spreadsheet::CSortCondition& oSortCondition);
 		void WriteSortState(const OOX::Spreadsheet::CSortState& oSortState);
 		void WriteTableColumn(const OOX::Spreadsheet::CTableColumn& oTableColumn);

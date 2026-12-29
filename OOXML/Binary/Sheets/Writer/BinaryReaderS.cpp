@@ -773,6 +773,11 @@ int BinaryTableReader::ReadFilterColumn(BYTE type, long length, void* poResult)
 		pFilterColumn->m_oTop10.Init();
 		READ2_DEF_SPREADSHEET(length, res, this->ReadTop10, pFilterColumn->m_oTop10.GetPointer());
 	}
+	else if (c_oSer_FilterColumn::IconFilter == type)
+	{
+		pFilterColumn->m_oIconFilter.Init();
+		READ2_DEF_SPREADSHEET(length, res, this->ReadIconFilter, pFilterColumn->m_oIconFilter.GetPointer());
+	}
 	else if (c_oSer_FilterColumn::HiddenButton == type)
 	{
 		pFilterColumn->m_oHiddenButton.Init();
@@ -786,6 +791,26 @@ int BinaryTableReader::ReadFilterColumn(BYTE type, long length, void* poResult)
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryTableReader::ReadIconFilter(BYTE type, long length, void* poResult)
+{
+	OOX::Spreadsheet::CIconFilter* pIconFilter = static_cast<OOX::Spreadsheet::CIconFilter*>(poResult);
+	return ReadIcon(type, length, pIconFilter->m_oIconSet, pIconFilter->m_oIconId, pIconFilter->m_sExtUri);
+}
+int BinaryTableReader::ReadIcon(BYTE type, long length, nullable_string& oIconSet, nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, std::wstring& sExtUri)
+{
+	if (c_oSer_SortState::ConditionIconSet == type)
+		oIconSet = m_oBufferedStream.GetString3(length);
+	else if (c_oSer_SortState::ConditionIconId == type)
+	{
+		oIconId.Init();
+		oIconId->SetValue(m_oBufferedStream.GetLong());
+	}
+	else if (c_oSer_SortState::ConditionExtUri == type)
+		sExtUri = m_oBufferedStream.GetString3(length);
+	else
+		return c_oSerConstants::ReadUnknown;
+	return c_oSerConstants::ReadOk;
 }
 int BinaryTableReader::ReadFilterFilters(BYTE type, long length, void* poResult)
 {
@@ -1063,8 +1088,10 @@ int BinaryTableReader::ReadSortCondition(BYTE type, long length, void* poResult)
 		pSortCondition->m_oDxfId.Init();
 		pSortCondition->m_oDxfId->SetValue(m_oBufferedStream.GetLong());
 	}
+	else if (c_oSer_SortState::ConditionCustomList == type)
+		pSortCondition->m_oCustomList = m_oBufferedStream.GetString3(length);
 	else
-		res = c_oSerConstants::ReadUnknown;
+		res = ReadIcon(type, length, pSortCondition->m_oIconSet, pSortCondition->m_oIconId, pSortCondition->m_sExtUri);
 	return res;
 }
 int BinaryTableReader::ReadTableColumns(BYTE type, long length, void* poResult)
@@ -1662,6 +1689,11 @@ int BinaryStyleTableReader::ReadBorder(BYTE type, long length, void* poResult)
 		pBorder->m_oDiagonalUp.Init();
 		bool bDU = m_oBufferedStream.GetBool();
 		pBorder->m_oDiagonalUp->SetValue((bDU) ? SimpleTypes::onoffTrue : SimpleTypes::onoffFalse);
+	}
+	else if (c_oSerBorderTypes::Outline == type)
+	{
+		pBorder->m_oOutline.Init();
+		pBorder->m_oOutline->FromBool(m_oBufferedStream.GetBool());
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;

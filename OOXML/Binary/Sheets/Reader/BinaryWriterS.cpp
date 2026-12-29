@@ -667,6 +667,12 @@ void BinaryTableWriter::WriteFilterColumn(OOX::Spreadsheet::CFilterColumn& oFilt
 		WriteTop10(oFilterColumn.m_oTop10.get());
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
+	if(oFilterColumn.m_oIconFilter.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_FilterColumn::IconFilter);
+		WriteIcon(oFilterColumn.m_oIconFilter->m_oIconSet, oFilterColumn.m_oIconFilter->m_oIconId, oFilterColumn.m_oIconFilter->m_sExtUri);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
 	if(oFilterColumn.m_oShowButton.IsInit())
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_FilterColumn::ShowButton);
@@ -868,6 +874,27 @@ void BinaryTableWriter::WriteTop10(const OOX::Spreadsheet::CTop10& oTop10)
 		m_oBcw.m_oStream.WriteDoubleReal(oTop10.m_oVal->GetValue());
 	}
 }
+void BinaryTableWriter::WriteIcon(const nullable_string& oIconSet, const nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, const std::wstring& sExtUri)
+{
+	if(oIconSet.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSer_SortState::ConditionIconSet);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+		m_oBcw.m_oStream.WriteStringW(*oIconSet);
+	}
+	if(oIconId.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSer_SortState::ConditionIconId);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
+		m_oBcw.m_oStream.WriteLONG(oIconId->GetValue());
+	}
+	if(!sExtUri.empty())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSer_SortState::ConditionExtUri);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+		m_oBcw.m_oStream.WriteStringW(sExtUri);
+	}
+}
 void BinaryTableWriter::WriteSortCondition(const OOX::Spreadsheet::CSortCondition& oSortCondition)
 {
 	int nCurPos = 0;
@@ -895,6 +922,13 @@ void BinaryTableWriter::WriteSortCondition(const OOX::Spreadsheet::CSortConditio
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
 		m_oBcw.m_oStream.WriteLONG(oSortCondition.m_oDxfId->GetValue());
 	}
+	if(oSortCondition.m_oCustomList.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSer_SortState::ConditionCustomList);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+		m_oBcw.m_oStream.WriteStringW(*oSortCondition.m_oCustomList);
+	}
+	WriteIcon(oSortCondition.m_oIconSet, oSortCondition.m_oIconId, oSortCondition.m_sExtUri);
 }
 void BinaryTableWriter::WriteSortState(const OOX::Spreadsheet::CSortState& oSortState)
 {

@@ -131,6 +131,8 @@ namespace BinXlsxRW
 		int ReadFilterColumns(BYTE type, long length, void* poResult);
 		int ReadFilterColumn(BYTE type, long length, void* poResult);
 		int ReadFilterColumnExternal(OOX::Spreadsheet::CFilterColumn* pFilterColumn);
+		int ReadIconFilter(BYTE type, long length, void* poResult);
+		int ReadIcon(BYTE type, long length, nullable_string& oIconSet, nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, std::wstring& sExtUri);
 		int ReadFilterFilters(BYTE type, long length, void* poResult);
 		int ReadFilterFilter(BYTE type, long length, void* poResult);
 		int ReadDateGroupItem(BYTE type, long length, void* poResult);

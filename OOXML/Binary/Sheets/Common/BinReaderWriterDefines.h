@@ -1224,7 +1224,12 @@ namespace BinXlsxRW
 		ConditionDescending = 6,
 		ConditionDxfId = 7,
 		ColumnSort = 8,
-		SortMethod = 9
+		SortMethod = 9,
+		// Euro-Office extensions
+		ConditionCustomList = 200,
+		ConditionIconSet = 201,
+		ConditionIconId = 202,
+		ConditionExtUri = 203
 	};}
 	namespace c_oSer_AutoFilter{enum c_oSer_AutoFilter
 	{
@@ -1245,7 +1250,9 @@ namespace BinXlsxRW
 		DynamicFilter = 7,
 		HiddenButton = 8,
 		ShowButton = 9,
-		FiltersBlank = 10
+		FiltersBlank = 10,
+		// Euro-Office extension: the records of the icon are the ones of a sort condition
+		IconFilter = 200
 	};}
 	namespace c_oSer_Filter{enum c_oSer_Filter
 	{
