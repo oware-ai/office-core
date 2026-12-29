@@ -1035,6 +1035,14 @@ namespace DocFileFormat
 
 		ODRAW::PVertices* pVP = dynamic_cast<ODRAW::PVertices*>(opVerticles.get());
 		ODRAW::PSegmentInfo* pSI = dynamic_cast<ODRAW::PSegmentInfo*>(opSegmentInfo.get());
+		if (xCoord && yCoord && *xCoord == xCoord2.value_or(0) && *yCoord == yCoord2.value_or(0))
+		{// LibreOffice writes a path without a size for shapes in a group, the preset has the right one
+			xCoord.reset();
+			yCoord.reset();
+			xCoord2.reset();
+			yCoord2.reset();
+			pVP = nullptr;
+		}
 		if (pVP && pSI)
 		{
 			ODRAW::PathParser oParser(pSI->complex.data, pVP->complex.data, m_arrGuides, xCoord, yCoord);

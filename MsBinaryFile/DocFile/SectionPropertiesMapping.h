@@ -62,7 +62,7 @@ namespace DocFileFormat
 
 	static const wchar_t DocGridTypeMap[4][14] =
 	{
-        L"Default",
+        L"default",
         L"linesAndChars",
         L"lines",
         L"snapToChars"
@@ -80,52 +80,6 @@ namespace DocFileFormat
         L"continuous",
         L"eachSect",
         L"eachPage"
-	};
-
-	static const wchar_t PageNumberFormatCodeMap[42][29] =
-	{
-        L"Decimal",
-        L"upperRoman",
-        L"lowerRoman",
-        L"upperLetter",
-        L"lowerLetter",
-        L"ordinal",
-        L"cardinalText",
-        L"ordinalText",
-        L"hex",
-        L"chicago",
-        L"ideographDigital",
-        L"japaneseCounting",
-        L"Aiueo",
-        L"Iroha",
-        L"decimalFullWidth",
-        L"decimalHalfWidth",
-        L"japaneseLegal",
-        L"japaneseDigitalTenThousand",
-        L"decimalEnclosedCircle",
-        L"decimalFullWidth2",
-        L"aiueoFullWidth",
-        L"irohaFullWidth",
-        L"decimalZero",
-        L"bullet",
-        L"ganada",
-        L"chosung",
-        L"decimalEnclosedFullstop",
-        L"decimalEnclosedParen",
-        L"decimalEnclosedCircleChinese",
-        L"ideographEnclosedCircle",
-        L"ideographTraditional",
-        L"ideographZodiac",
-        L"ideographZodiacTraditional",
-        L"taiwaneseCounting",
-        L"ideographLegalTraditional",
-        L"taiwaneseCountingThousand",
-        L"taiwaneseDigital",
-        L"chineseCounting",
-        L"chineseLegalSimplified",
-        L"chineseCountingThousand",
-        L"Decimal2",
-        L"koreanDigital",
 	};
 
 	static const wchar_t TextVerticalAlignment[4][7] = 

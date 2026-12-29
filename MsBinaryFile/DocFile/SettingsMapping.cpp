@@ -40,6 +40,8 @@
 
 
 #include "SettingsMapping.h"
+#include "NumberingMapping.h"
+#include "SectionPropertiesMapping.h"
 #include "../../OfficeCryptReader/source/CryptTransform.h"
 
 namespace DocFileFormat
@@ -248,39 +250,7 @@ namespace DocFileFormat
             }
 		}
 
-		//footnote properties
-        XMLTools::XMLElement footnotePr( L"w:footnotePr" );
-
-		if ( dop->nFtn != 0 )
-		{
-			appendValueAttribute( &footnotePr, L"w:numStart",  FormatUtils::IntToWideString( dop->nFtn ) );
-		}
-
-		if ( dop->rncFtn != 0 )
-		{
-			appendValueAttribute( &footnotePr, L"w:numRestart",  FormatUtils::IntToWideString( dop->rncFtn ) );
-		}
-
-		if ( dop->Fpc != 0 )
-		{
-			appendValueAttribute( &footnotePr, L"w:pos",  FormatUtils::MapValueToWideString( dop->Fpc, &FootnotePositionMap[0][0], 4, 12  ) );
-		}
-
-        XMLTools::XMLElement footnoteMinusOne( L"w:footnote" );
-        XMLTools::XMLAttribute idAttrMinusOne( L"w:id", L"-1" );
-        footnoteMinusOne.AppendAttribute( idAttrMinusOne );
-        footnotePr.AppendChild( footnoteMinusOne );
-
-        XMLTools::XMLElement footnoteZero( L"w:footnote" );
-        XMLTools::XMLAttribute idAttrZero( L"w:id", L"0" );
-        footnoteZero.AppendAttribute( idAttrZero );
-        footnotePr.AppendChild( footnoteZero );
-
-		if ( footnotePr.GetAttributeCount() > 0 )
-		{
-			m_oXmlWriter.WriteString( footnotePr.GetXMLString() );
-		}
-
+		writeNoteSettings( dop );
 
 		writeCompatibilitySettings( dop );
 
@@ -290,6 +260,39 @@ namespace DocFileFormat
 		m_oXmlWriter.WriteNodeEnd( L"w:settings" );
 
 		this->_ctx->_docx->SettingsXML = std::wstring( m_oXmlWriter.GetXmlString() ); 
+	}
+
+	void SettingsMapping::appendNoteSettings(XMLTools::XMLElement& oNotePr, short nPosition, short nFormat, short nStart, short nRestart)
+	{
+		appendValueElement( &oNotePr, L"pos", FormatUtils::MapValueToWideString( nPosition, &NotePositionMap[0][0], 4, 12 ), true );
+		appendValueElement( &oNotePr, L"numFmt", NumberingMapping::GetNumberFormatWideString( nFormat ), true );
+
+		if ( nStart != 0 )
+		{
+			appendValueElement( &oNotePr, L"numStart", FormatUtils::IntToWideString( nStart ), true );
+		}
+		if ( nRestart != 0 )
+		{
+			appendValueElement( &oNotePr, L"numRestart", FormatUtils::MapValueToWideString( nRestart, &FootnoteRestartCodeMap[0][0], 3, 11 ), true );
+		}
+	}
+
+	void SettingsMapping::writeNoteSettings(const WordDocumentProperties* dop)
+	{
+		XMLTools::XMLElement footnotePr( L"w:footnotePr" );
+		appendNoteSettings( footnotePr, dop->Fpc, dop->nfcFtnRef, dop->nFtn, dop->rncFtn );
+
+		for ( const wchar_t* sId : { L"-1", L"0" } )
+		{
+			XMLTools::XMLElement separator( L"w:footnote" );
+			separator.AppendAttribute( L"w:id", sId );
+			footnotePr.AppendChild( separator );
+		}
+		m_oXmlWriter.WriteString( footnotePr.GetXMLString() );
+
+		XMLTools::XMLElement endnotePr( L"w:endnotePr" );
+		appendNoteSettings( endnotePr, dop->Epc, dop->nfcEdnRef, dop->nEdn, dop->rncEdn );
+		m_oXmlWriter.WriteString( endnotePr.GetXMLString() );
 	}
 
 	void SettingsMapping::writeRsidList()
@@ -311,12 +314,6 @@ namespace DocFileFormat
 	{
 		//compatibility settings
 		m_oXmlWriter.WriteNodeBegin( L"w:compat" );
-
-		m_oXmlWriter.WriteNodeBegin( L"w:compatSetting", TRUE);
-			m_oXmlWriter.WriteAttribute( L"w:name",  L"compatibilityMode" );
-			m_oXmlWriter.WriteAttribute( L"w:uri",  L"http://schemas.microsoft.com/office/word" );
-			m_oXmlWriter.WriteAttribute( L"w:val",  L"11" );
-		m_oXmlWriter.WriteNodeEnd( L"",  TRUE );
 
 		//some settings must always be written
 
@@ -662,6 +659,12 @@ namespace DocFileFormat
 			m_oXmlWriter.WriteNodeBegin( L"w:wrapTrailSpaces",  TRUE );
 			m_oXmlWriter.WriteNodeEnd( L"",  TRUE );
 		}
+
+		m_oXmlWriter.WriteNodeBegin( L"w:compatSetting", TRUE);
+			m_oXmlWriter.WriteAttribute( L"w:name",  L"compatibilityMode" );
+			m_oXmlWriter.WriteAttribute( L"w:uri",  L"http://schemas.microsoft.com/office/word" );
+			m_oXmlWriter.WriteAttribute( L"w:val",  L"11" );
+		m_oXmlWriter.WriteNodeEnd( L"",  TRUE );
 
 		m_oXmlWriter.WriteNodeEnd( L"w:compat" );
 	}

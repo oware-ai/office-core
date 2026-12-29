@@ -445,7 +445,7 @@ namespace DocFileFormat
 
 			case sprmOldSNfcPgn:
 			case sprmSNfcPgn:
-                appendValueAttribute( &pgNumType, L"w:fmt", FormatUtils::MapValueToWideString( iter->Arguments[0], &PageNumberFormatCodeMap[0][0], 42, 29 ) );
+                appendValueAttribute( &pgNumType, L"w:fmt", NumberingMapping::GetNumberFormatWideString( iter->Arguments[0] ) );
 				break;
 
 			case sprmOldSPgnStart:

@@ -42,12 +42,12 @@
 
 namespace DocFileFormat
 {
-  static const wchar_t FootnotePositionMap[4][12] =
+  static const wchar_t NotePositionMap[4][12] =
   {
-    L"beneathText",
-    L"docEnd",
+    L"sectEnd",
     L"pageBottom",
-    L"sectEnd"
+    L"beneathText",
+    L"docEnd"
   };
 
   static const wchar_t ZoomTypeMap[3][9] =
@@ -69,6 +69,8 @@ namespace DocFileFormat
       
 	private:
 	  void writeRsidList();
+      void writeNoteSettings( const WordDocumentProperties* dop );
+      void appendNoteSettings( XMLTools::XMLElement& oNotePr, short nPosition, short nFormat, short nStart, short nRestart );
       void writeCompatibilitySettings( const WordDocumentProperties* dop );
   };
 }

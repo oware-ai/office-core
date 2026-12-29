@@ -159,7 +159,7 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
 
-			if (style->istdLink < sheet->Styles->size())
+			if (style->istdLink != 0 && style->istdLink < sheet->Styles->size()) // 0: not linked
 			{
 				m_pXmlWriter->WriteNodeBegin(L"w:link", true);
 				m_pXmlWriter->WriteAttribute(L"w:val", FormatUtils::XmlEncode(MakeStyleId(sheet->Styles->at(style->istdLink))));

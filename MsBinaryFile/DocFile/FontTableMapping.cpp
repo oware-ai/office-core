@@ -89,18 +89,6 @@ namespace DocFileFormat
                 m_pXmlWriter->WriteNodeEnd( L"w:altName" );
 			}
 
-			//charset
-            m_pXmlWriter->WriteNodeBegin( L"w:charset", TRUE );
-            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::IntToFormattedWideString( font->chs, L"%02x" ));
-            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
-            m_pXmlWriter->WriteNodeEnd( L"w:charset" );
-
-			//font family
-            m_pXmlWriter->WriteNodeBegin( L"w:family", TRUE );
-            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString( font->ff, &FontFamily[0][0], 6, 11 ));
-            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
-            m_pXmlWriter->WriteNodeEnd( L"w:family" );
-
 			//panose
             m_pXmlWriter->WriteNodeBegin( L"w:panose1", TRUE );
 
@@ -115,11 +103,17 @@ namespace DocFileFormat
             m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
             m_pXmlWriter->WriteNodeEnd( L"w:panose1" );
 
-			//pitch
-            m_pXmlWriter->WriteNodeBegin( L"w:pitch", TRUE );
-            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString( font->prq, &FontPitch[0][0], 3, 9 ));
+			//charset
+            m_pXmlWriter->WriteNodeBegin( L"w:charset", TRUE );
+            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::IntToFormattedWideString( font->chs, L"%02x" ));
             m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
-            m_pXmlWriter->WriteNodeEnd( L"w:pitch" );
+            m_pXmlWriter->WriteNodeEnd( L"w:charset" );
+
+			//font family
+            m_pXmlWriter->WriteNodeBegin( L"w:family", TRUE );
+            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString( font->ff, &FontFamily[0][0], 6, 11 ));
+            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
+            m_pXmlWriter->WriteNodeEnd( L"w:family" );
 
 			//truetype
 			if ( !font->fTrueType )
@@ -129,6 +123,12 @@ namespace DocFileFormat
                 m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
                 m_pXmlWriter->WriteNodeEnd( L"w:notTrueType" );
 			}
+
+			//pitch
+            m_pXmlWriter->WriteNodeBegin( L"w:pitch", TRUE );
+            m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString( font->prq, &FontPitch[0][0], 3, 9 ));
+            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
+            m_pXmlWriter->WriteNodeEnd( L"w:pitch" );
 
 			//font signature
             m_pXmlWriter->WriteNodeBegin( L"w:sig", TRUE );

@@ -60,7 +60,7 @@ namespace DocFileFormat
 		DateAndTime( _UINT32 val );
 		DateAndTime( unsigned char* bytes, int size );
 		DateAndTime& operator=(const DateAndTime& oSrc);
-		std::wstring getString();
+		std::wstring getString() const;
 
       private:
 		void setDefaultValues();
