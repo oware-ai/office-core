@@ -36,5 +36,8 @@ add_core_gtest(
             ${CORE_ROOT_DIR}/MsBinaryFile/XlsFile/Format/Logging/Log.cpp
             ${CORE_ROOT_DIR}/OOXML/Base/unicode_util.cpp
     LIBS    CryptoPPLib kernel UnicodeConverter CompoundFileLib
+            ${CMAKE_CURRENT_SOURCE_DIR}/pole_directory.cpp
+            ${CORE_ROOT_DIR}/Common/3dParty/pole/pole.cpp
+    LIBS    CryptoPPLib kernel UnicodeConverter
     GTEST_MAIN
 )
