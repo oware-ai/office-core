@@ -61,6 +61,7 @@ SOURCES += main.cpp\
            xlsx_picture_in_cell.cpp\
            xlsx_rules_for_all.cpp\
            kept_package.cpp\
+           pptx_ole_properties.cpp\
            xlsx_kept_items.cpp\
            xlsx_macro_sheet_formats.cpp\
            xlsx_phonetic.cpp\

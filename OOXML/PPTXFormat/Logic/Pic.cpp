@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <cmath>
 #include "Pic.h"
 
 #include "../../../MsBinaryFile/XlsFile/Converter/ConvertXls2Xlsx.h"
@@ -196,6 +197,14 @@ namespace PPTX
 		// Linked OLE has no payload: its target crosses the editor in the object-file string, which sdkjs keeps verbatim.
 		static const std::wstring g_sOleLinkAuto	= L"oleLink:auto:";
 		static const std::wstring g_sOleLinkManual	= L"oleLink:manual:";
+		static const BYTE c_nOlePropertiesRecord	= 201;
+
+		// The editor has the size in twips. nExact: what the file had, unless the object has another size now
+		static int GetImageSize(int nTwips, const nullable_int& nExact)
+		{
+			const int nSize = 635 * nTwips;
+			return nExact.IsInit() && std::abs((double)nSize - *nExact) <= 2 * 635 ? *nExact : nSize;
+		}
 
 		void COLEObject::fromXML(XmlUtils::CXmlNode& node)
 		{
@@ -700,6 +709,35 @@ namespace PPTX
 			m_oType = (BYTE)1;
 			m_oUpdateMode = (BYTE)(bAutoUpdate ? 0 : 1);
 		}
+		void COLEObject::PropertiesToPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
+		{
+			if (!m_oName.IsInit() && !m_oFollowColorScheme.IsInit() && !m_oImgW.IsInit() && !m_oImgH.IsInit())
+				return;
+
+			pWriter->StartRecord(c_nOlePropertiesRecord);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
+				pWriter->WriteString2(0, m_oName);
+				pWriter->WriteString2(1, m_oFollowColorScheme);
+				pWriter->WriteInt2(2, m_oImgW);
+				pWriter->WriteInt2(3, m_oImgH);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
+			pWriter->EndRecord();
+		}
+		void COLEObject::PropertiesFromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			const LONG nEnd = pReader->GetPos() + pReader->GetRecordSize() + 4;
+			pReader->Skip(1); // start attributes
+			while (pReader->GetPos() < nEnd)
+			{
+				const BYTE nType = pReader->GetUChar_TypeNode();
+				if (0 == nType)			m_oName = pReader->GetString2();
+				else if (1 == nType)	m_oFollowColorScheme = pReader->GetString2();
+				else if (2 == nType)	m_oImgW = pReader->GetLong();
+				else if (3 == nType)	m_oImgH = pReader->GetLong();
+				else break;
+			}
+			pReader->Seek(nEnd);
+		}
 		smart_ptr<OOX::OleObject> COLEObject::GetOleObject(const OOX::RId& oRId, OOX::IFileContainer* pRels) const
 		{
 			smart_ptr<OOX::OleObject> ole_file = m_OleObjectFile;
@@ -978,6 +1016,8 @@ namespace PPTX
 			pWriter->WriteRecord1(2, spPr);
 			pWriter->WriteRecord1(1, blipFill);
 			pWriter->WriteRecord2(3, style);
+			if (oleObject.IsInit())
+				oleObject->PropertiesToPPTY(pWriter);
 
 			if (macro.IsInit())
 			{
@@ -1052,20 +1092,18 @@ namespace PPTX
 					pWriter->WriteString(L"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/presentationml/2006/ole\">");
 
 					pWriter->StartNode(_T("p:oleObj"));
-					pWriter->WriteAttribute(L"name", (std::wstring)L"oleObj");
+					pWriter->WriteAttribute2(L"name", oleObject->m_oName.get_value_or(L"oleObj"));
 					if (oleObject->m_oId.IsInit())
 					{
 						pWriter->WriteAttribute2(L"r:id", oleObject->m_oId->get());
 					}
 					if (oleObject->m_oDxaOrig.IsInit())
 					{
-						int nDxaOrig = oleObject->m_oDxaOrig.get();
-						pWriter->WriteAttribute(L"imgW", 635 * nDxaOrig); //twips to emu
+						pWriter->WriteAttribute(L"imgW", GetImageSize(oleObject->m_oDxaOrig.get(), oleObject->m_oImgW));
 					}
 					if (oleObject->m_oDyaOrig.IsInit())
 					{
-						int nDyaOrig = oleObject->m_oDyaOrig.get();
-						pWriter->WriteAttribute(L"imgH", 635 * nDyaOrig); //twips to emu
+						pWriter->WriteAttribute(L"imgH", GetImageSize(oleObject->m_oDyaOrig.get(), oleObject->m_oImgH));
 					}
 					if ((oleObject->m_oDrawAspect.IsInit()) && (oleObject->m_oDrawAspect->GetBYTECode() == 1))
 					{
@@ -1076,6 +1114,14 @@ namespace PPTX
 
 					if (oleObject->m_oType.IsInit() && oleObject->m_oType->GetBYTECode() == 1)
 						pWriter->WriteString(oleObject->m_oUpdateMode.IsInit() && oleObject->m_oUpdateMode->GetBYTECode() == 0 ? L"<p:link updateAutomatic=\"1\"/>" : L"<p:link/>");
+					else if (oleObject->m_oFollowColorScheme.IsInit())
+					{
+						pWriter->StartNode(L"p:embed");
+						pWriter->StartAttributes();
+						pWriter->WriteAttribute2(L"followColorScheme", oleObject->m_oFollowColorScheme.get());
+						pWriter->EndAttributes();
+						pWriter->EndNode(L"p:embed");
+					}
 					else
 						pWriter->WriteString(L"<p:embed/>");
 				}
@@ -1229,6 +1275,13 @@ namespace PPTX
 					case CKeptParts::c_nRecord:
 					{
 						keptObject.fromPPTY(pReader);
+					}break;
+					case c_nOlePropertiesRecord:
+					{
+						if (oleObject.IsInit())
+							oleObject->PropertiesFromPPTY(pReader);
+						else
+							pReader->SkipRecord();
 					}break;
 					default:
 					{
@@ -1809,6 +1862,11 @@ namespace PPTX
 				XmlMacroReadAttributeBase(oNodeLink, L"updateAutomatic", oUpdateAutomatic);
 				oleObject->setLink(oUpdateAutomatic.get_value_or(false));
 			}
+			XmlUtils::CXmlNode oNodeEmbed;
+			if (node.GetNode(L"p:embed", oNodeEmbed))
+			{
+				XmlMacroReadAttributeBase(oNodeEmbed, L"followColorScheme", oleObject->m_oFollowColorScheme);
+			}
 
 			if (false == oleObject->m_oId.IsInit())
 			{
@@ -1822,12 +1880,14 @@ namespace PPTX
 			int imgW = node.GetAttributeInt(std::wstring(L"imgW"), 0);			
 			if (imgW > 0)
 			{
+				oleObject->m_oImgW = imgW;
 				oleObject->m_oDxaOrig = (int)Emu_To_Twips(imgW);
 			}
 			
 			int imgH = node.GetAttributeInt(std::wstring(L"imgH"), 0);			
 			if (imgH > 0)
 			{
+				oleObject->m_oImgH = imgH;
 				oleObject->m_oDyaOrig = (int)Emu_To_Twips(imgH);
 			}
 			if (oleObject->m_oId.IsInit())

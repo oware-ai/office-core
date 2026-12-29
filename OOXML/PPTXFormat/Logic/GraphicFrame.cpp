@@ -130,6 +130,8 @@ namespace PPTX
 				WritingElement_ReadAttributes_Read_else_if(oReader, L"name", olePic->oleObject->m_oName);
 			WritingElement_ReadAttributes_End(oReader)
 
+			olePic->oleObject->m_oImgW = olePic->oleObject->m_oDxaOrig;
+			olePic->oleObject->m_oImgH = olePic->oleObject->m_oDyaOrig;
 			if(olePic->oleObject->m_oDxaOrig.IsInit())
 			{
 				olePic->oleObject->m_oDxaOrig = (int)Emu_To_Twips(olePic->oleObject->m_oDxaOrig.get());
@@ -150,6 +152,12 @@ namespace PPTX
 				WritingElement_ReadAttributes_ReadSingle(oReader, L"updateAutomatic", oUpdateAutomatic)
 			WritingElement_ReadAttributes_End(oReader)
 			olePic->oleObject->setLink(oUpdateAutomatic.get_value_or(false));
+		}
+		void GraphicFrame::ReadAttributesEmbed(XmlUtils::CXmlLiteReader& oReader)
+		{
+			WritingElement_ReadAttributes_Start(oReader)
+				WritingElement_ReadAttributes_ReadSingle(oReader, L"followColorScheme", olePic->oleObject->m_oFollowColorScheme)
+			WritingElement_ReadAttributes_End(oReader)
 		}
 		void GraphicFrame::ReadAttributes3(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -237,6 +245,8 @@ namespace PPTX
 						}
 						else if (strName1 == L"link")
 							ReadAttributesLink(oReader);
+						else if (strName1 == L"embed")
+							ReadAttributesEmbed(oReader);
 					}
 				}
 				else if (strName == L"relIds")

@@ -42,6 +42,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_picture_in_cell.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_rules_for_all.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/kept_package.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_ole_properties.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_kept_items.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_macro_sheet_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_phonetic.cpp

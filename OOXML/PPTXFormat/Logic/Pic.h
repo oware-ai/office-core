@@ -84,6 +84,9 @@ namespace PPTX
 			
 			bool isValid();
 			void setLink(bool bAutoUpdate);
+			// What only presentations have. The editor keeps it with the picture
+			void PropertiesToPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
+			void PropertiesFromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 			
 			smart_ptr<OOX::OleObject>	GetOleObject(const OOX::RId& oRId, OOX::IFileContainer* pRels)const;
 			std::wstring				GetOleData	(const std::wstring& sFilePath)const;
@@ -105,6 +108,9 @@ namespace PPTX
 			nullable_int						m_oDyaOrig;
 			nullable_bool						m_oShowAsIcon;
 			nullable_string						m_oName;
+			nullable_string						m_oFollowColorScheme;
+			nullable_int						m_oImgW; // m_oDxaOrig and m_oDyaOrig in EMU
+			nullable_int						m_oImgH;
 			nullable_bool						m_oMoveWithCells;
 			nullable_bool						m_oSizeWithCells;
 
