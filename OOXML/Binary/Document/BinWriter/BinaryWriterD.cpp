@@ -3531,6 +3531,12 @@ void BinaryDocumentTableWriter::Write(OOX::Logic::CDocPartTypes* pDocPartTypes)
 	if (!pDocPartTypes) return;
 
 	int nCurPos = m_oBcw.WriteItemStart(c_oSerGlossary::Types);
+	if (pDocPartTypes->m_oAll.get_value_or(false)) // the attribute, in the editor it is one of the types
+	{
+		int nCurPos1 = m_oBcw.WriteItemStart(c_oSerGlossary::Type);
+		m_oBcw.m_oStream.WriteStringW3(L"all");
+		m_oBcw.WriteItemEnd(nCurPos1);
+	}
 	for (size_t i = 0; i < pDocPartTypes->m_arrItems.size(); ++i)
 	{
 		if (pDocPartTypes->m_arrItems[i] && pDocPartTypes->m_arrItems[i]->m_sVal.IsInit())
@@ -9115,7 +9121,14 @@ namespace
 		case OOX::et_w_tcPr:
 		case OOX::et_m_oMath:
 		case OOX::et_m_oMathPara:
+		case OOX::et_w_bookmarkStart: // Word adds _GoBack where someone typed last
+		case OOX::et_w_bookmarkEnd:
 			return true;
+		case OOX::et_w_sdt:
+		{
+			const OOX::Logic::CSdt& sdt = *static_cast<const OOX::Logic::CSdt*>(item);
+			return !sdt.m_oSdtContent.IsInit() || std::all_of(sdt.m_oSdtContent->m_arrItems.begin(), sdt.m_oSdtContent->m_arrItems.end(), CanKeepItem);
+		}
 		case OOX::et_w_r:
 			return CanKeepRun(*static_cast<const OOX::Logic::CRun*>(item));
 		case OOX::et_w_p:			return CanKeepItems<OOX::Logic::CParagraph>(item);
@@ -9123,6 +9136,9 @@ namespace
 		case OOX::et_w_fldSimple:	return CanKeepItems<OOX::Logic::CFldSimple>(item);
 		case OOX::et_w_ins:			return CanKeepItems<OOX::Logic::CIns>(item);
 		case OOX::et_w_del:			return CanKeepItems<OOX::Logic::CDel>(item);
+		case OOX::et_w_smartTag:	return CanKeepItems<OOX::Logic::CSmartTag>(item);
+		case OOX::et_w_dir:			return CanKeepItems<OOX::Logic::CDir>(item);
+		case OOX::et_w_bdo:			return CanKeepItems<OOX::Logic::CBdo>(item);
 		case OOX::et_w_tbl:			return CanKeepItems<OOX::Logic::CTbl>(item);
 		case OOX::et_w_tr:			return CanKeepItems<OOX::Logic::CTr>(item);
 		case OOX::et_w_tc:			return CanKeepItems<OOX::Logic::CTc>(item);
@@ -9134,7 +9150,20 @@ namespace
 	{
 		return !items.empty() && std::all_of(items.begin(), items.end(), [](const OOX::WritingElement* item)
 		{
-			return nullptr != item && (OOX::et_w_p == item->getType() || OOX::et_w_tbl == item->getType()) && CanKeepItem(item);
+			if (nullptr == item)
+				return false;
+
+			switch (item->getType())
+			{
+			case OOX::et_w_p:
+			case OOX::et_w_tbl:
+			case OOX::et_w_sdt:
+			case OOX::et_w_bookmarkStart:
+			case OOX::et_w_bookmarkEnd:
+				return CanKeepItem(item);
+			default:
+				return false;
+			}
 		});
 	}
 }

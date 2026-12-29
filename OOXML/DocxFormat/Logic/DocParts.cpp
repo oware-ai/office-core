@@ -490,7 +490,7 @@ namespace OOX
 		}
 		std::wstring CDocPartTypes::toXML() const
 		{
-			std::wstring sResult = L"<w:types>";
+			std::wstring sResult = m_oAll.get_value_or(false) ? L"<w:types w:all=\"1\">" : L"<w:types>";
 
 			for (size_t i = 0; i < m_arrItems.size(); ++i)
 			{

@@ -134,3 +134,10 @@ TEST_F(DocxVmlTextBoxTrackedChanges, MarginsOfTheTextBoxAreKept)
 	EXPECT_TRUE(Contains("inset=\"7.2pt,3.6pt,7.2pt,3.6pt\""));
 	EXPECT_FALSE(Contains("inset=\"0,0,0,0\""));
 }
+
+// mso-position-vertical-relative:paragraph of the original
+TEST_F(DocxVmlTextBoxTrackedChanges, TheTextBoxStaysWithItsParagraph)
+{
+	EXPECT_TRUE(Contains("<wp:positionV relativeFrom=\"paragraph\""));
+	EXPECT_FALSE(Contains("<wp:positionV relativeFrom=\"line\""));
+}

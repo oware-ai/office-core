@@ -152,10 +152,86 @@ namespace KeptSettings
 		return L"";
 	}
 
+	// The picture that new shapes are filled with waits in the media folder of the document, like the data of OLE objects
+	const wchar_t* const c_sPictureName = L"shapedefaults";
+
+	// The name comes back from the editor, so it can be anything
+	inline bool IsPictureName(const std::wstring& name)
+	{
+		static const std::set<std::wstring> extensions = {L"png", L"jpg", L"jpeg", L"gif", L"bmp", L"tif", L"tiff", L"wmf", L"emf", L"svg"};
+		const std::wstring start = c_sPictureName;
+		const size_t dot = name.find(L'.');
+		return std::wstring::npos != dot && dot > start.length() && 0 == name.compare(0, start.length(), start)
+			   && std::wstring::npos == name.substr(0, dot).find_first_not_of(L"0123456789", start.length()) && extensions.count(name.substr(dot + 1)) > 0;
+	}
+	inline bool IsPicture(const std::wstring& type)
+	{
+		const std::wstring name = L"/relationships/image";
+		return type.length() > name.length() && 0 == type.compare(type.length() - name.length(), name.length(), name);
+	}
+	// Returns the name in the media folder. Empty: there is no such picture
+	inline std::wstring StorePicture(const std::wstring& settingsPath, const std::wstring& id, const std::wstring& mediaDirectory)
+	{
+		const std::map<std::wstring, std::wstring> targets = KeptFonts::GetTargets(settingsPath);
+		const auto target = targets.find(id);
+		if (mediaDirectory.empty() || targets.end() == target)
+			return L"";
+
+		const std::wstring source = NSFile::GetDirectoryName(settingsPath) + FILE_SEPARATOR_STR + target->second;
+		const std::wstring extension = XmlUtils::GetLower(NSFile::GetFileExtention(source));
+		std::wstring name;
+		int index = 0;
+		do
+			name = c_sPictureName + std::to_wstring(++index) + L"." + extension;
+		while (NSFile::CFileBinary::Exists(mediaDirectory + FILE_SEPARATOR_STR + name));
+
+		const bool isStored = IsPictureName(name) && NSFile::CFileBinary::Exists(source)
+							  && NSFile::CFileBinary::Copy(source, mediaDirectory + FILE_SEPARATOR_STR + name);
+		return isStored ? name : L"";
+	}
+	// Returns the target of the relationship. A picture that isn't there anymore has the one that Word gives it
+	inline std::wstring RestorePicture(const std::wstring& name, const std::wstring& mediaDirectory, const std::wstring& partDirectory)
+	{
+		const std::wstring source = mediaDirectory + FILE_SEPARATOR_STR + name;
+		const std::wstring directory = partDirectory + FILE_SEPARATOR_STR + L"media";
+		if (!IsPictureName(name) || !NSFile::CFileBinary::Exists(source))
+			return L"NULL";
+		NSDirectory::CreateDirectories(directory);
+		return NSFile::CFileBinary::Copy(source, directory + FILE_SEPARATOR_STR + name) ? L"media/" + name : L"NULL";
+	}
+
+	// rel: the relationship in the file. Empty: its other end isn't there
+	inline std::wstring StoreRel(const std::wstring& settingsPath, const std::wstring& id, const std::wstring& rel, const std::wstring& mediaDirectory)
+	{
+		if (rel.empty())
+			return L"";
+		const std::wstring type = GetAttribute(rel, L"Type");
+		const bool isExternal   = L"External" == GetAttribute(rel, L"TargetMode");
+		std::wstring target     = GetAttribute(rel, L"Target");
+		std::wstring content;
+		if (!isExternal && IsPicture(type))
+		{
+			target = StorePicture(settingsPath, id, mediaDirectory);
+			if (target.empty())
+				return L"";
+		}
+		else if (!isExternal)
+		{
+			target = NSFile::GetFileName(target);
+			if (std::wstring::npos == type.find(L"ecipientData")
+				|| !NSFile::CFileBinary::ReadAllTextUtf8(NSFile::GetDirectoryName(settingsPath) + FILE_SEPARATOR_STR + target, content))
+				return L"";
+		}
+		return L"<w:rel w:id=\"" + id + L"\" w:type=\"" + XmlUtils::EncodeXmlString(type)
+			   + L"\" w:target=\"" + XmlUtils::EncodeXmlString(target) + L"\" w:external=\"" + (isExternal ? L"1" : L"0")
+			   + L"\" w:content=\"" + XmlUtils::EncodeXmlString(content) + L"\"/>";
+	}
+
 	// settingsPath: word/settings.xml of the opened file. mediaDirectory: where the editor finds the files of the document
 	inline std::wstring Collect(const std::wstring& settingsPath, const std::wstring& mediaDirectory = L"")
 	{
 		std::wstring settings, rels, fonts;
+		std::map<std::wstring, std::wstring> storedRels;
 		std::set<std::wstring> usedIds;
 
 		const std::wstring directory = NSFile::GetDirectoryName(settingsPath);
@@ -171,44 +247,25 @@ namespace KeptSettings
 
 			// Without the other end of its relationship an element makes the file invalid
 			bool isComplete = true;
-			std::wstring elementRels;
-			for (size_t pos = element.second.find(L" r:id=\""); std::wstring::npos != pos; pos = element.second.find(L" r:id=\"", pos))
+			std::set<std::wstring> elementIds;
+			for (size_t pos = element.second.find(L" r:id=\""); isComplete && std::wstring::npos != pos; pos = element.second.find(L" r:id=\"", pos))
 			{
 				pos += 7;
 				const std::wstring id = element.second.substr(pos, element.second.find(L'"', pos) - pos);
-
-				const auto rel = fileRels.find(id);
-				if (fileRels.end() == rel)
-				{
-					isComplete = false;
-					break;
-				}
-
-				const std::wstring type = GetAttribute(rel->second, L"Type");
-				const bool isExternal   = L"External" == GetAttribute(rel->second, L"TargetMode");
-				std::wstring target     = GetAttribute(rel->second, L"Target");
-				std::wstring content;
-				if (!isExternal)
-				{
-					const std::wstring name = NSFile::GetFileName(target);
-					if (std::wstring::npos == type.find(L"ecipientData")
-						|| !NSFile::CFileBinary::ReadAllTextUtf8(directory + separator + name, content))
-					{
-						isComplete = false;
-						break;
-					}
-					target = name;
-				}
-				if (usedIds.insert(id).second)
-					elementRels += L"<w:rel w:id=\"" + id + L"\" w:type=\"" + XmlUtils::EncodeXmlString(type)
-						+ L"\" w:target=\"" + XmlUtils::EncodeXmlString(target) + L"\" w:external=\"" + (isExternal ? L"1" : L"0")
-						+ L"\" w:content=\"" + XmlUtils::EncodeXmlString(content) + L"\"/>";
+				elementIds.insert(id);
+				if (0 == storedRels.count(id))
+					storedRels[id] = StoreRel(settingsPath, id, fileRels[id], mediaDirectory);
+				isComplete = !storedRels[id].empty();
 			}
 			if (!isComplete)
 				continue;
 
 			settings += element.second;
-			rels     += elementRels;
+			for (const std::wstring& id : elementIds)
+			{
+				if (usedIds.insert(id).second)
+					rels += storedRels[id];
+			}
 		}
 		for (const Element& element : GetFileChildren(directory + separator + L"fontTable.xml"))
 		{
@@ -258,7 +315,7 @@ namespace KeptSettings
 		return result + settings.substr(end);
 	}
 	// Returns the names of the parts, which need a content type
-	inline std::vector<std::wstring> WriteRels(const std::wstring& settingsPath, const std::wstring& kept)
+	inline std::vector<std::wstring> WriteRels(const std::wstring& settingsPath, const std::wstring& kept, const std::wstring& mediaDirectory)
 	{
 		std::vector<std::wstring> parts;
 		const Elements rels = kept.empty() ? Elements() : GetPart(kept, L"w:rels");
@@ -271,15 +328,22 @@ namespace KeptSettings
 		for (const Element& rel : rels)
 		{
 			// The name comes from the document
-			const bool isExternal     = L"1" == GetAttribute(rel.second, L"w:external");
-			const std::wstring target = isExternal ? GetAttribute(rel.second, L"w:target") : L"recipients" + std::to_wstring(parts.size() + 1) + L".xml";
-			if (!isExternal)
+			bool isExternal         = L"1" == GetAttribute(rel.second, L"w:external");
+			const std::wstring type = GetAttribute(rel.second, L"w:type");
+			std::wstring target     = GetAttribute(rel.second, L"w:target");
+			if (!isExternal && IsPicture(type))
 			{
+				target     = RestorePicture(target, mediaDirectory, directory);
+				isExternal = L"NULL" == target;
+			}
+			else if (!isExternal)
+			{
+				target = L"recipients" + std::to_wstring(parts.size() + 1) + L".xml";
 				NSFile::CFileBinary::SaveToFile(directory + FILE_SEPARATOR_STR + target, GetAttribute(rel.second, L"w:content"));
 				parts.push_back(target);
 			}
 			xml += L"<Relationship Id=\"" + XmlUtils::EncodeXmlString(GetAttribute(rel.second, L"w:id"))
-				+ L"\" Type=\"" + XmlUtils::EncodeXmlString(GetAttribute(rel.second, L"w:type"))
+				+ L"\" Type=\"" + XmlUtils::EncodeXmlString(type)
 				+ L"\" Target=\"" + XmlUtils::EncodeXmlString(target) + (isExternal ? L"\" TargetMode=\"External\"/>" : L"\"/>");
 		}
 		xml += L"</Relationships>";

@@ -204,7 +204,7 @@ TEST_F(KeptSettings, NewDocumentKeepsDefaults)
 {
 	const std::wstring settings = GetSettings(L"<w:zoom w:percent=\"100\"/>");
 	EXPECT_EQ(BinDocxRW::KeptSettings::MergeSettings(settings, L""), settings);
-	EXPECT_TRUE(BinDocxRW::KeptSettings::WriteRels(GetPath(), L"").empty());
+	EXPECT_TRUE(BinDocxRW::KeptSettings::WriteRels(GetPath(), L"", L"").empty());
 	EXPECT_TRUE(BinDocxRW::KeptSettings::GetFonts(L"").empty());
 }
 
@@ -228,7 +228,7 @@ TEST_F(KeptSettings, Relationships)
 	EXPECT_EQ(content.find(L"saveThroughXslt"), std::wstring::npos) << "Its relationship is missing";
 
 	NSDirectory::DeleteDirectory(directory + L"/_rels");
-	const std::vector<std::wstring> parts = BinDocxRW::KeptSettings::WriteRels(GetPath(), kept);
+	const std::vector<std::wstring> parts = BinDocxRW::KeptSettings::WriteRels(GetPath(), kept, L"");
 	ASSERT_EQ(parts.size(), 1u);
 	EXPECT_EQ(Read(parts[0]), recipients);
 	const std::wstring rels = Read(L"_rels/settings.xml.rels");

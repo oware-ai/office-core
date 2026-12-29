@@ -31,14 +31,16 @@ ink=both('Requires="wpi"',drawing(1,'Ink 1',INKURI,f'<w14:contentPart bwMode="au
 model=both(f'xmlns:am3d="{M3}" Requires="am3d"',drawing(2,'Model',M3,f'<am3d:model3d r:embed="rId3"><am3d:spPr><a:xfrm>{XFRM}</a:xfrm></am3d:spPr><am3d:raster rName="Office3DRenderer" rVer="16.0.8326"><am3d:blip r:embed="rId1"/></am3d:raster></am3d:model3d>'),drawing(2,'Model',DML+'picture',PIC))
 AX='http://schemas.microsoft.com/office/2006/activeX'
 control='<w:object w:dxaOrig="1440" w:dyaOrig="480"><v:shape id="_x0000_i1026" type="#_x0000_t75" style="width:72pt;height:24pt" o:ole=""><v:imagedata r:id="rId1" o:title=""/></v:shape><w:control r:id="rId4" w:name="CheckBox1" w:shapeid="_x0000_i1026"/></w:object>'
+# Behind the text, so the place in the stack is negative
+ole='<w:object><v:shape id="_x0000_s1027" type="#_x0000_t75" style="position:absolute;margin-left:10pt;margin-top:20pt;width:72pt;height:24pt;z-index:-251657216;mso-position-horizontal-relative:text;mso-position-vertical-relative:text" o:ole=""><v:imagedata r:id="rId1" o:title=""/></v:shape><o:OLEObject Type="Embed" ProgID="Package" ShapeID="_x0000_s1027" DrawAspect="Content" ObjectID="_1471356021" r:id="rId5"/></w:object>'
 write(sys.argv[1],{
-'[Content_Types].xml':types([('word/document.xml',OX+'wordprocessingml.document.main+xml'),('word/ink/ink1.xml','application/inkml+xml'),('word/activeX/activeX1.xml','application/vnd.ms-office.activeX+xml'),('word/activeX/activeX1.bin','application/vnd.ms-office.activeX')]),
+'[Content_Types].xml':types([('word/document.xml',OX+'wordprocessingml.document.main+xml'),('word/ink/ink1.xml','application/inkml+xml'),('word/activeX/activeX1.xml','application/vnd.ms-office.activeX+xml'),('word/activeX/activeX1.bin','application/vnd.ms-office.activeX'),('word/embeddings/oleObject1.bin',OX+'oleObject')]),
 '_rels/.rels':rels([('rId1',REL+'/officeDocument','word/document.xml')]),
-'word/document.xml':HEAD+f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{REL}" {MC} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:wp="{DML}wordprocessingDrawing" xmlns:w14="{MS}word/2010/wordml" xmlns:wpi="{INKURI}"><w:body><w:p><w:r>{ink}</w:r></w:p><w:p><w:r>{model}</w:r></w:p><w:p><w:r>{control}</w:r></w:p></w:body></w:document>',
-'word/_rels/document.xml.rels':rels([('rId1',REL+'/image','media/image1.png'),('rId2',REL+'/customXml','ink/ink1.xml'),('rId3',MODEL,'media/model3d1.glb'),('rId4',REL+'/control','activeX/activeX1.xml')]),
+'word/document.xml':HEAD+f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{REL}" {MC} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:wp="{DML}wordprocessingDrawing" xmlns:w14="{MS}word/2010/wordml" xmlns:wpi="{INKURI}"><w:body><w:p><w:r>{ink}</w:r></w:p><w:p><w:r>{model}</w:r></w:p><w:p><w:r>{control}</w:r></w:p><w:p><w:r>{ole}</w:r></w:p></w:body></w:document>',
+'word/_rels/document.xml.rels':rels([('rId1',REL+'/image','media/image1.png'),('rId2',REL+'/customXml','ink/ink1.xml'),('rId3',MODEL,'media/model3d1.glb'),('rId4',REL+'/control','activeX/activeX1.xml'),('rId5',REL+'/oleObject','embeddings/oleObject1.bin')]),
 'word/activeX/activeX1.xml':HEAD+f'<ax:ocx ax:classid="{{8BD21D40-EC42-11CE-9E0D-00AA006002F3}}" ax:persistence="persistStreamInit" r:id="rId1" xmlns:ax="{AX}" xmlns:r="{REL}"/>',
 'word/activeX/_rels/activeX1.xml.rels':rels([('rId1',MS+'2006/relationships/activeXControlBinary','activeX1.bin')]),
-'word/activeX/activeX1.bin':b'settings of the control',
+'word/activeX/activeX1.bin':b'settings of the control','word/embeddings/oleObject1.bin':b'the object',
 'word/media/image1.png':PNG,'word/media/model3d1.glb':b'glTF of the model','word/ink/ink1.xml':INK})
 M='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 XINK=MS+'excel/2010/spreadsheetDrawing'

@@ -121,6 +121,21 @@ TEST(KeptObjects, Controls)
 	EXPECT_EQ(GetControlData(options, "OptionButton2"), ReadFileBytes(original + SEP + L"word" + SEP + L"activeX" + SEP + L"activeX2.bin"));
 }
 
+TEST(KeptObjects, EmbeddedObjectBehindTheText)
+{
+	const std::wstring dir = Save(L"ExampleFiles" + SEP + L"docx2bin" + SEP + L"kept_objects.docx", L".docx");
+	const std::string xml  = ReadFileBytes(dir + L"word" + SEP + L"document.xml");
+	const size_t pos = xml.find("<o:OLEObject ");
+	ASSERT_NE(pos, std::string::npos) << xml;
+	const std::string shape = xml.substr(xml.rfind("<v:shape ", pos), pos - xml.rfind("<v:shape ", pos));
+	EXPECT_EQ(Count(shape, "z-index:"), 1u) << shape;
+	EXPECT_TRUE(Has(shape, "z-index:-251657216")) << shape;
+	EXPECT_TRUE(Has(shape, "o:ole=\"\"")) << shape;
+
+	const std::string part = Target(ReadFileBytes(dir + L"word" + SEP + L"_rels" + SEP + L"document.xml.rels"), Attribute(xml, "<o:OLEObject ", "r:id"));
+	EXPECT_EQ(ReadFileBytes(dir + L"word" + SEP + ToPath(part)), "the object") << part;
+}
+
 TEST(KeptObjects, Sheet)
 {
 	const std::wstring dir = Save(L"ExampleFiles" + SEP + L"xlsx2bin" + SEP + L"kept_objects.xlsx", L".xlsx");

@@ -289,6 +289,7 @@ public:
 	bool Solved;
 	_UINT32 DurableId;
     std::wstring Text;
+	std::wstring FileText; // what sContent had, if the text was changed since
 	std::wstring sContent;
 	std::wstring sTextStyleId;
 	std::wstring sReferenceStyleId;
@@ -301,6 +302,7 @@ public:
 	bool bIdFormat;
 	bool bSolved;
 	bool bDurableId;
+	bool bFileText = false;
 
 public:
 	CComment(IdCounter& oParaIdCounter, IdCounter& oFormatIdCounter);

@@ -39,6 +39,7 @@
  */
 
 #include "BinaryReaderD.h"
+#include "CommentText.h"
 
 #include "../BinWriter/BinReaderWriterDefines.h"
 #include "../BinWriter/KeptXml.h"
@@ -3859,6 +3860,8 @@ int Binary_CommentsTableReader::Read(const std::wstring& sFileName)
 	Binary_DocumentTableReader oBinary_DocumentTableReader(m_oBufferedStream, m_oFileWriter, oContentWriter, false);
 
 	oBinary_DocumentTableReader.m_bUsedParaIdCounter = true;
+	// The editor numbers the bookmarks of the document again, but not the ones in comments
+	oBinary_DocumentTableReader.m_nFirstBookmarkId = 1000000;
 
 	int res = c_oSerConstants::ReadOk;
 	READ_TABLE_DEF(res, this->ReadComments, &oBinary_DocumentTableReader);
@@ -3950,6 +3953,11 @@ int Binary_CommentsTableReader::ReadCommentContent(BYTE type, long length, void*
         std::wstring Text(m_oBufferedStream.GetString3(length));
 		pComment->Text = Text;
 	}
+	else if ( c_oSer_CommentsType::FileText == type )
+	{
+		pComment->bFileText = true;
+		pComment->FileText = m_oBufferedStream.GetString3(length);
+	}
 	else if ( c_oSer_CommentsType::Solved == type )
 	{
 		pComment->bSolved = true;
@@ -3969,9 +3977,20 @@ int Binary_CommentsTableReader::ReadCommentContent(BYTE type, long length, void*
 		pComment->sContent = doc_reader->GetCurrentStringWriter().GetData();
 		doc_reader->GetCurrentStringWriter().Clear();
 
+		if (pComment->bFileText)
+			pComment->sContent = Writers::CCommentText::Change(pComment->sContent, pComment->FileText, pComment->Text);
+
 		// The id of the last paragraph. The counter already points to the next one
 		_INT32 nId = m_oFileWriter.m_pComments->m_oParaIdCounter.getCurrentId() - 1;
 		pComment->sParaId = XmlUtils::ToString(nId, L"%08X");
+
+		if (pComment->bFileText)
+		{
+			// Without content the text gets its own paragraphs with ids
+			const std::wstring sAttribute = L"w14:paraId=\"";
+			const size_t nLastId = pComment->sContent.rfind(sAttribute);
+			pComment->sParaId = std::wstring::npos == nLastId ? L"" : pComment->sContent.substr(nLastId + sAttribute.length(), 8);
+		}
 
 	}
 	else if ( c_oSer_CommentsType::Replies == type )
@@ -4040,9 +4059,10 @@ int Binary_SettingsTableReader::ReadSettings(BYTE type, long length, void* poRes
 	if (KeptXml::c_nType == type)
 	{
 		const std::wstring sKept = m_oBufferedStream.GetString3(length);
-		m_oSettingWriter.SetKept(sKept);
+		const std::wstring sMediaDir = m_oBufferedStream.m_strFolder + FILE_SEPARATOR_STR + L"media";
+		m_oSettingWriter.SetKept(sKept, sMediaDir);
 		m_oFileWriter.get_style_writers().m_sKept = sKept;
-		m_oFileWriter.get_font_table_writer().SetKept(sKept, m_oBufferedStream.m_strFolder + FILE_SEPARATOR_STR + L"media");
+		m_oFileWriter.get_font_table_writer().SetKept(sKept, sMediaDir);
 		for (const wchar_t* sExtension : {L"odttf", L"ttf"})
 		{
 			if (std::wstring::npos != sKept.find(std::wstring(L".") + sExtension + L"\""))
@@ -5281,9 +5301,15 @@ int Binary_DocumentTableReader::ReadDocPartTypes(BYTE type, long length, void* p
 
 	if (c_oSerGlossary::Type == type)
 	{
-		ComplexTypes::Word::String *type = new ComplexTypes::Word::String();
-		pDocPartTypes->m_arrItems.push_back(type);
-		type->m_sVal = m_oBufferedStream.GetString3(length);
+		const std::wstring sType = m_oBufferedStream.GetString3(length);
+		if (L"all" == sType)
+			pDocPartTypes->m_oAll = true;
+		else
+		{
+			ComplexTypes::Word::String *type = new ComplexTypes::Word::String();
+			pDocPartTypes->m_arrItems.push_back(type);
+			type->m_sVal = sType;
+		}
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -5883,7 +5909,7 @@ int Binary_DocumentTableReader::ReadBookmarkStart(BYTE type, long length, void* 
 	if ( c_oSerBookmark::Id == type )
 	{
 		pBookmarkStart->m_oId.Init();
-		pBookmarkStart->m_oId->SetValue(m_oBufferedStream.GetLong());
+		pBookmarkStart->m_oId->SetValue(m_nFirstBookmarkId + m_oBufferedStream.GetLong());
 	}
 	else if ( c_oSerBookmark::Name == type )
 	{
@@ -5916,7 +5942,7 @@ int Binary_DocumentTableReader::ReadBookmarkEnd(BYTE type, long  /*length*/, voi
 	if ( c_oSerBookmark::Id == type )
 	{
 		pBookmarkEnd->m_oId.Init();
-		pBookmarkEnd->m_oId->SetValue(m_oBufferedStream.GetLong());
+		pBookmarkEnd->m_oId->SetValue(m_nFirstBookmarkId + m_oBufferedStream.GetLong());
 	}
 	else if ( c_oSerBookmark::DisplacedByCustomXml == type )
 	{

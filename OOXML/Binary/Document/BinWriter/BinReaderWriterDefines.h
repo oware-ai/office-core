@@ -889,7 +889,8 @@ extern int g_nCurFormatVersion;
 		DateUtc = 14,
 		UserData = 15,
 		KeepContent = 16,
-		NumIdPositions = 17
+		NumIdPositions = 17,
+		FileText = 18 // of the content, if the text was changed since
 	};}
 	namespace c_oSer_SettingsType{enum c_oSer_SettingsType
 	{

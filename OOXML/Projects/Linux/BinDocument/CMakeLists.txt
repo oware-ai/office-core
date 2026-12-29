@@ -73,6 +73,7 @@ add_library(BinDocument STATIC
     ${BIN_SOURCES_DIR}/Document/BinReader/HeaderFooterWriter.h
     ${BIN_SOURCES_DIR}/Document/BinReader/MediaWriter.h
     ${BIN_SOURCES_DIR}/Document/BinReader/NumberingWriter.h
+    ${BIN_SOURCES_DIR}/Document/BinReader/CommentText.h
     ${BIN_SOURCES_DIR}/Document/BinReader/ReaderClasses.h
     ${BIN_SOURCES_DIR}/Document/BinReader/BinaryReaderD.h
     ${BIN_SOURCES_DIR}/Document/BinReader/SettingWriter.h

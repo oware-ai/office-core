@@ -57,13 +57,14 @@ namespace Writers
 	{
 		m_oSettingWriter.WriteString(sSetting);
 	}
-	void SettingWriter::SetKept(const std::wstring& sKept)
+	void SettingWriter::SetKept(const std::wstring& sKept, const std::wstring& sMediaDir)
 	{
+		m_sMediaDir = sMediaDir;
 		m_sKept = sKept;
 	}
 	std::vector<std::wstring> SettingWriter::WriteRels(bool bGlossary)
 	{
-		return BinDocxRW::KeptSettings::WriteRels(GetPath(bGlossary), m_sKept);
+		return BinDocxRW::KeptSettings::WriteRels(GetPath(bGlossary), m_sKept, m_sMediaDir);
 	}
 	std::wstring SettingWriter::GetPath(bool bGlossary) const
 	{

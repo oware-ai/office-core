@@ -105,6 +105,9 @@ xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" \
 xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\">");
 const std::wstring _end_xml_object(L"</main>");
 
+// z-index of an object behind the text = relativeHeight - this. So the order of the objects stays the same
+static const _INT64 c_nBehindTextZIndex = 0x1E000000;
+
 // The side attribute of w10:wrap for the wrapText of a wp:wrap element
 static std::wstring GetWrapSide(XmlUtils::CXmlNode& oNodeWrap)
 {
@@ -3852,14 +3855,14 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		
 		_INT64 zIndex_ = *zIndex;// >= 0 ? *zIndex : -*zIndex;
 		
-		if (m_nDrawingMaxZIndex == 0 && ((zIndex_ < 0xF000000 && zIndex_ > 0x80000) || 
-										(zIndex_ > -0xF000000 && zIndex_ < -0x80000)))
+		if (zIndex_ < 0)
+		{
+			// Behind the text
+			zIndex_ = (std::max)(zIndex_ + c_nBehindTextZIndex, (_INT64)0);
+		}
+		else if (m_nDrawingMaxZIndex == 0 && zIndex_ < 0xF000000 && zIndex_ > 0x80000)
 		{
 			zIndex_ = 0xF000000 - 0x80000 + zIndex_;
-		}
-		else
-		{
-			zIndex_ = abs(zIndex_);
 		}
 		
 		oWriter.WriteAttribute(L"relativeHeight", std::to_wstring(zIndex_));
@@ -5715,6 +5718,68 @@ void CDrawingConverter::ConvertGroupVML(PPTX::Logic::SpTreeElem& oElem, const st
 		oGroup.toXmlWriterVML(&oWriter, *m_pTheme, *m_pClrMap, rels);
 	}
 }
+// oFormat: what the elements around this one have set
+static void AddRunsVML(XmlUtils::CXmlNode& node, nullable<PPTX::Logic::RunProperties> oFormat, PPTX::Logic::Paragraph& p)
+{
+	const std::wstring name = node.GetName();
+	if (name != L"div" && name != L"p" && !oFormat.IsInit())
+		oFormat.Init();
+
+	if (name == L"b")
+		oFormat->b = true;
+	else if (name == L"i")
+		oFormat->i = true;
+	else if (name == L"u")
+		oFormat->u = std::wstring(L"sng");
+	else if (name == L"s")
+		oFormat->strike = std::wstring(L"sngStrike");
+	else if (name == L"font")
+	{
+		std::wstring color = node.GetAttribute(L"color");
+		if (color.length() == 7)
+		{
+			XmlUtils::replace_all(color, L"#", L"");
+
+			PPTX::Logic::SolidFill* fill = new PPTX::Logic::SolidFill();
+			PPTX::Logic::SrgbClr* srgb = new PPTX::Logic::SrgbClr();
+
+			srgb->SetHexString(color);
+			fill->Color.Color = srgb;
+
+			oFormat->Fill.Fill = fill;
+			oFormat->Fill.m_type = PPTX::Logic::UniFill::solidFill;
+		}
+		const std::wstring size = node.GetAttribute(L"size");
+		if (!size.empty())
+			oFormat->sz = XmlUtils::GetInteger(size) * 5;
+
+		const std::wstring face = node.GetAttribute(L"face");
+		if (!face.empty())
+		{
+			oFormat->latin = new PPTX::Logic::TextFont();
+			oFormat->latin->typeface = face;
+			oFormat->latin->m_name = L"a:latin";
+		}
+	}
+
+	std::vector<XmlUtils::CXmlNode> nodes = node.GetNodes(L"*");
+	const std::wstring text = node.GetText();
+	const bool bOnlyIndent = !nodes.empty() && std::wstring::npos == text.find_first_not_of(L" \t\r\n");
+	if (!text.empty() && !bOnlyIndent)
+	{
+		PPTX::Logic::Run* run = new PPTX::Logic::Run();
+		run->rPr = oFormat;
+		run->SetText(text);
+
+		p.RunElems.push_back(PPTX::Logic::RunElem());
+		p.RunElems.back().InitRun(run);
+	}
+	for (XmlUtils::CXmlNode& child : nodes)
+	{
+		if (child.IsValid())
+			AddRunsVML(child, oFormat, p);
+	}
+}
 void CDrawingConverter::ConvertParaVML(XmlUtils::CXmlNode& node, PPTX::Logic::Paragraph *p)
 {
 	if (!p) return;
@@ -5723,99 +5788,14 @@ void CDrawingConverter::ConvertParaVML(XmlUtils::CXmlNode& node, PPTX::Logic::Pa
 	PPTX::CCSS oCSSParser;
 	oCSSParser.LoadFromString2(strStyle);
 
-	//TODO oCSSParser->pPr
-
-	std::vector<XmlUtils::CXmlNode> nodesDiv1 = node.GetNodes(L"*");
-	for (auto node1 : nodesDiv1)
+	const std::map<std::wstring, std::wstring> mapAlign = {{L"left", L"l"}, {L"center", L"ctr"}, {L"right", L"r"}, {L"justify", L"just"}};
+	const auto pAlign = mapAlign.find(oCSSParser.m_mapSettings[L"text-align"]);
+	if (mapAlign.end() != pAlign)
 	{
-		if (node1.IsValid())
-		{
-			PPTX::Logic::Run* run = new PPTX::Logic::Run();
-
-			std::wstring name = node1.GetName();
-			if (name == L"p" || name == L"div")
-			{
-				ConvertParaVML(node1, p);
-			}
-			else if (name == L"font")
-			{
-				run->rPr = new PPTX::Logic::RunProperties();
-
-				std::wstring text = node1.GetText();
-
-				if (true == text.empty())
-				{
-					std::vector<XmlUtils::CXmlNode> nodesDiv2 = node1.GetNodes(L"*");
-					for (auto node2 : nodesDiv2)
-					{
-						name = node2.GetName();
-						std::wstring text2 = node2.GetText();
-
-						if (name == L"b")
-							run->rPr->b = true;
-						else if (name == L"i")
-							run->rPr->i = true;
-
-						if (false == text2.empty())
-						{
-							text += text2;
-						}
-
-						std::vector<XmlUtils::CXmlNode> nodesDiv3 = node2.GetNodes(L"*");
-						for (auto node3 : nodesDiv3)
-						{
-							name = node3.GetName();
-
-							if (name == L"b")
-								run->rPr->b = true;
-							else if (name == L"i")
-								run->rPr->i = true;
-
-							text += node3.GetText();
-						}
-					}
-				}
-				run->SetText(text);
-
-				std::vector<std::wstring > attNames, attValues;
-				node1.GetAllAttributes(attNames, attValues);
-
-				if (attNames.size() > 0)
-				{
-					for (size_t r = 0; r < attNames.size(); r++)
-					{
-						if (attNames[r] == L"color" && attValues[r].length() == 7)
-						{
-							XmlUtils::replace_all(attValues[r], L"#", L"");
-
-							PPTX::Logic::SolidFill* fill = new PPTX::Logic::SolidFill();
-							PPTX::Logic::SrgbClr* color = new PPTX::Logic::SrgbClr();
-
-							color->SetHexString(attValues[r]);
-							fill->Color.Color = color;
-
-							run->rPr->Fill.Fill = fill;
-							run->rPr->Fill.m_type = PPTX::Logic::UniFill::solidFill;
-						}
-						else if (attNames[r] == L"size")
-						{
-							run->rPr->sz = XmlUtils::GetInteger(attValues[r]) * 5;
-						}
-						else if (attNames[r] == L"face")
-						{
-							run->rPr->latin = new PPTX::Logic::TextFont();
-							run->rPr->latin->typeface = attValues[r];
-							run->rPr->latin->m_name = L"a:latin";
-						}
-					}
-				}
-				PPTX::Logic::RunElem elm;
-				p->RunElems.push_back(elm);
-
-				p->RunElems.back().InitRun(run);
-			}
-		}
+		p->pPr = new PPTX::Logic::TextParagraphPr();
+		p->pPr->algn = pAlign->second;
 	}
+	AddRunsVML(node, nullable<PPTX::Logic::RunProperties>(), *p);
 }
 void CDrawingConverter::ConvertTextVML(XmlUtils::CXmlNode &nodeTextBox, PPTX::Logic::Shape* pShape)
 {
@@ -5899,7 +5879,7 @@ void CDrawingConverter::ConvertMainPropsToVML(const std::wstring& bsMainProps, N
 
 			if ((behindDoc.IsInit()) && (*behindDoc == true))
 			{
-				outWriter.m_zIndex = -z_index;
+				outWriter.m_zIndex = (std::min)(z_index, c_nBehindTextZIndex - 1) - c_nBehindTextZIndex;
 			}
 			oWriter.WriteAttributeCSS(L"z-index", std::to_wstring(*outWriter.m_zIndex));
 		}

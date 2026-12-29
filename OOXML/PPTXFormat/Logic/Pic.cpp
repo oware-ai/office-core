@@ -1615,7 +1615,9 @@ namespace PPTX
 					oStylesWriter.WriteAttributeCSS(L"flip", L"y");
 				}
 			}
-			oStylesWriter.WriteAttributeCSS(L"z-index", L"1");
+			// The last one counts, and the main style may have the place of the object before or behind the text
+			if (std::wstring::npos == pWriter->m_strStyleMain.find(L"z-index:"))
+				oStylesWriter.WriteAttributeCSS(L"z-index", L"1");
 
 			std::wstring strPath;
             std::wstring strTextRect;
@@ -1711,6 +1713,8 @@ namespace PPTX
 			}
 			if (bOle)
 			{
+				if (XMLWRITER_DOC_TYPE_DOCX == pWriter->m_lDocType || XMLWRITER_DOC_TYPE_DOCX_GLOSSARY == pWriter->m_lDocType)
+					pWriter->WriteAttribute(L"o:ole", L"");
 				pWriter->WriteAttribute(L"filled", L"f");
 			}
 			std::wstring strNodeVal;
