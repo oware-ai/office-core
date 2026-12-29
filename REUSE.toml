@@ -2199,6 +2199,7 @@ path = [
     "OOXML/test/ExampleFiles/docx2bin/kept_package.docx",
     "OOXML/test/ExampleFiles/pptx2bin/kept_parts.pptx",
     "OOXML/test/ExampleFiles/pptx2bin/modern_comments.pptx",
+    "OOXML/test/ExampleFiles/xlsx2bin/chart_extensions.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/kept_items.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/kept_package.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/picture_in_cell.xlsx",

@@ -59,6 +59,7 @@
 #include "../../XlsxFormat/Workbook/Workbook.h"
 
 #include "../Comments.h"
+#include "../../Common/KeptChartExt.h"
 
 #include "../../XlsbFormat/Biff12_unions/FRTWORKSHEET.h"
 #include "../../XlsbFormat/Biff12_unions/CONDITIONALFORMATTINGS.h"
@@ -201,6 +202,38 @@ namespace OOX
 		{
 			ReadAttributes( oReader );
 
+			const bool bExternalReference = m_sUri.IsInit() && *m_sUri == L"{C3750BE0-5CA9-4D1C-82C7-79D762991C26}";
+			if (L"c:ext" != oReader.GetName() || oReader.IsEmptyNode() || bExternalReference)
+				return ReadContent(oReader);
+
+			const std::wstring sXml = OOX::KeptChartExt::Declare(oReader.GetOuterXml());
+			XmlUtils::CXmlLiteReader oExtReader;
+			if (!oExtReader.FromString(sXml) || !oExtReader.ReadNextNode())
+				return;
+			ReadContent(oExtReader);
+			if (!OOX::KeptChartExt::HasRelationships(sXml))
+				m_sKeptXml = sXml;
+		}
+		std::wstring COfficeArtExtension::MergeKept(const COfficeArtExtension& oTyped) const
+		{
+			std::wstring sXml = m_sKeptXml;
+			if (m_sUri.IsInit() && *m_sUri == L"{02D57815-91ED-43cb-92C2-25804820EDAC}")
+			{
+				NSStringUtils::CStringBuilder oWriter;
+				if (oTyped.m_oChartFiltering.IsInit() && oTyped.m_oChartFiltering->m_dataLabelsRange.IsInit())
+					oTyped.m_oChartFiltering->m_dataLabelsRange->toXML(oWriter);
+				sXml = OOX::KeptChartExt::SetChild(sXml, L"c15:datalabelsRange", oWriter.GetData(), true);
+			}
+			if (oTyped.m_oChartDataLabel.IsInit() && oTyped.m_oChartDataLabel->m_showDataLabelsRange.IsInit())
+			{
+				NSStringUtils::CStringBuilder oWriter;
+				oTyped.m_oChartDataLabel->m_showDataLabelsRange.toXML(L"c15:showDataLabelsRange", oWriter);
+				sXml = OOX::KeptChartExt::SetChild(sXml, L"c15:showDataLabelsRange", oWriter.GetData(), false);
+			}
+			return sXml;
+		}
+		void COfficeArtExtension::ReadContent(XmlUtils::CXmlLiteReader& oReader)
+		{
 			if ((m_sUri.IsInit()) && *m_sUri == L"{CE6537A1-D6FC-4f65-9D91-7224C49458BB}")
 			{// http://schemas.microsoft.com/office/drawing/2012/chart)
 				m_oChartDataLabel.Init();
@@ -720,10 +753,25 @@ namespace OOX
 
 			std::wstring sResult = L"<" + sNamespace + L"extLst>";
 
-			for ( size_t nIndex = 0; nIndex < m_arrExt.size(); nIndex++ )
+			for (const COfficeArtExtension* pExt : m_arrExt)
 			{
-				if (m_arrExt[nIndex])
-					sResult += m_arrExt[nIndex]->toXMLWithNS(sNamespace);
+				if (!pExt)
+					continue;
+
+				// The editor writes the values it knows and the extension of the file one after the other
+				const COfficeArtExtension* pTyped = pExt;
+				bool bReplaced = false;
+				for (const COfficeArtExtension* pOther : m_arrExt)
+				{
+					if (!pOther || pOther == pExt || !pOther->m_sUri.IsInit() || !pExt->m_sUri.IsInit() || *pOther->m_sUri != *pExt->m_sUri)
+						continue;
+					if (pExt->m_sKeptXml.empty() && !pOther->m_sKeptXml.empty())
+						bReplaced = true;
+					else if (!pExt->m_sKeptXml.empty() && pOther->m_sKeptXml.empty())
+						pTyped = pOther;
+				}
+				if (!bReplaced)
+					sResult += pExt->m_sKeptXml.empty() ? pExt->toXMLWithNS(sNamespace) : pExt->MergeKept(*pTyped);
 			}
 
 			sResult += L"</" + sNamespace + L"extLst>";
