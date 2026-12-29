@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PIVOTPI.h"
 #include "../Biff_records/SXPI.h"
 #include "../Biff_records/Continue.h"
@@ -106,6 +111,8 @@ int PIVOTPI::serialize(std::wostream & strm)
 			CP_XML_NODE(L"pageField")
 			{
 				CP_XML_ATTR(L"fld",	page_items->m_arItems[i].isxvd); 
+				if (page_items->m_arItems[i].isxvi >= 0 && page_items->m_arItems[i].isxvi != 0x7FFD)
+					CP_XML_ATTR(L"item", page_items->m_arItems[i].isxvi);
 				CP_XML_ATTR(L"hier",0); 
 			}
 		}

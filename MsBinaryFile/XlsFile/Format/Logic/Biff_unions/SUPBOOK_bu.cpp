@@ -350,6 +350,8 @@ int SUPBOOK::serialize_book(std::wostream & strm)
 													
 													CP_XML_ATTR(L"r", ref.toString()); 
 
+													if (val->fixed_type == SerAr::typeSerNil) continue; // an empty cell has no type and no value
+
 													std::wstring strVal = val->toString();
 													if (val->fixed_type == SerAr::typeSerStr)
 													{
@@ -359,7 +361,6 @@ int SUPBOOK::serialize_book(std::wostream & strm)
 
 													switch (val->fixed_type)
 													{
-														case SerAr::typeSerNil:		CP_XML_ATTR(L"t", L"nil");	break;
 														case SerAr::typeSerNum:		CP_XML_ATTR(L"t", L"n");	break;
 														case SerAr::typeSerStr:		CP_XML_ATTR(L"t", L"str");	break;
 														case SerAr::typeSerBool:	CP_XML_ATTR(L"t", L"b");	break;

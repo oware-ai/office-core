@@ -39,6 +39,7 @@
  */
 
 #include "XFPropColor.h"
+#include "../../Auxiliary/HelpFunc.h"
 #include "../../../../Common/Utils/simple_xml_writer.h"
 
 #include "../../../../../OOXML/Base/Unit.h"
@@ -92,11 +93,11 @@ int XFPropColor::serialize(std::wostream & stream, const std::wstring &node_name
 				case 1: CP_XML_ATTR(L"indexed", icv);	break;
 				case 3: CP_XML_ATTR(L"theme",	icv);	break;
 				default:
-					CP_XML_ATTR(L"rgb", dwRgba.strRGB);	break;
+					CP_XML_ATTR(L"rgb", dwRgba.strARGB);	break;
 			}
 			if (nTintShade != 0)
 			{
-				CP_XML_ATTR(L"tint", nTintShade/ 32767.0);
+				CP_XML_ATTR(L"tint", STR::double2short(nTintShade / 32767.0));
 			}
 		}
 	}

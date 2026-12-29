@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "XFExtGradient.h"
+#include "../../Auxiliary/HelpFunc.h"
 
 namespace XLS
 {
@@ -72,11 +78,13 @@ int XFExtGradient::serialize(std::wostream & stream)
 	{
 		CP_XML_NODE(L"gradientFill")
 		{
+			gradient.serialize_attr(CP_GET_XML_NODE());
+
 			for (size_t i = 0; i < rgGradStops.size(); ++i)
 			{
 				CP_XML_NODE(L"stop")
 				{
-					CP_XML_ATTR(L"position", rgGradStops[i].numPosition.data.value);
+					CP_XML_ATTR(L"position", STR::double2short(rgGradStops[i].numPosition.data.value));
 					CP_XML_NODE(L"color")
 					{
 						switch (rgGradStops[i].xclrType)
@@ -85,9 +93,10 @@ int XFExtGradient::serialize(std::wostream & stream)
 							case 1: CP_XML_ATTR(L"indexed", rgGradStops[i].xclrValue);	break;
 							case 3: CP_XML_ATTR(L"theme", rgGradStops[i].xclrValue);	break;
 							default:
-								CP_XML_ATTR(L"rgb", rgGradStops[i].xclrValue);	break;
+								CP_XML_ATTR(L"rgb", STR::toARGB(rgGradStops[i].xclrValue));	break;
 						}
-						CP_XML_ATTR(L"tint", rgGradStops[i].numTint.data.value);
+						if (rgGradStops[i].numTint.data.value != 0)
+							CP_XML_ATTR(L"tint", STR::double2short(rgGradStops[i].numTint.data.value));
 					}
 				}
 			}

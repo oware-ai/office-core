@@ -2122,6 +2122,9 @@
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAPEPROPS.cpp">
       <Filter>Logic\Biff_unions</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\ChartStreams.cpp">
+      <Filter>Logic\Biff_unions</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAREDSTRINGS.cpp">
       <Filter>Logic\Biff_unions</Filter>
     </ClCompile>
@@ -4633,6 +4636,9 @@
       <Filter>Logic\Biff_unions</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAPEPROPS.h">
+      <Filter>Logic\Biff_unions</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\ChartStreams.h">
       <Filter>Logic\Biff_unions</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAREDSTRINGS.h">

@@ -310,6 +310,8 @@ int FORMULA::serialize(std::wostream & stream)
 			{
 				CP_XML_NODE(L"v")
 				{
+					if (!formula_cash.empty() && (iswspace(formula_cash.front()) || iswspace(formula_cash.back())))
+						CP_XML_ATTR(L"xml:space", L"preserve");
 					CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula_cash, true);
 				}
 			}

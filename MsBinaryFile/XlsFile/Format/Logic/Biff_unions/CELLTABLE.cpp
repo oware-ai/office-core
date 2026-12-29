@@ -73,7 +73,11 @@ const bool CELL_GROUP::loadContent(BinProcessor& proc)
             Row* row = dynamic_cast<Row*>(elements_.front().get());
             if (row)
             {
-                if (row->miyRw > 0 && std::abs(row->miyRw/20. - sheet_info.defaultRowHeight) > 0.001)
+                if (row->fDyZero)
+                {
+                    sheet_info.customRowsHeight[row->rw] = 0;
+                }
+                else if (row->miyRw > 0 && std::abs(row->miyRw/20. - sheet_info.defaultRowHeight) > 0.001)
                 {
                     sheet_info.customRowsHeight.insert(std::make_pair(row->rw, row->miyRw / 20.));
                 }

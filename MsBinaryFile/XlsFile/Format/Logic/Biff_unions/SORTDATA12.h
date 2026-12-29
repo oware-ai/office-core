@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -54,6 +59,8 @@ public:
 	static const ElementType	type = typeSORTDATA12;
 	
 	int serialize(std::wostream & stream);
+
+	int header_rows = 0; // rows with names at the top, which newer files leave out of the range
 
 	BaseObjectPtr		m_SortData;
 };

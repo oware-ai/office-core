@@ -128,6 +128,7 @@ namespace XLS
 		fAtrBdr = GETBIT(flags2, 5);
 		fAtrPat = GETBIT(flags2, 6);
 		fAtrProt = GETBIT(flags2, 7);
+		if (fStyle) not_in_style = GETBITS(flags2, 2, 7);
 
 		alc = GETBITS(flags3, 0, 2);
 		fWrap = GETBIT(flags3, 3);
@@ -198,6 +199,7 @@ namespace XLS
 
 void XF::readFields(CFRecord& record)
 {
+	record.getGlobalWorkbookInfo()->xfsData.append(record.getData(), record.getDataSize());
     global_info = record.getGlobalWorkbookInfo();
 
 	unsigned char ifmt_index = 0xff;
@@ -228,6 +230,7 @@ void XF::readFields(CFRecord& record)
 		fAtrBdr = GETBIT(flags3, 5);
 		fAtrPat = GETBIT(flags3, 6);
 		fAtrProt = GETBIT(flags3, 7);
+		if (fStyle) not_in_style = GETBITS(flags3, 2, 7);
 
 		fill.fls = static_cast<unsigned char>(GETBITS(flags4, 0, 5));
 
@@ -271,6 +274,7 @@ void XF::readFields(CFRecord& record)
 		fAtrBdr = GETBIT(flags3, 5);
 		fAtrPat = GETBIT(flags3, 6);
 		fAtrProt = GETBIT(flags3, 7);
+		if (fStyle) not_in_style = GETBITS(flags3, 2, 7);
 
 		fill.fls = static_cast<unsigned char>(GETBITS(flags4, 16, 21));
 
@@ -323,6 +327,8 @@ void XF::readFields(CFRecord& record)
 			fAtrPat = GETBIT(flags2, 30);
 			fAtrProt = GETBIT(flags2, 31);
 		}
+		else
+			not_in_style = static_cast<unsigned char>(GETBITS(flags2, 26, 31));
 
 		border.dgLeft = static_cast<unsigned char>(GETBITS(flags3, 0, 3));
 		border.dgRight = static_cast<unsigned char>(GETBITS(flags3, 4, 7));
@@ -569,9 +575,12 @@ void XF::Update(ExtProp* ext_prop)
 		{
 			font.color = color_out;
 		}break;
-		//case ExtProp::GradientColor:
-		//	extPropData.gradient_fill.toXML(own_tag);
-		//	break;
+		case ExtProp::GradientColor:
+		{
+			std::wstringstream gradient;
+			ext_prop->extPropData.gradient_fill.serialize(gradient);
+			fill.ext = L"<fill>" + gradient.str() + L"</fill>";
+		}break;
 		case ExtProp::FontScheme:
 		{
 			font.scheme = ext_prop->extPropData.font_scheme;
@@ -721,63 +730,56 @@ int XF::serialize(std::wostream & stream)
 				
 			CP_XML_ATTR(L"numFmtId"	, ifmt);
 
-			if(fStyle)
-			{
-				CP_XML_ATTR(L"borderId"	, border_x_id);
-				CP_XML_ATTR(L"fillId"	, fill_x_id);
-			
-				if ((alc < 8) || (alcV < 5) || (fShrinkToFit) || (cIndent > 0) || (trot > 0 && trot < 0xff) || (fWrap))
-				{
-					CP_XML_NODE(L"alignment")
-					{
-						if (alc < 8)	{ CP_XML_ATTR(L"horizontal"	, HorAlign[alc]); }
-						if (alcV < 5)	{ CP_XML_ATTR(L"vertical"		, VerAlign[alcV] ); }
+			CP_XML_ATTR(L"borderId"	, border_x_id);
+			CP_XML_ATTR(L"fillId"	, fill_x_id);
 
-						CP_XML_ATTR(L"shrinkToFit", fShrinkToFit);
-						if (cIndent > 0) CP_XML_ATTR(L"indent", cIndent);
-						CP_XML_ATTR(L"wrapText", fWrap);
-						
-						if (trot > 0 && trot < 0xff) CP_XML_ATTR(L"textRotation"	, trot);
-					}
-				}		
-			}
-			else
+			if (!fStyle)
 			{
-				CP_XML_ATTR(L"xfId"		, ixfParent );
-				CP_XML_ATTR(L"borderId"	, border_x_id);
-				CP_XML_ATTR(L"fillId"	, fill_x_id);
+				CP_XML_ATTR(L"xfId", ixfParent);
+
+				if (f123Prefix)	CP_XML_ATTR(L"quotePrefix", 1);
+				if (fsxButton)	CP_XML_ATTR(L"pivotButton", 1);
 
 				CP_XML_ATTR(L"applyFill"		, fAtrPat);
 				CP_XML_ATTR(L"applyBorder"		, fAtrBdr);
 				CP_XML_ATTR(L"applyNumberFormat", fAtrNum);
 				CP_XML_ATTR(L"applyFont"		, fAtrFnt);
 				CP_XML_ATTR(L"applyAlignment"	, fAtrAlc);
-				
-				if (fAtrProt)
-					CP_XML_ATTR(L"applyProtection", fAtrProt);
 
+				if (fAtrProt)	CP_XML_ATTR(L"applyProtection", 1);
+			}
+			else
+			{
+				if (GETBIT(not_in_style, 0))	CP_XML_ATTR(L"applyNumberFormat", 0);
+				if (GETBIT(not_in_style, 1))	CP_XML_ATTR(L"applyFont", 0);
+				if (GETBIT(not_in_style, 4))	CP_XML_ATTR(L"applyFill", 0);
+				if (GETBIT(not_in_style, 3))	CP_XML_ATTR(L"applyBorder", 0);
+				if (GETBIT(not_in_style, 2))	CP_XML_ATTR(L"applyAlignment", 0);
+				if (GETBIT(not_in_style, 5))	CP_XML_ATTR(L"applyProtection", 0);
+			}
 
-				if ((alc < 8) || (alcV < 5) || (fShrinkToFit) || 
-					(cIndent > 0) || (trot > 0 && trot < 0xff) || (fWrap))
+			if ((alc < 8) || (alcV < 5) || (fShrinkToFit) || (cIndent > 0) || (trot > 0) || (fWrap) || (iReadOrder > 0) || (fJustLast))
+			{
+				CP_XML_NODE(L"alignment")
 				{
-					CP_XML_NODE(L"alignment")
-					{
-						if (alc < 8)	{ CP_XML_ATTR(L"horizontal"	, HorAlign[alc]); }
-						if (alcV < 5)	{ CP_XML_ATTR(L"vertical"		, VerAlign[alcV] ); }
-						
-						CP_XML_ATTR(L"shrinkToFit", fShrinkToFit);
-						if (cIndent > 0) CP_XML_ATTR(L"indent", cIndent);
-						CP_XML_ATTR(L"wrapText", fWrap);
-					
-						if (trot > 0 && trot < 0xff) CP_XML_ATTR(L"textRotation", trot);
-					}
+					if (alc < 8)	{ CP_XML_ATTR(L"horizontal"	, HorAlign[alc]); }
+					if (alcV < 5)	{ CP_XML_ATTR(L"vertical"	, VerAlign[alcV] ); }
+
+					CP_XML_ATTR(L"shrinkToFit", fShrinkToFit);
+					if (cIndent > 0) CP_XML_ATTR(L"indent", cIndent);
+					CP_XML_ATTR(L"wrapText", fWrap);
+
+					if (trot > 0 && trot <= 0xff)			CP_XML_ATTR(L"textRotation", trot); // 0xff - letters below each other
+					if (iReadOrder > 0 && iReadOrder < 3)	CP_XML_ATTR(L"readingOrder", (int)iReadOrder);
+					if (fJustLast)							CP_XML_ATTR(L"justifyLastLine", 1);
 				}
-				if (fAtrProt && !fLocked)
+			}
+			if (!fLocked || fHidden)
+			{
+				CP_XML_NODE(L"protection")
 				{
-					CP_XML_NODE(L"protection")
-					{
-						CP_XML_ATTR(L"locked", false);
-					}
+					if (!fLocked)	CP_XML_ATTR(L"locked", 0);
+					if (fHidden)	CP_XML_ATTR(L"hidden", 1);
 				}
 			}
 		}

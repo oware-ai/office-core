@@ -110,15 +110,6 @@ int CrtLayout12::serialize (std::wostream & _stream)
 						}
 					}
 
-					if (wXMode > 0)
-					{
-						CP_XML_NODE(L"c:x")		{CP_XML_ATTR(L"val", x.data.value);}
-					}
-					if (wYMode > 0)
-					{
-						CP_XML_NODE(L"c:y")		{CP_XML_ATTR(L"val", y.data.value);}
-					}
-					
 					if (wWidthMode > 0)
 					{
 						CP_XML_NODE(L"c:wMode")	
@@ -134,6 +125,14 @@ int CrtLayout12::serialize (std::wostream & _stream)
 							if (wHeightMode == 1)CP_XML_ATTR(L"val", L"factor");
 							else				CP_XML_ATTR(L"val", L"edge");
 						}
+					}
+					if (wXMode > 0)
+					{
+						CP_XML_NODE(L"c:x")		{CP_XML_ATTR(L"val", x.data.value);}
+					}
+					if (wYMode > 0)
+					{
+						CP_XML_NODE(L"c:y")		{CP_XML_ATTR(L"val", y.data.value);}
 					}
 					if (wWidthMode > 0)
 					{

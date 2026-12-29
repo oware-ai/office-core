@@ -246,20 +246,23 @@ void xlsx_xml_worksheet::write_to(std::wostream & strm)
             CP_XML_ATTR(L"xmlns:x14ac", L"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac");
 
 			CP_XML_STREAM() << impl_->sheetPr_.str();
-			CP_XML_STREAM() << impl_->dimension_.str();
+			if (type != 2 && type != 3) CP_XML_STREAM() << impl_->dimension_.str();
 			CP_XML_STREAM() << impl_->sheetViews_.str();
 			CP_XML_STREAM() << impl_->sheetFormatPr_.str();
 
-            CP_XML_STREAM() << impl_->cols_.str();
-
-            CP_XML_NODE(L"sheetData")
+            if (type != 2 && type != 3) // sheets of charts and dialogs have no cells
             {
+                CP_XML_STREAM() << impl_->cols_.str();
+
+                CP_XML_NODE(L"sheetData")
+                {
 				if (impl_->sheetData_.rdbuf()->in_avail() != 0)
 				{
 					impl_->sheetData_.flush();
 					CP_XML_STREAM() << impl_->sheetData_.rdbuf();
 					impl_->sheetData_.clear();
 				}
+                }
             }
 			CP_XML_STREAM() << impl_->sheetCalcPr_.str();
 

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -68,12 +73,14 @@ public:
 
 	std::vector<BaseObjectPtr>	m_arDFTTEXT;
 	std::vector<BaseObjectPtr>	m_arSHAPEPROPS;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 
 //-----------------------------------------------------------------------
 	std::wstring	getOoxChartType();
 	bool			m_bIs3D;
 	int				m_iChartType;
 	int				m_indexCrt;
+	size_t			m_countSeries = 0;
 
 	int				m_indAXISPARENT;
 };

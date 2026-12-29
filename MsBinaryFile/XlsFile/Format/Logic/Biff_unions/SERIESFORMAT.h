@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -57,7 +62,6 @@ public:
 	static const ElementType	type = typeSERIESFORMAT;
 
 	int serialize_legend(std::wostream & _stream, int idx);
-	int serialize_parent(std::wostream & _stream, CHARTFORMATS* chart_formats, bool ext = false);
 
 	BaseObjectPtr				m_SS;
 	std::vector<BaseObjectPtr>	m_arPtSS;

@@ -60,6 +60,8 @@ public:
 	int serialize(std::wostream & strm, bool bSql, bool bDBB);
 	int serialize_record(std::wostream & strm); 
 
+	void add_value(BaseObjectPtr item);	// for what the field contains
+
 	static const ElementType	type = typeFDB;
 
 	BaseObjectPtr				m_SXFDB;	
@@ -77,6 +79,10 @@ public:
 	bool	bEmpty;
 	bool	bInteger;
 	bool	bBool;
+
+	_CP_OPT(double)	min_number, max_number;
+	std::wstring	min_date, max_date;
+	bool whole_days = true; // none of the dates has a time of day
 //-----------------------------------------------------------
 	int							index;
 	GlobalWorkbookInfoPtr		global_info;

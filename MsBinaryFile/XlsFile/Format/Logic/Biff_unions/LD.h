@@ -65,6 +65,7 @@ public:
 	BaseObjectPtr m_Pos;
 	BaseObjectPtr m_FRAME;
 	BaseObjectPtr m_TEXTPROPS;
+	std::vector<BaseObjectPtr> m_arCRTMLFRT;
 	BaseObjectPtr m_CrtLayout12;
 
 //-----------------------------------------------

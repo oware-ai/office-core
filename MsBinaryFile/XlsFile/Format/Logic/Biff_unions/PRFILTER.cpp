@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PRFILTER.h"
 #include "../Biff_records/SxFilt.h"
 #include "../Biff_records/SxItm.h"
@@ -69,7 +74,15 @@ const bool PRFILTER::loadContent(BinProcessor& proc)
 		m_SxItm = elements_.back();
 		elements_.pop_back();
 		
+		SxItm* items = dynamic_cast<SxItm*>(m_SxItm.get());
 		int count = proc.repeated<Continue>(0, 0);
+		while (count-- > 0 && !elements_.empty())
+		{
+			Continue* more = dynamic_cast<Continue*>(elements_.front().get());
+			for (size_t i = 0; items && more && i + 1 < more->m_iDataSize; i += 2)
+				items->rgisxvi.push_back((unsigned char)more->m_pData[i] | ((unsigned char)more->m_pData[i + 1] << 8));
+			elements_.pop_front();
+		}
 	}
 	return true;
 }

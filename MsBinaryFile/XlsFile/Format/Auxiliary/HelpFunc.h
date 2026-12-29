@@ -77,6 +77,8 @@ namespace STR
 
 	const std::wstring	wchar_t2hex_str		(const wchar_t val);
 	const std::wstring	escape_ST_Xstring	(const std::wstring& str);
+	// the shortest text that is read back as the same number
+	const std::wstring	double2short(const double val);
 	const std::wstring	unescape_ST_Xstring	(const std::wstring& str);
 
 	const std::wstring	toARGB		(const _UINT32 rgba);
@@ -97,6 +99,7 @@ namespace STR
 namespace XMLSTUFF
 {
 const std::wstring name2sheet_name(std::wstring name, const std::wstring prefix);
+const std::wstring names2sheet_name(const std::wstring& first, const std::wstring& last, const std::wstring& prefix);
 const std::wstring xti_indexes2sheet_name(const short tabFirst, const short tabLast, std::vector<std::wstring>& names, const std::wstring prefix = L"");
 unsigned short sheetsnames2ixti(std::wstring name);
 unsigned int definenames2index(std::wstring name);

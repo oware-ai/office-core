@@ -32,7 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
+
+#include <map>
+#include <string>
+#include <vector>
 
 #include "../CompositeObject.h"
 
@@ -55,6 +64,48 @@ public:
 	static const ElementType	type = typeCRTMLFRT;
 
 	BaseObjectPtr m_CrtMlFrt;
+
+	// The settings Excel 97 has no record for, by the tag of [MS-XLS] XmlTkHeader
+	enum Setting
+	{
+		settingLogBase			= 0x00,
+		settingStyle			= 0x03,
+		settingMarker			= 0x22,
+		settingNoMultiLevel		= 0x2E,
+		settingOverlay			= 0x2F,
+		settingBackWall			= 0x35,
+		settingFloor			= 0x36,
+		settingPerspective		= 0x4D,
+		settingRotationX		= 0x4E,
+		settingRotationY		= 0x4F,
+		settingNoRightAngle		= 0x50,
+		settingLabelInterval	= 0x51,
+		settingMarkInterval		= 0x52,
+		settingMajorUnit		= 0x53,
+		settingMinorUnit		= 0x54,
+		settingMax				= 0x55,
+		settingMin				= 0x56,
+		settingLabelsOverMax	= 0x5B,
+		settingBaseTimeUnit		= 0x5F,
+		settingFormatCode		= 0x64,
+		settingHeight			= 0x65,
+		settingBlanks			= 0x66,
+		settingMajorTimeUnit	= 0x6A,
+		settingMinorTimeUnit	= 0x6B,
+		settingSideWall			= 0x1E,	// a package with the DrawingML of the side wall
+		settingLanguage			= 0x76
+	};
+	std::map<_UINT16, double>		m_mapNumbers;
+	std::map<_UINT16, std::wstring>	m_mapStrings;
+	std::map<_UINT16, std::string>	m_mapStreams;
+
+	// Several records can follow each other; the object of the first one that has the setting counts
+	static bool GetNumber(const std::vector<BaseObjectPtr>& arRecords, Setting eSetting, double& dValue);
+	static bool GetString(const std::vector<BaseObjectPtr>& arRecords, Setting eSetting, std::wstring& sValue);
+	static bool GetStream(const std::vector<BaseObjectPtr>& arRecords, Setting eSetting, std::string& sValue);
+
+private:
+	void ReadChain(const std::string& sChain);
 };
 
 } // namespace XLS

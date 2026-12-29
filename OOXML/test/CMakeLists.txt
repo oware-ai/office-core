@@ -122,6 +122,8 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_shape_defaults.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_charts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_sheets.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_word_settings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_word_shapes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/schema_order.cpp

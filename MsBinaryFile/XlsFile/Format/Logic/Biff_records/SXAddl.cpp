@@ -142,8 +142,8 @@ BiffStructurePtr SXAddl::createSxcView(CFRecord& record)
 		//case 0x0A: result = BiffStructurePtr(new SXAddl_SXCView_SXDCalcMemString());  break;
 		case 0x19: result = BiffStructurePtr(new SXAddl_SXCView_SXDVer12Info());    	break;
         case 0x1E: result = BiffStructurePtr(new SXAddl_SXCView_SXDTableStyleClient()); break;
-        //case 0x21: result = BiffStructurePtr(new SXAddl_SXCView_SXDCompactRwHdr());	break;
-        //case 0x22: result = BiffStructurePtr(new SXAddl_SXCView_SXDCompactColHdr());	break;
+        case 0x21: // the captions of the row and column area, a string like the name
+        case 0x22: result = BiffStructurePtr(new SXAddl_SXCView_SXDId());				break;
         case 0x26:
         case 0x36: result = BiffStructurePtr(new SXAddl_SXCView_SXDSXPIIvmb());		break; //error in documentation???
 	}
@@ -383,7 +383,7 @@ BiffStructurePtr SXAddl::createSxcSXFilter12(CFRecord& record)
 		case 0x3A: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue1()); break;
 		case 0x3B: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue2()); break;
 		case 0x3C: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilter());		break;
-		case 0x3D: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue1()); break;
+		case 0x3D: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilterValue1()); break;
 		case 0x3E: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilterValue2()); break;
 		case 0xff: break;
 	}
@@ -491,12 +491,12 @@ void SXAddl_SXCView_SXDVer12Info::load(CFRecord& record)
 
     fDontUseCustomLists = GETBIT(flags, 10);
 
-    fHideDrillIndicators    = GETBIT(flags, 12);
-    fPrintDrillIndicators   = GETBIT(flags, 13);
-    fMemPropsInTips         = GETBIT(flags, 14);
-    fNoPivotTips            = GETBIT(flags, 15);
-    cIndentInc              = GETBITS(flags, 16, 22);
-    fNoHeaders              = GETBIT(flags, 23);
+    fHideDrillIndicators    = GETBIT(flags, 20);
+    fPrintDrillIndicators   = GETBIT(flags, 21);
+    fMemPropsInTips         = GETBIT(flags, 22);
+    fNoPivotTips            = GETBIT(flags, 23);
+    cIndentInc              = GETBITS(flags, 24, 30);
+    fNoHeaders              = GETBIT(flags, 31);
 }
 //----------------------------------------------------------------------------
 BiffStructurePtr SXAddl_Universal_End::clone()
@@ -1430,7 +1430,7 @@ BiffStructurePtr SXEZDoper::clone()
 
 void SXEZDoper::load(CFRecord& record)
 {
-	record >> vts >> grbitSign >> vtValue;
+	record >> vts >> grbitSign >> number;
 }
 //----------------------------------------------------------------------------
 BiffStructurePtr XlsFilter_Criteria::clone()

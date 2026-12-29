@@ -60,7 +60,9 @@ BaseObjectPtr CrtMlFrtContinue::clone()
 
 void CrtMlFrtContinue::readFields(CFRecord& record)
 {
-	Log::error("CrtMlFrtContinue record is not implemented.");
+	const size_t nHeader = 12;
+	if (record.getDataSize() > nHeader)
+		chain_ = std::string(record.getData() + nHeader, record.getDataSize() - nHeader);
 
 	record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 }

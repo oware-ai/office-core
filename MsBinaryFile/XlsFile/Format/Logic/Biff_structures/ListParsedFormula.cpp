@@ -78,7 +78,6 @@ void ListParsedFormula::load(CFRecord& record)
     {
         _UINT16 cce = 0;
         record >> cce;
-        record.skipNunBytes(2); // unused
         rgce.load(record, cce);
     }
     else

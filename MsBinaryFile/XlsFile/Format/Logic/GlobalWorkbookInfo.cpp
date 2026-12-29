@@ -37,6 +37,8 @@
  * SPDX-FileCopyrightText: Euro-Office contributors
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
+#include <cmath>
+
 #include "GlobalWorkbookInfo.h"
 
 #include "Biff_records/Font.h"
@@ -256,7 +258,7 @@ bool GlobalWorkbookInfo::ShowsPhonetic(const CellRef& cell) const
 }
 const size_t GlobalWorkbookInfo::RegisterFillId(const FillInfo& fill)
 {
-	if(0 == fill.fls)
+	if(0 == fill.fls && fill.ext.empty())
 	{
 		return 0;
 	}
@@ -326,6 +328,27 @@ void GlobalWorkbookInfo::RegisterNumFormat(BaseObjectPtr element)
 		pFindFormat->second = element;
 	}
 }
+std::wstring GlobalWorkbookInfo::GetNumFormat(_UINT16 ifmt) const
+{
+	const auto own = m_mapNumFormats.find(ifmt); // the records have the number of the output already
+	Format* format = own != m_mapNumFormats.end() ? dynamic_cast<Format*>(own->second.get()) : NULL;
+
+	if (format && !format->stFormat.empty())
+	{
+		std::wstring code = format->stFormat; // is kept as it is written to XML
+		const std::pair<std::wstring, std::wstring> entities[] =
+			{ { L"&lt;", L"<" }, { L"&gt;", L">" }, { L"&quot;", L"\"" }, { L"&apos;", L"'" }, { L"&#39;", L"'" }, { L"&amp;", L"&" } };
+		for (const auto& entity : entities)
+		{
+			for (size_t pos = code.find(entity.first); pos != std::wstring::npos; pos = code.find(entity.first, pos + entity.second.size()))
+				code.replace(pos, entity.first.size(), entity.second);
+		}
+		return code;
+	}
+	const auto known = mapDefaultFormatCodeNum.find(ifmt);
+	return known != mapDefaultFormatCodeNum.end() ? known->second : L"General";
+}
+
 _UINT16 GlobalWorkbookInfo::RegisterNumFormat(_UINT16 ifmt, const std::wstring & format_code_)
 {
 	std::wstring format_code = format_code_;
@@ -475,6 +498,32 @@ void GlobalWorkbookInfo::GetDigitFontSizePixels()
     catch(...)
     {
     }    
+}
+
+GlobalWorkbookInfo::_sheet_info* GlobalWorkbookInfo::CurrentSheetInfo()
+{
+	return current_sheet > 0 && (size_t)current_sheet <= sheets_info.size() ? &sheets_info[current_sheet - 1] : nullptr;
+}
+
+double GlobalWorkbookInfo::ColumnWidth(const _sheet_info& sheet, int column)
+{
+	GetDigitFontSizePixels();
+	const double digit = defaultDigitFontSize.first > 0.01 ? defaultDigitFontSize.first : 7.;
+
+	const auto own = sheet.customColumnsWidth.find(column);
+	if (own == sheet.customColumnsWidth.end() && !sheet.defaultColumnPadded)
+	{
+		// the space around the text, and then to the next 8 pixels
+		return std::ceil((sheet.defaultColumnWidth * digit + 5) / 8.) * 8. * 9525.;
+	}
+	const double width = own != sheet.customColumnsWidth.end() ? own->second : sheet.defaultColumnWidth;
+	return width > 0 ? std::floor((256. * width + std::floor(128. / digit)) / 256. * digit) * 9525. : 0;
+}
+
+double GlobalWorkbookInfo::RowHeight(const _sheet_info& sheet, int row) const
+{
+	const auto own = sheet.customRowsHeight.find(row);
+	return (own != sheet.customRowsHeight.end() ? own->second : sheet.defaultRowHeight) * 12700.;
 }
 
 void GlobalWorkbookInfo::CalculateAnchor(int colL, int colR, int rwT, int rwB, _UINT32 & x, _UINT32 &y, _UINT32 &cx, _UINT32 & cy)

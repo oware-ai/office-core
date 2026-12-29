@@ -54,15 +54,16 @@ void YMult::readFields(CFRecord& record)
 
 	record >> frtHeaderOld >> axmid >> numLabelMultiplier >> flags;
 	
-	fAutoShowMultiplier = GETBIT(flags, 0);
-	fBeingEditted		= GETBIT(flags, 1);
+	fAutoShowMultiplier = GETBIT(flags, 1);
+	fBeingEditted = GETBIT(flags, 2);
 }
 
 void YMult::writeFields(CFRecord& record)
 {
 	unsigned short flags = 0;
-	SETBIT(flags, 0, fAutoShowMultiplier)
-	SETBIT(flags, 1, fBeingEditted)
+	SETBIT(flags, 0, true)
+	SETBIT(flags, 1, fAutoShowMultiplier)
+	SETBIT(flags, 2, fBeingEditted)
 
 	record << frtHeaderOld << axmid << numLabelMultiplier << flags;
 }

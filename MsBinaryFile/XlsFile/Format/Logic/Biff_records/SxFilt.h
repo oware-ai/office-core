@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecord.h"
@@ -60,7 +65,7 @@ public:
     bool			sxaxisData = false;
 
     char			iDim = 0;
-    char			isxvd = 0;
+    short			isxvd = 0; // -2 the data field
 	
     bool			fSelected = false;
 

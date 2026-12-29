@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SXOPER.h"
 #include "../Biff_records/SxNil.h"
 #include "../Biff_records/SXNum.h"
@@ -104,7 +109,7 @@ const bool SXOPER::loadContent(BinProcessor& proc)
 		node	= L"e";
 		switch(err->wbe)
 		{
-			case 0x00:	value = L"NULL!";	break;
+			case 0x00:	value = L"#NULL!";	break;
 			case 0x07:	value = L"#DIV/0!";	break;
 			case 0x0F:	value = L"#VALUE!";	break;
 			case 0x17:	value = L"#REF!";	break;
@@ -158,7 +163,7 @@ const bool SXOPER::saveContent(BinProcessor& proc)
 	else if(bErr)
 	{
 		SxErr err;
-		if(value == L"NULL!")
+		if(value == L"#NULL!")
 			err.wbe = 0;
 		else if(value == L"#DIV/0!")
 			err.wbe = 0x07;

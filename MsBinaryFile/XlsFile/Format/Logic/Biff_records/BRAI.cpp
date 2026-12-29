@@ -68,6 +68,8 @@ void BRAI::readFields(CFRecord& record)
 	fUnlinkedIfmt = static_cast<unsigned char>(GETBIT(flags, 0));
 	record >> ifmt;
 	
+	if (ifmt & 0x8000)
+		ifmt = 0; // not a format
 	ifmt = global_info->RegisterNumFormat(ifmt, L""); // return update
 
 	formula.load(record);

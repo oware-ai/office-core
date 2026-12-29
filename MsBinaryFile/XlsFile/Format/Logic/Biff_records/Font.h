@@ -62,6 +62,8 @@ public:
 
 	static const ElementType	type = typeFont;
 
+	_UINT32 GetPaletteColor		() const;	// red in the low byte, 0 for the automatic colour
+
 	int serialize				(std::wostream & stream);
 	int serialize_properties	(std::wostream & stream, bool rPr = false);
 	int serialize_rPr			(std::wostream & stream, bool rtl = false, bool defRPr = false, std::wstring namespace_ = L"a:");

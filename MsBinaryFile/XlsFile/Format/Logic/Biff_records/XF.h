@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecord.h"
@@ -92,6 +97,9 @@ namespace XLS
 		bool			fAtrBdr = true;
 		bool			fAtrPat = true;
 		bool			fAtrProt = false;
+
+		// What a style leaves as it is: number format, font, alignment, border, fill, protection from the lowest bit
+		unsigned char	not_in_style = 0;
 
 		BorderInfo		border;
 		FillInfo		fill;

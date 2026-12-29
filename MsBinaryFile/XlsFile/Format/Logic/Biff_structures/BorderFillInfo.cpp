@@ -74,6 +74,7 @@ namespace XLS
 			boost::hash_combine(seed, val.icvBack);
 		
 		boost::hash_combine(seed, val.fls);
+		boost::hash_combine(seed, val.ext);
 		
 		return seed;
 	}
@@ -168,11 +169,11 @@ bool FontInfo::operator != (const FontInfo & rVal) const
 	return !(this->operator ==(rVal));
 }
 
-int FontInfo::serialize(std::wostream & stream)
+int FontInfo::serialize(std::wostream & stream, bool rich_text)
 {
 	CP_XML_WRITER(stream)    
     {
-        CP_XML_NODE(L"font")
+        CP_XML_NODE(rich_text ? L"rPr" : L"font")
         {
 		   if ( bls== 700)
 			{
@@ -210,7 +211,7 @@ int FontInfo::serialize(std::wostream & stream)
 							CP_XML_ATTR(L"rgb", STR::toARGB(color.xclrValue)); break;
 						case 3://theme color
 							CP_XML_ATTR(L"theme", color.xclrValue/* + 1*/); 
-							CP_XML_ATTR(L"tint", color.nTintShade / 32767.0); break;
+							CP_XML_ATTR(L"tint", STR::double2short(color.nTintShade / 32767.0)); break;
 						case 4://not set
 							break;
 						}
@@ -255,7 +256,7 @@ int FontInfo::serialize(std::wostream & stream)
 
 			if (!name.empty())
 			{
-				CP_XML_NODE(L"name")
+				CP_XML_NODE(rich_text ? L"rFont" : L"name")
 				{
 					CP_XML_ATTR(L"val", name.substr(0,31));
 				}
@@ -347,7 +348,7 @@ bool FillInfo::operator == (const FillInfo & rVal) const
 
 	const bool res_fore_ex = (foreFillInfo_ == rVal.foreFillInfo_);
 
-    return res && res_back_ex && res_fore_ex;
+    return res && res_back_ex && res_fore_ex && ext == rVal.ext;
 }
 
 bool FillInfo::operator != (const FillInfo & rVal) const
@@ -420,7 +421,7 @@ int FillInfo::serialize(std::wostream & stream)
 									CP_XML_ATTR(L"rgb", STR::toARGB(foreFillInfo_.xclrValue)); break;
 								case 3://theme color
 									CP_XML_ATTR(L"theme", foreFillInfo_.xclrValue/* + 1*/); 
-									CP_XML_ATTR(L"tint", foreFillInfo_.nTintShade / 32767.0); break;
+									CP_XML_ATTR(L"tint", STR::double2short(foreFillInfo_.nTintShade / 32767.0)); break;
 								case 4://not set
 									break;
 								}
@@ -448,7 +449,7 @@ int FillInfo::serialize(std::wostream & stream)
 									CP_XML_ATTR(L"rgb", STR::toARGB(backFillInfo_.xclrValue)); break;
 								case 3://theme color
 									CP_XML_ATTR(L"theme", backFillInfo_.xclrValue /*+ 1*/); 
-									CP_XML_ATTR(L"tint", backFillInfo_.nTintShade / 32767.0); break;
+									CP_XML_ATTR(L"tint", STR::double2short(backFillInfo_.nTintShade / 32767.0)); break;
 								case 4://not set
 									break;
 								}
@@ -553,7 +554,7 @@ void serialize1(std::wostream & _stream, unsigned char type, FillInfoExt & color
 						CP_XML_ATTR(L"rgb", STR::toARGB(color.xclrValue)); break;
 					case 3://theme color
 						CP_XML_ATTR(L"theme", color.xclrValue); 
-						CP_XML_ATTR(L"tint", color.nTintShade / 32767.0); break;
+						CP_XML_ATTR(L"tint", STR::double2short(color.nTintShade / 32767.0)); break;
 					case 4://not set
 						break;
 					}

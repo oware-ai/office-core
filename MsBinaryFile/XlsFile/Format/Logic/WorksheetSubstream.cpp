@@ -170,6 +170,7 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			{
 				if (proc.optional<Uncalced>())
 				{
+					proc.getGlobalWorkbookInfo()->bUncalced = true;
 					elements_.pop_back();
 				}
 			}break;
@@ -432,7 +433,11 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 					elements_.pop_back(); 
 					
 					DxGCol* dx = dynamic_cast<DxGCol*>(m_DxGCol.get());
-					global_info_->sheets_info.back().defaultColumnWidth = dx->dxgCol / 256.;
+					if (GlobalWorkbookInfo::_sheet_info* sheet = global_info_->CurrentSheetInfo())
+					{
+						sheet->defaultColumnWidth = dx->dxgCol / 256.;
+						sheet->defaultColumnPadded = true;
+					}
 				}
 			}break;				
 			case rt_MergeCells:

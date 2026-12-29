@@ -43,6 +43,7 @@
 
 #include "../../../../../OOXML/Base/Unit.h"
 #include "../../../../../DesktopEditor/xml/include/xmlutils.h"
+#include "../../Auxiliary/HelpFunc.h"
 
 namespace XLS
 {
@@ -114,12 +115,12 @@ void XFPropGradient::save(CFRecord& record)
 
 void XFPropGradient::serialize_attr(CP_ATTR_NODE)
 {
-	CP_XML_ATTR(L"type", type1);
-	CP_XML_ATTR(L"degree", numDegree);
-	CP_XML_ATTR(L"left", numFillToLeft);
-	CP_XML_ATTR(L"right", numFillToRight);
-	CP_XML_ATTR(L"top", numFillToTop);
-	CP_XML_ATTR(L"bottom", numFillToBottom);
+	if (type1)					CP_XML_ATTR(L"type", L"path");
+	if (numDegree != 0)			CP_XML_ATTR(L"degree", STR::double2short(numDegree));
+	if (numFillToLeft != 0)		CP_XML_ATTR(L"left", STR::double2short(numFillToLeft));
+	if (numFillToRight != 0)	CP_XML_ATTR(L"right", STR::double2short(numFillToRight));
+	if (numFillToTop != 0)		CP_XML_ATTR(L"top", STR::double2short(numFillToTop));
+	if (numFillToBottom != 0)	CP_XML_ATTR(L"bottom", STR::double2short(numFillToBottom));
 }
 
 int XFPropGradient::deserialize(XmlUtils::CXmlLiteReader& oReader)
@@ -138,7 +139,7 @@ int XFPropGradient::deserialize(XmlUtils::CXmlLiteReader& oReader)
 		while (!wsPropName.empty())
 		{
 			if (wsPropName == L"type")
-				type1 = XmlUtils::GetBoolean(oReader.GetText());
+				type1 = (oReader.GetText2() == L"path");
 			else if (wsPropName == L"degree")
 				numDegree = XmlUtils::GetDouble(oReader.GetText());
 			else if (wsPropName == L"left")

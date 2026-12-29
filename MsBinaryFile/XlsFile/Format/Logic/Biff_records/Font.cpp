@@ -39,6 +39,8 @@
  */
 
 #include "Font.h"
+#include "../../Auxiliary/HelpFunc.h"
+#include "../Biff_structures/LongRGB.h"
 #include "../Biff_structures/BiffString.h"
 #include "../Biff_structures/BIFF12/XLWideString.h"
 
@@ -77,6 +79,25 @@ namespace XLS
 		info.bFamily = bFamily;
 		info.bCharSet = bCharSet;
 		info.name = fontName;
+	}
+
+	_UINT32 Font::GetPaletteColor() const
+	{
+		if (icv >= 0x7fff) return 0;
+
+		std::wstring color;
+		if (global_info)
+		{
+			const auto pFind = global_info->colors_palette.find(icv);
+			if (pFind != global_info->colors_palette.end())
+				color = pFind->second;
+		}
+		if (color.empty() && icv < 64)
+			color = DefaultPalette[icv].substr(2);
+
+		LongRGB rgb;
+		rgb.Parse(color);
+		return rgb.ToRGB();
 	}
 
 	void Font::readFields(CFRecord& record)
@@ -257,10 +278,21 @@ namespace XLS
 				else
 					CP_XML_ATTR(L"i", false);
 
+				switch (uls)
+				{
+				case 1:
+				case 33:	CP_XML_ATTR(L"u", L"sng"); break;
+				case 2:
+				case 34:	CP_XML_ATTR(L"u", L"dbl"); break;
+				}
+				if (fStrikeOut)
+				{
+					CP_XML_ATTR(L"strike", L"sngStrike");
+				}
 				switch (sss)
 				{
-				case 1:	CP_XML_ATTR(L"cap", L"all"); break;
-				case 2:	CP_XML_ATTR(L"cap", L"small"); break;
+				case 1:	CP_XML_ATTR(L"baseline", 30000); break;
+				case 2:	CP_XML_ATTR(L"baseline", -25000); break;
 				}
 
 				if ((icv < 0x7fff) || color_ext.enabled)
@@ -315,7 +347,7 @@ namespace XLS
 						CP_XML_ATTR(L"typeface", fontName);
 					}
 				}
-				if (rtl)
+				if (rtl && !defRPr) // else it is in the properties of the paragraph
 				{
 					CP_XML_NODE(namespace_ + L"rtl");
 				}
@@ -362,7 +394,7 @@ namespace XLS
 							CP_XML_ATTR(L"rgb", STR::toARGB(color_ext.xclrValue)); break;
 						case 3://theme color
 							CP_XML_ATTR(L"theme", color_ext.xclrValue + 1);
-							CP_XML_ATTR(L"tint", color_ext.nTintShade / 32767.0); break;
+							CP_XML_ATTR(L"tint", STR::double2short(color_ext.nTintShade / 32767.0)); break;
 						case 4://not set
 							break;
 						}

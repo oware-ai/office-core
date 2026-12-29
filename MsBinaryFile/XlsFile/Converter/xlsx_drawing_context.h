@@ -114,7 +114,7 @@ struct _color
 	unsigned char  GetG() { return (unsigned char )(nRGB>>8);}
 	unsigned char  GetR() { return (unsigned char )(nRGB>>16);}
 
-	double			opacity = 0;
+	double			opacity = -1; // not set
 };
 
 struct _rect
@@ -172,6 +172,13 @@ public:
 	std::wstring			xmlFillAlternative;
 	std::wstring			xmlEffectAlternative;
 	std::wstring			xmlStyleAlternative;
+	std::wstring			xmlLineAlternative;
+	bool					bEmptyTextAlternative = false;	// it holds only the settings of the text
+	std::wstring			textLink;
+	bool					bAlternative = false;	// described by its newer format too
+	bool					bConnector = false;
+	int						connectedId[2] = { -1, -1 };	// the shapes at its start and end
+	int						connectedSite[2] = { 0, 0 };
 
 	std::wstring			objectId;
 	std::wstring			objectProgId;
@@ -197,6 +204,7 @@ public:
 	_rect					absolute_anchor;
 
 	int						type_anchor = 0;
+	int						keep_place = 0;		// 1 - keeps its size, 2 - and its place, whatever happens to the cells
 	
 	bool					vml_HF_mode_ = false;
 	
@@ -268,7 +276,7 @@ public:
 		bool			is = false;
 		_color			color;
 		_color			highlight;
-		double			opacity = 0;
+		double			opacity = -1; // not set
 		double			offsetX = 0x00006338;
 		double			offsetY = 0x00006338;
 		double			scaleX2X = 1.;
@@ -291,6 +299,8 @@ public:
 
 		int				focus = 0;
 		double			angle = 0;
+		bool			path = false;		// from the edges to a rectangle
+		double			path_rect[4] = { 0, 0, 0, 0 }; // left, top, right, bottom
 		
 		std::wstring	texture_target;
 		std::wstring	picture_target;
@@ -312,8 +322,10 @@ public:
 	{
 		fill.type = fillSolid; 
 		fill.color.SetRGB(0xff, 0xff, 0xff);
-		fill.color.opacity = 0;
+		fill.color.opacity = -1;
 		fill.angle = fill.focus = 0; 
+		fill.path = false;
+		memset(fill.path_rect, 0, 4 * sizeof(double));
 		memset(fill.texture_crop, 0, 4 * sizeof(double));
 		fill.texture_crop_enabled = false;
 		fill.colorsPosition.clear();
@@ -413,6 +425,9 @@ public:
 		void start_control(int type);
 
 		void set_alternative_drawing(const std::wstring & xml_data);
+		void set_connector			();
+		void add_connection			(int id, int id_start, int site_start, int id_end, int site_end);
+		void clear_connections		();
 		void set_xfrm_from_anchor(PPTX::Logic::Xfrm *xfrm, _drawing_state_ptr state);
 		void reset_alternative_drawing();
 
@@ -455,6 +470,8 @@ public:
 		void add_fill_colors		(double position, const std::wstring & color);
 		void add_fill_colors		(double position, int index, int type);		
 		void set_fill_focus			(int val);
+		void set_fill_path			(bool val);
+		void set_fill_path_rect		(int side, double val);
 
 		int get_fill_type			();
 		void clear_fill				();
@@ -502,6 +519,8 @@ public:
         void set_hyperlink			(const std::wstring & link, const std::wstring & display, bool is_external);
 
 		void set_text				(const std::wstring & text);
+		void set_text_link			(const std::wstring & formula);
+		void set_keep_place			(bool place, bool size);
 		void set_text_vml			(const std::wstring & text);
 		void set_text_wrap			(int val);
 		void set_text_align			(int val);
@@ -594,6 +613,13 @@ private:
 
 	int							count_object;
 	bool						in_chart_;
+
+	struct _connection
+	{
+		int id[2];
+		int site[2];
+	};
+	std::map<int, _connection>	connections_;	// by the id of the connector
 	
 	std::vector<_hlink_desc>	hlinks_;
 
@@ -612,15 +638,17 @@ private:
 	void serialize_line			(std::wostream & stream, _drawing_state::_line & line);
 	void serialize_fill			(std::wostream & stream, _drawing_state::_fill & fill);
 	void serialize_gradient_fill(std::wostream & stream, _drawing_state::_fill & fill);
+	std::vector<std::pair<double, _color>> get_gradient_stops(const _drawing_state::_fill & fill);
 	void serialize_bitmap_fill	(std::wostream & stream, _drawing_state::_fill & fill, std::wstring rId, const std::wstring ns = L"a:");
-	void serialize_solid_fill	(std::wostream & stream, const _color &color, double opacity = 0);
+	void serialize_solid_fill	(std::wostream & stream, const _color &color, double opacity = -1);
 	void serialize_none_fill	(std::wostream & stream);
 	
 	void serialize_line			(std::wostream & stream, _drawing_state_ptr & drawing_state);
 	void serialize_xfrm			(std::wostream & stream, _drawing_state_ptr & drawing_state);
+	_rect place_of				(_drawing_state_ptr & drawing_state);
 	void serialize_anchor		(std::wostream & stream, _drawing_state_ptr & drawing_state, std::wstring ns = L"xdr:");
 	void serialize_text			(std::wostream & stream, _drawing_state_ptr & drawing_state);
-	void serialize_color		(std::wostream & stream, const _color &color, double opacity = 0);
+	void serialize_color		(std::wostream & stream, const _color &color, double opacity = -1);
 
 	void serialize_arrow		(std::wostream & stream, std::wstring name, int type, int width, int length);
 

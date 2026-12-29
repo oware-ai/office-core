@@ -97,31 +97,42 @@ int LineFormat::serialize(std::wostream & _stream)
 			}
 			else
 			{
-				CP_XML_NODE(L"a:solidFill")
+				// lines that are dark, medium and light gray are drawn as patterns
+				const wchar_t* pattern = lns == 6 ? L"pct75" : lns == 7 ? L"pct50" : lns == 8 ? L"pct25" : NULL;
+
+				if (pattern)
 				{
-					CP_XML_NODE(L"a:srgbClr")
+					CP_XML_NODE(L"a:pattFill")
 					{
-						CP_XML_ATTR(L"val",  rgb.strRGB);		
+						CP_XML_ATTR(L"prst", pattern);
+						CP_XML_NODE(L"a:fgClr")
+						{
+							CP_XML_NODE(L"a:srgbClr") { CP_XML_ATTR(L"val", rgb.strRGB); }
+						}
+						CP_XML_NODE(L"a:bgClr")
+						{
+							CP_XML_NODE(L"a:srgbClr") { CP_XML_ATTR(L"val", L"FFFFFF"); }
+						}
+					}
+				}
+				else
+				{
+					CP_XML_NODE(L"a:solidFill")
+					{
+						CP_XML_NODE(L"a:srgbClr") { CP_XML_ATTR(L"val", rgb.strRGB); }
 					}
 				}
 
 				CP_XML_NODE(L"a:prstDash")
-				{			
+				{
 					switch(lns)
 					{
-						case 1: CP_XML_ATTR(L"val", L"dash");			break;  //Dash
-						case 2: CP_XML_ATTR(L"val", L"dot");			break;  //Dot
-						case 3: CP_XML_ATTR(L"val", L"dashDot");		break;  //Dash-dot
-						case 4: CP_XML_ATTR(L"val", L"sysDashDotDot");	break;  //Dash dot-dot
-						case 0: 
+						case 1: CP_XML_ATTR(L"val", L"lgDash");			break;  //Dash
+						case 2: CP_XML_ATTR(L"val", L"sysDash");		break;  //Dot
+						case 3: CP_XML_ATTR(L"val", L"lgDashDot");		break;  //Dash-dot
+						case 4: CP_XML_ATTR(L"val", L"lgDashDotDot");	break;  //Dash dot-dot
 						default:CP_XML_ATTR(L"val", L"solid");			break;  //Solid
 					}
-				}			
-				switch(lns)
-				{
-					case 6: break; //Dark gray pattern
-					case 7: break; //Medium gray pattern
-					case 8: break; //Light gray patternn
 				}
 			}
 		}

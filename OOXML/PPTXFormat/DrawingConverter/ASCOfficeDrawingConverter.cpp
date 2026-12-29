@@ -5259,7 +5259,13 @@ void CDrawingConverter::CheckPenShape(PPTX::Logic::SpTreeElem* oElem, XmlUtils::
 
 			pSpPr->ln->join.Init();
             if		(*sLineJoin == L"bevel")	pSpPr->ln->join->type = PPTX::Logic::JoinBevel;
-            else if (*sLineJoin == L"miter")	pSpPr->ln->join->type = PPTX::Logic::JoinMiter;
+            else if (*sLineJoin == L"miter")
+			{
+				pSpPr->ln->join->type = PPTX::Logic::JoinMiter;
+
+				const double dLimit = XmlUtils::GetDouble(oNodeStroke.ReadAttribute(L"miterlimit"));
+				pSpPr->ln->join->lim = (int)((dLimit > 0 && dLimit < 20000 ? dLimit : 8) * 100000); // 8 when nothing is said
+			}
             else if (*sLineJoin == L"round")	pSpPr->ln->join->type = PPTX::Logic::JoinRound;
 		}		
 

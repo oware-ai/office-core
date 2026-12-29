@@ -131,6 +131,8 @@ SOURCES += main.cpp\
            docx_shape_defaults.cpp\
            docx_symbols.cpp\
            old_formats.cpp\
+           old_excel_charts.cpp\
+           old_excel_sheets.cpp\
            old_word_settings.cpp\
            old_word_shapes.cpp\
            schema_order.cpp\

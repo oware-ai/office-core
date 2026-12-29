@@ -33,9 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SORTDATA12.h"
 #include "../Biff_records/SortData.h"
 #include "../Biff_records/ContinueFrt12.h"
+#include "../Biff_structures/CFMultistate.h"
+#include "../Biff_structures/CellRangeRef.h"
 
 namespace XLS
 {
@@ -92,20 +99,20 @@ const bool SORTDATA12::saveContent(BinProcessor& proc)
 
 int SORTDATA12::serialize(std::wostream & stream)
 {
-	if (m_SortData == NULL) return 0;
-
 	SortData *info = dynamic_cast<SortData*>(m_SortData.get());
-
-	std::wstring ref = info->rfx;
+	if (info == NULL) return 0;
 
 	CP_XML_WRITER(stream)    
     {
 		CP_XML_NODE(L"sortState")
 		{	
-			CP_XML_ATTR(L"ref", ref);
 			if (info->fCol)				CP_XML_ATTR(L"columnSort",		1);
 			if (info->fCaseSensitive)	CP_XML_ATTR(L"caseSensitive",	1);
 			if (info->fAltMethod)		CP_XML_ATTR(L"sortMethod",		L"stroke");
+			CellRangeRef cells(info->rfx);
+			if (header_rows > 0 && !info->fCol && cells.getRowFirst() + header_rows <= cells.getRowLast())
+				cells = CellRangeRef(CellRef(cells.getRowFirst() + header_rows, cells.getColumnFirst(), true, true), CellRef(cells.getRowLast(), cells.getColumnLast(), true, true));
+			CP_XML_ATTR(L"ref", cells.toString());
 
 			for (size_t i = 0 ; i < info->sortCond12Array.size(); i++)
 			{
@@ -114,7 +121,27 @@ int SORTDATA12::serialize(std::wostream & stream)
 
 				CP_XML_NODE(L"sortCondition")
 				{
+					if (sortCond->fSortDes) CP_XML_ATTR(L"descending", 1);
+					switch (sortCond->sortOn)
+					{
+						case 1:	CP_XML_ATTR(L"sortBy", L"cellColor");	break;
+						case 2:	CP_XML_ATTR(L"sortBy", L"fontColor");	break;
+						case 3:	CP_XML_ATTR(L"sortBy", L"icon");		break;
+					}
                     CP_XML_ATTR(L"ref", sortCond->rfx.toString());
+
+					if (!sortCond->stSslist.value().empty())
+						CP_XML_ATTR(L"customList", sortCond->stSslist.value());
+
+					if (sortCond->sortOn == 1 || sortCond->sortOn == 2)
+						CP_XML_ATTR(L"dxfId", sortCond->condDataValue.condDataValue);
+
+					if (sortCond->sortOn == 3)
+					{
+						const std::wstring name = CFMultistate::getSetName(sortCond->cfflag.iIconSet.set);
+						if (!name.empty()) CP_XML_ATTR(L"iconSet", name);
+						if (sortCond->cfflag.iIcon >= 0) CP_XML_ATTR(L"iconId", sortCond->cfflag.iIcon);
+					}
 				}
 			}
 		}

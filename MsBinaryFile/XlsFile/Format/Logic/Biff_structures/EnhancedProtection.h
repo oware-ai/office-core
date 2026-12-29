@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -53,6 +58,14 @@ public:
 
 	virtual void load(CFRecord& record);
 	virtual void save(CFRecord& record);
+
+	// nothing but selecting cells is allowed
+	bool is_default() const
+	{
+		return !iprotFormatCells && !iprotFormatColumns && !iprotFormatRows && !iprotInsertColumns && !iprotInsertRows &&
+			!iprotInsertHyperlinks && !iprotDeleteColumns && !iprotDeleteRows && !iprotSort && !iprotAutoFilter &&
+			!iprotPivotTables && iprotSelLockedCells && iprotSelUnlockedCells;
+	}
 
 	bool iprotObjects = false;
 	bool iprotScenarios = false;

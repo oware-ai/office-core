@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -55,6 +60,10 @@ public:
 	int					serialize		(std::wostream & _stream, bool position);
 	int					serialize_rPr	(std::wostream & _stream, int iFmt, bool rtl = false, bool defRPr = false);
 	int					serialize_txPr	(std::wostream & _stream);
+	void					serialize_overlay	(std::wostream & _stream);
+	int					serialize_txPr	(std::wostream & _stream, const BaseObjectPtr & text_props); // text_props are of what the label describes
+	BaseObjectPtr		get_font		();
+	void				serialize_layout(std::wostream & _stream); // nothing if the position is automatic
 
 	GlobalWorkbookInfoPtr	pGlobalWorkbookInfoPtr;
 
@@ -67,6 +76,7 @@ public:
 	BaseObjectPtr m_ObjectLink;
 	BaseObjectPtr m_DataLabExtContents;
 	BaseObjectPtr m_TEXTPROPS;
+	std::vector<BaseObjectPtr> m_arCRTMLFRT;
 	BaseObjectPtr m_CrtLayout12;
 
 	short	m_iLinkObject;

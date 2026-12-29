@@ -33,9 +33,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "DROPBAR.h"
 #include "GELFRAME.h"
 #include "SHAPEPROPS.h"
+#include "ChartStreams.h"
 
 #include "../Biff_records/DropBar.h"
 #include "../Biff_records/LineFormat.h"
@@ -126,6 +132,10 @@ int DROPBAR::serialize(std::wostream & _stream)
 {
 	DropBar *dropBar = dynamic_cast<DropBar*>(m_DropBar.get());
 	if (!dropBar) return 0;
+
+	if (ChartStreams::WriteShape(_stream, { m_SHAPEPROPS }, 0,
+			ChartStreams::LineData(m_LineFormat) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME)))
+		return 0;
 
 	CP_XML_WRITER(_stream)    
 	{

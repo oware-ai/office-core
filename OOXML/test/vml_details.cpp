@@ -131,6 +131,12 @@ TEST_F(VmlDetails, CurvesAndLines)
 	ExpectAll("Curve", {"<wp:posOffset>127000<", "<wp:extent cx=\"1016000\" cy=\"762000\"/>", "<a:cubicBezTo>"});
 	// a horizontal line is as wide as the text
 	EXPECT_NE(document.find("<wp:extent cx=\"5731509\" cy=\"19050\"/>"), std::string::npos);
+	// this one takes 40% of the width and stands on the right
+	const size_t line = document.find("cx=\"2292603\" cy=\"19050\"");
+	ASSERT_NE(line, std::string::npos);
+	const size_t paragraph = document.rfind("</w:p>", line);
+	EXPECT_NE(document.substr(paragraph, line - paragraph).find("<w:jc w:val=\"right\""), std::string::npos) << document.substr(paragraph, line - paragraph);
+	ExpectAll("Miter", {"<a:miter lim=\"400000\">"});
 }
 
 TEST_F(VmlDetails, Pictures)

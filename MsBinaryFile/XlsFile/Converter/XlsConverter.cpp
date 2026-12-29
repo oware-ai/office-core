@@ -53,6 +53,8 @@
 #include "../Format/Logic/BinProcessor.h"
 #include "../../Common/SummaryInformation/PropertySetStream.h"
 
+#include "../Format/Logic/Biff_records/FeatHdr.h"
+#include "../Format/Logic/Biff_unions/PROTECTION_COMMON.h"
 #include "../Format/Logic/Biff_unions/FORMATTING.h"
 #include "../Format/Logic/Biff_unions/THEME.h"
 #include "../Format/Logic/Biff_unions/GLOBALS.h"
@@ -63,6 +65,8 @@
 #include "../Format/Logic/Biff_unions/HLINK.h"
 #include "../Format/Logic/Biff_unions/LBL.h"
 #include "../Format/Logic/Biff_unions/OBJECTS.h"
+#include "../Format/Logic/Biff_unions/SORTANDFILTER.h"
+#include "../Format/Logic/Biff_unions/AUTOFILTER.h"
 #include "../Format/Logic/Biff_unions/MSODRAWINGGROUP.h"
 #include "../Format/Logic/Biff_unions/OBJ.h"
 #include "../Format/Logic/Biff_unions/IMDATAOBJECT.h"
@@ -113,6 +117,7 @@
 #include "../../../DesktopEditor/common/File.h"
 #include "../../../DesktopEditor/raster/BgraFrame.h"
 
+#include <set>
 #include <boost/make_shared.hpp>
 
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -465,6 +470,47 @@ void XlsConverter::convertDocument()
 	xlsx_context->end_document();
 }
 
+// Row and column of the buttons of filters that the file keeps as hidden drawings
+static std::set<std::pair<int, int>> getHiddenFilterButtons(XLS::OBJECTS* objects)
+{
+	std::set<std::pair<int, int>> result;
+	if (!objects || !objects->m_MsoDrawing) return result;
+
+	std::set<unsigned int> buttons;
+	for (const XLS::BaseObjectPtr& element : objects->elements_)
+	{
+		XLS::OBJ* OBJ = dynamic_cast<XLS::OBJ*>(element.get());
+		XLS::Obj* obj = OBJ ? dynamic_cast<XLS::Obj*>(OBJ->m_Obj.get()) : nullptr;
+		if (obj && obj->cmo.ot == 0x14 && obj->cmo.fUIObj) buttons.insert(obj->cmo.id);
+	}
+	ODRAW::OfficeArtSpgrContainer* shapes = dynamic_cast<ODRAW::OfficeArtSpgrContainer*>(objects->m_MsoDrawing->rgChildRec.m_OfficeArtSpgrContainer.get());
+	if (!shapes || buttons.empty()) return result;
+
+	for (const ODRAW::OfficeArtRecordPtr& child : shapes->child_records)
+	{
+		ODRAW::OfficeArtSpContainer* shape = dynamic_cast<ODRAW::OfficeArtSpContainer*>(child.get());
+		if (!shape) continue;
+
+		ODRAW::OfficeArtFSP* fsp = dynamic_cast<ODRAW::OfficeArtFSP*>(shape->m_OfficeArtFSP.get());
+		ODRAW::OfficeArtClientAnchorSheet* anchor = dynamic_cast<ODRAW::OfficeArtClientAnchorSheet*>(shape->m_OfficeArtAnchor.get());
+		if (!fsp || !anchor || fsp->shape_id != 201 || buttons.find(fsp->spid & 0x3ff) == buttons.end()) continue;
+
+		bool hidden = false;
+		for (const ODRAW::OfficeArtRecordPtr& record : shape->child_records)
+		{
+			ODRAW::OfficeArtFOPT* options = dynamic_cast<ODRAW::OfficeArtFOPT*>(record.get());
+			if (!options) continue;
+
+			for (const ODRAW::OfficeArtFOPTEPtr& option : options->fopt.GroupShape_props)
+			{
+				ODRAW::GroupShapeBooleanProperties* bools = dynamic_cast<ODRAW::GroupShapeBooleanProperties*>(option.get());
+				if (bools && bools->fHidden && bools->fUsefHidden) hidden = true;
+			}
+		}
+		if (hidden) result.insert(std::make_pair((int)anchor->rwT, (int)anchor->colL));
+	}
+	return result;
+}
 void XlsConverter::convert(XLS::BaseObject	*xls_unknown)
 {
 	if (xls_unknown == nullptr) return;
@@ -549,7 +595,7 @@ void XlsConverter::convert(XLS::WorkbookStreamObject* woorkbook)
 	xlsx_context->add_connections(xls_global_info->connections_stream.str());
 }
 
-void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
+void XlsConverter::convert_common (XLS::CommonSubstream* sheet, bool chart_sheet)
 {
 	if (sheet == nullptr) return;
 	
@@ -563,6 +609,8 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 		
 		if (xlsx_context->workbook_calcpr().rdbuf()->in_avail() == 0)
 			globals->serialize_calcPr(xlsx_context->workbook_calcpr());
+
+		globals->serialize_print(xlsx_context->current_sheet().pageProperties(), sheet->m_PAGESETUP);
 	}
 	
 	if (!sheet->m_arWINDOW.empty())
@@ -572,9 +620,25 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 	
 	sheet->serialize_format(xlsx_context->current_sheet().sheetProperties());
 
-	if (sheet->m_PROTECTION)
+	const XLS::EnhancedProtection* allowed = NULL;
+	for (const XLS::BaseObjectPtr& element : sheet->m_arFEAT)
 	{
-		sheet->m_PROTECTION->serialize(xlsx_context->current_sheet().protection());
+		XLS::FEAT* feature = dynamic_cast<XLS::FEAT*>(element.get());
+		XLS::FeatHdr* header = feature ? dynamic_cast<XLS::FeatHdr*>(feature->m_FeatHdr.get()) : NULL;
+
+		if (header && header->isf == 0x0002 && header->cbHdrData)
+			allowed = &header->protection;
+	}
+	XLS::PROTECTION_COMMON* protection = dynamic_cast<XLS::PROTECTION_COMMON*>(sheet->m_PROTECTION.get());
+	XLS::PROTECTION_COMMON settings_only; // which apply as soon as the sheet gets protected
+
+	if (!protection && allowed && !allowed->is_default())
+		protection = &settings_only;
+
+	if (protection)
+	{
+		protection->serialize(xlsx_context->current_sheet().protection(), allowed,
+			chart_sheet);
 	}
 	if (sheet->m_COLUMNS)
 	{
@@ -586,6 +650,10 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 	}
 	if (sheet->m_SORTANDFILTER)
 	{
+		XLS::SORTANDFILTER* sort_filter = dynamic_cast<XLS::SORTANDFILTER*>(sheet->m_SORTANDFILTER.get());
+		if (XLS::AUTOFILTER* filter = sort_filter ? dynamic_cast<XLS::AUTOFILTER*>(sort_filter->m_AUTOFILTER.get()) : nullptr)
+			filter->hidden_buttons = getHiddenFilterButtons(dynamic_cast<XLS::OBJECTS*>(sheet->m_OBJECTS.get()));
+
 		sheet->m_SORTANDFILTER->serialize(xlsx_context->current_sheet().sheetSortAndFilters());
 	}	
 	if (sheet->m_PAGESETUP)
@@ -602,17 +670,6 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 		{
 			globals->m_VerticalPageBreaks->serialize(xlsx_context->current_sheet().pageProperties());
 		}
-		//if (globals->m_CalcMode)
-		//{
-		//	CP_XML_WRITER(xlsx_context->current_sheet().sheetCalcPr())
-		//	{
-		//		CP_XML_NODE(L"sheetCalcPr")
-		//		{
-		//			XLS::CalcMode *calcMode = dynamic_cast<XLS::CalcMode *>(globals->m_CalcMode.get());
-		//			CP_XML_ATTR(L"fullCalcOnLoad", calcMode->nAutoRecalc > 0 ? 1 : 0);					
-		//		}
-		//	}
-		//}
 	}
 
 	if (sheet->m_arCUSTOMVIEW.size() > 0)
@@ -862,7 +919,7 @@ void XlsConverter::convert_chart_sheet(XLS::ChartSheetSubstream* chartsheet)
 	if (XLS::PAGESETUP* page_setup = dynamic_cast<XLS::PAGESETUP*>(chartsheet->m_PAGESETUP.get()))
 		page_setup->chart_sheet = true;
 
-	convert_common(dynamic_cast<XLS::CommonSubstream*>(chartsheet));
+	convert_common(dynamic_cast<XLS::CommonSubstream*>(chartsheet), true);
 
 	if (xlsx_context->get_drawing_context().start_drawing(0x0005))		
 	{
@@ -1335,6 +1392,17 @@ void XlsConverter::convert(XLS::OBJECTS* objects, XLS::WorksheetSubstream * shee
 	if (xls_global_info->Version < 0x0600)
 		return convert_old(objects, sheet);
 
+	xlsx_context->get_drawing_context().clear_connections();
+
+	for (const ODRAW::OfficeArtRecordPtr& child : objects->m_MsoDrawing->rgChildRec.child_records)
+	{
+		ODRAW::OfficeArtSolverContainer* solver = dynamic_cast<ODRAW::OfficeArtSolverContainer*>(child.get());
+		if (!solver) continue;
+
+		for (const ODRAW::OfficeArtFConnectorRule& rule : solver->connectors)
+			xlsx_context->get_drawing_context().add_connection(rule.spidC, rule.spidA, rule.cptiA, rule.spidB, rule.cptiB);
+	}
+
 	std::vector<group_object> group_objects;
 
 	group_object gr;		
@@ -1553,6 +1621,7 @@ void XlsConverter::convert(ODRAW::OfficeArtRecord * art)
 			}
 			xlsx_context->get_drawing_context().set_sheet_anchor(ch->colL, ch->_dxL, ch->rwT, ch->_dyT, ch->colR, ch->_dxR, ch->rwB, ch->_dyB,
 				ch->_x, ch->_y, ch->_cx, ch->_cy);
+			xlsx_context->get_drawing_context().set_keep_place(ch->fMove, ch->fSize);
 		}break;
 	case XLS::typeOfficeArtBStoreContainer:
 		{
@@ -1602,6 +1671,8 @@ void XlsConverter::convert(ODRAW::OfficeArtFSP * fsp)
 
 	xlsx_context->get_drawing_context().set_id(fsp->spid);
 	xlsx_context->get_drawing_context().set_shape_id(fsp->shape_id);
+
+	if (fsp->fConnector) xlsx_context->get_drawing_context().set_connector();
 }
 void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & props)
 {
@@ -1634,12 +1705,14 @@ void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & pr
 					case 5://fillShadeShape:
 					{
 						xlsx_context->get_drawing_context().set_fill_type(oox::fillGradientOne);
+						xlsx_context->get_drawing_context().set_fill_path(props[i]->op == 5);
 					}break;//
 					case 6://fillShadeTitle://2 colors and more
 					case 7://fillShade : 
 					case 8://fillShadeScale: 
 					{
 						xlsx_context->get_drawing_context().set_fill_type(oox::fillGradient);
+						xlsx_context->get_drawing_context().set_fill_path(props[i]->op == 6);
 					}break;
 					case 9://fillBackground:
 					{
@@ -1723,6 +1796,13 @@ void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & pr
 			case ODRAW::fillFocus:
 			{
 				xlsx_context->get_drawing_context().set_fill_focus(props[i]->op);
+			}break;
+			case 0x018d: // left, top, right and bottom of the rectangle in the middle of a gradient
+			case 0x018e:
+			case 0x018f:
+			case 0x0190:
+			{
+				xlsx_context->get_drawing_context().set_fill_path_rect(props[i]->opid - 0x018d, (int)props[i]->op / 65536.);
 			}break;
 			case ODRAW::fillShadeType:
 			case ODRAW::fillShadePreset:
@@ -2512,9 +2592,12 @@ void XlsConverter::convert(XLS::TxO * text_obj)
 	xlsx_context->get_drawing_context().set_text_align		(text_obj->hAlignment);
 	xlsx_context->get_drawing_context().set_text_vert_align	(text_obj->vAlignment);
 	
+	if (text_obj->fmla.bFmlaExist)
+		xlsx_context->get_drawing_context().set_text_link(text_obj->fmla.fmla.getAssembledFormula());
+
 	std::wstringstream strm, strm_vml;
 
-	text_obj->serialize(strm);	
+	text_obj->serialize(strm);		
 	xlsx_context->get_drawing_context().set_text(strm.str());
 
 	text_obj->serialize_vml(strm_vml);	

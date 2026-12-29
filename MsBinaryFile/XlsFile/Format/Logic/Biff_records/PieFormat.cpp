@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PieFormat.h"
 
 namespace XLS
@@ -60,6 +65,8 @@ void PieFormat::readFields(CFRecord& record)
 
 int PieFormat::serialize(std::wostream & _stream)
 {
+	if (pcExplode == 0) return 0;
+
 	CP_XML_WRITER(_stream)    
 	{
 		CP_XML_NODE(L"c:explosion")

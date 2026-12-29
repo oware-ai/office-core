@@ -514,58 +514,77 @@ void CF12::writeFields(CFRecord& record)
 }
 int CF12::serialize(std::wostream & stream)
 {
-	CFEx * cfEx = dynamic_cast<CFEx *>(m_CFEx.get());
-	if (cfEx)
+	const std::wstring s1 = rgce1.getAssembledFormula();
+	const std::wstring s2 = rgce2.getAssembledFormula();
+
+	CFExTemplateParams::Rule rule;
+	bool known = (ct == 2 || (ct == 5 && !dynamic_cast<CFFilter*>(rgbCT.get()))) && rgbTemplateParms.getRule(icfTemplate, s1, rule);
+
+	if (!known)
 	{
+		CFFilter* filter = dynamic_cast<CFFilter*>(rgbCT.get());
+		if (filter)
+		{
+			known = true;
+			rule.type = L"top10";
+			rule.withFormula = false;
+			if (!filter->fTop)		rule.attributes.push_back(std::make_pair(std::wstring(L"bottom"), std::wstring(L"1")));
+			if (filter->fPercent)	rule.attributes.push_back(std::make_pair(std::wstring(L"percent"), std::wstring(L"1")));
+			rule.attributes.push_back(std::make_pair(std::wstring(L"rank"), std::to_wstring(filter->iParam)));
+		}
+	}
+	if (!known)
+	{
+		switch(ct)
+		{
+			case 1:	rule.type = L"cellIs";		break;
+			case 3:	rule.type = L"colorScale";	break;
+			case 4:	rule.type = L"dataBar";		break;
+			case 6:	rule.type = L"iconSet";		break;
+			default:
+				rule.type = L"expression";		break;
+		}
 	}
 	CP_XML_WRITER(stream)    
     {
 		CP_XML_NODE(L"cfRule")
 		{
-			switch(ct)
-			{
-				case 1:	CP_XML_ATTR(L"type", L"cellIs");		break;
-				case 2:	CP_XML_ATTR(L"type", L"expression");	break;
-				case 3:	CP_XML_ATTR(L"type", L"colorScale");	break;
-				case 4:	CP_XML_ATTR(L"type", L"dataBar");		break;
-				case 6:	CP_XML_ATTR(L"type", L"iconSet");		break;
-			}
+			CP_XML_ATTR(L"type", rule.type);
 			if (ct == 1)
 			{
-				switch(cp)
-				{
-					case 1:	CP_XML_ATTR(L"operator", L"between");			break;
-					case 2:	CP_XML_ATTR(L"operator", L"notBetween");		break;
-					case 3:	CP_XML_ATTR(L"operator", L"equal");				break;
-					case 4:	CP_XML_ATTR(L"operator", L"notEqual");			break;
-					case 5:	CP_XML_ATTR(L"operator", L"greaterThan");		break;
-					case 6:	CP_XML_ATTR(L"operator", L"lessThan");			break;
-					case 7:	CP_XML_ATTR(L"operator", L"greaterThanOrEqual");break;
-					case 8:	CP_XML_ATTR(L"operator", L"lessThanOrEqual");	break;
-				}
+				static const wchar_t* operators[] = { L"", L"between", L"notBetween", L"equal", L"notEqual", L"greaterThan",
+					L"lessThan", L"greaterThanOrEqual", L"lessThanOrEqual" };
+				if (cp > 0 && cp < 9)	CP_XML_ATTR(L"operator", operators[cp]);
 			}
-			CP_XML_ATTR(L"priority", ipriority_);
-			CP_XML_ATTR(L"stopIfTrue", fStopIfTrue);
+			for (size_t i = 0; i < rule.attributes.size(); ++i)
+			{
+				CP_XML_ATTR(rule.attributes[i].first.c_str(), rule.attributes[i].second);
+			}
 
+			CP_XML_ATTR(L"priority", ipriority > 0 ? (int)ipriority : ipriority_);
+			if (fStopIfTrue)
+				CP_XML_ATTR(L"stopIfTrue", 1);
 			if (dxfId_ >= 0)
 				CP_XML_ATTR(L"dxfId", dxfId_);
 
-			if (rgbCT)
+			if (rgbCT && ct != 5)
 				rgbCT->serialize(CP_XML_STREAM());
 
-			//what to use depends on the type... TODO
-			std::wstring s	= fmlaActive.getAssembledFormula();
-			std::wstring s1 = rgce1.getAssembledFormula();
-			std::wstring s2 = rgce2.getAssembledFormula();
-			
-			if (!s1.empty() || !s2.empty())
+			if (!known || rule.withFormula)
 			{
-				CP_XML_NODE(L"formula")
+				if (!s1.empty())
 				{
-					if (!s1.empty()) 
+					CP_XML_NODE(L"formula")
+					{
 						CP_XML_STREAM() << XmlUtils::EncodeXmlString(s1);
-					else if(!s2.empty()) 
+					}
+				}
+				if (!s2.empty())
+				{
+					CP_XML_NODE(L"formula")
+					{
 						CP_XML_STREAM() << XmlUtils::EncodeXmlString(s2);
+					}
 				}
 			}
 		}

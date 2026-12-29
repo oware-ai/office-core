@@ -80,9 +80,9 @@ namespace XLS
 			record >> miyRw;
 		}
 
-		if (!global_info->sheets_info.empty())
+		if (GlobalWorkbookInfo::_sheet_info* sheet = global_info->CurrentSheetInfo())
 		{
-			global_info->sheets_info.back().defaultRowHeight = miyRw / 20.;
+			sheet->defaultRowHeight = miyRw / 20.;
 		}
 
 	}

@@ -85,6 +85,12 @@ public:
 	BaseObjectPtr					m_MTRSettings;
 	BaseObjectPtr					m_Date1904;
 	BaseObjectPtr					m_CalcPrecision;
+	BaseObjectPtr					m_Backup;
+	BaseObjectPtr					m_HideObj;
+	BaseObjectPtr					m_RefreshAll;
+	BaseObjectPtr					m_BookBool;
+	BaseObjectPtr					m_Compat12;
+	BaseObjectPtr					m_CompressPictures;
 
 	std::vector<BaseObjectPtr>		m_arBIGNAME;
 	std::vector<BaseObjectPtr>		m_arHFPicture;

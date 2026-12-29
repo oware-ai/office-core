@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "CFColor.h"
 
 namespace XLS
@@ -101,6 +106,26 @@ void CFColor::save(CFRecord& record)
             break;
     }
     record << numTint;
+}
+
+int CFColor::serialize(std::wostream & stream)
+{
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(L"color")
+		{
+			switch (xclrType.type)
+			{
+				case 1: CP_XML_ATTR(L"indexed",	icv);			break;
+				case 2:	CP_XML_ATTR(L"rgb",		rgb.strARGB);	break;
+				case 3: CP_XML_ATTR(L"theme",	theme);			break;
+				default: CP_XML_ATTR(L"auto", 1);				break;
+			}
+			if (xclrType.type != 0 && numTint != 0)
+				CP_XML_ATTR(L"tint", STR::double2short(numTint));
+		}
+	}
+	return 0;
 }
 
 } // namespace XLS

@@ -4022,9 +4022,67 @@ void BinaryDocumentTableWriter::WriteAltChunk(OOX::Media& oAltChunkFile, OOX::CS
 	NSDirectory::DeleteDirectory(sResultDocxDir);
 }
 
+// A horizontal line that is shorter than the text has an alignment of its own (o:hralign). The line becomes a shape
+// in the text, so its paragraph gets the alignment, if nothing else stands in it.
+static bool getAlignOfHorizontalLine(const OOX::Logic::CParagraph& par, SimpleTypes::EJc& eJc)
+{
+	const OOX::Logic::CPicture* pPicture = nullptr;
+	for (const OOX::WritingElement* pItem : par.m_arrItems)
+	{
+		if (!pItem || OOX::et_w_pPr == pItem->getType() || OOX::et_w_proofErr == pItem->getType() ||
+			OOX::et_w_bookmarkStart == pItem->getType() || OOX::et_w_bookmarkEnd == pItem->getType()) continue;
+		if (OOX::et_w_r != pItem->getType()) return false;
+
+		for (const OOX::WritingElement* pContent : static_cast<const OOX::Logic::CRun*>(pItem)->m_arrItems)
+		{
+			if (!pContent || OOX::et_w_rPr == pContent->getType() || OOX::et_w_lastRenderedPageBreak == pContent->getType()) continue;
+			if (OOX::et_w_pict != pContent->getType() || pPicture) return false;
+			pPicture = static_cast<const OOX::Logic::CPicture*>(pContent);
+		}
+	}
+	if (!pPicture || !pPicture->m_sXml.IsInit()) return false;
+
+	const std::wstring& sXml = *pPicture->m_sXml;
+	auto attribute = [&sXml](const std::wstring& sName)
+	{
+		const size_t nStart = sXml.find(L" " + sName + L"=\"");
+		if (std::wstring::npos == nStart) return std::wstring();
+		const size_t nValue = nStart + sName.length() + 3;
+		return sXml.substr(nValue, sXml.find(L'"', nValue) - nValue);
+	};
+	const std::wstring sLine = attribute(L"o:hr"), sPart = attribute(L"o:hrpct"), sAlign = attribute(L"o:hralign");
+
+	if (sLine != L"t" && sLine != L"true" && sLine != L"1") return false;
+
+	const std::wstring sStyle = attribute(L"style");
+	const bool bNoWidth = sStyle.find(L"width:0") == 0 && (sStyle.length() == 7 || sStyle[7] != L'.');
+	if (sPart.empty() ? bNoWidth : XmlUtils::GetInteger(sPart) >= 1000) return false; // as wide as the text
+
+	if (sAlign == L"center")		eJc = SimpleTypes::jcCenter;
+	else if (sAlign == L"right")	eJc = SimpleTypes::jcRight;
+	else if (sAlign == L"left")		eJc = SimpleTypes::jcLeft;
+	else return false;
+	return true;
+}
+
 void BinaryDocumentTableWriter::WriteParapraph(OOX::Logic::CParagraph& par, OOX::Logic::CParagraphProperty* pPr)
 {
 	int nCurPos = 0;
+
+	OOX::Logic::CParagraphProperty oLinePr;
+	SimpleTypes::EJc eLineJc = SimpleTypes::jcLeft;
+	if (getAlignOfHorizontalLine(par, eLineJc))
+	{
+		if (nullptr == pPr) pPr = &oLinePr;
+
+		// left and right change places in a paragraph that runs from right to left
+		if (pPr->m_oBidi.IsInit() && pPr->m_oBidi->m_oVal.ToBool() && SimpleTypes::jcCenter != eLineJc)
+			eLineJc = SimpleTypes::jcLeft == eLineJc ? SimpleTypes::jcRight : SimpleTypes::jcLeft;
+
+		pPr->m_oJc.Init();
+		pPr->m_oJc->m_oVal.Init();
+		pPr->m_oJc->m_oVal->SetValue(eLineJc);
+	}
 //pPr
 	if (nullptr != pPr)
 	{

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -53,6 +58,7 @@ public:
 	static const ElementType type = typeGELFRAME;
 
 	int serialize(std::wostream & stream_);
+	bool is_pattern() const; // which is written as a picture
 
 	GlobalWorkbookInfoPtr global_info;
 

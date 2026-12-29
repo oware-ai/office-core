@@ -87,13 +87,10 @@ int	Scatter::serialize(std::wostream & _stream)
 			{
 				CP_XML_ATTR (L"val" , pcBubbleSizeRatio);
 			}
-			if (fShowNegBubbles)
-			{
-				CP_XML_NODE(L"c:showNegBubbles") { CP_XML_ATTR (L"val" , L"1"); }
-			}
+			CP_XML_NODE(L"c:showNegBubbles") { CP_XML_ATTR (L"val" , fShowNegBubbles ? 1 : 0); }
 			if (wBubbleSize == (_UINT16)2)
 			{
-				CP_XML_NODE(L"c:sizeRepresents") { CP_XML_ATTR (L"val" , L"2"); }
+				CP_XML_NODE(L"c:sizeRepresents") { CP_XML_ATTR (L"val" , L"w"); }
 			}
 		}
 		else

@@ -113,11 +113,9 @@ void AutoFilter::readFields(CFRecord& record)
 	unsigned char	_wJoin		= wJoin;			
 	unsigned short	_wTopN		= wTopN;			
 	
-	if (fTopN != 1)
-	{
-		record >> doper1;			
-		record >> doper2;
-	}
+	// of the first or last items doper1 is the last value that is still shown
+	record >> doper1;
+	record >> doper2;
 
 	if (doper1.vt == 0 && doper2.vt == 0)
 	{

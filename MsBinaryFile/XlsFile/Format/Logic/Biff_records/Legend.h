@@ -76,6 +76,7 @@ public:
 
 //-----------------------------
 	BaseObjectPtr m_CrtLayout12;
+	bool m_bOverlay = false;
 };
 
 } // namespace XLS

@@ -43,8 +43,12 @@
 #include "../Biff_records/XF.h"
 #include "../Biff_records/XFCRC.h"
 #include "../Biff_records/XFExt.h"
+#include "ChartStreams.h"
 
 #include "../Biff_structures/ExtProp.h"
+
+#include <map>
+#include <sstream>
 
 namespace XLS
 {	
@@ -66,9 +70,15 @@ const bool XFS::loadContent(BinProcessor& proc)
 	
 	int cellStyleXfs_count	= 0;
 	int cellXfs_count		= 0;
+
+	global_info->xfsData.clear();
 	
     XF xf(cell_xf_current_id, style_xf_current_id);
     int count = proc.repeated(xf , 0, 0); // "Stock symbols comparison1.xls" (second FORMATTING)
+
+	const int xfs_count = count;
+	const _UINT32 xfs_checksum = ChartStreams::Checksum(global_info->xfsData);
+	global_info->xfsData.clear();
 
 	int ind = 0;
 	while (count > 0 && elements_.size() > 0)
@@ -115,6 +125,9 @@ const bool XFS::loadContent(BinProcessor& proc)
 			elements_.pop_front();
 			count--;
 		}
+		// An older program changed the formats, so what is said about them here is out of date
+		if (crc && (crc->cxfs != xfs_count || crc->crc != xfs_checksum))
+			m_arXFext.clear();
 	}
 	return true;
 }
@@ -149,53 +162,34 @@ const bool XFS::saveContent(BinProcessor& proc)
 
 void XFS::RegisterFillBorder()
 {
-	int first_xf_ext = 0;
+	std::map<int, XFExt*> extensions;	// they are in no particular order
+	for (size_t i = 0; i < m_arXFext.size(); i++)
+	{
+		XFExt *ext = dynamic_cast<XFExt*>(m_arXFext[i].get());
+		if (ext) extensions.insert(std::make_pair((int)ext->ixfe, ext));
+	}
+	auto add = [&extensions](XF *xfs)
+	{
+		std::map<int, XFExt*>::iterator found = extensions.find(xfs->ind_xf);
+		if (found != extensions.end() && (xfs->fStyle || xfs->fHasXFExt)) xfs->ext_props = found->second->rgExt;
 
+		xfs->RegisterFillBorderFont();
+	};
 	for (size_t i = 0 ; i < m_arCellStyles.size(); i++)
 	{
 		XF *xfs = dynamic_cast<XF*>(m_arCellStyles[i].get());
+		add(xfs);
 
-		for (size_t j = first_xf_ext ; j < m_arXFext.size(); j++)
+		if (xfs->ind_xf == 0 && xfs->font_index == 0 && xfs->font.color.enabled)
 		{
-			XFExt *ext = dynamic_cast<XFExt*>(m_arXFext[j].get());
-
-			if (ext->ixfe > xfs->ind_xf)
-				break;
-
-			if (ext->ixfe == xfs->ind_xf)
-			{
-				xfs->ext_props = ext->rgExt;
-				first_xf_ext	= j + 1;
-				break;
-			}
+			std::wstringstream font;
+			xfs->font.serialize(font, true);
+			xfs->global_info->richTextFont = font.str();
 		}
-		xfs->RegisterFillBorderFont();
-
 	}
-	first_xf_ext = 0;
-	
     for (size_t i = 0 ; i < m_arCellXFs.size(); i++)
 	{
-		XF *xfs = dynamic_cast<XF*>(m_arCellXFs[i].get());
-
-		if (!m_arXFext.empty() && xfs->fHasXFExt)
-		{
-			for (size_t j = first_xf_ext ; j < m_arXFext.size(); j++)
-			{
-				XFExt *ext = dynamic_cast<XFExt*>(m_arXFext[j].get());
-				
-				if (ext->ixfe > xfs->ind_xf)
-					break;
-
-				if (ext->ixfe == xfs->ind_xf)
-				{
-					xfs->ext_props = ext->rgExt;
-					first_xf_ext	= j + 1;
-					break;
-				}
-			}
-		}		
-		xfs->RegisterFillBorderFont();
+		add(dynamic_cast<XF*>(m_arCellXFs[i].get()));
 	}
 }
 int XFS::serialize(std::wostream & stream)

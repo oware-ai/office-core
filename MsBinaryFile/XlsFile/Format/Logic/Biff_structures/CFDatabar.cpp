@@ -58,7 +58,7 @@ void CFDatabar::load(CFRecord& record)
 	record >> flags;
 
 	fRightToLeft	= GETBIT(flags, 0);
-	fShowValue		= GETBIT(flags, 1);
+	fShowValue		= !GETBIT(flags, 1); // Excel sets it when the value is hidden
 
 	record >> iPercentMin >> iPercentMax;
 
@@ -74,7 +74,7 @@ void CFDatabar::save(CFRecord& record)
 
     unsigned char flags = 0;
     SETBIT(flags, 0, fRightToLeft);
-    SETBIT(flags, 1, fShowValue);
+    SETBIT(flags, 1, !fShowValue);
     record << flags;
     record << iPercentMin << iPercentMax << color;
     cfvoDB1.save(record);
@@ -87,32 +87,13 @@ int CFDatabar::serialize(std::wostream & stream)
     {
 		CP_XML_NODE(L"dataBar")
 		{
-			//TODO cfvo = num - db1 & db2
-			CP_XML_NODE(L"cfvo")
-			{
-				if (iPercentMin > 0)
-					CP_XML_ATTR(L"percent", iPercentMin);
-				else
-					CP_XML_ATTR(L"type", L"min");
-			}
-			CP_XML_NODE(L"cfvo")
-			{
-				if (iPercentMax < 100)
-					CP_XML_ATTR(L"percent", iPercentMax);
-				else
-					CP_XML_ATTR(L"type", L"max");
-			}
-			CP_XML_NODE(L"color")
-			{
-				switch(color.xclrType.type)
-				{
-				case 1: CP_XML_ATTR(L"indexed",	color.icv);			break;
-				case 2:	CP_XML_ATTR(L"rgb",		color.rgb.strARGB);	break;
-				case 3: CP_XML_ATTR(L"theme",	color.theme);
-						CP_XML_ATTR(L"tint",	color.numTint);		break;
-				default: CP_XML_ATTR(L"auto", true);
-				}
-			}
+			if (iPercentMin != 10)	CP_XML_ATTR(L"minLength", (int)iPercentMin);
+			if (iPercentMax != 90)	CP_XML_ATTR(L"maxLength", (int)iPercentMax);
+			if (!fShowValue)		CP_XML_ATTR(L"showValue", 0);
+
+			cfvoDB1.serialize(CP_XML_STREAM());
+			cfvoDB2.serialize(CP_XML_STREAM());
+			color.serialize(CP_XML_STREAM());
 		}
 	}
 	return 0;
