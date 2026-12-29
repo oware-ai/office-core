@@ -127,3 +127,10 @@ TEST_F(DocxVmlTextBoxTrackedChanges, RevisionMarksInTextBoxAreKept)
 	EXPECT_GE(count("<w:del "), 3u) << "expected at least 3 w:del in word/document.xml";
 	EXPECT_GE(count("<w:delText"), 3u) << "expected at least 3 w:delText in word/document.xml";
 }
+
+// Programs that read the VML of the fallback need the margins too
+TEST_F(DocxVmlTextBoxTrackedChanges, MarginsOfTheTextBoxAreKept)
+{
+	EXPECT_TRUE(Contains("inset=\"7.2pt,3.6pt,7.2pt,3.6pt\""));
+	EXPECT_FALSE(Contains("inset=\"0,0,0,0\""));
+}
