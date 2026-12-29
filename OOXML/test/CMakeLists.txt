@@ -86,6 +86,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_custgeom_handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/chart_defaults.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_kept_parts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_modern_comments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_untyped_cell_text.cpp
     ${CORE_ROOT_DIR}/X2tConverter/src/dylib/x2t.cpp
 )

@@ -39,6 +39,7 @@
  */
 
 #include "Comments.h"
+#include "CommentAuthors.h"
 #include "FileTypes.h"
 #include "Folder.h"
 #include "Presentation.h"
@@ -636,6 +637,18 @@ namespace PPTX
 		}
 
 //----------------------------------------------------------------------------------------------------------------------------------------------------
+		static void ReadNamespaces(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>>& arNamespaces)
+		{
+			const std::wstring sXmlns = L"xmlns:";
+			std::vector<std::wstring> arNames, arValues;
+			node.ReadAllAttributes(arNames, arValues);
+			for (size_t i = 0; i < arNames.size(); ++i)
+			{
+				// These are always declared where the comment is written
+				if (0 == arNames[i].compare(0, sXmlns.length(), sXmlns) && L"xmlns:a" != arNames[i] && L"xmlns:p" != arNames[i] && L"xmlns:p188" != arNames[i])
+					arNamespaces.insert(arNamespaces.begin(), std::make_pair(arNames[i].substr(sXmlns.length()), arValues[i]));
+			}
+		}
 		void Comment::fromXML(XmlUtils::CXmlNode& node)
 		{
 			XmlMacroReadAttributeBase(node, L"authorId", authorId);
@@ -756,6 +769,90 @@ namespace PPTX
 				additional_data->append(L"4;38;{" + XmlUtils::GenerateGuid() + L"}");
 			}
 		}
+		void Comment::ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces)
+		{
+			ReadNamespaces(node, arNamespaces);
+
+			std::vector<XmlUtils::CXmlNode> oNodes;
+			node.GetNodes(L"*", oNodes);
+			for (XmlUtils::CXmlNode& oNode : oNodes)
+			{
+				const std::wstring strName = XmlUtils::GetNameNoNS(oNode.GetName());
+				if (strName == L"replyLst")
+					continue;
+				if (strName == L"pos")
+				{
+					kept.sX = oNode.GetAttribute(L"x");
+					kept.sY = oNode.GetAttribute(L"y");
+					continue;
+				}
+				std::wstring sXml = oNode.GetXml();
+				if (!CKeptParts::Detach(sXml, arNamespaces))
+					continue;
+				if (strName == L"txBody")
+					kept.sBody = sXml;
+				else if (strName == L"extLst")
+					kept.sExtLst = sXml;
+				else
+					kept.sAnchor += sXml;
+			}
+			kept.sComplete = node.GetAttribute(L"complete");
+			complete.reset();
+
+			if (txBody.IsInit())
+				text = ModernComments::TrimEnd(txBody->GetText(true));
+			txBody.reset();
+			replyLst.reset();
+			anyMkLst.reset();
+
+			if (!dt.IsInit() && created.IsInit())
+				dt = ModernComments::ToEditorDate(*created);
+			if (!kept.sX.empty() && !kept.sY.empty())
+			{
+				pos_x = ModernComments::ToUnits(kept.sX);
+				pos_y = ModernComments::ToUnits(kept.sY);
+			}
+
+			kept.bRead = true;
+			kept.sSentText = text.get_value_or(L"");
+			kept.sSentDate = ModernComments::ToEditorDate(dt.get_value_or(L""));
+			kept.sSentSolved = status.IsInit() && *status != L"active" ? L"1" : L"0";
+			kept.sSentX = std::to_wstring(pos_x.get_value_or(0));
+			kept.sSentY = std::to_wstring(pos_y.get_value_or(0));
+		}
+		void Comment::WriteModern(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sName, const std::vector<const Comment*>& arReplies) const
+		{
+			pWriter->StartNode(sName);
+			pWriter->StartAttributes();
+			pWriter->WriteAttribute2(L"id", id);
+			pWriter->WriteAttribute2(L"authorId", authorId);
+			pWriter->WriteAttribute2(L"status", status);
+			pWriter->WriteAttribute2(L"created", created);
+			pWriter->WriteAttribute2(L"startDate", startDate);
+			pWriter->WriteAttribute2(L"dueDate", dueDate);
+			pWriter->WriteAttribute2(L"assignedTo", assignedTo);
+			if (!kept.sComplete.empty())
+				pWriter->WriteAttribute2(L"complete", kept.sComplete);
+			pWriter->WriteAttribute2(L"title", title);
+			pWriter->EndAttributes();
+
+			if (L"p188:reply" != sName)
+			{
+				pWriter->WriteString(kept.sAnchor);
+				if (!kept.sX.empty() && !kept.sY.empty())
+					pWriter->WriteString(L"<p188:pos x=\"" + kept.sX + L"\" y=\"" + kept.sY + L"\"/>");
+			}
+			if (!arReplies.empty())
+			{
+				pWriter->WriteString(L"<p188:replyLst>");
+				for (const Comment* pReply : arReplies)
+					pReply->WriteModern(pWriter, L"p188:reply", {});
+				pWriter->WriteString(L"</p188:replyLst>");
+			}
+			pWriter->WriteString(kept.sBody);
+			pWriter->WriteString(kept.sExtLst);
+			pWriter->EndNode(sName);
+		}
 		std::wstring Comment::toXML() const
 		{
 			return L"";
@@ -767,61 +864,7 @@ namespace PPTX
 
 			if (bModern)
 			{
-				pWriter->StartNode(L"p188:cm");
-				pWriter->StartAttributes();
-				
-				pWriter->WriteAttribute(L"id", id);
-				if (authorId.IsInit())
-				{
-					pWriter->WriteAttribute(L"authorId", *authorId);
-				}
-				else
-				{
-					pWriter->WriteAttribute(L"authorId", authorIdx);
-				}
-				if (created.IsInit())
-					pWriter->WriteAttribute(L"created", created);
-				else
-					pWriter->WriteAttribute(L"created", dt);
-				
-					pWriter->WriteAttribute(L"status", status);
-					pWriter->WriteAttribute(L"title", title);
-					pWriter->WriteAttribute(L"startDate", startDate);
-					pWriter->WriteAttribute(L"dueDate", dueDate);
-					pWriter->WriteAttribute(L"assignedTo", assignedTo);
-					pWriter->WriteAttribute2(L"complete", complete);
-				pWriter->EndAttributes();
-
-				if (anyMkLst.IsInit())
-				{
-					anyMkLst->toXmlWriter(pWriter);
-				}
-				if (pos_x.is_init() && pos_y.is_init())
-				{
-					std::wstring sPos = L"<p188:pos x=\"" + std::to_wstring(*pos_x) + L"\" y=\"" + std::to_wstring(*pos_y) + L"\"/>";
-					pWriter->WriteString(sPos);
-				}
-				pWriter->Write(replyLst);
-				if (txBody.IsInit())
-				{
-					txBody->m_name = L"p188:txBody";
-					txBody->toXmlWriter(pWriter);
-				}
-				else if (text.is_init())
-				{
-					pWriter->WriteString(L"<p188:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr/><a:t>");
-					pWriter->WriteStringXML(*text);
-					pWriter->WriteString(L"</a:t></a:r></a:p></p188:txBody>");
-				}
-				if (additional_data.is_init())
-				{
-					pWriter->WriteString(L"<p188:extLst>");
-						pWriter->WriteString(extAdditional);
-					pWriter->WriteString(L"</p188:extLst>");
-				
-					//ext - p223
-				}
-				pWriter->EndNode(L"p188:cm");
+				WriteModern(pWriter, L"p188:cm", {});
 			}
 			else
 			{
@@ -966,6 +1009,7 @@ namespace PPTX
 				pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
 			pWriter->EndRecord();
 
+			kept.toPPTY(pWriter);
 			pWriter->WriteRecord2(1, txBody);
 			pWriter->WriteRecord2(2, replyLst);
 
@@ -1027,6 +1071,11 @@ namespace PPTX
 				BYTE _at = pReader->GetUChar();
 				switch (_at)
 				{
+				case CKeptComment::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					bModern = true;
+				}break;
 				case 100:
 				{
 					LONG _end_rec2 = pReader->GetPos() + pReader->GetRecordSize() + 4;
@@ -1157,6 +1206,9 @@ namespace PPTX
 		if (XmlUtils::GetNamespace(oNode.GetName()) == L"p188")
 			bModern = true;
 
+		std::vector<std::pair<std::wstring, std::wstring>> arNamespaces;
+		Logic::ReadNamespaces(oNode, arNamespaces);
+
 		std::vector<XmlUtils::CXmlNode> oNodes;
 		oNode.GetNodes(L"*", oNodes);
 
@@ -1174,12 +1226,149 @@ namespace PPTX
 					m_arComments.back().bModern = true;
 
 				m_arComments.back().fromXML(oCm);
+				if (m_arComments.back().bModern)
+				{
+					m_arComments.back().ReadModern(oCm, arNamespaces);
+					const int nIdx = (int)m_arComments.size();
+					m_arComments.back().idx = nIdx;
+
+					Logic::ReadNamespaces(oCm, arNamespaces);
+					std::vector<XmlUtils::CXmlNode> oReplies;
+					XmlUtils::CXmlNode oReplyLst = oCm.ReadNodeNoNS(L"replyLst");
+					if (oReplyLst.IsValid())
+						oReplyLst.GetNodes(L"*", oReplies);
+					for (XmlUtils::CXmlNode& oReply : oReplies)
+					{
+						m_arComments.emplace_back();
+						Logic::Comment& oComment = m_arComments.back();
+						oComment.bModern = true;
+						oComment.fromXML(oReply);
+						oComment.ReadModern(oReply, arNamespaces);
+						oComment.idx = (int)m_arComments.size();
+						oComment.parentCommentId = nIdx;
+					}
+				}
 			}
 		}
 	}
 	void Comments::write(const OOX::CPath& filename, const OOX::CPath& directory, OOX::CContentTypes& content)const
 	{
 		WrapperFile::write(filename, directory, content);
+	}
+	bool Comments::HasKept() const
+	{
+		return std::any_of(m_arComments.begin(), m_arComments.end(), [](const Logic::Comment& oComment) { return oComment.kept.bRead; });
+	}
+	void Comments::SetAuthors(const Authors& oAuthors)
+	{
+		using namespace ModernComments;
+
+		nullable_int nParentAuthor;
+		for (Logic::Comment& oComment : m_arComments)
+		{
+			if (!oComment.kept.bRead)
+				continue;
+
+			const Logic::CommentAuthor* pAuthor = nullptr;
+			for (const Logic::CommentAuthor& oAuthor : oAuthors.m_arAuthors)
+			{
+				if (!pAuthor && oAuthor.id.IsInit() && oComment.authorId.IsInit() && *oAuthor.id == *oComment.authorId)
+					pAuthor = &oAuthor;
+			}
+			if (!pAuthor)
+				pAuthor = oAuthors.Find(oComment.authorIdx);
+
+			// 0 means that there is none
+			if (!oComment.authorIdx.IsInit())
+				oComment.authorIdx = 1;
+			if (oComment.IsReply())
+				oComment.parentAuthorId = nParentAuthor;
+			else
+				nParentAuthor = oComment.authorIdx;
+
+			// The editor drops all data of a comment without the name or the id of its user
+			std::wstring sName = pAuthor ? pAuthor->name.get_value_or(L"") : L"";
+			if (sName.empty())
+				sName = L"Author";
+			std::wstring sUser = pAuthor ? pAuthor->userId.get_value_or(L"") : L"";
+			if (sUser.empty())
+				sUser = oComment.authorId.get_value_or(sName);
+			std::wstring sGuid = ToGuid(oComment.id.get_value_or(L""));
+			if (sGuid.empty())
+				sGuid = NewGuid();
+
+			oComment.kept.sSentAuthor = sName;
+			oComment.additional_data = WriteData({{User, sUser}, {Name, sName}, {Solved, oComment.kept.sSentSolved},
+				{Date, oComment.kept.sSentDate}, {Guid, sGuid}});
+		}
+	}
+	void Comments::ToModern(Authors& oAuthors, const std::wstring& sCreationId, const std::wstring& sSlideId)
+	{
+		using namespace ModernComments;
+
+		bModern = true;
+		std::set<std::wstring> arIds;
+		for (Logic::Comment& oComment : m_arComments)
+		{
+			CKeptComment& oKept = oComment.kept;
+			std::map<int, std::wstring> mapData = ReadData(oComment.additional_data.get_value_or(L""));
+			auto Get = [&mapData](int nType) { return mapData.count(nType) ? mapData[nType] : std::wstring(); };
+
+			oComment.bModern = true;
+
+			const std::wstring sText = TrimEnd(oComment.text.get_value_or(L""));
+			if (oKept.sBody.empty() || sText != oKept.sSentText)
+				oKept.sBody = CreateBody(sText);
+
+			std::wstring sDate = Get(Date);
+			if (sDate.empty())
+				sDate = oComment.dt.get_value_or(L"");
+			if (!oComment.created.IsInit() || (oKept.bRead && !sDate.empty() && ToEditorDate(sDate) != oKept.sSentDate))
+				oComment.created = sDate.empty() ? L"1970-01-01T00:00:00Z" : sDate;
+
+			const std::wstring sSolved = Get(Solved);
+			if (!sSolved.empty() && sSolved != (oKept.bRead ? oKept.sSentSolved : L"0"))
+				oComment.status = std::wstring(L"1" == sSolved ? L"resolved" : L"active");
+
+			std::wstring sAuthor = Get(Name);
+			if (sAuthor.empty())
+			{
+				const Logic::CommentAuthor* pAuthor = oAuthors.Find(oComment.authorIdx);
+				sAuthor = pAuthor ? pAuthor->name.get_value_or(L"") : L"";
+			}
+			if (sAuthor.empty())
+				sAuthor = oKept.bRead ? oKept.sSentAuthor : L"Author";
+			if (!oKept.bRead || sAuthor != oKept.sSentAuthor || !oComment.authorId.IsInit())
+				oComment.authorId = oAuthors.GetId(sAuthor, Get(User));
+
+			if (!oComment.id.IsInit())
+			{
+				const std::wstring sGuid = ToGuid(Get(Guid));
+				oComment.id = sGuid.empty() ? NewGuid() : sGuid;
+			}
+			if (!arIds.insert(*oComment.id).second)
+			{
+				oComment.id = NewGuid();
+				oKept.sAnchor.clear();
+			}
+
+			const int nX = oComment.pos_x.get_value_or(0) - (oKept.bRead ? (int)ToNumber(oKept.sSentX) : 0);
+			const int nY = oComment.pos_y.get_value_or(0) - (oKept.bRead ? (int)ToNumber(oKept.sSentY) : 0);
+			if (0 != nX || 0 != nY)
+			{
+				oKept.sX = std::to_wstring(ToNumber(oKept.sX) + std::llround(nX * c_dEmuInUnit));
+				oKept.sY = std::to_wstring(ToNumber(oKept.sY) + std::llround(nY * c_dEmuInUnit));
+			}
+
+			if (oComment.IsReply() && std::none_of(m_arComments.begin(), m_arComments.end(), [&oComment](const Logic::Comment& oParent)
+				{ return !oParent.IsReply() && oParent.Is(oComment.parentAuthorId, oComment.parentCommentId); }))
+				oComment.parentCommentId.reset();
+
+			if (oKept.sAnchor.empty())
+				oKept.sAnchor = CreateSlideAnchor(sCreationId, sSlideId);
+			else
+				SetSlideId(oKept.sAnchor, sSlideId);
+		}
 	}
 	const OOX::FileType Comments::type() const
 	{
@@ -1214,8 +1403,21 @@ namespace PPTX
 
 			for (auto comm : m_arComments)
 			{
-				comm.bModern = bModern;
-				comm.toXmlWriter(pWriter);
+				if (!bModern)
+				{
+					comm.bModern = false;
+					comm.toXmlWriter(pWriter);
+				}
+				else if (!comm.IsReply())
+				{
+					std::vector<const Logic::Comment*> arReplies;
+					for (const Logic::Comment& oReply : m_arComments)
+					{
+						if (oReply.IsReply() && comm.Is(oReply.parentAuthorId, oReply.parentCommentId))
+							arReplies.push_back(&oReply);
+					}
+					comm.WriteModern(pWriter, L"p188:cm", arReplies);
+				}
 			}
 
 		pWriter->EndNode(std::wstring(bModern ? L"p188" : L"p") + L":cmLst");

@@ -98,6 +98,7 @@ SOURCES += main.cpp\
            pptx_custgeom_handles.cpp\
            chart_defaults.cpp\
            pptx_kept_parts.cpp\
+           pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\
 
 HEADERS += common.h filled_heap.h workbook_facts.h

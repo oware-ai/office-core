@@ -44,6 +44,7 @@
 #include "WrapperWritingElement.h"
 #include "../Base/Unit.h"
 #include "Logic/TxBody.h"
+#include "ModernComments.h"
 
 namespace PPTX
 {
@@ -356,7 +357,18 @@ namespace PPTX
 			smart_ptr<AnyMonikerList> anyMkLst;
 
 			bool bModern = false;
+			CKeptComment kept;
 //------------------------------------------------------------------------------------------
+			// arNamespaces: declared above the node
+			void ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces);
+			// sName: p188:cm or p188:reply
+			void WriteModern(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sName, const std::vector<const Comment*>& arReplies) const;
+			bool IsReply() const { return parentCommentId.IsInit(); }
+			bool Is(const nullable_int& nAuthor, const nullable_int& nIdx) const
+			{
+				return authorIdx.IsInit() && idx.IsInit() && nAuthor.IsInit() && nIdx.IsInit() && *authorIdx == *nAuthor && *idx == *nIdx;
+			}
+
 			virtual void fromXML(XmlUtils::CXmlNode& node);
 			virtual std::wstring toXML() const;
 
@@ -368,6 +380,9 @@ namespace PPTX
 		};
 	}
 	
+	class Authors;
+	// A reply to a modern comment is in the same list, after its comment, with the numbers of its comment: this is what the
+	// editor knows. Only the xml has the replies inside of the comment
 	class Comments : public WrapperFile
 	{
 	public:
@@ -389,5 +404,11 @@ namespace PPTX
 		virtual void toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
 		virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;
 		virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
+
+		bool HasKept() const;
+		// After reading a file: what the editor gets to see of modern comments
+		void SetAuthors(const Authors& oAuthors);
+		// Before writing a file: puts together what the file had and what was changed in the editor
+		void ToModern(Authors& oAuthors, const std::wstring& sCreationId, const std::wstring& sSlideId);
 	};
 } // namespace PPTX

@@ -144,17 +144,24 @@ namespace PPTX
 		}
 		void Add(const std::wstring& sName, std::wstring sXml)
 		{
+			if (Detach(sXml, m_arNamespaces))
+				m_arItems.emplace_back(sName, sXml);
+		}
+	public:
+		// Makes xml independent of the part it was in. False if it has relationships, which can't be kept
+		static bool Detach(std::wstring& sXml, const std::vector<std::pair<std::wstring, std::wstring>>& arNamespaces)
+		{
 			// The ids of relationships are not the same in the saved file
 			const std::wstring sRelationships = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 			if (UsesPrefix(sXml, L"r") || (Contains(sXml, sRelationships) && !Contains(sXml, L"xmlns:r=")))
-				return;
+				return false;
 
-			for (const auto& oNamespace : m_arNamespaces)
+			for (const auto& oNamespace : arNamespaces)
 			{
 				if (!UsesPrefix(sXml, oNamespace.first))
 					continue;
 				if (sRelationships == oNamespace.second)
-					return;
+					return false;
 
 				const size_t nPos = sXml.find_first_of(L" >/", 1);
 				const size_t nEnd = sXml.find(L'>');
@@ -162,8 +169,9 @@ namespace PPTX
 				if (std::wstring::npos != nPos && !Contains(sXml.substr(0, nEnd), sDeclaration))
 					sXml.insert(nPos, sDeclaration + oNamespace.second + L"\"");
 			}
-			m_arItems.emplace_back(sName, sXml);
+			return true;
 		}
+	private:
 		void ReadExtensions(XmlUtils::CXmlLiteReader& oReader, const std::wstring& sKeptName)
 		{
 			if (oReader.IsEmptyNode())

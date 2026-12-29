@@ -146,6 +146,16 @@ namespace PPTX
 				}
 			}
 
+			const PPTX::Authors oNoAuthors(this);
+			for (const auto& oPair : map.m_map)
+			{
+				if (!(OOX::Presentation::FileTypes::ModernComments == oPair.second->type()))
+					continue;
+				smart_ptr<PPTX::Comments> pComments = oPair.second.smart_dynamic_cast<PPTX::Comments>();
+				if (pComments.is_init())
+					pComments->SetAuthors(pAuthors ? *pAuthors : oNoAuthors);
+			}
+
 			if (_presentation->IsExist(OOX::FileTypes::VbaProject))
 			{
 				_presentation->m_bMacroEnabled	= true;

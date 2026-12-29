@@ -716,6 +716,22 @@ namespace NSBinPptxRW
 					CreateDefaultHandoutMasters(m_arHandoutMasters_Theme[0]);
 				}
 			}
+	// The comments of the slides can add authors, so the presentation is read before them. It is written last
+			pPair = m_mainTables.find(NSBinPptxRW::NSMainTables::Presentation);
+			if (m_mainTables.end() != pPair)
+			{
+				m_oReader.m_pRels->Clear();
+				m_oReader.Seek(pPair->second);
+				try
+				{
+					m_oPresentation.fromPPTY(&m_oReader);
+				}
+				catch (...)
+				{
+					/* malformed record: keep whatever was parsed so far */
+					(void)0;
+				}
+			}
 	// slides
 			int nComment = 1;
 			pPair = m_mainTables.find(NSBinPptxRW::NSMainTables::Slides);
@@ -750,6 +766,17 @@ namespace NSBinPptxRW
 
 					if (m_arSlides[i].comments.is_init())
 					{
+						smart_ptr<PPTX::Authors>& pAuthors = m_oPresentation.commentAuthors;
+						if ((pAuthors.IsInit() && pAuthors->bModern) || m_arSlides[i].comments->HasKept())
+						{
+							if (!pAuthors.IsInit())
+								pAuthors = new PPTX::Authors(&m_oDocument);
+							pAuthors->bModern = true;
+							// The numbers of the slides are written below
+							const nullable_uint creationId = m_arSlides[i].cSld.IsInit() ? m_arSlides[i].cSld->creationId : nullable_uint();
+							m_arSlides[i].comments->ToModern(*pAuthors, creationId.IsInit() ? std::to_wstring(*creationId) : L"", std::to_wstring(256 + i));
+						}
+
 						OOX::CPath pathFolderCommentDir = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"comments";
 						if (1 == nComment)
 						{
@@ -981,16 +1008,6 @@ namespace NSBinPptxRW
 
 				NSDirectory::CreateDirectory(pathFolderRels.GetPath());
 
-				m_oReader.Seek(pPair->second);
-				try
-				{
-					m_oPresentation.fromPPTY(&m_oReader);
-				}
-				catch (...)
-				{
-					/* malformed record: keep whatever was parsed so far */
-					(void)0;
-				}
 				m_oPresentation.sldMasterIdLst.clear();
 				LONG nCountLayouts = 0;
 				for (LONG i = 0; i < nCountMasters; ++i)

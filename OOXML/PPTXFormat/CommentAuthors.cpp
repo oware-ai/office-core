@@ -34,6 +34,7 @@
  */
 
 #include "CommentAuthors.h"
+#include "ModernComments.h"
 
 namespace PPTX
 {
@@ -59,6 +60,22 @@ namespace PPTX
 		}
 		void CommentAuthor::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
 		{
+			if (bModern)
+			{
+				// All but the initials are required
+				const std::wstring sName = name.get_value_or(L"");
+				pWriter->StartNode(L"p188:author");
+				pWriter->StartAttributes();
+				pWriter->WriteAttribute2(L"id", id.IsInit() ? *id : ModernComments::NewGuid());
+				pWriter->WriteAttribute2(L"name", sName);
+				if (initials.IsInit())
+					pWriter->WriteAttribute2(L"initials", *initials);
+				pWriter->WriteAttribute2(L"userId", userId.get_value_or(sName));
+				pWriter->WriteAttribute2(L"providerId", providerId.get_value_or(L"None"));
+				pWriter->EndAttributes();
+				pWriter->EndNode(L"p188:author");
+				return;
+			}
 			pWriter->StartNode(bModern ? L"p188:author" : L"p:cmAuthor");
 
 			pWriter->StartAttributes();
@@ -217,6 +234,50 @@ namespace PPTX
 	{
 		WrapperFile::write(filename, directory, content);
 	}
+	const PPTX::Logic::CommentAuthor* Authors::Find(const nullable_int& idx) const
+	{
+		if (!idx.IsInit())
+			return nullptr;
+		for (const auto* pAuthors : {&m_arFromEditor, &m_arAuthors})
+		{
+			for (const PPTX::Logic::CommentAuthor& oAuthor : *pAuthors)
+			{
+				if (oAuthor.idx.IsInit() && *oAuthor.idx == *idx)
+					return &oAuthor;
+			}
+		}
+		return nullptr;
+	}
+	std::wstring Authors::GetId(const std::wstring& sName, const std::wstring& sUserId)
+	{
+		PPTX::Logic::CommentAuthor* pFound = nullptr;
+		for (PPTX::Logic::CommentAuthor& oAuthor : m_arAuthors)
+		{
+			if (oAuthor.name.get_value_or(L"") != sName)
+				continue;
+			const bool bSameUser = !sUserId.empty() && oAuthor.userId.get_value_or(L"") == sUserId;
+			if (!pFound || bSameUser)
+				pFound = &oAuthor;
+			if (bSameUser)
+				break;
+		}
+		if (!pFound)
+		{
+			m_arAuthors.emplace_back();
+			pFound = &m_arAuthors.back();
+			pFound->name = sName;
+			pFound->userId = sUserId.empty() ? sName : sUserId;
+			pFound->providerId = std::wstring(L"None");
+			for (const PPTX::Logic::CommentAuthor& oAuthor : m_arFromEditor)
+			{
+				if (oAuthor.name.get_value_or(L"") == sName)
+					pFound->initials = oAuthor.initials;
+			}
+		}
+		if (!pFound->id.IsInit())
+			pFound->id = ModernComments::NewGuid();
+		return *pFound->id;
+	}
 	const OOX::FileType Authors::type() const
 	{
 		if (bModern) 	return OOX::Presentation::FileTypes::ModernCommentAuthors;
@@ -269,6 +330,8 @@ namespace PPTX
 	void Authors::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 	{
 		LONG end = pReader->GetPos() + pReader->GetRecordSize() + 4;
+		std::vector<PPTX::Logic::CommentAuthor> arOfFile;
+		bool bFromEditor = false;
 
 		while (pReader->GetPos() < end)
 		{
@@ -276,6 +339,18 @@ namespace PPTX
 
 			switch (_rec)
 			{
+				case 2: // The list of the file, which the editor gives back
+				{
+					const LONG end_rec = pReader->GetPos() + pReader->GetRecordSize() + 4;
+					bFromEditor = true;
+					for (ULONG lCount = pReader->GetULong(); lCount > 0 && pReader->GetPos() < end_rec; --lCount)
+					{
+						pReader->Skip(1);
+						arOfFile.emplace_back();
+						arOfFile.back().fromPPTY(pReader);
+					}
+					pReader->Seek(end_rec);
+				}break;
 				case 1:
 				{
 					// #175 (review): modern marker record at the
@@ -309,6 +384,12 @@ namespace PPTX
 			}
 		}
 		pReader->Seek(end);
+
+		if (bFromEditor)
+		{
+			m_arFromEditor.swap(m_arAuthors);
+			m_arAuthors.swap(arOfFile);
+		}
 
 		// #175 (review): the legacy idx minting loop that lived here is
 		// unreachable: every author of a classic authors part carries an
