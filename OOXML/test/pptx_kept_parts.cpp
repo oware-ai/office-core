@@ -215,6 +215,21 @@ TEST_F(PptxKeptParts, TransitionsKeepTheirEffectAndSound)
 	EXPECT_TRUE(Has(ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml"), "Extension=\"wav\""));
 }
 
+TEST_F(PptxKeptParts, TransitionsWithASoundThatIsNotInTheFile)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide1.xml");
+	const std::string rels  = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide1.xml.rels");
+	EXPECT_EQ(Count(slide, "<p15:prstTrans prst=\"airplane\""), 1u) << slide;
+	EXPECT_EQ(Count(slide, "<p:snd "), 2u) << slide;
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(slide, "r:embed", slide.find("<p:snd "))), "file:///C:/Sounds/a%20&amp;%20b.wav") << rels;
+	EXPECT_EQ(Count(rels, "TargetMode=\"External\""), Count(rels, "relationships/audio\"")) << rels;
+
+	// Its relationship is missing, the effect stays
+	const std::string layout = Part(L"slideLayouts" FILE_SEPARATOR_STR L"slideLayout1.xml");
+	EXPECT_EQ(Count(layout, "<p15:prstTrans prst=\"origami\""), 1u) << layout;
+	EXPECT_FALSE(Has(layout, "<p:snd ")) << layout;
+}
+
 TEST_F(PptxKeptParts, ObjectsStayNextToTheirPicture)
 {
 	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");

@@ -149,6 +149,13 @@ namespace PPTX
 			return std::wstring::npos == nEnd || nEnd < nStart ? L"" : sTransition.substr(nStart, nEnd + sEndTag.length() - nStart);
 		}
 
+		static std::wstring RemoveSounds(std::wstring sTransition)
+		{
+			for (std::wstring sSound = GetSound(sTransition); !sSound.empty(); sSound = GetSound(sTransition))
+				sTransition.erase(sTransition.find(sSound), sSound.length());
+			return sTransition;
+		}
+
 	private:
 		std::wstring m_sXml; // mc:Choice
 		std::vector<int> m_arPosition; // of the picture in the opened file
@@ -279,8 +286,10 @@ namespace PPTX
 					return mapNames[sId];
 				OOX::Rels::CRelationShip* pRelation = nullptr;
 				oRels.GetRel(OOX::RId(sId), &pRelation);
-				if (!pRelation || pRelation->IsExternal())
+				if (!pRelation)
 					return L"";
+				if (pRelation->IsExternal())
+					return mapNames[sId] = StoreLink(pRelation->Type(), pRelation->Target().GetPath());
 				for (const CKind& oKind : GetKinds())
 				{
 					if (oKind.sRelation == pRelation->Type())
@@ -288,6 +297,34 @@ namespace PPTX
 				}
 				return L"";
 			});
+		}
+		// A sound or picture outside the file: only its address is kept
+		static const wchar_t* GetLinkStart()
+		{
+			return L"keptlink:";
+		}
+		static std::wstring GetLinkRelation(const std::wstring& sKind)
+		{
+			return L"audio" == sKind || L"image" == sKind ? L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/" + sKind : L"";
+		}
+		static std::wstring StoreLink(const std::wstring& sRelation, const std::wstring& sTarget)
+		{
+			const std::wstring sKind = sRelation.substr(sRelation.rfind(L'/') + 1);
+			if (sTarget.empty() || GetLinkRelation(sKind) != sRelation)
+				return L"";
+			return GetLinkStart() + sKind + L":" + XmlUtils::EncodeXmlString(sTarget);
+		}
+		// sLink is still encoded. It comes back from the editor, so it can be anything
+		static std::wstring RestoreLink(const std::wstring& sLink, NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			const size_t nKind   = std::wstring(GetLinkStart()).length();
+			const size_t nTarget = sLink.find(L':', nKind);
+			if (std::wstring::npos == nTarget || nTarget + 1 == sLink.length() || std::wstring::npos != sLink.find_first_of(L"<>\""))
+				return L"";
+			const std::wstring sRelation = GetLinkRelation(sLink.substr(nKind, nTarget - nKind));
+			if (sRelation.empty())
+				return L"";
+			return L"rId" + std::to_wstring(pReader->m_pRels->WriteRels(sRelation, sLink.substr(nTarget + 1), L"External"));
 		}
 		static std::wstring StoreFile(const CKind& oKind, const std::wstring& sSource, const std::wstring& sPart, const std::wstring& sMedia)
 		{
@@ -381,6 +418,8 @@ namespace PPTX
 		}
 		static std::wstring Restore(const std::wstring& sName, NSBinPptxRW::CBinaryFileReader* pReader)
 		{
+			if (0 == sName.find(GetLinkStart()))
+				return RestoreLink(sName, pReader);
 			const CKind* pKind = FindKind(sName);
 			if (!pKind || !CopyFile(*pKind, sName, pReader))
 				return L"";

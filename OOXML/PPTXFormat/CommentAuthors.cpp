@@ -58,6 +58,25 @@ namespace PPTX
 			XmlMacroReadAttributeBase(node, L"initials", initials);
 			XmlMacroReadAttributeBase(node, L"userId", userId);
 			XmlMacroReadAttributeBase(node, L"providerId", providerId);
+			if (!bModern)
+				ReadPresence(node);
+		}
+		// p:extLst/p:ext/p15:presenceInfo: the account of the author
+		void CommentAuthor::ReadPresence(XmlUtils::CXmlNode& node)
+		{
+			XmlUtils::CXmlNode oExtLst = node.ReadNodeNoNS(L"extLst");
+			if (!oExtLst.IsValid())
+				return;
+			std::vector<XmlUtils::CXmlNode> oExts;
+			oExtLst.GetNodes(L"*", oExts);
+			for (XmlUtils::CXmlNode& oExt : oExts)
+			{
+				XmlUtils::CXmlNode oPresence = oExt.ReadNodeNoNS(L"presenceInfo");
+				if (!oPresence.IsValid())
+					continue;
+				XmlMacroReadAttributeBase(oPresence, L"userId", userId);
+				XmlMacroReadAttributeBase(oPresence, L"providerId", providerId);
+			}
 		}
 		std::wstring CommentAuthor::toXML() const
 		{
@@ -81,7 +100,7 @@ namespace PPTX
 				pWriter->EndNode(L"p188:author");
 				return;
 			}
-			pWriter->StartNode(bModern ? L"p188:author" : L"p:cmAuthor");
+			pWriter->StartNode(L"p:cmAuthor");
 
 			pWriter->StartAttributes();
 			if (!bModern && idx.IsInit())
@@ -114,11 +133,18 @@ namespace PPTX
 			{
 				pWriter->WriteAttribute(L"clrIdx", 0);
 			}
-			pWriter->WriteAttribute2(L"userId", userId);
-			pWriter->WriteAttribute2(L"providerId", providerId);
 			pWriter->EndAttributes();
+			// Both attributes are required
+			if (userId.IsInit() && providerId.IsInit())
+			{
+				pWriter->WriteString(L"<p:extLst><p:ext uri=\"{19B8F6BF-5375-455C-9EA6-DF929625EA0E}\"><p15:presenceInfo"
+					L" xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\"");
+				pWriter->WriteAttribute2(L"userId", *userId);
+				pWriter->WriteAttribute2(L"providerId", *providerId);
+				pWriter->WriteString(L"/></p:ext></p:extLst>");
+			}
 
-			pWriter->EndNode(bModern ? L"p188:author" : L"p:cmAuthor");
+			pWriter->EndNode(L"p:cmAuthor");
 		}
 		void CommentAuthor::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{

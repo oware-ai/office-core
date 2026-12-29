@@ -167,3 +167,21 @@ TEST(PptxModernCommentData, NewTextAndAnchor)
 	EXPECT_EQ(ToGuid(L"{abcdef00-0000-4000-8000-000000000001}"), L"{ABCDEF00-0000-4000-8000-000000000001}");
 	EXPECT_EQ(ToGuid(L"author1"), L"");
 }
+
+// Fixture: ExampleFiles/pptx2bin/comment_authors.py
+TEST(PptxComments, AuthorsKeepTheirAccount)
+{
+	const std::wstring dir = GetWorkDir() + FILE_SEPARATOR_STR;
+	const std::wstring source = L"ExampleFiles" FILE_SEPARATOR_STR L"pptx2bin" FILE_SEPARATOR_STR L"comment_authors.pptx";
+	std::string error;
+	ASSERT_TRUE(ConvertTo(source, dir + L"Editor.bin", GetWorkDir(), error)) << error;
+	ASSERT_TRUE(ConvertTo(dir + L"Editor.bin", dir + L"result.pptx", GetWorkDir(), error)) << error;
+	ASSERT_TRUE(Unpack(dir + L"result.pptx", dir + L"result", error)) << error;
+	const std::string xml = ReadFileBytes(dir + L"result" FILE_SEPARATOR_STR L"ppt" FILE_SEPARATOR_STR L"commentAuthors.xml");
+
+	EXPECT_NE(xml.find("name=\"Anna &amp; Co\" initials=\"XY\" lastIdx=\"7\" clrIdx=\"4\"><p:extLst><p:ext uri=\"{19B8F6BF-5375-455C-9EA6-DF929625EA0E}\">"
+					   "<p15:presenceInfo xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" "
+					   "userId=\"S::anna@example.com::1 &amp; 2\" providerId=\"AD\"/></p:ext></p:extLst></p:cmAuthor>"), std::string::npos) << xml;
+	EXPECT_EQ(Count(xml, "<p:extLst>"), 1u) << xml;
+	EXPECT_EQ(Count(xml, "name=\"Bo Berg\" initials=\"BB\" lastIdx=\"1\" clrIdx=\"1\""), 1u) << xml;
+}

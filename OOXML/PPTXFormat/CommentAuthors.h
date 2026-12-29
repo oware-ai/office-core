@@ -81,6 +81,9 @@ namespace PPTX
 			virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 
 			virtual void FillParentPointersForChilds();
+
+		private:
+			void ReadPresence(XmlUtils::CXmlNode& node);
 		};
 	}
 	

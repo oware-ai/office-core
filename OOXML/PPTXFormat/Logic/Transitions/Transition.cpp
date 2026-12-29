@@ -134,7 +134,9 @@ namespace PPTX
 					pWriter->WriteRecord1(0, trSerialize);
 				}
 
-				const std::wstring sKept = CKeptObject::StoreXml(m_sKept, CKeptParts::GetContainer(*this, pWriter), pWriter);
+				std::wstring sKept = CKeptObject::StoreXml(m_sKept, CKeptParts::GetContainer(*this, pWriter), pWriter);
+				if (sKept.empty()) // the file of the sound is missing: the effect is still good
+					sKept = CKeptObject::StoreXml(CKeptObject::RemoveSounds(m_sKept), CKeptParts::GetContainer(*this, pWriter), pWriter);
 				if (!sKept.empty())
 				{
 					pWriter->StartRecord(CKeptParts::c_nRecord);
