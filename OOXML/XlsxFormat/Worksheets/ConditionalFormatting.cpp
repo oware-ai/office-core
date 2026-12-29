@@ -4236,6 +4236,42 @@ bool CConditionalFormatting::IsExtended()
 	}
 	return m_bIsExtended;
 }
+void CConditionalFormatting::SplitDataBar(NSStringUtils::CStringBuilder& writer)
+{
+	if (!m_bIsValid || 1 != m_arrItems.size() || !m_arrItems[0])
+		return;
+
+	CConditionalFormattingRule& oRule = *m_arrItems[0];
+	if (!oRule.m_oDataBar.IsInit() || oRule.m_oDxf.IsInit() || !oRule.m_oDataBar->m_oColor.IsInit() || 2 != oRule.m_oDataBar->m_arrValues.size())
+		return;
+
+	// The sheet has no automatic ends
+	std::vector<SimpleTypes::Spreadsheet::ECfvoType> arTypes;
+	for (const auto& oValue : oRule.m_oDataBar->m_arrValues)
+	{
+		if (!oValue.IsInit() || !oValue->m_oType.IsInit())
+			return;
+		// References to other sheets are only possible in the extension
+		std::wstring sValue;
+		if (oValue->m_oFormula.IsInit())
+			sValue = oValue->m_oFormula->m_sText;
+		else if (oValue->m_oVal.IsInit())
+			sValue = oValue->m_oVal.get();
+		if (std::wstring::npos != sValue.find(L'!'))
+			return;
+		arTypes.push_back(oValue->m_oType->GetValue());
+	}
+
+	oRule.m_oId = L"{" + XmlUtils::GenerateGuid() + L"}";
+	oRule.m_oExtId = oRule.m_oId.get();
+	toXML2(writer, false);
+
+	oRule.m_oExtId.reset();
+	oRule.m_oPriority->SetValue(-1); // It is the one of the rule in the sheet
+	oRule.m_oDataBar->m_oColor.reset();
+	for (size_t i = 0; i < arTypes.size(); ++i)
+		oRule.m_oDataBar->m_arrValues[i]->m_oType->SetValue(arTypes[i]);
+}
 void CConditionalFormatting::toXML2(NSStringUtils::CStringBuilder& writer, bool bExtendedWrite) const
 {
 	std::wstring node_name = bExtendedWrite ? L"x14:conditionalFormatting" : L"conditionalFormatting";

@@ -382,6 +382,8 @@ namespace OOX
 
 			virtual void toXML(NSStringUtils::CStringBuilder& writer) const;
 			void toXML2(NSStringUtils::CStringBuilder& writer, bool bExtendedWrite) const;
+			// Writes the part of an extended data bar that every program reads. This object becomes its extension
+			void SplitDataBar(NSStringUtils::CStringBuilder& writer);
 
 			virtual void fromXML(XmlUtils::CXmlLiteReader& oReader);
             void fromBin(XLS::BaseObjectPtr& obj);

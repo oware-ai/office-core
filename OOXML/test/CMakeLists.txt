@@ -40,6 +40,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_typed_number_cells.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/richvalue.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_picture_in_cell.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_rules_for_all.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_cfvo_formula.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/conversion.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_import.cpp

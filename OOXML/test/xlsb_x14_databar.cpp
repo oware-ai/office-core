@@ -124,9 +124,11 @@ namespace
 		return InsertBefore(InsertBefore(xml, "<printOptions", kSheetRule), "</worksheet>", kExtensionRule);
 	}
 
-	void ExpectBarColours(const std::string& sheet)
+	// splitRule: saved as Excel does it, with the positive bar colour in the sheet rule only
+	void ExpectBarColours(const std::string& sheet, bool splitRule)
 	{
-		EXPECT_EQ(1u, Count(sheet, "<x14:fillColor rgb=\"FF638EC6\"/>"));
+		EXPECT_EQ(splitRule ? 1u : 0u, Count(sheet, "<color rgb=\"FF638EC6\"/></dataBar>"));
+		EXPECT_EQ(splitRule ? 0u : 1u, Count(sheet, "<x14:fillColor rgb=\"FF638EC6\"/>"));
 		EXPECT_EQ(1u, Count(sheet, "<x14:borderColor rgb=\"FF123456\"/>"));
 		EXPECT_EQ(1u, Count(sheet, "<x14:negativeFillColor rgb=\"FF654321\"/>"));
 		EXPECT_EQ(1u, Count(sheet, "<x14:negativeBorderColor rgb=\"FFABCDEF\"/>"));
@@ -149,7 +151,7 @@ TEST(XlsbX14DataBar, KeepsColoursOfARuleWithItsOwnPriority)
 		},
 		Route::XlsxXlsbXlsx, sheet));
 
-	ExpectBarColours(sheet);
+	ExpectBarColours(sheet, false);
 }
 
 TEST(XlsbX14DataBar, KeepsColoursOfTheExtensionOfASheetRule)
@@ -157,7 +159,7 @@ TEST(XlsbX14DataBar, KeepsColoursOfTheExtensionOfASheetRule)
 	std::string sheet;
 	ASSERT_TRUE(RunRoute(AddExcelDataBar, Route::XlsbInEditor, sheet));
 
-	ExpectBarColours(sheet);
+	ExpectBarColours(sheet, true);
 }
 
 TEST(XlsbX14DataBar, KeepsColoursWhenTheEditorSavesXlsb)
@@ -165,5 +167,5 @@ TEST(XlsbX14DataBar, KeepsColoursWhenTheEditorSavesXlsb)
 	std::string sheet;
 	ASSERT_TRUE(RunRoute(AddExcelDataBar, Route::EditorSavesXlsb, sheet));
 
-	ExpectBarColours(sheet);
+	ExpectBarColours(sheet, true);
 }
