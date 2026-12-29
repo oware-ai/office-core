@@ -78,6 +78,7 @@ SOURCES += main.cpp\
            xlsb_externsheet_count.cpp\
            xlsb_sort_conditions.cpp\
            xlsb_default_row_height.cpp\
+           xlsb_mail_merge_json.cpp\
            vml_shape_size.cpp\
            xlsb_data_bar_extension.cpp\
            vml_colour_default.cpp\
