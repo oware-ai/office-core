@@ -272,10 +272,9 @@ namespace DocFileFormat
 			ele.AppendAttribute( val );
 		}
 
-		// !!!TODO!!!
 		if ( unique )
 		{
-			node->RemoveChild( ele );    
+			node->RemoveChildByName( ele.GetName() ); // whatever its value is
 		}
 
 		node->AppendChild( ele );
@@ -459,7 +458,8 @@ namespace DocFileFormat
 			border->AppendAttribute( space );
 			
 			XMLTools::XMLAttribute color( L"w:color" );
-			color.SetValue(brc->getColor());
+			const std::wstring sColor = brc->getColor();
+			color.SetValue(L'#' == sColor[0] ? sColor.substr(1) : sColor);
 
 			border->AppendAttribute( color );
 

@@ -52,9 +52,9 @@ namespace DocFileFormat
 		m_arrWidth			=	nullptr;
 		m_arrSpace			=	nullptr;
 
-		_pgWidth			=	0;
-		_marLeft			=	0;
-		_marRight			=	0;
+		_pgWidth			=	12240;
+		_marLeft			=	1800;
+		_marRight			=	1800;
 
 		_ctx				=	pContext;
 		m_nSelectProperties	=	nSelectProperties;
@@ -70,9 +70,9 @@ namespace DocFileFormat
 		m_arrWidth			=	nullptr;
 		m_arrSpace			=	nullptr;
 
-		_pgWidth			=	0;
-		_marLeft			=	0;
-		_marRight			=	0;
+		_pgWidth			=	12240;
+		_marLeft			=	1800;
+		_marRight			=	1800;
 
 		_ctx				=	pContext;
 		m_nSelectProperties	=	nSelectProperties;
@@ -417,18 +417,18 @@ namespace DocFileFormat
 
 			case sprmSFBiDi:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"bidi", iter->argumentsSize > 0 ? iter->Arguments[0] : true );
+                appendFlagElement (m_pXmlNode, *iter, L"bidi", true );
 			}break;
 
 			case sprmOldSFTitlePage:
 			case sprmSFTitlePage:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"titlePg", iter->argumentsSize > 0 ? iter->Arguments[0] : true );
+                appendFlagElement (m_pXmlNode, *iter, L"titlePg", true );
 			}break;
 
 			case sprmSFRTLGutter:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"rtlGutter", iter->argumentsSize > 0 ? iter->Arguments[0] : true );
+                appendFlagElement (m_pXmlNode, *iter, L"rtlGutter", true );
 			}break;
 				
 			case sprmOldSBkc:
@@ -503,6 +503,17 @@ namespace DocFileFormat
 				}
 			}
 		}
+		// Word doesn't store these values. An attribute that is there already stays
+		appendValueAttribute( &pgSz, L"w:w", FormatUtils::IntToWideString( _pgWidth ) );
+		appendValueAttribute( &pgSz, L"w:h", std::wstring( L"15840" ) );
+		appendValueAttribute( &pgMar, L"w:top", std::wstring( L"1440" ) );
+		appendValueAttribute( &pgMar, L"w:right", FormatUtils::IntToWideString( _marRight ) );
+		appendValueAttribute( &pgMar, L"w:bottom", std::wstring( L"1440" ) );
+		appendValueAttribute( &pgMar, L"w:left", FormatUtils::IntToWideString( _marLeft ) );
+		appendValueAttribute( &pgMar, L"w:header", std::wstring( L"720" ) );
+		appendValueAttribute( &pgMar, L"w:footer", std::wstring( L"720" ) );
+		appendValueAttribute( &pgMar, L"w:gutter", std::wstring( L"0" ) );
+
         if (!bHasEndnoteNumFmt)
         {
             appendValueElement( &endnotePr, L"numFmt", L"decimal", true );

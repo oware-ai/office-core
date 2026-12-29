@@ -21,6 +21,7 @@ namespace OOX
 		inline const Names* Find(const std::wstring& sParent)
 		{
 			static const Names oSides = { L"top", L"start", L"left", L"bottom", L"end", L"right", L"insideH", L"insideV", L"tl2br", L"tr2bl" };
+			static const Names oNotes = { L"pos", L"numFmt", L"numStart", L"numRestart", L"footnote", L"endnote" };
 			static const Names oLabel = { L"idx", L"dLbl", L"delete", L"layout", L"tx", L"numFmt", L"spPr", L"txPr", L"dLblPos", L"showLegendKey",
 				L"showVal", L"showCatName", L"showSerName", L"showPercent", L"showBubbleSize", L"separator", L"showLeaderLines", L"leaderLines",
 				L"extLst" };
@@ -58,8 +59,25 @@ namespace OOX
 				{ L"w:sectPr", { L"headerReference", L"footerReference", L"footnotePr", L"endnotePr", L"type", L"pgSz", L"pgMar", L"paperSrc",
 					L"pgBorders", L"lnNumType", L"pgNumType", L"cols", L"formProt", L"vAlign", L"noEndnote", L"titlePg", L"textDirection", L"bidi",
 					L"rtlGutter", L"docGrid", L"printerSettings", L"sectPrChange" } },
+				{ L"w:footnotePr", oNotes },
+				{ L"w:endnotePr", oNotes },
+				{ L"w:compat", { L"useSingleBorderforContiguousCells", L"wpJustification", L"noTabHangInd", L"noLeading", L"spaceForUL", L"noColumnBalance",
+				    L"balanceSingleByteDoubleByteWidth", L"noExtraLineSpacing", L"doNotLeaveBackslashAlone", L"ulTrailSpace", L"doNotExpandShiftReturn",
+				    L"spacingInWholePoints", L"lineWrapLikeWord6", L"printBodyTextBeforeHeader", L"printColBlack", L"wpSpaceWidth", L"showBreaksInFrames",
+				    L"subFontBySize", L"suppressBottomSpacing", L"suppressTopSpacing", L"suppressSpacingAtTopOfPage", L"suppressTopSpacingWP",
+				    L"suppressSpBfAfterPgBrk", L"swapBordersFacingPages", L"convMailMergeEsc", L"truncateFontHeightsLikeWP6", L"mwSmallCaps",
+				    L"usePrinterMetrics", L"doNotSuppressParagraphBorders", L"wrapTrailSpaces", L"footnoteLayoutLikeWW8", L"shapeLayoutLikeWW8",
+				    L"alignTablesRowByRow", L"forgetLastTabAlignment", L"adjustLineHeightInTable", L"autoSpaceLikeWord95", L"noSpaceRaiseLower",
+				    L"doNotUseHTMLParagraphAutoSpacing", L"layoutRawTableWidth", L"layoutTableRowsApart", L"useWord97LineBreakRules", L"doNotBreakWrappedTables",
+				    L"doNotSnapToGridInCell", L"selectFldWithFirstOrLastChar", L"applyBreakingRules", L"doNotWrapTextWithPunct", L"doNotUseEastAsianBreakRules",
+				    L"useWord2002TableStyleRules", L"growAutofit", L"useFELayout", L"useNormalStyleForList", L"doNotUseIndentAsNumberingTabStop",
+				    L"useAltKinsokuLineBreakRules", L"allowSpaceOfSameStyleInTable", L"doNotSuppressIndentation", L"doNotAutofitConstrainedTables",
+				    L"autofitToFirstFixedWidthCell", L"underlineTabInNumList", L"displayHangulFixedWidth", L"splitPgBreakAndParaMark",
+				    L"doNotVertAlignCellWithSp", L"doNotBreakConstrainedForcedTable", L"doNotVertAlignInTxbx", L"useAnsiKerningPairs", L"cachedColBalance",
+				    L"compatSetting" } },
 				{ L"w:tblStylePr", { L"pPr", L"rPr", L"tblPr", L"trPr", L"tcPr" } },
 				{ L"m:mPr", { L"baseJc", L"plcHide", L"rSpRule", L"cGpRule", L"rSp", L"cSp", L"cGp", L"mcs", L"ctrlPr" } },
+				{ L"c:scaling", { L"logBase", L"orientation", L"max", L"min", L"extLst" } },
 				{ L"c:dLbl", oLabel },
 				{ L"c:dLbls", oLabel },
 				{ L"c:lineChart", oChart },

@@ -40,6 +40,7 @@
 
 
 #include "SettingsMapping.h"
+#include "../../OOXML/Common/SchemaOrder.h"
 #include "NumberingMapping.h"
 #include "SectionPropertiesMapping.h"
 #include "../../OfficeCryptReader/source/CryptTransform.h"
@@ -313,7 +314,8 @@ namespace DocFileFormat
 	void SettingsMapping::writeCompatibilitySettings(const WordDocumentProperties* dop)
 	{
 		//compatibility settings
-		m_oXmlWriter.WriteNodeBegin( L"w:compat" );
+		XMLTools::CStringXmlWriter oDocument;
+		std::swap( oDocument, m_oXmlWriter );
 
 		//some settings must always be written
 
@@ -666,6 +668,10 @@ namespace DocFileFormat
 			m_oXmlWriter.WriteAttribute( L"w:val",  L"11" );
 		m_oXmlWriter.WriteNodeEnd( L"",  TRUE );
 
+		const std::wstring sSettings = OOX::SchemaOrder::Sort( L"w:compat", m_oXmlWriter.GetXmlString() );
+		std::swap( oDocument, m_oXmlWriter );
+		m_oXmlWriter.WriteNodeBegin( L"w:compat" );
+		m_oXmlWriter.WriteString( sSettings );
 		m_oXmlWriter.WriteNodeEnd( L"w:compat" );
 	}
 }
