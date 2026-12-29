@@ -39,6 +39,7 @@
  */
 
 #include "PPTXWriter.h"
+#include "../KeptFonts.h"
 
 #include "../../PPTXFormat/NotesSlide.h"
 #include "../../PPTXFormat/Logic/ClrMapOvr.h"
@@ -1062,6 +1063,15 @@ namespace NSBinPptxRW
 					m_oReader.m_pRels->WriteRels(m_oPresentation.commentAuthors->type().RelationType(), pathCommentAuthors.GetPath(), L"");
 					m_oImageManager.m_pContentTypes->Registration(m_oPresentation.commentAuthors->type().OverrideType(), L"/ppt", pathCommentAuthors.GetPath());
 				}
+				KeptFonts::CRestorer oFonts(m_oReader.m_strFolder + FILE_SEPARATOR_STR + L"media", pathFolder.GetPath(), [this](const std::wstring& sTarget)
+				{
+					return L"rId" + std::to_wstring(m_oReader.m_pRels->WriteRels(KeptFonts::c_sRelationType, sTarget, L""));
+				});
+				const std::wstring sFonts = oFonts.Restore(m_oPresentation.kept.Get(PPTX::CKeptParts::c_sEmbeddedFonts));
+				m_oPresentation.kept.Set(PPTX::CKeptParts::c_sEmbeddedFonts, sFonts);
+				if (!sFonts.empty())
+					m_oImageManager.m_pContentTypes->AddDefault(L"fntdata");
+
 				m_oReader.m_pRels->EndPresentationRels(m_oPresentation.m_pVbaProject.is_init(), m_oPresentation.m_pJsaProject.is_init());
 				m_oReader.m_pRels->CloseRels();
 

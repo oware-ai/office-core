@@ -208,6 +208,38 @@ TEST_F(KeptSettings, Relationships)
 	EXPECT_NE(rels.find(L"Target=\"" + parts[0] + L"\"/>"), std::wstring::npos);
 }
 
+TEST_F(KeptSettings, EmbeddedFonts)
+{
+	Save(L"settings.xml", GetSettings(L""));
+	Save(L"fontTable.xml", L"<w:fonts" + BinDocxRW::KeptSettings::GetNamespaces() + L"><w:font w:name=\"A\"><w:embedRegular r:id=\"rId1\" w:fontKey=\"{0}\"/>"
+		L"<w:embedBold r:id=\"rId2\"/><w:embedItalic r:id=\"rId3\"></w:embedItalic><w:embedBoldItalic r:id=\"rId4\"/></w:font>"
+		L"<w:font w:name=\"B\"><w:embedRegular r:id=\"rId1\"/></w:font></w:fonts>");
+	const std::wstring rel = L"\" Type=\"" + std::wstring(KeptFonts::c_sRelationType) + L"\" Target=\"";
+	Save(L"_rels/fontTable.xml.rels", L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		L"<Relationship Id=\"rId1" + rel + L"fonts/font1.odttf\"/><Relationship Id=\"rId2" + rel + L"fonts/missing.odttf\"/>"
+		L"<Relationship Id=\"rId3" + rel + L"../settings.xml\"/><Relationship Id=\"rId4" + rel + L"settings.xml\"/></Relationships>");
+	NSDirectory::CreateDirectory(directory + L"/fonts");
+	NSDirectory::CreateDirectory(directory + L"/media");
+	NSDirectory::CreateDirectory(directory + L"/saved");
+	Save(L"fonts/font1.odttf", L"font data");
+
+	const std::wstring media = directory + L"/media";
+	const std::wstring kept  = BinDocxRW::KeptSettings::Collect(GetPath(), media);
+	EXPECT_EQ(Read(L"media/embeddedfont1.odttf"), L"font data");
+	EXPECT_FALSE(NSFile::CFileBinary::Exists(media + L"/embeddedfont2.odttf")) << "One file for both fonts";
+
+	auto fonts = BinDocxRW::KeptSettings::GetFonts(kept);
+	BinDocxRW::KeptSettings::RestoreEmbeddedFonts(fonts, media, directory + L"/saved");
+	ASSERT_EQ(fonts.size(), 2u);
+	EXPECT_EQ(fonts[0].second, L"<w:font w:name=\"A\"><w:embedRegular r:id=\"rId1\" w:fontKey=\"{0}\"/></w:font>") << "The others have no font file";
+	EXPECT_EQ(fonts[1].second, L"<w:font w:name=\"B\"><w:embedRegular r:id=\"rId1\"/></w:font>");
+	EXPECT_EQ(Read(L"saved/fonts/font1.odttf"), L"font data");
+	EXPECT_NE(Read(L"saved/_rels/fontTable.xml.rels").find(L"Id=\"rId1" + rel + L"fonts/font1.odttf\"/>"), std::wstring::npos);
+
+	for (const wchar_t* name : {L"../settings.xml", L"embeddedfont.odttf", L"embeddedfont1.xml", L"embeddedfont1/../2.odttf", L"/embeddedfont1.odttf", L"embeddedfont1.odttf/x"})
+		EXPECT_FALSE(KeptFonts::IsFileName(name));
+}
+
 TEST_F(KeptSettings, Fonts)
 {
 	Save(L"settings.xml", GetSettings(L""));

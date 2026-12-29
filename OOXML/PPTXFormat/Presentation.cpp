@@ -49,6 +49,8 @@
 #include "../DocxFormat/Media/JsaProject.h"
 
 #include "../../MsBinaryFile/Common/Vba/VbaReader.h"
+#include "../Binary/KeptFonts.h"
+#include "../Binary/Presentation/imagemanager.h"
 
 namespace PPTX
 {
@@ -73,7 +75,8 @@ namespace PPTX
 
 		XmlUtils::CXmlNode oNodeRoot;
 		oNodeRoot.FromXmlFile(filename.m_strFilename);
-		kept.Read(filename.m_strFilename, {L"photoAlbum", L"kinsoku", L"modifyVerifier"});
+		sFilePath = filename.m_strFilename;
+		kept.Read(filename.m_strFilename, {CKeptParts::c_sEmbeddedFonts, L"photoAlbum", L"kinsoku", L"modifyVerifier"});
 
 		XmlMacroReadAttributeBase(oNodeRoot, L"autoCompressPictures", attrAutoCompressPictures);
 		XmlMacroReadAttributeBase(oNodeRoot, L"bookmarkIdSeed", attrBookmarkIdSeed);
@@ -267,7 +270,9 @@ namespace PPTX
 			oShows.toPPTY(pWriter);
 			pWriter->EndRecord();
 		}
-		kept.toPPTY(pWriter);
+		CKeptParts oKept = kept;
+		oKept.Set(CKeptParts::c_sEmbeddedFonts, KeptFonts::Store(kept.Get(CKeptParts::c_sEmbeddedFonts), sFilePath, pWriter->m_pCommon->m_pMediaManager->m_strDstMedia));
+		oKept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -457,7 +462,7 @@ namespace PPTX
 		pWriter->WriteArray(L"p:sldMasterIdLst", sldMasterIdLst);
 		pWriter->WriteArray(L"p:notesMasterIdLst", notesMasterIdLst);
 		pWriter->WriteArray(L"p:handoutMasterIdLst", handoutMasterIdLst);
-		pWriter->WriteArray(L"p:embeddedFontLst", embeddedFontLst);
+		kept.Write(pWriter, CKeptParts::c_sEmbeddedFonts);
 		pWriter->WriteArray(L"p:sldIdLst", sldIdLst);
 
 		pWriter->Write(sldSz);

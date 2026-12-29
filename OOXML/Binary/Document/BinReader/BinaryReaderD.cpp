@@ -3999,7 +3999,12 @@ int Binary_SettingsTableReader::ReadSettings(BYTE type, long length, void* poRes
 	{
 		const std::wstring sKept = m_oBufferedStream.GetString3(length);
 		m_oSettingWriter.SetKept(sKept);
-		m_oFileWriter.get_font_table_writer().SetKept(sKept);
+		m_oFileWriter.get_font_table_writer().SetKept(sKept, m_oBufferedStream.m_strFolder + FILE_SEPARATOR_STR + L"media");
+		for (const wchar_t* sExtension : {L"odttf", L"ttf"})
+		{
+			if (std::wstring::npos != sKept.find(std::wstring(L".") + sExtension + L"\""))
+				m_oFileWriter.m_pDrawingConverter->GetContentTypes()->AddDefault(sExtension);
+		}
 	}
 	else if ( c_oSer_SettingsType::ClrSchemeMapping == type )
 	{

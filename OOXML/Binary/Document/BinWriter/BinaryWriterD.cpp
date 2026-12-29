@@ -9259,7 +9259,7 @@ void BinarySettingsTableWriter::WriteSettingsContent(OOX::CSettings& oSettings, 
 	if (!oSettings.m_sFilePath.empty())
 	{
 		nCurPos = m_oBcw.WriteItemStart(KeptXml::c_nType);
-		m_oBcw.m_oStream.WriteStringW3(KeptSettings::Collect(oSettings.m_sFilePath));
+		m_oBcw.m_oStream.WriteStringW3(KeptSettings::Collect(oSettings.m_sFilePath, m_oBcw.m_oStream.m_pCommon->m_pMediaManager->m_strDstMedia));
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
 };

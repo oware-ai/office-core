@@ -21,6 +21,7 @@ namespace PPTX
 	public:
 		// Far away from the numbers that are given one after another
 		static const BYTE c_nRecord = 200;
+		static constexpr const wchar_t* c_sEmbeddedFonts = L"embeddedFontLst";
 
 		void Read(const std::wstring& sFile, const std::vector<std::wstring>& arNames)
 		{
@@ -41,7 +42,9 @@ namespace PPTX
 				{
 					for (const std::wstring& sKept : arNames)
 					{
-						if (sKept == sName)
+						if (sKept == sName && c_sEmbeddedFonts == sName)
+							m_arItems.emplace_back(sName, oReader.GetOuterXml()); // See KeptFonts.h for its relationships
+						else if (sKept == sName)
 							Add(sName, oReader.GetOuterXml());
 					}
 				}
@@ -91,6 +94,16 @@ namespace PPTX
 					sXml += oItem.second;
 			}
 			return sXml;
+		}
+		void Set(const std::wstring& sName, const std::wstring& sXml)
+		{
+			for (size_t i = m_arItems.size(); i > 0; --i)
+			{
+				if (m_arItems[i - 1].first == sName)
+					m_arItems.erase(m_arItems.begin() + (i - 1));
+			}
+			if (!sXml.empty())
+				m_arItems.emplace_back(sName, sXml);
 		}
 		void Write(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sName) const
 		{

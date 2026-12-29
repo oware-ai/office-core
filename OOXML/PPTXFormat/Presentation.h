@@ -93,6 +93,7 @@ namespace PPTX
 		}
 
 		CKeptParts kept;
+		std::wstring sFilePath; // of the opened file
 
 		nullable<Logic::TextListStyle>				defaultTextStyle;
 		std::vector<nsPresentation::EmbeddedFont>	embeddedFontLst;

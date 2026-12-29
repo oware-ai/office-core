@@ -15,6 +15,7 @@
 #include "../../../../DesktopEditor/common/File.h"
 #include "../../../../DesktopEditor/common/Directory.h"
 #include "../../../../DesktopEditor/xml/include/xmlutils.h"
+#include "../../KeptFonts.h"
 
 // Settings and descriptions of fonts that the editor doesn't use. They go through it as one piece of XML
 // <w:kept><w:content><w:settings/><w:rels/><w:fonts/></w:content></w:kept> and are merged into what it saves.
@@ -151,8 +152,8 @@ namespace KeptSettings
 		return L"";
 	}
 
-	// settingsPath: word/settings.xml of the opened file
-	inline std::wstring Collect(const std::wstring& settingsPath)
+	// settingsPath: word/settings.xml of the opened file. mediaDirectory: where the editor finds the files of the document
+	inline std::wstring Collect(const std::wstring& settingsPath, const std::wstring& mediaDirectory = L"")
 	{
 		std::wstring settings, rels, fonts;
 		std::set<std::wstring> usedIds;
@@ -209,16 +210,12 @@ namespace KeptSettings
 			settings += element.second;
 			rels     += elementRels;
 		}
-		for (Element element : GetFileChildren(directory + separator + L"fontTable.xml"))
+		for (const Element& element : GetFileChildren(directory + separator + L"fontTable.xml"))
 		{
-			if (L"w:font" != element.first)
-				continue;
-
-			// The files of embedded fonts don't go through the editor
-			for (size_t pos = element.second.find(L"<w:embed"); std::wstring::npos != pos; pos = element.second.find(L"<w:embed", pos))
-				element.second.erase(pos, element.second.find(L'>', pos) + 1 - pos);
-			fonts += element.second;
+			if (L"w:font" == element.first)
+				fonts += element.second;
 		}
+		fonts = KeptFonts::Store(fonts, directory + separator + L"fontTable.xml", mediaDirectory);
 		return L"<w:kept><w:content><w:settings>" + settings + L"</w:settings><w:rels>" + rels + L"</w:rels><w:fonts>" + fonts
 			   + L"</w:fonts></w:content></w:kept>";
 	}
@@ -293,6 +290,28 @@ namespace KeptSettings
 		for (const Element& font : kept.empty() ? Elements() : GetPart(kept, L"w:fonts"))
 			result.push_back(Element(GetAttribute(font.second, L"w:name"), font.second));
 		return result;
+	}
+	// Writes the files of embedded fonts and the relationships of partDirectory/fontTable.xml
+	inline void RestoreEmbeddedFonts(Elements& fonts, const std::wstring& mediaDirectory, const std::wstring& partDirectory)
+	{
+		std::wstring rels;
+		int count = 0;
+		KeptFonts::CRestorer restorer(mediaDirectory, partDirectory, [&](const std::wstring& target)
+		{
+			const std::wstring id = L"rId" + std::to_wstring(++count);
+			rels += L"<Relationship Id=\"" + id + L"\" Type=\"" + KeptFonts::c_sRelationType + L"\" Target=\"" + target + L"\"/>";
+			return id;
+		});
+		for (Element& font : fonts)
+			font.second = restorer.Restore(font.second);
+		if (rels.empty())
+			return;
+
+		const std::wstring relsDirectory = partDirectory + FILE_SEPARATOR_STR + L"_rels";
+		NSDirectory::CreateDirectories(relsDirectory);
+		NSFile::CFileBinary::SaveToFile(relsDirectory + FILE_SEPARATOR_STR + L"fontTable.xml.rels",
+			L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+			L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + rels + L"</Relationships>");
 	}
 }
 }
