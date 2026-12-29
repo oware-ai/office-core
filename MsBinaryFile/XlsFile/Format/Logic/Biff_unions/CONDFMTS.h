@@ -55,6 +55,9 @@ public:
 
 	int serialize(std::wostream & stream);
 
+	// Adds the rules of the next part of the same sheet
+	void append(const CONDFMTS& other);
+
 	std::vector<BaseObjectPtr> m_arCONDFMT; //CONDFMT or CONDFMT12
 	
 	struct _data_ex

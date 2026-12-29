@@ -222,6 +222,12 @@ const bool CONDFMTS::saveContent(BinProcessor& proc)
     return true;
 }
 
+void CONDFMTS::append(const CONDFMTS& other)
+{
+	m_arCONDFMT.insert(m_arCONDFMT.end(), other.m_arCONDFMT.begin(), other.m_arCONDFMT.end());
+	m_arCFEx.insert(m_arCFEx.end(), other.m_arCFEx.begin(), other.m_arCFEx.end());
+}
+
 int CONDFMTS::serialize(std::wostream & stream)
 {
 	if (m_arCONDFMT.empty()) return 0;

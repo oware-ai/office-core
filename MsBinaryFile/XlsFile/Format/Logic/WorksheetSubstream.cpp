@@ -474,8 +474,16 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			{				
 				if (proc.optional<CONDFMTS>())
 				{
-					m_CONDFMTS = elements_.back();
+					BaseObjectPtr formats = elements_.back();
 					elements_.pop_back();
+
+					// Records of other programs can be between the rules
+					CONDFMTS* first = dynamic_cast<CONDFMTS*>(m_CONDFMTS.get());
+					CONDFMTS* next = dynamic_cast<CONDFMTS*>(formats.get());
+					if (first && next)
+						first->append(*next);
+					else
+						m_CONDFMTS = formats;
 				}
 			}break;				
 			case rt_HLink:
