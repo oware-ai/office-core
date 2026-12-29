@@ -9,11 +9,6 @@ SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/comment_author_escape.odt"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/symbol_bullets.odt"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -30,17 +25,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/number_cell_type_mismatch.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/number_date_text.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/number_time_legacy_text.ods"
-path = "OdfFile/Test/test_odf/ExampleFiles/ods_external_table_cache.ods"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
@@ -161,22 +145,15 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_12pt.docx",
     "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_no_styles.docx",
     "OdfFile/Test/test_odf/ExampleFiles/content_control_short_value_newline.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/content_control_date.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/content_control_form_date.docx",
     "OdfFile/Test/test_odf/ExampleFiles/outline_levels_from_styles.docx",
     "OdfFile/Test/test_odf/ExampleFiles/numid_zero_no_list.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/nested_fields.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/docinfo_fields.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/fieldmarks.docx",
     "OdfFile/Test/test_odf/ExampleFiles/content_control_text_12pt.docx",
     "OdfFile/Test/test_odf/ExampleFiles/content_control_text_no_styles.docx",
     "OdfFile/Test/test_odf/ExampleFiles/content_control_value_newline.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/date_style_builtin_date_time.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/date_style_month_first.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/date_style_single_field.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/date_style_text_quotes.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/date_style_time_parts.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/external_link_cache.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/time_field_case.docx",
     "OdfFile/Test/test_odf/ExampleFiles/time_field_minutes.docx",
     "OdfFile/Test/test_odf/ExampleFiles/time_style_builtin_minutes_seconds.xlsx",
@@ -204,7 +181,6 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_character.docx",
     "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_paragraph.docx",
     "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_paragraph.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/index_range_mark.odt",
     "OdfFile/Test/test_odf/ExampleFiles/flat_paragraph_style.xml",
     "OdfFile/Test/test_odf/ExampleFiles/flat_picture_bullet.xml",
     "OdfFile/Test/test_odf/ExampleFiles/flat_theme_color.xml",
@@ -240,8 +216,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = [
-    "OdfFile/Test/test_odf/ExampleFiles/external_link_range_source.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/external_link_name_with_index.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/print_area_bad_local_sheet.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet_past_end.xlsx",
@@ -250,8 +224,6 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/print_area_sheet_name_space_two_areas.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/shared_formula_followers.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_no_section.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/xlsx_autofilter_conditions.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/xlsx_sort_state.xlsx",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -332,15 +304,8 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
     "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
     "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/textbox_with_table.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/textbox_with_link.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/textbox_wordart.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/change_same_id.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/insertion_same_id_paragraphs.docx",
     "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
     "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/column_breaks.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/column_breaks_review.docx",
     "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
@@ -348,23 +313,12 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
     "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
     "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/reference_ref_field.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/pageref_field.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/bookmark_ref_page.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/form_control_labels.odt",
     "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
     "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/sequence_simple_field.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/simple_sequence_field.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/sequence_field_run_style.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/ref_field_argument.docx",
     "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
     "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
     "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
     "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fodp",
-    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fods",
-    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fodt",
     "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
     "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
     "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
@@ -375,13 +329,8 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
     "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
     "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars.odp",
-    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars_surrogate_range.odt",
     "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
     "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/index_mark_entry.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/index_mark_entry_forms.docx",
     "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
     "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
     "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
@@ -437,7 +386,6 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/white_space_runs.docx",
     "OdfFile/Test/test_odf/ExampleFiles/white_space_hyperlink.pptx",
     "OdfFile/Test/test_odf/ExampleFiles/header_footer_not_inherited.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/header_footer_section.odt",
     "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list.odt",
     "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list_missing.odt",
     "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list_soft_break.odt",
@@ -495,7 +443,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = [
-    "OdfFile/Test/test_odf/ExampleFiles/line_break.fodp",
     "OdfFile/Test/test_odf/ExampleFiles/line_height_auto.odp",
     "OdfFile/Test/test_odf/ExampleFiles/line_height_normal.odp",
     "OdfFile/Test/test_odf/ExampleFiles/line_height_normal.ods",
@@ -531,16 +478,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = [
-    "OdfFile/Test/test_odf/ExampleFiles/outline_levels.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_outline_style.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_numbered.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_chapter_numbered.odt",
-]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = [
     "OdfFile/Test/test_odf/ExampleFiles/custom_geometry_quad_bezier.pptx",
     "OdfFile/Test/test_odf/ExampleFiles/quad_bezier_enhanced_path.odp",
 ]
@@ -562,42 +499,12 @@ path = [
     "OdfFile/Test/test_odf/ExampleFiles/chart_bar_two_series.odp",
     "OdfFile/Test/test_odf/ExampleFiles/chart_pie_one_series.ods",
     "OdfFile/Test/test_odf/ExampleFiles/chart_ring_one_series.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_label_position.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_point_labels.ods",
-]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = [
-    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_right_angled_axes.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_rot_y_270.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_view_right_angled.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_malformed.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_matrix_space.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_nan_matrix.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_old_writer.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_old_writer_turned.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_rot_y_90.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_short_camera.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_turned_about_z.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_view.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_view_turned.xlsx",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_angle_offset.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_matrix_space.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_old_writer.ods",
-    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_view.xlsx",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/chart_line_70_series.xlsx"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/chart_line_marker_points.xlsx"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
@@ -687,52 +594,7 @@ SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/validation_title_ampersand.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/validation_title_ampersand.xlsx"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/sheet_fit_to_page.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/sheet_unnamed_database_range.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter_groups.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter_orientation.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/xlsx_autofilter_column_sort.xlsx"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/sheet_database_range_single_cell.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/xlsx_sort_sheet_names.xlsx"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
@@ -742,8 +604,6 @@ path = [
     "OOXML/test/ExampleFiles/ods2bin/plain.fods",
     "OOXML/test/ExampleFiles/ods2bin/plain.ots",
     "OOXML/test/ExampleFiles/ods2bin/page_numbers.fods",
-    "OOXML/test/ExampleFiles/ods2bin/untyped.ods",
-    "OOXML/test/ExampleFiles/ods2bin/text_s_count_2147483647.ods",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -755,11 +615,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/sheet_tab_color_malformed.ods"
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = "OdfFile/Test/test_odf/ExampleFiles/ods_linked_sheet.ods"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
@@ -790,6 +645,7 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Copied unchanged from LibreOffice core (sc/qa/uitest/data/tdf99627.ods,
 # commit 641b956b7cc76e3765eacb1827e9c5297d587320)
+
 [[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/tdf99627.ods"
 SPDX-FileCopyrightText = "The LibreOffice contributors"
@@ -845,8 +701,6 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = [
     "OdfFile/Test/test_odf/ExampleFiles/chapter_fields.odt",
     "OdfFile/Test/test_odf/ExampleFiles/database_display_fields.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/fieldmark_code.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/fieldmark_name.odt",
     "OdfFile/Test/test_odf/ExampleFiles/note_body_whitespace.odt",
     "OdfFile/Test/test_odf/ExampleFiles/styleref_fields.docx",
 ]
@@ -895,27 +749,10 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = [
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_change_author_escape.odt",
     "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_index.odt",
     "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_nested_index.odt",
     "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_table.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_text_box_spans.odt",
     "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_text_box_table.odt",
-]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = [
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_inserted_table.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_inserted_table_end_after_text.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_comment_in_footnote.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_deletion_runs.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_link_boundary.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_link_text_box.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_nested_comment.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_note_paragraphs.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_paragraphs.odt",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -957,10 +794,8 @@ path = [
     "OOXML/test/ExampleFiles/docx2odt/vml_margin.docx",
     "OOXML/test/ExampleFiles/pivot_show_data_as/runTotal.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/checkbox.xlsx",
-    "OOXML/test/ExampleFiles/xlsx2csv/currency_formats.xlsx",
     "OOXML/test/ExampleFiles/docx2bin/page_background_picture.docx",
     "OOXML/test/ExampleFiles/docx2bin/picture_nvpr.docx",
-    "OOXML/test/ExampleFiles/docx2bin/page_size_in_emu.docx",
     "OOXML/test/ExampleFiles/xlsx2bin/richvalue-fallback.xlsx",
     "OOXML/test/ExampleFiles/docxflat/no_body.xml",
     "OOXML/test/ExampleFiles/docxflat/no_styles.xml",
@@ -977,24 +812,15 @@ path = [
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
-[[annotations]]
-path = [
-    "OdfFile/Test/test_odf/ExampleFiles/body_section_closest_header.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/body_section_continuous_after_header.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/body_section_duplicate_header.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/body_section_inherited_header_footer.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/body_section_own_header.docx",
-]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
 # Vendored POLE
+
 [[annotations]]
 path = "Common/3dParty/pole/**"
 SPDX-FileCopyrightText = ["2002-2005 Ariya Hidayat", "2009-2014 www.bioimage.ucsb.edu, www.dimin.net", "2010 Michel Boudinot", "2013 Felix Gorny from Bitplane", "2013 srbaum", "Ascensio System SIA", "Euro-Office contributors"]
 SPDX-License-Identifier = "BSD-3-Clause"
 
 # Vendored AGG 2.4, except include/test_grads (Ascensio's own addition)
+
 [[annotations]]
 path = [
     "DesktopEditor/agg-2.4/*",
@@ -1012,6 +838,7 @@ SPDX-FileCopyrightText = ["2002-2005 Maxim Shemanarev", "Ascensio System SIA", "
 SPDX-License-Identifier = "LicenseRef-AGG-2.4"
 
 # Generated by DesktopEditor/doctrenderer/embed's generator, marked DO NOT CHANGE
+
 [[annotations]]
 path = [
     "DesktopEditor/doctrenderer/embed/v8/v8_DrawingFileEmbed.cpp",
@@ -1029,6 +856,7 @@ SPDX-FileCopyrightText = ["Ascensio System SIA", "Euro-Office contributors"]
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Files that can't hold our notice (.ps1, .hcl, .cfg, .m4, .spec, .iss, bake Dockerfiles): unchanged upstream
+
 [[annotations]]
 path = [
     "Common/3dParty/v8/v8_xp/fix-depot_tools.ps1",
@@ -1039,6 +867,7 @@ SPDX-FileCopyrightText = "Ascensio System SIA"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Files that can't hold our notice (.ps1, .hcl, .cfg, .m4, .spec, .iss, bake Dockerfiles): ours
+
 [[annotations]]
 path = [
     ".docker/core-android.bake.Dockerfile",
@@ -1052,18 +881,21 @@ SPDX-FileCopyrightText = "Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Vendored CxImage, modified (files keep our block)
+
 [[annotations]]
 path = "DesktopEditor/cximage/CxImage/**"
 SPDX-FileCopyrightText = ["2001-2011 Davide Pizzolato", "1995 Alejandro Aguilar Sierra", "Ascensio System SIA", "Euro-Office contributors"]
 SPDX-License-Identifier = "LicenseRef-CxImage"
 
 # Vendored libpsd, modified (files keep our block)
+
 [[annotations]]
 path = "DesktopEditor/cximage/libpsd/**"
 SPDX-FileCopyrightText = ["2004-2007 Graphest Software", "Ascensio System SIA", "Euro-Office contributors"]
 SPDX-License-Identifier = "LGPL-2.0-or-later"
 
 # x2tTester golden outputs: compared byte for byte by conversionTest.sh
+
 [[annotations]]
 path = "Test/Applications/x2tTester/out_*_snap/**"
 SPDX-FileCopyrightText = "Euro-Office contributors"
@@ -1102,17 +934,7 @@ SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
-path = ["OdfFile/Test/test_odf/ExampleFiles/field_text.fodp", "OdfFile/Test/test_odf/ExampleFiles/field_text_meta.odp"]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
 path = ["OdfFile/Test/test_odf/ExampleFiles/rotate_range.odp", "OdfFile/Test/test_odf/ExampleFiles/slide_link.fodp"]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
-path = ["OdfFile/Test/test_odf/ExampleFiles/comment_text.fodp"]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
@@ -1157,18 +979,6 @@ SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
-path = [
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_on.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_on.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_insert_off.docx",
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_lo_on.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_lo_off.odt",
-    "OdfFile/Test/test_odf/ExampleFiles/track_changes_no_attr.odt",
-]
-SPDX-FileCopyrightText = "2026 Euro-Office contributors"
-SPDX-License-Identifier = "AGPL-3.0-only"
-
-[[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/sheet_default_master_page.ods"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -1204,13 +1014,1136 @@ SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
-path = ["OdfFile/Test/test_odf/ExampleFiles/sheet_not_printed.ods", "OdfFile/Test/test_odf/ExampleFiles/sheet_not_printed.xlsx"]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_outline_style.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_numbered.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_chapter_numbered.odt",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_on.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_on.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_insert_off.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_lo_on.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_lo_off.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/track_changes_no_attr.odt",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OOXML/test/ExampleFiles/activex_groupname/groupname.docx",
+    "OOXML/test/ExampleFiles/docx2odt/vml_margin.docx",
+    "OOXML/test/ExampleFiles/pivot_show_data_as/runTotal.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2bin/checkbox.xlsx",
+    "OOXML/test/ExampleFiles/docx2bin/page_background_picture.docx",
+    "OOXML/test/ExampleFiles/xlsx2bin/richvalue-fallback.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/no_body.xml",
+    "OOXML/test/ExampleFiles/docxflat/no_styles.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/integer_formats.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compatibility_mode.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_settings.xml",
+    "OOXML/test/ExampleFiles/odp2bin/notes-bareframe.odp",
+    "OOXML/test/ExampleFiles/odp2bin/notesmaster-bareframe.odp",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/body_section_closest_header.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/body_section_continuous_after_header.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/body_section_duplicate_header.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/body_section_inherited_header_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/body_section_own_header.docx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Vendored POLE
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_bad_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet_past_end.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_no_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_sheet_name_space.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_sheet_name_space_two_areas.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/shared_formula_followers.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_no_section.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/xlsx_autofilter_conditions.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/xlsx_sort_state.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/sheet_unnamed_database_range.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter_groups.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/sheet_autofilter_orientation.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/xlsx_autofilter_column_sort.xlsx"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/sheet_database_range_single_cell.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/xlsx_sort_sheet_names.xlsx"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OOXML/test/ExampleFiles/ods2bin/plain.ods",
+    "OOXML/test/ExampleFiles/ods2bin/plain.fods",
+    "OOXML/test/ExampleFiles/ods2bin/plain.ots",
+    "OOXML/test/ExampleFiles/ods2bin/page_numbers.fods",
+    "OOXML/test/ExampleFiles/ods2bin/untyped.ods",
+    "OOXML/test/ExampleFiles/ods2bin/text_s_count_2147483647.ods",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
 path = [
     "OdfFile/Test/test_odf/ExampleFiles/text_s_counts.ods",
     "OdfFile/Test/test_odf/ExampleFiles/text_s_count_1000000.ods",
     "OdfFile/Test/test_odf/ExampleFiles/text_s_count_2147483647.ods",
 ]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OOXML/test/ExampleFiles/activex_groupname/groupname.docx",
+    "OOXML/test/ExampleFiles/docx2odt/vml_margin.docx",
+    "OOXML/test/ExampleFiles/pivot_show_data_as/runTotal.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2bin/checkbox.xlsx",
+    "OOXML/test/ExampleFiles/docx2bin/page_background_picture.docx",
+    "OOXML/test/ExampleFiles/docx2bin/page_size_in_emu.docx",
+    "OOXML/test/ExampleFiles/xlsx2bin/richvalue-fallback.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/no_body.xml",
+    "OOXML/test/ExampleFiles/docxflat/no_styles.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/integer_formats.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compatibility_mode.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_settings.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/colour_condition_formats.xlsx",
+    "OOXML/test/ExampleFiles/odp2bin/notes-bareframe.odp",
+    "OOXML/test/ExampleFiles/odp2bin/notesmaster-bareframe.odp",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Vendored POLE
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/number_date_text.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/number_time_legacy_text.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = ["OdfFile/Test/test_odf/ExampleFiles/sheet_not_printed.ods", "OdfFile/Test/test_odf/ExampleFiles/sheet_not_printed.xlsx"]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_two_series.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_two_series.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_one_series.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_ring_one_series.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_label_position.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_point_labels.ods",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OOXML/test/ExampleFiles/activex_groupname/groupname.docx",
+    "OOXML/test/ExampleFiles/docx2odt/vml_margin.docx",
+    "OOXML/test/ExampleFiles/pivot_show_data_as/runTotal.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2bin/checkbox.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2csv/currency_formats.xlsx",
+    "OOXML/test/ExampleFiles/docx2bin/page_background_picture.docx",
+    "OOXML/test/ExampleFiles/xlsx2bin/richvalue-fallback.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/no_body.xml",
+    "OOXML/test/ExampleFiles/docxflat/no_styles.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/integer_formats.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compatibility_mode.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_settings.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/colour_condition_formats.xlsx",
+    "OOXML/test/ExampleFiles/odp2bin/notes-bareframe.odp",
+    "OOXML/test/ExampleFiles/odp2bin/notesmaster-bareframe.odp",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Vendored POLE
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_short_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_from_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/numid_zero_no_list.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_builtin_date_time.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_month_first.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_single_field.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_text_quotes.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_time_parts.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_case.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_minutes.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_builtin_minutes_seconds.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
 path = "OOXML/test/ExampleFiles/odt2bin/lists.odt"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/ods_external_table_cache.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_right_angled_axes.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_rot_y_270.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_bar_3d_view_right_angled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_malformed.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_matrix_space.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_nan_matrix.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_old_writer.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_old_writer_turned.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_rot_y_90.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_short_camera.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_turned_about_z.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_view.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_line_3d_view_turned.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_angle_offset.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_matrix_space.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_old_writer.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/chart_pie_3d_view.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/reference_ref_field.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/pageref_field.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/bookmark_ref_page.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sequence_simple_field.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/simple_sequence_field.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sequence_field_run_style.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/ref_field_argument.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_short_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_from_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/numid_zero_no_list.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/nested_fields.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/docinfo_fields.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/fieldmarks.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_month_first.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_single_field.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_text_quotes.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_time_parts.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_case.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_minutes.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_builtin_minutes_seconds.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/chapter_fields.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/database_display_fields.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/fieldmark_code.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/fieldmark_name.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/note_body_whitespace.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/styleref_fields.docx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/non_bmp_chars_surrogate_range.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/form_control_labels.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_short_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_date.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_form_date.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_from_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/numid_zero_no_list.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_month_first.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_single_field.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_text_quotes.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_time_parts.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_case.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_minutes.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_builtin_minutes_seconds.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/heading_space_between_spans.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_paragraph.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_slide.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_cell.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_chart.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_runs.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/white_space_hyperlink.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/header_footer_not_inherited.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/header_footer_section.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list_missing.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_list_soft_break.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/first_page_style_in_nested_list.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/first_page_style_paragraph_before_list.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/keep_with_next_centered.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/keep_with_next_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/keep_with_next_drop_cap_unaligned.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/header_footer_spacing.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/header_footer_spacing_below_last_para.odt",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fodp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.fodt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_checkbox_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_short_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/outline_levels_from_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/numid_zero_no_list.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_12pt.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_text_no_styles.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/content_control_value_newline.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_month_first.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_single_field.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_text_quotes.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/date_style_time_parts.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/external_link_cache.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_case.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_field_minutes.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_builtin_minutes_seconds.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/external_link_range_source.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/external_link_name_with_index.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_bad_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_local_sheet_past_end.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_no_local_sheet.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_sheet_name_space.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/print_area_sheet_name_space_two_areas.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/shared_formula_followers.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_no_section.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = ["OdfFile/Test/test_odf/ExampleFiles/field_text.fodp", "OdfFile/Test/test_odf/ExampleFiles/field_text_meta.odp"]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/line_break.fodp",
+    "OdfFile/Test/test_odf/ExampleFiles/line_height_auto.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/line_height_normal.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/line_height_normal.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/transition_without_subtype.odp",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = ["OdfFile/Test/test_odf/ExampleFiles/comment_text.fodp"]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/textbox_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/textbox_with_link.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/textbox_wordart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/insertion_same_id_paragraphs.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/comment_author_escape.odt"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_change_author_escape.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_index.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_nested_index.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_table.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_text_box_spans.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_deleted_text_box_table.odt",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_inserted_table.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_inserted_table_end_after_text.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_comment_in_footnote.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_deletion_runs.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_link_boundary.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_link_text_box.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_nested_comment.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_note_paragraphs.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/tracked_insertion_paragraphs.odt",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
 path = "OdfFile/Test/test_odf/ExampleFiles/text_box_hyperlink_line_break.odt"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/index_mark_entry.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/index_mark_entry_forms.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/cell_inline_strings.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_time_only_serials.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/list_label_followed_by.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_type_d_date.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_type_d_datetime.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/currency_literal_bracket.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_margins_first_header.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_margins_header_footer.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_cell.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_character.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_paragraph.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/style_parent_cycle_paragraph.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/index_range_mark.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/flat_paragraph_style.xml",
+    "OdfFile/Test/test_odf/ExampleFiles/flat_picture_bullet.xml",
+    "OdfFile/Test/test_odf/ExampleFiles/flat_theme_color.xml",
+    "OdfFile/Test/test_odf/ExampleFiles/flat_theme_font.xml",
+    "OdfFile/Test/test_odf/ExampleFiles/no_styles_part_paragraph_style.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/no_theme_part_theme_color.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_margins_no_header_footer.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_am_pm.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_literal.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_literal_lead.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_literal_gap.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_gap_text.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/time_style_quoted_run.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/validation_title_ampersand.ods"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/validation_title_ampersand.xlsx"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/chart_line_marker_points.xlsx"
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_line_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_margins.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/continuous_sections_page_numbers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_around_note.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_over_paragraph_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/format_change_same_id.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/deletion_same_id_apart.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/image_alt_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_breaks.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/column_breaks_review.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_merged_without_covered_cells.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_empty_styled.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/text_meta_drop_cap_nested.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/cell_repeated_rows_with_content.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/line_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_background_image_no_page_size.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/page_break_after_text.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/table_first_cell_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/custom_props_typed.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odp",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.pptx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_core_markup.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_editor_only.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_markup.ods",
+    "OdfFile/Test/test_odf/ExampleFiles/doc_props_typed.odt",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_footers_duplicate.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_starts_with_table.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_after_header_only.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_continuous.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_inherited.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_no_page_start.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_orientation.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_page_break.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_same_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_title_page_later.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/section_header_and_footer_tracked_change.docx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_no_page_setup.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_background_with_margins.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_colour_without_styles.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_colour_not_hex.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_footer_cut_short.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_header_unterminated_font.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_palette_entry_without_colour.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours.xlsx",
+    "OdfFile/Test/test_odf/ExampleFiles/sheet_system_colours_palette.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "OdfFile/Test/test_odf/ExampleFiles/ods_linked_sheet.ods"
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
