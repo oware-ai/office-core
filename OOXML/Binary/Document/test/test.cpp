@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+#include "../../../XlsxFormat/Comments/KeptNote.h"
 #include "gtest/gtest.h"
 
 #include "../BinWriter/KeptXml.h"
@@ -216,4 +217,25 @@ TEST_F(KeptSettings, Fonts)
 	ASSERT_EQ(fonts.size(), 1u);
 	EXPECT_EQ(fonts[0].first, L"A & B");
 	EXPECT_EQ(fonts[0].second, L"<w:font w:name=\"A &amp; B\"><w:altName w:val=\"C\"/><w:pitch w:val=\"variable\"/></w:font>");
+}
+
+TEST(KeptNote, ShapeGetsNewIdAndPlace)
+{
+	using namespace OOX::Spreadsheet;
+	const std::wstring xml = L"<v:shape id=\"note\" o:spid=\"_x0000_s1025\" type=\"#own\" style='position:absolute; margin-left:59.25pt;width:96pt;visibility:visible' "
+		L"fillcolor=\"red\"><v:fill type=\"frame\"/><x:ClientData ObjectType=\"Note\"><x:Anchor>\r\n 1, 15, 0, 10, 3, 15, 4, 4</x:Anchor>"
+		L"<x:Row>1</x:Row><x:Column>0</x:Column><x:Visible/></x:ClientData></v:shape>";
+
+	const std::wstring same = KeptNote::PrepareShape(xml, L"s1", L"1,15,0,10,3,15,4,4", L"margin-left:1pt;", 7, 2);
+	EXPECT_EQ(same, L"<v:shape id=\"s1\"  type=\"#_x0000_t202\" style='position:absolute; margin-left:59.25pt;width:96pt;visibility:visible' "
+		L"fillcolor=\"red\"><v:fill type=\"frame\"/><x:ClientData ObjectType=\"Note\"><x:Anchor>\r\n 1, 15, 0, 10, 3, 15, 4, 4</x:Anchor>"
+		L"<x:Row>7</x:Row><x:Column>2</x:Column><x:Visible/></x:ClientData></v:shape>");
+
+	std::wstring entity = xml;
+	KeptNote::ReplaceBetween(entity, L"<x:Anchor>", L"</x:Anchor>", L"&#13;&#xA;  1, 15, 0, 10, 3, 15, 4, 4");
+	EXPECT_NE(KeptNote::PrepareShape(entity, L"s1", L"1,15,0,10,3,15,4,4", L"margin-left:1pt;", 7, 2).find(L"margin-left:59.25pt"), std::wstring::npos);
+
+	const std::wstring moved = KeptNote::PrepareShape(xml, L"s1", L"2,15,0,10,4,15,4,4", L"margin-left:1pt;width:2pt;", 7, 2);
+	EXPECT_NE(moved.find(L"style='position:absolute;visibility:visible;margin-left:1pt;width:2pt;'"), std::wstring::npos) << std::string(moved.begin(), moved.end());
+	EXPECT_NE(moved.find(L"<x:Anchor>2,15,0,10,4,15,4,4</x:Anchor>"), std::wstring::npos);
 }

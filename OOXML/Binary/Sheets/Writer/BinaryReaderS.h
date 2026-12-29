@@ -40,6 +40,7 @@
 #pragma once
 #include <unordered_map>
 
+#include "../../../XlsxFormat/Comments/KeptNote.h"
 #include "../../../../DesktopEditor/common/StreamWriter.h"
 
 #include "../Common/BinReaderWriterDefines.h"
@@ -313,6 +314,7 @@ namespace BinXlsxRW
 	class BinaryCommentReader : public Binary_CommonReader
 	{
 		OOX::Spreadsheet::CWorksheet* m_pCurWorksheet;
+		std::wstring m_sCommentText;
 	public:
 		BinaryCommentReader(NSBinPptxRW::CBinaryFileReader& oBufferedStream, OOX::Spreadsheet::CWorksheet* pCurWorksheet);
 		int Read(long length, void* poResult);
@@ -320,6 +322,8 @@ namespace BinXlsxRW
 		int ReadCommentDatasExternal(BYTE type, long length, void* poResult);
 		int ReadComments(BYTE type, long length, void* poResult);
 		int ReadComment(BYTE type, long length, void* poResult);
+		int ReadNote(BYTE type, long length, void* poResult);
+		void applyNote(OOX::Spreadsheet::CCommentItem& oComment);
 		int ReadCommentDatas(BYTE type, long length, void* poResult);
 		int ReadCommentData(BYTE type, long length, void* poResult);
 		int ReadCommentReplies(BYTE type, long length, void* poResult);
@@ -349,6 +353,7 @@ namespace BinXlsxRW
         NSCommon::smart_ptr<OOX::CVmlDrawing>				m_pCurVmlDrawing;
 		
         unsigned int						m_lObjectIdVML;
+		unsigned int						m_nNoteImages = 0;
 
         const std::wstring&					m_sDestinationDir;
         const std::wstring&					m_sMediaDir;
@@ -439,6 +444,7 @@ namespace BinXlsxRW
 		int ReadTimelines(BYTE type, long length, void* poResult);
 		int ReadTimeline(BYTE type, long length, void* poResult);		
 
+		void AddNoteImage(OOX::Spreadsheet::CKeptNote& oNote);
 		void WriteComments();
 		void AddLineBreak(OOX::Spreadsheet::CSi& oSi);
 		void GetControlVmlShape(void* pControl);

@@ -4173,9 +4173,88 @@ int BinaryCommentReader::ReadComment(BYTE type, long length, void* poResult)
 		pNewComment->m_pThreadedComment = new OOX::Spreadsheet::CThreadedComment();
 		READ1_DEF(length, res, this->ReadThreadedComment, pNewComment->m_pThreadedComment);
 	}
+	else if ( c_oSer_Comments::Note == type )
+	{
+		pNewComment->m_oNote.Init();
+		READ1_DEF(length, res, this->ReadNote, pNewComment->m_oNote.GetPointer());
+		applyNote(*pNewComment);
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryCommentReader::ReadNote(BYTE type, long length, void* poResult)
+{
+	int res = c_oSerConstants::ReadOk;
+	OOX::Spreadsheet::CKeptNote* pNote = static_cast<OOX::Spreadsheet::CKeptNote*>(poResult);
+	if ( c_oSer_Note::Text == type )
+		pNote->sText = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Shape == type )
+		pNote->sShape = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Image == type )
+		pNote->sImage = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::ImageExt == type )
+		pNote->sImageExt = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Author == type )
+		pNote->sAuthor = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::TextChanged == type )
+		pNote->bTextChanged = m_oBufferedStream.GetBool();
+	else
+		res = c_oSerConstants::ReadUnknown;
+	return res;
+}
+// The text of a note as it was in the file. A changed text gets the formatting of the old one
+void BinaryCommentReader::applyNote(OOX::Spreadsheet::CCommentItem& oComment)
+{
+	const OOX::Spreadsheet::CKeptNote& oNote = *oComment.m_oNote;
+	oComment.m_sAuthor = oNote.sAuthor;
+	oComment.m_sGfxdata.reset();
+
+	XmlUtils::CXmlLiteReader oReader;
+	if (oNote.sText.empty() || !oReader.FromString(oNote.sText) || !oReader.ReadNextNode())
+		return;
+
+	nullable<OOX::Spreadsheet::CSi> oOldText;
+	oOldText.Init();
+	oOldText->fromXML(oReader);
+
+	if (oNote.bTextChanged)
+	{
+		std::wstring sPrefix = oNote.sAuthor + L":";
+		OOX::Spreadsheet::CRun* pFirst = nullptr;
+		OOX::Spreadsheet::CRun* pLast = nullptr;
+		for (auto pItem : oOldText->m_arrItems)
+		{
+			if (nullptr == pItem || OOX::et_x_r != pItem->getType()) continue;
+			pLast = static_cast<OOX::Spreadsheet::CRun*>(pItem);
+			if (nullptr == pFirst) pFirst = pLast;
+		}
+		const bool bPrefix = 0 == oOldText->ToString().compare(0, sPrefix.length() + 1, sPrefix + L"\n");
+		const bool bPrefixRun = bPrefix && nullptr != pFirst && pFirst != pLast && 1 == pFirst->m_arrItems.size() &&
+			nullptr != pFirst->m_arrItems[0] && sPrefix == pFirst->m_arrItems[0]->ToString();
+
+		std::wstring sText = m_sCommentText;
+		if (bPrefix)
+			sText = (bPrefixRun ? L"" : sPrefix) + L"\n" + sText;
+
+		OOX::Spreadsheet::CRun* pRun = new OOX::Spreadsheet::CRun();
+		if (nullptr != pLast && pLast->m_oRPr.IsInit())
+			pRun->m_oRPr = pLast->m_oRPr;
+		OOX::Spreadsheet::CText* pText = new OOX::Spreadsheet::CText();
+		pText->m_sText.append(sText, 0, OOX::Spreadsheet::SpreadsheetCommon::MAX_STRING_LEN);
+		pRun->m_arrItems.push_back(pText);
+
+		for (auto& pItem : oOldText->m_arrItems)
+		{
+			if (!bPrefixRun || pItem != pFirst)
+				RELEASEOBJECT(pItem);
+		}
+		oOldText->m_arrItems.clear();
+		if (bPrefixRun)
+			oOldText->m_arrItems.push_back(pFirst);
+		oOldText->m_arrItems.push_back(pRun);
+	}
+	oComment.m_oText.reset(oOldText.GetPointerEmptyNullable());
 }
 int BinaryCommentReader::ReadCommentDatas(BYTE type, long length, void* poResult)
 {
@@ -4187,6 +4266,7 @@ int BinaryCommentReader::ReadCommentDatas(BYTE type, long length, void* poResult
 		{
 			SerializeCommon::CommentData oCommentData;
 			READ1_DEF(length, res, this->ReadCommentData, &oCommentData);
+			m_sCommentText = oCommentData.sText;
 			pNewComment->m_sAuthor = oCommentData.sUserName;
 			pNewComment->m_oText.Init();
 			parseCommentData(&oCommentData, pNewComment->m_oText.get2());
@@ -5347,11 +5427,43 @@ int BinaryWorksheetsTableReader::ReadSheetCache(boost::unordered_map<BYTE, std::
     m_oBufferedStream.Seek(nOldPos);
     return res;
 }
+// The picture that fills a note becomes a part of the vml drawing
+void BinaryWorksheetsTableReader::AddNoteImage(OOX::Spreadsheet::CKeptNote& oNote)
+{
+	if (std::wstring::npos == oNote.sShape.find(L"o:relid=\"")) return;
+
+	std::wstring sRelId;
+	const std::string sImage(oNote.sImage.begin(), oNote.sImage.end());
+	BYTE* pData = nullptr;
+	int nSize = 0;
+	if (!sImage.empty() && !oNote.sImageExt.empty() && NSFile::CBase64Converter::Decode(sImage.c_str(), (int)sImage.length(), pData, nSize) && nSize > 0)
+	{
+		OOX::Image* pImage = new OOX::Image(nullptr, false);
+		pImage->m_Data.assign(pData, pData + nSize);
+		// not the names of the pictures that the drawings have
+		pImage->m_sOutputFilename = L"noteImage" + std::to_wstring(++m_nNoteImages) + oNote.sImageExt;
+
+		NSCommon::smart_ptr<OOX::File> pImageFile(pImage);
+		sRelId = m_pCurVmlDrawing->Add(pImageFile).get();
+	}
+	RELEASEARRAYOBJECTS(pData);
+
+	if (!sRelId.empty())
+		OOX::Spreadsheet::KeptNote::ReplaceBetween(oNote.sShape, L"o:relid=\"", L"\"", sRelId);
+	else
+		XmlUtils::replace_all(oNote.sShape, L"o:relid=\"" + OOX::Spreadsheet::KeptNote::GetBetween(oNote.sShape, L"o:relid=\"", L"\"") + L"\"", L"");
+}
 void BinaryWorksheetsTableReader::WriteComments()
 {
 	if (m_pCurWorksheet->m_mapComments.empty()) return;
 
 	m_pCurVmlDrawing->m_mapComments = &m_pCurWorksheet->m_mapComments;
+
+	for (const auto& oItem : m_pCurWorksheet->m_mapComments)
+	{
+		if (nullptr != oItem.second && oItem.second->m_oNote.IsInit())
+			AddNoteImage(*oItem.second->m_oNote);
+	}
 
 	boost::unordered_map<std::wstring, unsigned int> mapByAuthors;
 	OOX::Spreadsheet::CComments* pComments = new OOX::Spreadsheet::CComments(nullptr);

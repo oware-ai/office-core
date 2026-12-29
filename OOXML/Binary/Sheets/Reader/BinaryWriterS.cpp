@@ -7621,6 +7621,25 @@ void BinaryWorksheetTableWriter::WriteComment(OOX::Spreadsheet::CCommentItem& oC
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBOOL(oComment.m_bSize.get());
 	}
+	if(nullptr == oComment.m_pThreadedComment && aCommentDatas.empty() && oComment.m_oNote.IsInit())
+	{
+		// comments made in the editor have their data in the shape and are not notes
+		m_oBcw.m_oStream.WriteBYTE(c_oSer_Comments::Note);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+		nCurPos = m_oBcw.WriteItemWithLengthStart();
+		const std::pair<int, const std::wstring*> aItems[] = {
+			{c_oSer_Note::Text, &oComment.m_oNote->sText}, {c_oSer_Note::Shape, &oComment.m_oNote->sShape},
+			{c_oSer_Note::Image, &oComment.m_oNote->sImage}, {c_oSer_Note::ImageExt, &oComment.m_oNote->sImageExt},
+			{c_oSer_Note::Author, &oComment.m_oNote->sAuthor}};
+		for (const auto& oItem : aItems)
+		{
+			if (oItem.second->empty()) continue;
+			const int nItemPos = m_oBcw.WriteItemStart(oItem.first);
+			m_oBcw.m_oStream.WriteStringW3(*oItem.second);
+			m_oBcw.WriteItemEnd(nItemPos);
+		}
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
 	if(nullptr != oComment.m_pThreadedComment)
 	{
 		m_oBcw.m_oStream.WriteBYTE(c_oSer_Comments::ThreadedComment);

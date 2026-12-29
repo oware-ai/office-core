@@ -126,6 +126,7 @@ namespace OOX
 //reading
         CPath m_oReadPath;
         std::map<std::wstring, _vml_shape> m_mapShapes;
+		std::vector<std::wstring> m_arrItemsXml; // for each of m_arrItems, with the types of shapes before it
 		std::vector<_vml_shape> m_arrShapeTypes;
 
 		std::wstring m_sFileContent;

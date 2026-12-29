@@ -37,6 +37,8 @@
 #include "../Worksheets/Worksheet.h"
 #include "../Styles/Styles.h"
 
+#include "KeptNote.h"
+
 namespace OOX
 {
 	namespace Spreadsheet
@@ -70,6 +72,7 @@ namespace OOX
 			nullable_string m_sGfxdata;
 			nullable_bool	m_bVisible;
 			nullable_string m_sFillColorRgb;
+			nullable<CKeptNote> m_oNote;
 
 			CCommentItem();
 			bool IsValid();

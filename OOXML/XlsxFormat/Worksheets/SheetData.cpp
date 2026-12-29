@@ -6213,6 +6213,35 @@ namespace OOX
                 m_oRef = convert.convert(oRefersTo->substr(1));
             }
         }
+		static void ReadKeptNoteShape(CKeptNote& oNote, const std::wstring& sXml, OOX::CVmlDrawing* pVmlDrawing)
+		{
+			// what comes before the shape are the types of shapes and the layout, they are written anew
+			const size_t nStart = sXml.rfind(L"<v:shape ");
+			if (std::wstring::npos == nStart) return;
+
+			oNote.sShape = sXml.substr(nStart);
+			KeptNote::RemoveAttribute(oNote.sShape, L"o:gfxdata");
+
+			const std::wstring sRelId = KeptNote::GetBetween(oNote.sShape, L"o:relid=\"", L"\"");
+			if (sRelId.empty()) return;
+
+			smart_ptr<OOX::File> pFile = pVmlDrawing->Find(OOX::RId(sRelId));
+			OOX::Image* pImage = dynamic_cast<OOX::Image*>(pFile.GetPointer());
+			NSFile::CFileBinary oFile;
+			BYTE* pData = nullptr;
+			DWORD nSize = 0;
+			if (nullptr == pImage || pImage->IsExternal() || !NSFile::CFileBinary::ReadAllBytes(pImage->filename().GetPath(), &pData, nSize)) return;
+
+			char* pBase64 = nullptr;
+			int nBase64Size = 0;
+			if (NSFile::CBase64Converter::Encode(pData, (int)nSize, pBase64, nBase64Size))
+			{
+				oNote.sImage = std::wstring(pBase64, pBase64 + nBase64Size);
+				oNote.sImageExt = pImage->filename().GetExtention();
+				RELEASEARRAYOBJECTS(pBase64);
+			}
+			RELEASEARRAYOBJECTS(pData);
+		}
 		void CWorksheet::PrepareComments(OOX::Spreadsheet::CComments* pComments, OOX::Spreadsheet::CThreadedComments* pThreadedComments, OOX::Spreadsheet::CLegacyDrawingWorksheet* pLegacyDrawing)
 		{
 			OOX::CVmlDrawing* pVmlDrawing = nullptr;
@@ -6318,6 +6347,18 @@ namespace OOX
 							if (nullptr != pSi)
 								pCommentItem->m_oText.reset(pSi);
 
+							if (nullptr == pThreadedComment && pCommentItem->m_sAuthor.IsInit() && nullptr != pSi)
+							{
+								NSStringUtils::CStringBuilder oWriter;
+								oWriter.WriteString(L"<text>");
+								pSi->toXML2(oWriter);
+								oWriter.WriteString(L"</text>");
+
+								pCommentItem->m_oNote.Init();
+								pCommentItem->m_oNote->sText = oWriter.GetData();
+								pCommentItem->m_oNote->sAuthor = *pCommentItem->m_sAuthor;
+							}
+
 							pCommentItem->m_pThreadedComment = pThreadedComment;
 							pCommentItem->m_bThreadedCommentCopy = bThreadedCommentCopy;
 
@@ -6364,6 +6405,8 @@ namespace OOX
 								CCommentItem* pCommentItem = pPair->second;
 								if (pShape->m_sGfxData.IsInit())
 									pCommentItem->m_sGfxdata = *pShape->m_sGfxData;
+								if (pCommentItem->m_oNote.IsInit())
+									ReadKeptNoteShape(*pCommentItem->m_oNote, i < pVmlDrawing->m_arrItemsXml.size() ? pVmlDrawing->m_arrItemsXml[i] : L"", pVmlDrawing);
 								std::vector<int> m_aAnchor;
 								pClientData->getAnchorArray(m_aAnchor);
 								if (8 <= m_aAnchor.size())

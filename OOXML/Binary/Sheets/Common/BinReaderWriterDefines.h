@@ -1324,7 +1324,17 @@ namespace BinXlsxRW
 		HeightMM = 15,
 		MoveWithCells = 16,
 		SizeWithCells = 17,
-		ThreadedComment = 18
+		ThreadedComment = 18,
+		Note = 200
+	};}
+	namespace c_oSer_Note{enum c_oSer_Note
+	{
+		Text = 0,
+		Shape = 1,
+		Image = 2,
+		ImageExt = 3,
+		Author = 4,
+		TextChanged = 5
 	};}
 	namespace c_oSer_CommentData{enum c_oSer_CommentData
 	{

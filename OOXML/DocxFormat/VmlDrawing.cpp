@@ -187,6 +187,7 @@ namespace OOX
 					if ( pItem )
 					{
 						m_arrItems.push_back( pItem );
+						m_arrItemsXml.push_back( elementContent );
 
 						OOX::Vml::CVmlCommonElements* common = dynamic_cast<OOX::Vml::CVmlCommonElements*>(pItem);
 						std::wstring sSpid;
@@ -364,6 +365,7 @@ xmlns:x=\"urn:schemas-microsoft-com:office:excel\">");
 					SimpleTypes::CPoint oPoint; oPoint.FromMm(comment->m_dHeightMM.get());
 					sStyle += L"height:" + XmlUtils::ToString(oPoint.ToPoints()) + L"pt;";
 				}
+				std::wstring sAnchor;
 				std::wstring sClientData = L"<x:ClientData ObjectType=\"Note\">";
 
 				if(comment->m_bMove.IsInit() && comment->m_bMove.get())
@@ -377,16 +379,15 @@ xmlns:x=\"urn:schemas-microsoft-com:office:excel\">");
 					comment->m_nRight.IsInit()  && comment->m_nRightOffset.IsInit() &&
 					comment->m_nBottom.IsInit() && comment->m_nBottomOffset.IsInit())
 				{
-					sClientData += L"<x:Anchor>";
-					sClientData += std::to_wstring(comment->m_nLeft.get())          + L",";
-					sClientData += std::to_wstring(comment->m_nLeftOffset.get())    + L",";
-					sClientData += std::to_wstring(comment->m_nTop.get())           + L",";
-					sClientData += std::to_wstring(comment->m_nTopOffset.get())     + L",";
-					sClientData += std::to_wstring(comment->m_nRight.get())         + L",";
-					sClientData += std::to_wstring(comment->m_nRightOffset.get())   + L",";
-					sClientData += std::to_wstring(comment->m_nBottom.get())        + L",";
-					sClientData += std::to_wstring(comment->m_nBottomOffset.get());
-					sClientData += L"</x:Anchor>";
+					sAnchor += std::to_wstring(comment->m_nLeft.get())          + L",";
+					sAnchor += std::to_wstring(comment->m_nLeftOffset.get())    + L",";
+					sAnchor += std::to_wstring(comment->m_nTop.get())           + L",";
+					sAnchor += std::to_wstring(comment->m_nTopOffset.get())     + L",";
+					sAnchor += std::to_wstring(comment->m_nRight.get())         + L",";
+					sAnchor += std::to_wstring(comment->m_nRightOffset.get())   + L",";
+					sAnchor += std::to_wstring(comment->m_nBottom.get())        + L",";
+					sAnchor += std::to_wstring(comment->m_nBottomOffset.get());
+					sClientData += L"<x:Anchor>" + sAnchor + L"</x:Anchor>";
 				}
 				sClientData += L"<x:AutoFill>False</x:AutoFill>";
 
@@ -398,6 +399,12 @@ xmlns:x=\"urn:schemas-microsoft-com:office:excel\">");
 
 				sClientData += L"</x:ClientData>";
 
+				if (comment->m_oNote.IsInit() && !comment->m_oNote->sShape.empty())
+				{
+					sXml.WriteString(OOX::Spreadsheet::KeptNote::PrepareShape(comment->m_oNote->sShape, L"_x0000_s" + std::to_wstring(nIndex++),
+						sAnchor, sStyle, comment->m_nRow.IsInit() ? comment->m_nRow.get() : 0, comment->m_nCol.IsInit() ? comment->m_nCol.get() : 0));
+					continue;
+				}
 				std::wstring sGfxdata;
 				if(comment->m_sGfxdata.IsInit())
 					sGfxdata = L"o:gfxdata=\"" + *comment->m_sGfxdata + L"\"";
