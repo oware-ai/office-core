@@ -44,13 +44,17 @@ namespace Spreadsheet
 	};
 
 	bool IsPreservedSheetRelType(const std::wstring& sRelType);
+	// Parts of the workbook that belong to rich values and that the editor doesn't know, like the pictures in cells. They
+	// travel with the preserved sheets, as a CPreservedSheet that has no sheet.
+	bool IsPreservedPartRelType(const std::wstring& sRelType);
+	void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir);
 
 	// xlsx -> Editor.bin: moves sheets the editor cannot represent out of the workbook
 	// model into workbook.m_arPreservedSheets and adjusts sheet indices accordingly.
 	void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir);
 
 	// Editor.bin -> xlsx: puts the sheets from workbook.m_arPreservedSheets back at their
-	// original positions once the editor's sheets are in place.
-	void RestorePreservedSheets(CWorkbook& workbook);
+	// original positions once the editor's sheets are in place, and adds the preserved parts.
+	void RestorePreservedSheets(CWorkbook& workbook, bool bSheets);
 }
 }

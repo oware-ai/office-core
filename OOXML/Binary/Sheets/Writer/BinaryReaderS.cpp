@@ -10270,8 +10270,8 @@ int BinaryFileReader::ReadMainTable(OOX::Spreadsheet::CXlsx& oXlsx, NSBinPptxRW:
 	if (oXlsx.m_pWorkbook)
 	{
 		// macro sheets go back only into a macro-enabled xlsx/xlsm, like the VBA project
-		if (oXlsx.m_pWorkbook->m_bMacroEnabled && !(pXlsb && pXlsb->m_bWriteToXlsb))
-			OOX::Spreadsheet::RestorePreservedSheets(*oXlsx.m_pWorkbook);
+		if (!(pXlsb && pXlsb->m_bWriteToXlsb))
+			OOX::Spreadsheet::RestorePreservedSheets(*oXlsx.m_pWorkbook, oXlsx.m_pWorkbook->m_bMacroEnabled);
 		else
 			oXlsx.m_pWorkbook->m_arPreservedSheets.clear();
 	}

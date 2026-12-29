@@ -642,6 +642,11 @@ namespace
 			bool bIntl = std::wstring::npos != m_oSheet.sRelType.find(L"xlIntlMacrosheet");
 			m_sDirectory = IsDialogSheetRelType(m_oSheet.sRelType) ? L"dialogsheets" : L"macrosheets";
 			m_sFileName = (bIntl ? L"intlsheet" : L"sheet") + std::to_wstring(nNumber) + L".xml";
+			if (IsPreservedPartRelType(m_oSheet.sRelType) && !m_oSheet.arParts.empty())
+			{
+				m_sDirectory = L"richData";
+				m_sFileName = FileName(m_oSheet.arParts[0].sName);
+			}
 		}
 		virtual void read(const CPath&) {}
 		virtual void write(const CPath& oPath, const CPath& oDirectory, CContentTypes& oContent) const
@@ -773,11 +778,26 @@ namespace
 			return false;
 		return sName == JoinParts(SplitPath(sName));
 	}
+	// The folder of the unpacked file and the folder of the workbook part in it. False if there is nothing to preserve.
+	bool FindWorkbook(CWorkbook& workbook, const std::wstring& sPackageDir, std::wstring& sPackageRoot, std::wstring& sWorkbookDir)
+	{
+		sPackageRoot = JoinParts(SplitPath(NormalizeSlashes(sPackageDir)));
+		std::wstring sReadPath = JoinParts(SplitPath(NormalizeSlashes(workbook.m_oReadPath.GetPath())));
+		if (sReadPath.size() <= sPackageRoot.size() || 0 != sReadPath.compare(0, sPackageRoot.size(), sPackageRoot))
+			return false;
+		std::wstring sWorkbookPart = sReadPath.substr(sPackageRoot.size() + 1);
+		if (ToLower(sWorkbookPart.substr(sWorkbookPart.size() > 4 ? sWorkbookPart.size() - 4 : 0)) != L".xml")
+			return false; // xlsb: parts are binary records, nothing to preserve here
+		sWorkbookDir = DirName(sWorkbookPart);
+		if (!sPackageDir.empty() && (sPackageDir[0] == L'/' || sPackageDir[0] == L'\\'))
+			sPackageRoot = L"/" + sPackageRoot;
+		return true;
+	}
 	// Editor.bin can be built by the client ("Download as"), so a preserved sheet is
 	// written only if it looks like one CollectPreservedSheets made.
 	bool IsValidPreservedSheet(const CPreservedSheet& oSheet)
 	{
-		if (oSheet.arParts.empty() || !IsPreservedSheetRelType(oSheet.sRelType))
+		if (oSheet.arParts.empty() || !(IsPreservedSheetRelType(oSheet.sRelType) || IsPreservedPartRelType(oSheet.sRelType)))
 			return false;
 		for (const CPreservedPart& oPart : oSheet.arParts)
 		{
@@ -795,22 +815,44 @@ bool IsPreservedSheetRelType(const std::wstring& sRelType)
 		   IsDialogSheetRelType(sRelType);
 }
 
+bool IsPreservedPartRelType(const std::wstring& sRelType)
+{
+	const std::wstring sMicrosoft = L"http://schemas.microsoft.com/office/";
+	if (0 != sRelType.compare(0, sMicrosoft.size(), sMicrosoft))
+		return false;
+	const std::wstring sName = sRelType.substr(sRelType.rfind(L'/') + 1);
+	return sName == L"richValueRel" || sName == L"rdRichValueWebImage" || sName == L"rdArray" || sName == L"richStyles" ||
+		   sName == L"rdSupportingPropertyBag" || sName == L"rdSupportingPropertyBagStructure";
+}
+
+void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir)
+{
+	std::wstring sPackageRoot, sWorkbookDir;
+	if (!workbook.m_pCurRels.IsInit() || !FindWorkbook(workbook, sPackageDir, sPackageRoot, sWorkbookDir))
+		return;
+
+	std::vector<CPreservedSheet> arParts;
+	for (OOX::Rels::CRelationShip* pRel : workbook.m_pCurRels->m_arRelations)
+	{
+		if (!pRel || pRel->IsExternal() || !IsPreservedPartRelType(pRel->Type()))
+			continue;
+		CPreservedSheet oPart;
+		oPart.sRelType = pRel->Type();
+		if (CollectParts(sPackageRoot, ResolvePart(sWorkbookDir, pRel->Target().GetPath()), CContentTypeMap(sPackageRoot), oPart.arParts))
+			arParts.push_back(oPart);
+	}
+	workbook.m_arPreservedSheets.insert(workbook.m_arPreservedSheets.end(), arParts.begin(), arParts.end());
+}
+
 void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir)
 {
 	workbook.m_arPreservedSheets.clear();
 	if (!workbook.m_oSheets.IsInit() || !workbook.m_pCurRels.IsInit())
 		return;
 
-	std::wstring sPackageRoot = JoinParts(SplitPath(NormalizeSlashes(sPackageDir)));
-	std::wstring sReadPath = JoinParts(SplitPath(NormalizeSlashes(workbook.m_oReadPath.GetPath())));
-	if (sReadPath.size() <= sPackageRoot.size() || 0 != sReadPath.compare(0, sPackageRoot.size(), sPackageRoot))
+	std::wstring sPackageRoot, sWorkbookDir;
+	if (!FindWorkbook(workbook, sPackageDir, sPackageRoot, sWorkbookDir))
 		return;
-	std::wstring sWorkbookPart = sReadPath.substr(sPackageRoot.size() + 1);
-	if (ToLower(sWorkbookPart.substr(sWorkbookPart.size() > 4 ? sWorkbookPart.size() - 4 : 0)) != L".xml")
-		return; // xlsb: parts are binary records, nothing to preserve here
-	std::wstring sWorkbookDir = DirName(sWorkbookPart);
-	if (!sPackageDir.empty() && (sPackageDir[0] == L'/' || sPackageDir[0] == L'\\'))
-		sPackageRoot = L"/" + sPackageRoot;
 
 	std::map<std::wstring, OOX::Rels::CRelationShip*> mapRels;
 	std::wstring sSharedStringsPart;
@@ -924,13 +966,20 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 	}
 }
 
-void RestorePreservedSheets(CWorkbook& workbook)
+void RestorePreservedSheets(CWorkbook& workbook, bool bSheets)
 {
 	std::vector<CPreservedSheet> arSheets;
 	arSheets.swap(workbook.m_arPreservedSheets);
 	arSheets.erase(std::remove_if(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return !IsValidPreservedSheet(oSheet); }),
 				   arSheets.end());
-	if (arSheets.empty())
+	auto itParts = std::stable_partition(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return IsPreservedSheetRelType(oSheet.sRelType); });
+	for (auto it = itParts; it != arSheets.end(); ++it)
+	{
+		smart_ptr<OOX::File> pFile(new CPreservedSheetFile(workbook.OOX::File::m_pMainDocument, *it, (int)(it - arSheets.begin()) + 1));
+		workbook.Add(pFile);
+	}
+	arSheets.erase(itParts, arSheets.end());
+	if (arSheets.empty() || !bSheets)
 		return;
 	if (!workbook.m_oSheets.IsInit())
 		workbook.m_oSheets.Init();

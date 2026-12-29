@@ -58,6 +58,7 @@ SOURCES += main.cpp\
            xlsb_pivot_field_without_items.cpp\
            xlsb_typed_number_cells.cpp\
            richvalue.cpp\
+           xlsx_picture_in_cell.cpp\
            xlsb_cfvo_formula.cpp\
            conversion.cpp\
            xlsb_password_data_length.cpp\

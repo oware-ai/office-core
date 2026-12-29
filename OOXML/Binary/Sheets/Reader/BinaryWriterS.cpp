@@ -9332,7 +9332,10 @@ NSBinPptxRW::CDrawingConverter* pOfficeDrawingConverter, const std::wstring& sXM
 		// moves macro sheets out of the sheet list, before PrepareWorkbook: when no worksheet is
 		// left, it replaces the sheet list with an empty sheet for the editor
 		if (pXlsx->m_pWorkbook)
+		{
 			OOX::Spreadsheet::CollectPreservedSheets(*pXlsx->m_pWorkbook, sInputDir);
+			OOX::Spreadsheet::CollectPreservedParts(*pXlsx->m_pWorkbook, sInputDir);
+		}
 
 		pXlsx->PrepareWorkbook();
 
