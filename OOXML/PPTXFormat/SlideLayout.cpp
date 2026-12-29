@@ -73,7 +73,7 @@ namespace PPTX
 		if(clrMapOvr.is_init())
 			clrMapOvr->SetParentFilePointer(this);
 
-		transition = oNode.ReadNode(_T("p:transition"));
+		Logic::Transition::Read(oNode, transition);
 		if(transition.is_init())
 			transition->SetParentFilePointer(this);
 

@@ -118,6 +118,34 @@ namespace PPTX
 			return sXml.substr(0, nChoice + 1) + sStart + sXml.substr(nGraphic, nEnd + sEndTag.length() - nGraphic) + sEnd + L"</mc:Choice>";
 		}
 
+		// The transition of a slide with the names of its files. Empty if it can't be kept
+		static std::wstring StoreTransition(const std::wstring& sTransition, const OOX::IFileContainer* pContainer, NSBinPptxRW::CBinaryFileWriter* pWriter)
+		{
+			std::wstring sXml = Declare(sTransition);
+			const size_t nPos = sXml.find_first_of(L" >");
+			if (0 == sXml.find(L"<mc:") && std::wstring::npos == sXml.substr(0, sXml.find(L'>')).find(L"xmlns:mc="))
+				sXml.insert(nPos, L" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"");
+			if (std::wstring::npos == sXml.find(L" r:"))
+				return sXml;
+			if (!pContainer || pContainer->m_sReadPath.empty() || !pWriter->m_pCommon || !pWriter->m_pCommon->m_pMediaManager)
+				return L"";
+			return Store(sXml, pContainer->m_sReadPath, pWriter->m_pCommon->m_pMediaManager->m_strDstMedia);
+		}
+		static std::wstring RestoreXml(const std::wstring& sXml, NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			if (!pReader->m_pRels || !pReader->m_pRels->m_pManager || !pReader->m_pRels->m_pManager->m_pContentTypes)
+				return L"";
+			return ReplaceIds(sXml, [&](const std::wstring& sName) { return Restore(sName, pReader); });
+		}
+		// Of a transition: p:sndAc
+		static std::wstring GetSound(const std::wstring& sTransition)
+		{
+			const std::wstring sEndTag = L"</p:sndAc>";
+			const size_t nStart = sTransition.find(L"<p:sndAc");
+			const size_t nEnd = sTransition.find(sEndTag);
+			return std::wstring::npos == nEnd || nEnd < nStart ? L"" : sTransition.substr(nStart, nEnd + sEndTag.length() - nStart);
+		}
+
 	private:
 		std::wstring m_sXml; // mc:Choice
 		std::vector<int> m_arPosition; // of the picture in the opened file
@@ -137,7 +165,8 @@ namespace PPTX
 				{L"keptmodel", L"http://schemas.microsoft.com/office/2017/06/relationships/model3d", L"media", L"model/gltf.binary"},
 				{L"keptink", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml", L"ink", L"application/inkml+xml"},
 				{L"keptaddin", L"http://schemas.microsoft.com/office/2011/relationships/webextension", L"webextensions", L"application/vnd.ms-office.webextension+xml"},
-				{L"keptimage", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", L"media", L""}
+				{L"keptimage", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", L"media", L""},
+				{L"keptaudio", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio", L"media", L""}
 			};
 			return arKinds;
 		}
@@ -158,6 +187,8 @@ namespace PPTX
 				{L"am3d", L"http://schemas.microsoft.com/office/drawing/2017/model3d"},
 				{L"aink", L"http://schemas.microsoft.com/office/drawing/2016/ink"},
 				{L"p14", L"http://schemas.microsoft.com/office/powerpoint/2010/main"},
+				{L"p15", L"http://schemas.microsoft.com/office/powerpoint/2012/main"},
+				{L"p159", L"http://schemas.microsoft.com/office/powerpoint/2015/09/main"},
 				{L"we", L"http://schemas.microsoft.com/office/webextensions/webextension/2010/11"},
 				{L"wetp", L"http://schemas.microsoft.com/office/webextensions/taskpanes/2010/11"}
 			};

@@ -158,6 +158,21 @@ TEST_F(PptxKeptParts, TagsStayWithTheirShapeAndSlide)
 	EXPECT_TRUE(Has(getTags(presentation, Part(L"_rels" FILE_SEPARATOR_STR L"presentation.xml.rels"), ofAll), "val=\"of the presentation\""));
 }
 
+TEST_F(PptxKeptParts, TransitionsKeepTheirEffectAndSound)
+{
+	const std::string xml  = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const std::string rels = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	EXPECT_EQ(Count(xml, "<p15:prstTrans prst=\"curtains\""), 1u) << xml;
+	EXPECT_TRUE(Has(xml, "p14:dur=\"6000\"")) << xml;
+	EXPECT_TRUE(Has(xml, "xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\"")) << xml;
+	EXPECT_EQ(Count(xml, "<p:snd "), 2u) << xml;
+
+	const std::string target = RelTarget(rels, XmlAttribute(xml, "r:embed", xml.find("<p:snd ")));
+	ASSERT_EQ(target.compare(0, 9, "../media/"), 0) << target;
+	EXPECT_EQ(Part(L"media" FILE_SEPARATOR_STR + std::wstring(target.begin() + 9, target.end())), "RIFF of the bell");
+	EXPECT_TRUE(Has(ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml"), "Extension=\"wav\""));
+}
+
 TEST_F(PptxKeptParts, ObjectsStayNextToTheirPicture)
 {
 	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");

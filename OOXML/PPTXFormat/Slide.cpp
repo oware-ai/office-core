@@ -97,6 +97,8 @@ namespace PPTX
 					if (oNode.IsValid())
 					{
 						fromXML(oNodeChoice);
+						if (transition.IsInit() && oNodeChoice.ReadNodeNoNS(L"transition").IsValid())
+							transition->Keep(oNode.GetXml());
 					}
 				}
 			}

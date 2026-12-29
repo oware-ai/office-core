@@ -92,5 +92,16 @@ f['ppt/ink/ink1.xml']=b'<?xml version="1.0" encoding="UTF-8"?><inkml:ink xmlns:i
 f['ppt/webextensions/webextension1.xml']=f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><we:webextension xmlns:we="{MS}webextensions/webextension/2010/11" id="{{33333333-3333-3333-3333-333333333333}}"><we:reference id="wa000000000" version="1.0.0.0" store="en-US" storeType="OMEX"/><we:alternateReferences/><we:properties/><we:bindings/><we:snapshot xmlns:r="{R}" r:embed="rId1"/></we:webextension>'.encode()
 f['ppt/webextensions/_rels/webextension1.xml.rels']=f'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{R}/image" Target="../media/handout.png"/></Relationships>'.encode()
 f['[Content_Types].xml']=re.sub(rb'(<Types[^>]*>)',rb'\1<Default Extension="glb" ContentType="model/gltf.binary"/>',f['[Content_Types].xml']).replace(b'</Types>',b'<Override PartName="/ppt/ink/ink1.xml" ContentType="application/inkml+xml"/><Override PartName="/ppt/webextensions/webextension1.xml" ContentType="application/vnd.ms-office.webextension+xml"/></Types>')
+# An effect that the editor doesn't know with a sound, the namespaces are declared at the root of the slide
+sound='<p:sndAc><p:stSnd><p:snd r:embed="rId85" name="bell.wav"/></p:stSnd></p:sndAc>'
+n='ppt/slides/slide2.xml'; s=f[n].decode()
+s=s.replace('<p:sld ',f'<p:sld xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p15="{MS}powerpoint/2012/main" ',1) if ' xmlns:p15=' not in s[:s.index('<p:cSld')] else s
+if s[:s.index('<p:cSld')].count(' xmlns:mc=')>1: s=s.replace(' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"','',1)
+f[n]=s.replace('</p:clrMapOvr>',f'</p:clrMapOvr><mc:AlternateContent><mc:Choice Requires="p15"><p:transition spd="slow" p14:dur="6000"><p15:prstTrans prst="curtains"/>{sound}</p:transition></mc:Choice>'
+    f'<mc:Fallback><p:transition spd="slow"><p:fade/>{sound}</p:transition></mc:Fallback></mc:AlternateContent>',1).encode()
+n='ppt/slides/_rels/slide2.xml.rels'
+f[n]=f[n].replace(b'</Relationships>',f'<Relationship Id="rId85" Type="{R}/audio" Target="../media/audio1.wav"/></Relationships>'.encode())
+f['ppt/media/audio1.wav']=b'RIFF of the bell'
+f['[Content_Types].xml']=re.sub(rb'(<Types[^>]*>)',rb'\1<Default Extension="wav" ContentType="audio/x-wav"/>',f['[Content_Types].xml'])
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as o:
     for n,b in f.items(): o.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,zipfile.ZIP_DEFLATED)
