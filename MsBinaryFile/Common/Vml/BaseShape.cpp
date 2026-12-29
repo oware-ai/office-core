@@ -124,6 +124,7 @@ bool CBaseShape::SetProperties(CBaseShape* Shape)
 	m_arAdjustments.clear();
 	for(size_t i = 0; i < Shape->m_arAdjustments.size(); i++)
 		m_arAdjustments.push_back(Shape->m_arAdjustments[i]);
+	m_arStoredAdjustments = Shape->m_arStoredAdjustments;
 
 	m_arGuides.clear();
 	for(size_t i = 0; i < Shape->m_arGuides.size(); i++)
@@ -169,6 +170,7 @@ bool CBaseShape::SetToDublicate(CBaseShape* Shape)
 	Shape->m_arAdjustments.clear();
 	for(size_t i = 0; i < m_arAdjustments.size(); i++)
 		Shape->m_arAdjustments.push_back(m_arAdjustments[i]);
+	Shape->m_arStoredAdjustments = m_arStoredAdjustments;
 
 	Shape->m_arGuides.clear();
 	for(size_t i = 0; i < m_arGuides.size(); i++)

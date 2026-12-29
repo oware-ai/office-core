@@ -998,7 +998,8 @@ void CPPTElement::SetUpPropertyShape(CElementPtr pElement, CTheme* pTheme, CSlid
     case ODRAW::adjust10Value:
     {
         LONG lIndexAdj = pProperty->m_ePID - ODRAW::adjustValue;
-        pShape->m_oCustomVML.LoadAdjusts(lIndexAdj, (LONG)pProperty->m_lValue);
+        pShape->m_oCustomVML.LoadAdjusts(lIndexAdj, (_INT32)pProperty->m_lValue);
+        pShape->m_arStoredAdjustments.insert((size_t)lIndexAdj);
     }break;
         //--------------------------------------------------------------------------------------------------------------------
     case lTxid:
@@ -1006,19 +1007,19 @@ void CPPTElement::SetUpPropertyShape(CElementPtr pElement, CTheme* pTheme, CSlid
     }break;
     case ODRAW::dxTextLeft:
     {
-        pParentShape->m_dTextMarginX = pProperty->m_lValue;
+        pParentShape->m_dTextMarginX = (_INT32)pProperty->m_lValue;
     }break;
     case ODRAW::dxTextRight:
     {
-        pParentShape->m_dTextMarginRight = pProperty->m_lValue;
+        pParentShape->m_dTextMarginRight = (_INT32)pProperty->m_lValue;
     }break;
     case ODRAW::dyTextTop:
     {
-        pParentShape->m_dTextMarginY = pProperty->m_lValue;
+        pParentShape->m_dTextMarginY = (_INT32)pProperty->m_lValue;
     }break;
     case ODRAW::dyTextBottom:
     {
-        pParentShape->m_dTextMarginBottom = pProperty->m_lValue;
+        pParentShape->m_dTextMarginBottom = (_INT32)pProperty->m_lValue;
     }break;
     case ODRAW::WrapText:
     {
@@ -1650,6 +1651,8 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
 
                 pOleObjectElem->m_strProgId = oInfo.m_progName;
                 pOleObjectElem->m_strOleName = oInfo.m_name;
+                pOleObjectElem->m_bShowAsIcon = oInfo.m_bShowAsIcon;
+                pOleObjectElem->m_nColorFollow = oInfo.m_nColorFollow;
 
                 pElement = CElementPtr(pOleObjectElem);
             }

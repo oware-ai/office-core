@@ -320,6 +320,23 @@ namespace PPT
 	CImageElement::~CImageElement()
 	{
 	}
+	void CImageElement::CopyImageTo(CImageElement& target) const
+	{
+		target.m_strImageFileName = m_strImageFileName;
+		target.m_nAlpha = m_nAlpha;
+		target.m_bCropEnabled = m_bCropEnabled;
+		target.m_lcropFromRight = m_lcropFromRight;
+		target.m_lcropFromLeft = m_lcropFromLeft;
+		target.m_lcropFromTop = m_lcropFromTop;
+		target.m_lcropFromBottom = m_lcropFromBottom;
+		target.m_lpictureContrast = m_lpictureContrast;
+		target.m_lpictureBrightness = m_lpictureBrightness;
+		target.m_bStretch = m_bStretch;
+		target.m_bTile = m_bTile;
+		target.m_bOLE = m_bOLE;
+		target.m_bImagePresent = m_bImagePresent;
+		target.m_sImageName = m_sImageName;
+	}
 	CElementPtr CImageElement::CreateDublicate()
 	{
 		CImageElement* pImageElement = new CImageElement();
@@ -328,20 +345,7 @@ namespace PPT
 
 		SetProperiesToDublicate(pElement);
 
-		pImageElement->m_strImageFileName = m_strImageFileName;
-		pImageElement->m_nAlpha = m_nAlpha;
-
-		pImageElement->m_bCropEnabled = m_bCropEnabled;
-
-		pImageElement->m_lcropFromRight = m_lcropFromRight;
-		pImageElement->m_lcropFromLeft = m_lcropFromLeft;
-		pImageElement->m_lcropFromTop = m_lcropFromTop;
-		pImageElement->m_lcropFromBottom = m_lcropFromBottom;
-
-		pImageElement->m_bStretch = m_bStretch;
-		pImageElement->m_bTile = m_bTile;
-		pImageElement->m_bImagePresent = m_bImagePresent;
-		pImageElement->m_bOLE = m_bOLE;
+		CopyImageTo(*pImageElement);
 
 		return pElement;
 	}
@@ -551,7 +555,7 @@ namespace PPT
 			const ODRAW::CDoubleRect& oPlace = m_bChildAnchorEnabled ? m_rcChildAnchor : m_rcAnchor;
 			const auto& arAdjusts = pPPTShape->m_arAdjustments;
 			std::wstring strPreset = OldShapes::PresetGeometry(m_lShapeType, oPlace.GetWidth(), oPlace.GetHeight(), arAdjusts.size(),
-				[](size_t) { return true; }, [&arAdjusts](size_t i) { return (double)arAdjusts[i]; });
+				[pPPTShape](size_t i) { return pPPTShape->m_arStoredAdjustments.count(i) > 0; }, [&arAdjusts](size_t i) { return (double)arAdjusts[i]; });
 			if (!strPreset.empty())
 			{
 				if (bIsNamespace)
@@ -664,8 +668,12 @@ namespace PPT
 
 		SetProperiesToDublicate(pElement);
 		
+		CopyImageTo(*pOleObjectElement);
+		pOleObjectElement->m_strBinFileName = m_strBinFileName;
 		pOleObjectElement->m_strOleName = m_strOleName;
 		pOleObjectElement->m_strProgId = m_strProgId;
+		pOleObjectElement->m_bShowAsIcon = m_bShowAsIcon;
+		pOleObjectElement->m_nColorFollow = m_nColorFollow;
 		return pElement;
 	}
 	CAudioElement::CAudioElement() : CImageElement()
@@ -691,6 +699,7 @@ namespace PPT
 
 		SetProperiesToDublicate(pElement);
 
+		CopyImageTo(*pAudioElement);
 		pAudioElement->m_strAudioFileName = m_strAudioFileName;
 		pAudioElement->m_nAmplify = m_nAmplify;
 		pAudioElement->m_bWithVideo = m_bWithVideo;
@@ -726,6 +735,7 @@ namespace PPT
 
 		SetProperiesToDublicate(pElement);
 
+		CopyImageTo(*pVideoElement);
 		pVideoElement->m_strVideoFileName = m_strVideoFileName;
 		pVideoElement->m_nAlpha = m_nAlpha;
 

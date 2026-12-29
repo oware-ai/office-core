@@ -810,7 +810,11 @@ void PPT::CShapeWriter::WriteOleObjectInfo(const std::wstring& strRid, const std
 
     if (!pOleObjectElement->m_strOleName.empty())
     {
-        m_oWriter.WriteString(std::wstring(L" name=\"") + pOleObjectElement->m_strOleName + L"\"");
+        m_oWriter.WriteString(std::wstring(L" name=\"") + XmlUtils::EncodeXmlStringExtend(pOleObjectElement->m_strOleName) + L"\"");
+    }
+    if (pOleObjectElement->m_bShowAsIcon)
+    {
+        m_oWriter.WriteString(std::wstring(L" showAsIcon=\"1\""));
     }
     m_oWriter.WriteString(std::wstring(L" r:id=\"") + strRid + L"\"");
 
@@ -822,9 +826,14 @@ void PPT::CShapeWriter::WriteOleObjectInfo(const std::wstring& strRid, const std
 
     if (!pOleObjectElement->m_strProgId.empty())
     {
-        m_oWriter.WriteString(std::wstring(L" progId=\"") + pOleObjectElement->m_strProgId + L"\"");
+        m_oWriter.WriteString(std::wstring(L" progId=\"") + XmlUtils::EncodeXmlStringExtend(pOleObjectElement->m_strProgId) + L"\"");
     }
-    m_oWriter.WriteString(std::wstring(L"><p:embed/>"));
+    m_oWriter.WriteString(std::wstring(L"><p:embed"));
+    if (1 == pOleObjectElement->m_nColorFollow)
+        m_oWriter.WriteString(std::wstring(L" followColorScheme=\"full\""));
+    else if (2 == pOleObjectElement->m_nColorFollow)
+        m_oWriter.WriteString(std::wstring(L" followColorScheme=\"textAndBackground\""));
+    m_oWriter.WriteString(std::wstring(L"/>"));
 }
 void PPT::CShapeWriter::WriteTableInfo()
 {

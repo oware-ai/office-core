@@ -2923,6 +2923,10 @@ void CPPTUserInfo::LoadExOleObject(CRecordsContainer* pExObject)
          if (oArrayCString.size() > 1)
              oInfo.m_progName = oArrayCString[1]->m_strText;
 
+         oInfo.m_bShowAsIcon = (4 == oArrayExOleObj[0]->m_nDrawAspect); // DVASPECT_ICON
+         if (!oArrayExOleEmbed.empty())
+             oInfo.m_nColorFollow = oArrayExOleEmbed[0]->m_nColorFollow;
+
          oInfo.m_strFilePath = m_pDocumentInfo->GetBinFromStg(L"", oArrayExOleObj[0]->m_nPersistID); // ExOleObjStg || ExControlStg
          
          m_oExMedia.m_arOleObjects.push_back(oInfo);

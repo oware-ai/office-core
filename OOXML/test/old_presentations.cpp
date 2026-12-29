@@ -4,7 +4,7 @@
  */
 // What is kept of a presentation in the old format. In ExampleFiles/old_formats the files kept_*.ppt were saved by PowerPoint,
 // show.ppt by LibreOffice from show.pptx of old_formats.py. In shape_handles.ppt a script made the title of kept_theme.ppt a
-// parallelogram with a handle at 2160.
+// parallelogram with a handle at 2160, in callout_handles.ppt a callout with its first handle at -2160.
 
 #include "common.h"
 
@@ -187,4 +187,12 @@ TEST(OldPresentations, formatting_of_footers_on_the_master)
 TEST(OldPresentations, handles_of_shapes)
 {
 	ExpectParts(Converted(L"shape_handles").Slide(1), { "<a:prstGeom prst=\"parallelogram\"><a:avLst><a:gd name=\"adj\" fmla=\"val 50000\"/></a:avLst></a:prstGeom>" });
+}
+
+// a position may be negative; a handle the file has no position for has the default of the shape
+TEST(OldPresentations, handles_of_callouts)
+{
+	ExpectParts(Converted(L"callout_handles").Slide(1), { "<a:prstGeom prst=\"accentCallout2\"><a:avLst><a:gd name=\"adj1\" fmla=\"val 18750\"/>"
+		"<a:gd name=\"adj2\" fmla=\"val -8333\"/><a:gd name=\"adj3\" fmla=\"val 18750\"/><a:gd name=\"adj4\" fmla=\"val -16667\"/>"
+		"<a:gd name=\"adj5\" fmla=\"val 112500\"/><a:gd name=\"adj6\" fmla=\"val -10000\"/></a:avLst></a:prstGeom>" });
 }

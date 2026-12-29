@@ -103,6 +103,8 @@ namespace PPT
 
         std::wstring m_name;
         std::wstring m_progName;
+        bool m_bShowAsIcon = false;
+        unsigned int m_nColorFollow = 0;
 
         // clip
         double m_dStartTime = 0.0;

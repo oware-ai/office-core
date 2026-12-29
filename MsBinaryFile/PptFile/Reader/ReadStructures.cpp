@@ -897,6 +897,11 @@ void CMetaFileBuffer::SetData(BYTE *pCompress, LONG lCompressSize, LONG lUncompr
         ULONG lSize = lUncompressSize;
         m_pMetaFile = new BYTE[lUncompressSize];
         bool bRes = NSZip::Decompress(pCompress, (ULONG)lCompressSize, m_pMetaFile, lSize);
+        if (!bRes && NSZip::DecompressUnfinished(pCompress, (ULONG)lCompressSize, m_pMetaFile, (ULONG)lUncompressSize))
+        {
+            lSize = lUncompressSize;
+            bRes = true;
+        }
         if (bRes)
         {
             m_lMetaFileSize = (LONG)lSize;

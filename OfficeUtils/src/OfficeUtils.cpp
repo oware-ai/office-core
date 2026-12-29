@@ -438,4 +438,35 @@ namespace  NSZip
 		}
 		return false;
 	}
+
+	bool DecompressUnfinished(const BYTE* pSrcBuffer, ULONG lSrcBufferLen, BYTE* pDstBuffer, ULONG nSize)
+	{
+		if (!pSrcBuffer || !pDstBuffer || 0 == nSize || lSrcBufferLen > 0xFFFFFFFFul || nSize > 0xFFFFFFFFul)
+			return false;
+
+		z_stream stream = {};
+		if (Z_OK != inflateInit(&stream))
+			return false;
+
+		stream.next_in = const_cast<Bytef*>(pSrcBuffer);
+		stream.avail_in = (uInt)lSrcBufferLen;
+		stream.next_out = pDstBuffer;
+		stream.avail_out = (uInt)nSize;
+
+		int nResult = inflate(&stream, Z_SYNC_FLUSH);
+		bool bComplete = (Z_OK == nResult || Z_STREAM_END == nResult) && 0 == stream.avail_out;
+
+		if (bComplete && Z_OK == nResult)
+		{
+			// whatever is left must not be more data, nor a checksum that does not match
+			BYTE nMore = 0;
+			stream.next_out = &nMore;
+			stream.avail_out = 1;
+			nResult = inflate(&stream, Z_SYNC_FLUSH);
+			bComplete = (Z_OK == nResult || Z_STREAM_END == nResult || Z_BUF_ERROR == nResult) && 1 == stream.avail_out;
+		}
+
+		inflateEnd(&stream);
+		return bComplete;
+	}
 }

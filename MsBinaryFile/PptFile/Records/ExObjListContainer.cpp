@@ -170,7 +170,13 @@ void CRecordExObjStg::ReadFromStream(SRecordHeader& oHeader, POLE::Stream* pStre
         ULONG nUncompressedSize = decompressedSize;
 
         if (!NSZip::Decompress(pData.get(), compressedSize, pUncompressed.get(), nUncompressedSize))
-            return;
+        {
+            // PowerPoint for Mac flushes the data without ending the stream, so all of it is
+            // there and only the end mark is not. The size in the record tells the two apart.
+            nUncompressedSize = decompressedSize - 64;
+            if (!NSZip::DecompressUnfinished(pData.get(), compressedSize, pUncompressed.get(), nUncompressedSize))
+                return;
+        }
 
         // uncompress() reports the size it produced, which is the only size worth
         // keeping: the claimed size above it was never filled.

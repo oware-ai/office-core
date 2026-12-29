@@ -149,6 +149,9 @@ public:
 namespace NSZip
 {
 	bool KERNEL_DECL Decompress(const BYTE* pSrcBuffer, const ULONG& lSrcBufferLen, BYTE* pDstBuffer, ULONG& lDstBufferLen);
+	// For data of known size whose writer flushed the stream without ending it, as PowerPoint does with
+	// embedded objects: nSize bytes have to come out, only the end mark and the checksum may be missing.
+	bool KERNEL_DECL DecompressUnfinished(const BYTE* pSrcBuffer, ULONG lSrcBufferLen, BYTE* pDstBuffer, ULONG nSize);
 }
 
 #endif

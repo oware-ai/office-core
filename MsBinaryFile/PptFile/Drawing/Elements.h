@@ -79,6 +79,9 @@ public:
     std::wstring ConvertPPTtoPPTX(/*CPPTShape* pPPTShape, */const NSGuidesVML::CFormParam& pCoef, bool bIsNamespace = false);
 
     std::wstring DownloadImage(const std::wstring& strFile);
+
+protected:
+    void CopyImageTo(CImageElement& target) const;
 };
 
 class CShapeElement : public CElement
@@ -118,6 +121,8 @@ public:
 
     std::wstring	m_strOleName;
     std::wstring	m_strProgId;
+    bool			m_bShowAsIcon = false;
+    unsigned int	m_nColorFollow = 0; // 1 the whole color scheme, 2 text and background
 
     COleObjectElement();
     virtual ~COleObjectElement();
