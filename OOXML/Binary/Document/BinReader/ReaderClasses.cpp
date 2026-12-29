@@ -335,7 +335,7 @@ namespace BinDocxRW {
 			if (!CellPr.empty())
 			{
 				pCStringWriter->WriteString(L"<w:tcPr>");
-				pCStringWriter->WriteString(CellPr);
+				pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", CellPr));
 				pCStringWriter->WriteString(L"</w:tcPr>");
 			}
 			for(_INT32 i = 0, length = (_INT32)TblStylePr.size(); i < length; ++i)
@@ -1293,7 +1293,7 @@ allowOverlap=\"1\">";
 		sRes += L"<w:tblPr>";
 		
 		sRes += Style; // first
-		sRes += Props;
+		sRes += OOX::SchemaOrder::Sort(L"w:tblPr", Props);
 
 		if (!Caption.empty())
 		{
@@ -1466,7 +1466,7 @@ allowOverlap=\"1\">";
 				if (nullptr != tcPr)
 				{
 					pCStringWriter->WriteString(L"<w:tcPr>");
-					pCStringWriter->Write(*tcPr);
+					pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", tcPr->GetData()));
 					pCStringWriter->WriteString(L"</w:tcPr>");
 				}
 				if (nullptr != content)

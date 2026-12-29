@@ -40,6 +40,7 @@
 
 //Generated code
 #include "ChartSerialize.h"
+#include "../../Common/SchemaOrder.h"
 #include "../../../DesktopEditor/common/StringExt.h"
 
 #include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_unions/SERIESFORMAT.h"
@@ -4053,6 +4054,7 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 			writer.WriteString(sNodeName);
 			writer.WriteString(L">");
 			
+			size_t nStart = writer.GetCurSize();
 			for (size_t i = 0; i < m_dLbl.size(); ++i)
 			{
 				CT_DLbl* pElem = m_dLbl[i];
@@ -4067,6 +4069,7 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 				ItemsChoiceType3 eType = *m_ItemsElementName0[i];
 				toXML(writer, false, eType, m_Items[i]);
 			}
+			OOX::SchemaOrder::SortWritten(L"c:dLbls", writer, nStart);
 			if (m_extLst.IsInit())
 			{
 				writer.WriteString(m_extLst->toXMLWithNS(L"c:"));
@@ -4540,11 +4543,13 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 					m_idx.toXML(sNodeNS + L":idx", writer);
 			}
 
+			size_t nStart = writer.GetCurSize();
 			for (size_t i = 0; i < m_Items.size(); ++i)
 			{
 				ItemsChoiceType4 eType = *m_ItemsElementName0[i];
 				toXML(writer, false, eType, m_Items[i], sNodeNS);
 			}
+			OOX::SchemaOrder::SortWritten(L"c:dLbl", writer, nStart);
 			m_xForSave.toXML(sNodeNS + L":xForSave", writer);
 			m_showDataLabelsRange.toXML(sNodeNS + L":showDataLabelsRange", writer);
 			m_showLeaderLines.toXML(sNodeNS + L":showLeaderLines", writer);

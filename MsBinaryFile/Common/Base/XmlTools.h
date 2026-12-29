@@ -158,6 +158,7 @@ namespace XMLTools
 	public:
 		CStringXmlWriter();
 		std::wstring GetXmlString();
+		size_t GetLength() const;
 
 		void SetXmlString(const std::wstring& strValue);
 		void Clear();

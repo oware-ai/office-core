@@ -1000,10 +1000,10 @@ namespace OOX
 			else
 				sResult = L"<w:date>";
 
-			WritingElement_WriteNode_1( L"<w:calendar ",          m_oCalendar );
 			WritingElement_WriteNode_1( L"<w:dateFormat ",        m_oDateFormat );
 			WritingElement_WriteNode_1( L"<w:lid ",               m_oLid );
 			WritingElement_WriteNode_1( L"<w:storeMappedDataAs ", m_oStoreMappedDateAs );
+			WritingElement_WriteNode_1( L"<w:calendar ",          m_oCalendar );
 
 			sResult += L"</w:date>";
 

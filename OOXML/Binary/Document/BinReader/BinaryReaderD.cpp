@@ -2241,7 +2241,7 @@ int Binary_tblPrReader::Read_tblPr(BYTE type, long length, void* poResult)
 		READ1_DEF(length, res, this->ReadCellMargins, &oTempWriter);
 		if (oTempWriter.GetCurSize() > 0)
 		{
-            pWiterTblPr->Props += L"<w:tblCellMar>" + oTempWriter.GetData() + L"</w:tblCellMar>";
+            pWiterTblPr->Props += L"<w:tblCellMar>" + OOX::SchemaOrder::Sort(L"w:tblCellMar", oTempWriter.GetData()) + L"</w:tblCellMar>";
 		}
 	}
 	else if ( c_oSerProp_tblPrType::TableBorders == type )
@@ -2789,7 +2789,7 @@ int Binary_tblPrReader::Read_CellPr(BYTE type, long length, void* poResult)
 		if (oTempWriter.GetCurSize() > 0)
 		{
             pCStringWriter->WriteString(std::wstring(_T("<w:tcMar>")));
-			pCStringWriter->Write(oTempWriter);
+			pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcMar", oTempWriter.GetData()));
             pCStringWriter->WriteString(std::wstring(_T("</w:tcMar>")));
 		}
 	}
@@ -3620,7 +3620,7 @@ int BinaryStyleTableReader::ReadTblStylePr(BYTE type, long length, void* poResul
 			default:
 				break;
 			}
-			oCStringWriter.Write(otblStylePr.Writer);
+			oCStringWriter.WriteString(OOX::SchemaOrder::Sort(L"w:tblStylePr", otblStylePr.Writer.GetData()));
             oCStringWriter.WriteString(std::wstring(_T("</w:tblStylePr>")));
 			odocStyle->TblStylePr.push_back(oCStringWriter.GetData());
 		}
@@ -3686,7 +3686,7 @@ int BinaryStyleTableReader::ReadTblStyleProperty(BYTE type, long length, void* p
 		if (oTempWriter.GetCurSize() > 0)
 		{
             ptblStylePr->Writer.WriteString(std::wstring(_T("<w:tcPr>")));
-			ptblStylePr->Writer.Write(oTempWriter);
+			ptblStylePr->Writer.WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", oTempWriter.GetData()));
             ptblStylePr->Writer.WriteString(std::wstring(_T("</w:tcPr>")));
 		}
 	}
@@ -6545,10 +6545,7 @@ int Binary_DocumentTableReader::ReadMathCGp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cGp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T("/>"));
         GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6565,10 +6562,7 @@ int Binary_DocumentTableReader::ReadMathCGpRule(BYTE type, long  /*length*/, voi
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cGpRule"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6601,10 +6595,7 @@ int Binary_DocumentTableReader::ReadMathCount(BYTE type, long  /*length*/, void*
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:count"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6620,10 +6611,7 @@ int Binary_DocumentTableReader::ReadMathCSp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cSp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -7199,7 +7187,9 @@ int Binary_DocumentTableReader::ReadMathMatrix(BYTE type, long length, void* poR
 	if ( c_oSer_OMathContentType::MPr == type )
 	{
         GetCurrentStringWriter().WriteString(std::wstring(_T("<m:mPr>")));
+		size_t nStart = GetCurrentStringWriter().GetCurSize();
 		READ1_DEF(length, res, this->ReadMathMPr, poResult);
+		OOX::SchemaOrder::SortWritten(L"m:mPr", GetCurrentStringWriter(), nStart);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</m:mPr>")));
 	}
 	else if ( c_oSer_OMathContentType::Mr == type )
@@ -7877,10 +7867,7 @@ int Binary_DocumentTableReader::ReadMathRSp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:rSp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T("/>"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -7896,10 +7883,7 @@ int Binary_DocumentTableReader::ReadMathRSpRule(BYTE type, long  /*length*/, voi
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:rSpRule"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T("/>"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -9030,7 +9014,9 @@ int Binary_DocumentTableReader::ReadCell(BYTE type, long length, void* poResult)
 	if ( c_oSerDocTableType::Cell_Pr == type )
 	{
         pCStringWriter->WriteString(std::wstring(_T("<w:tcPr>")));
+		size_t nStart = pCStringWriter->GetCurSize();
 		READ2_DEF(length, res, oBinary_tblPrReader.Read_CellPr, pCStringWriter);
+		OOX::SchemaOrder::SortWritten(L"w:tcPr", *pCStringWriter, nStart);
         pCStringWriter->WriteString(std::wstring(_T("</w:tcPr>")));
 	}
 	else if ( c_oSerDocTableType::Cell_Content == type )
@@ -9819,11 +9805,12 @@ int Binary_DocumentTableReader::ReadSdt(BYTE type, long length, void* poResult)
 		GetCurrentStringWriter().WriteString(L"<w:sdt>");
 		if ( pSdt->m_oSdt.m_oSdtPr.IsInit() )
 		{
-			GetCurrentStringWriter().WriteString(pSdt->m_oSdt.m_oSdtPr->toXMLStart());
+			std::wstring sSdtPr = pSdt->m_oSdt.m_oSdtPr->toXMLStart();
 			if (pSdt->m_oRPr.IsInit())
 			{
-				GetCurrentStringWriter().WriteString(pSdt->m_oRPr->toXML());
+				sSdtPr.insert(sSdtPr.find(L'>') + 1, pSdt->m_oRPr->toXML());
 			}
+			GetCurrentStringWriter().WriteString(sSdtPr);
 			GetCurrentStringWriter().WriteString(pSdt->m_oSdt.m_oSdtPr->toXMLEnd());
 		}
 		if (pSdt->m_oEndPr.IsInit())

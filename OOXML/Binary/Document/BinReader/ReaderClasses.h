@@ -37,6 +37,7 @@
 #include "HeaderFooterWriter.h"
 
 #include "../../../Base/Unit.h"
+#include "../../../Common/SchemaOrder.h"
 #include "../../../DocxFormat/Logic/RunProperty.h"
 #include "../../../DocxFormat/Logic/ParagraphProperty.h"
 #include "../BinWriter/BinReaderWriterDefines.h"

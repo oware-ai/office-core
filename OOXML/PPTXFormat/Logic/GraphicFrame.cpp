@@ -455,7 +455,12 @@ namespace PPTX
 				else if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DIAGRAM) xfrm->node_name = L"dgm:xfrm";
 				else if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DSP_DRAWING) xfrm->node_name = L"dsp:xfrm";
 
-				xfrm->toXmlWriter(pWriter);
+				Xfrm oFrame(*xfrm); // only groups have a child size
+				oFrame.chOffX.reset();
+				oFrame.chOffY.reset();
+				oFrame.chExtX.reset();
+				oFrame.chExtY.reset();
+				oFrame.toXmlWriter(pWriter);
 			}
 			if (table.is_init())
 			{
@@ -811,14 +816,18 @@ namespace PPTX
 		{
 			std::wstring sXml;
 			
+			const bool bSheet = m_namespace == L"xdr"; // only there is a macro and client data
 			sXml += L"<" + m_namespace + L":graphicFrame";
 
-			sXml += L" macro=\"" + (macro.IsInit() ? XmlUtils::EncodeXmlString(*macro) : L"") + L"\">";
+			if (bSheet)
+				sXml += L" macro=\"" + (macro.IsInit() ? XmlUtils::EncodeXmlString(*macro) : L"") + L"\"";
+			sXml += L">";
 
 			sXml += toXML2();
 
 			sXml += L"</" + m_namespace + L":graphicFrame>";			
-			sXml += L"<" + m_namespace + L":clientData/>";
+			if (bSheet)
+				sXml += L"<" + m_namespace + L":clientData/>";
 
 			return sXml;
 		}
