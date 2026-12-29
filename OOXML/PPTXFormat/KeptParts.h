@@ -110,11 +110,11 @@ namespace PPTX
 			pWriter->WriteString(Get(sName));
 		}
 		// sOther: extensions that are written from typed values
-		void WriteExtLst(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sOther = L"") const
+		void WriteExtLst(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sOther = L"", const std::wstring& sPrefix = L"p") const
 		{
 			const std::wstring sXml = sOther + Get(L"ext");
 			if (!sXml.empty())
-				pWriter->WriteString(L"<p:extLst>" + sXml + L"</p:extLst>");
+				pWriter->WriteString(L"<" + sPrefix + L":extLst>" + sXml + L"</" + sPrefix + L":extLst>");
 		}
 
 	private:
@@ -154,7 +154,7 @@ namespace PPTX
 		{
 			// The ids of relationships are not the same in the saved file
 			const std::wstring sRelationships = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-			if (UsesPrefix(sXml, L"r") || (Contains(sXml, sRelationships) && !Contains(sXml, L"xmlns:r=")))
+			if (!bLinks && (UsesPrefix(sXml, L"r") || (Contains(sXml, sRelationships) && !Contains(sXml, L"xmlns:r="))))
 				return false;
 
 			for (const auto& oNamespace : arNamespaces)

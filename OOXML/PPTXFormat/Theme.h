@@ -41,6 +41,7 @@
 
 #include "FileContainer.h"
 #include "WrapperFile.h"
+#include "KeptParts.h"
 
 #include "Theme/ThemeElements.h"
 #include "Logic/DefaultShapeDefinition.h"
@@ -103,6 +104,7 @@ namespace PPTX
 		nullable<Logic::DefaultShapeDefinition> txDef;
 		
 		std::vector<nsTheme::ExtraClrScheme>	extraClrSchemeLst;
+		CKeptParts	kept;
 
 		bool									isThemeOverride;
 

@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Generate kept_parts.pptx: a presentation with the parts that the editor only saves again.
 
-A handout master, custom shows, guides, print and show settings, and animations of a master. presentation.xml doesn't
-list the notes master, as in files of python-pptx.
+A handout master, custom shows, guides, print and show settings, animations of a master, and own colours of a theme.
+presentation.xml doesn't list the notes master, as in files of python-pptx.
 
     python3 kept_parts.py ../../../PPTXFormat/test/ExampleFiles/modern_comments.pptx kept_parts.pptx
 """
@@ -28,6 +28,7 @@ def png(c):
     return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',8,8,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
 f['ppt/media/handout.png']=png((200,30,30))
 theme=[n for n in f if re.match(r'ppt/theme/theme\d+\.xml',n)][0]
+f[theme]=f[theme].replace(b'<a:extraClrSchemeLst/>',b'<a:extraClrSchemeLst/><a:custClrLst><a:custClr name="Brand"><a:srgbClr val="13579B"/></a:custClr></a:custClrLst>')
 f['ppt/theme/theme9.xml']=re.sub(rb'(<a:accent1>).*?(</a:accent1>)',rb'\1<a:srgbClr val="ABCDEF"/>\2',f[theme],flags=re.S)
 f['ppt/handoutMasters/handoutMaster1.xml']=f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:handoutMaster {NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Header"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="hdr" sz="quarter"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2971800" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="da-DK"/><a:t>HANDOUT HEADER</a:t></a:r></a:p></p:txBody></p:sp><p:pic><p:nvPicPr><p:cNvPr id="7" name="Logo"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="5000000" y="100000"/><a:ext cx="500000" cy="500000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:hf hdr="0"/></p:handoutMaster>'''.encode()
 R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'

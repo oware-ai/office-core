@@ -114,6 +114,8 @@ namespace PPTX
 		oNode.FromXmlFile(filename.m_strFilename);
 
 		read(oNode, map);
+		if (!isThemeOverride)
+			kept.Read(filename.m_strFilename, {L"custClrLst"});
 	}
 	void Theme::read(XmlUtils::CXmlNode &oNode, FileMap& map)
 	{
@@ -192,6 +194,7 @@ namespace PPTX
 		pWriter->WriteRecord2(2, lnDef);
 		pWriter->WriteRecord2(3, txDef);
 		pWriter->WriteRecordArray(4, 0, extraClrSchemeLst);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -233,6 +236,8 @@ namespace PPTX
 		pWriter->EndNode(_T("a:objectDefaults"));
 
 		pWriter->WriteArray(_T("a:extraClrSchemeLst"), extraClrSchemeLst);
+		kept.Write(pWriter, L"custClrLst");
+		kept.WriteExtLst(pWriter, L"", L"a");
 
 		pWriter->EndNode(_T("a:theme"));
 	}
@@ -303,6 +308,17 @@ namespace PPTX
 						extraClrSchemeLst.push_back(nsTheme::ExtraClrScheme());
 						extraClrSchemeLst[i].fromPPTY(pReader);
 					}
+					break;
+				}
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					break;
+				}
+				default:
+				{
+					pReader->SkipRecord();
+					break;
 				}
 			}
 		}
