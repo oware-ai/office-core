@@ -201,6 +201,7 @@ add_core_gtest(
             docx2odt_sequence_simple_field.cpp
             docx2odt_simple_sequence_field.cpp
             docx2odt_sequence_field_run_style.cpp
+            docx2odt_ref_field_argument.cpp
             odt2docx_character_style_based_on.cpp
             odt2docx_ruby.cpp
             docx2odt_style_based_on.cpp
