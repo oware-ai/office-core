@@ -2221,6 +2221,7 @@ path = [
     "OOXML/test/ExampleFiles/old_formats/nested_table.doc",
     "OOXML/test/ExampleFiles/old_formats/phonetic.xls",
     "OOXML/test/ExampleFiles/old_formats/rules.xls",
+    "OOXML/test/ExampleFiles/old_formats/shape_handles.ppt",
     "OOXML/test/ExampleFiles/old_formats/shape_handles.xls",
     "OOXML/test/ExampleFiles/old_formats/shape_types.doc",
     "OOXML/test/ExampleFiles/old_formats/show.ppt",

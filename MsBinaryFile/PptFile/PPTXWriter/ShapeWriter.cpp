@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "ShapeWriter.h"
+#include "../../Common/Vml/OldShapes.h"
 #include "StylesWriter.h"
 #include "BulletsConverter.h"
 
@@ -2173,7 +2174,8 @@ std::wstring PPT::CShapeWriter::ConvertShape()
     }
     if (!wasGeomAltWrote)
     {
-        if ((!prstGeom.empty() || pShapeElement->m_bShapePreset) && prstTxWarp.empty() && !shape->m_bCustomShape)
+        const bool bKnown = nullptr != OldShapes::FindPreset(pShapeElement->m_lShapeType); // written with its handles below
+        if (!bKnown && (!prstGeom.empty() || pShapeElement->m_bShapePreset) && prstTxWarp.empty() && !shape->m_bCustomShape)
         {
             if (prstGeom.empty()) prstGeom = L"rect";
             m_oWriter.WriteString(std::wstring(L"<a:prstGeom"));

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 // What is kept of a presentation in the old format. In ExampleFiles/old_formats the files kept_*.ppt were saved by PowerPoint,
-// show.ppt by LibreOffice from show.pptx of old_formats.py.
+// show.ppt by LibreOffice from show.pptx of old_formats.py. In shape_handles.ppt a script made the title of kept_theme.ppt a
+// parallelogram with a handle at 2160.
 
 #include "common.h"
 
@@ -180,4 +181,10 @@ TEST(OldPresentations, formatting_of_footers_on_the_master)
 	const std::string footer = Element(master, "<p:ph type=\"ftr\"", "p:sp");
 	const std::string level = footer.substr(0, footer.find("</a:lvl1pPr>"));
 	ExpectParts(level, { "<a:lvl1pPr ", " algn=\"ctr\"", "<a:defRPr sz=\"1200\"" });
+}
+
+// The handle counts in the shorter side: 10% of a width that is five times the height
+TEST(OldPresentations, handles_of_shapes)
+{
+	ExpectParts(Converted(L"shape_handles").Slide(1), { "<a:prstGeom prst=\"parallelogram\"><a:avLst><a:gd name=\"adj\" fmla=\"val 50000\"/></a:avLst></a:prstGeom>" });
 }
