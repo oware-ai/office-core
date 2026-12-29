@@ -1503,7 +1503,9 @@ std::wstring CShapeWriter::WriteBullets(CTextPFRun *pPF, CRelsGenerator* pRels)
                     std::wstring strProp = std::to_wstring(pPF->bulletSize.get() * 1000 );
                     buWrt.WriteString(L"<a:buSzPct val=\"" + strProp + L"\"/>");
                 }
-                // bulletSize is WORD (unsigned), so the negative (points) range can never match here
+                const short nPoints = -(short)pPF->bulletSize.get(); // a negative size is in points
+                if (nPoints > 0 && nPoints <= 4000)
+                    buWrt.WriteString(L"<a:buSzPts val=\"" + std::to_wstring(nPoints * 100) + L"\"/>");
             }
             if (pPF->bulletFontProperties.is_init())
             {
