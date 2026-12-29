@@ -111,6 +111,7 @@ namespace DocFileFormat
 		std::wstring getShadowType	( unsigned int p ) const;
 
 		std::wstring getWrapType	(const Spa* pSpa) const;
+		std::wstring getWrapSide	(const Spa* pSpa) const;
 
 		void WriteBeginShapeNode	(const Shape* pShape);
 		void WriteEndShapeNode		(const Shape* pShape);

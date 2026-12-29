@@ -227,10 +227,12 @@ namespace DocFileFormat
 			if (m_pSpa)
 			{
 				std::wstring wrap = getWrapType(m_pSpa);
-				if (wrap != L"through")
+				if (wrap != L"none")
 				{
 					m_pXmlWriter->WriteNodeBegin( L"w10:wrap",	true );
 					m_pXmlWriter->WriteAttribute( L"type",		wrap);
+					if (!getWrapSide(m_pSpa).empty())
+						m_pXmlWriter->WriteAttribute( L"side", getWrapSide(m_pSpa) );
 					m_pXmlWriter->WriteNodeEnd	( L"w10:wrap",	true );
 				}
 			}
@@ -1220,10 +1222,12 @@ namespace DocFileFormat
 		{
 			std::wstring wrap = getWrapType(m_pSpa);
 
-			if (wrap != L"through")
+			if (wrap != L"none")
 			{
 				m_pXmlWriter->WriteNodeBegin( L"w10:wrap", true );
 				m_pXmlWriter->WriteAttribute( L"type", wrap );
+				if (!getWrapSide(m_pSpa).empty())
+					m_pXmlWriter->WriteAttribute( L"side", getWrapSide(m_pSpa) );
 				m_pXmlWriter->WriteNodeEnd	( L"w10:wrap", true );
 			}
 		}
@@ -2235,15 +2239,27 @@ namespace DocFileFormat
 				case 0:
 				case 2:	wrapType = L"square";		break;
 				case 1:	wrapType = L"topAndBottom";	break;
-				case 3:	wrapType = L"through";		break;
-				case 4:
-				case 5:	wrapType = L"tight";		break;
-				default:
-						wrapType = L"none";			break;
+				case 4:	wrapType = L"tight";		break;
+				case 5:	wrapType = L"through";		break;
+				default:							break;
 			}
 		}
 
 		return wrapType;
+	}
+	std::wstring VMLShapeMapping::getWrapSide (const Spa* pSpa) const
+	{
+		// 0 = both sides, only for shapes with text beside them
+		if (pSpa == nullptr || pSpa->wr == 1 || pSpa->wr == 3)
+			return L"";
+
+		switch (pSpa->wrk)
+		{
+			case 1:	return L"left";
+			case 2:	return L"right";
+			case 3:	return L"largest";
+			default:	return L"";
+		}
 	}
 	std::wstring VMLShapeMapping::GetConnectAngles(const ODRAW::OfficeArtFOPTEPtr& pOpt) const
 	{

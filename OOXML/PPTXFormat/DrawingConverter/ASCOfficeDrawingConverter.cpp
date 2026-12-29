@@ -105,6 +105,13 @@ xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" \
 xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\">");
 const std::wstring _end_xml_object(L"</main>");
 
+// The side attribute of w10:wrap for the wrapText of a wp:wrap element
+static std::wstring GetWrapSide(XmlUtils::CXmlNode& oNodeWrap)
+{
+	const std::wstring sSide = oNodeWrap.GetAttribute(L"wrapText");
+	return (sSide == L"left" || sSide == L"right" || sSide == L"largest") ? L" side=\"" + sSide + L"\"" : L"";
+}
+
 static void GetColorWithEffect(const std::wstring& sColor, const int& R, const int& G, const int& B,
                                int& resR, int& resG, int& resB)
 {
@@ -3858,9 +3865,14 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 	XmlUtils::CXmlNode oNodeWrap = oNode.ReadNode(L"w10:wrap");
     
 	std::wstring strWrapType;
+	std::wstring strWrapText = L"bothSides";
 	if (oNodeWrap.IsValid())
 	{
         strWrapType = oNodeWrap.GetAttribute(L"type");
+
+		const std::wstring strWrapSide = oNodeWrap.GetAttribute(L"side");
+		if (strWrapSide == L"left" || strWrapSide == L"right" || strWrapSide == L"largest")
+			strWrapText = strWrapSide;
 
 		/*
 		nullable_string sAnchorX;
@@ -4086,18 +4098,18 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
         if (strWrapType == L"none" || strWrapType == L"")
             oWriter.WriteString(L"<wp:wrapNone/>");
         else if (strWrapType == L"square")
-            oWriter.WriteString(L"<wp:wrapSquare wrapText=\"bothSides\"/>");
+            oWriter.WriteString(L"<wp:wrapSquare wrapText=\"" + strWrapText + L"\"/>");
         else if (strWrapType == L"topAndBottom")
             oWriter.WriteString(L"<wp:wrapTopAndBottom/>");
         else if (strWrapType == L"tight")
 		{
             if (strWrapPointsResult.empty())
 			{
-                oWriter.WriteString(L"<wp:wrapTight wrapText=\"bothSides\"/>");
+                oWriter.WriteString(L"<wp:wrapTight wrapText=\"" + strWrapText + L"\"/>");
 			}
 			else
 			{
-                oWriter.WriteString(L"<wp:wrapTight wrapText=\"bothSides\">");
+                oWriter.WriteString(L"<wp:wrapTight wrapText=\"" + strWrapText + L"\">");
 				oWriter.WriteString(strWrapPointsResult);
                 oWriter.WriteString(L"</wp:wrapTight>");
 			}			
@@ -4106,17 +4118,17 @@ std::wstring CDrawingConverter::GetDrawingMainProps(XmlUtils::CXmlNode& oNode, P
 		{
             if (strWrapPointsResult.empty())
 			{
-                oWriter.WriteString(L"<wp:wrapThrough wrapText=\"bothSides\"/>");
+                oWriter.WriteString(L"<wp:wrapThrough wrapText=\"" + strWrapText + L"\"/>");
 			}
 			else
 			{
-                oWriter.WriteString(L"<wp:wrapThrough wrapText=\"bothSides\">");
+                oWriter.WriteString(L"<wp:wrapThrough wrapText=\"" + strWrapText + L"\">");
 				oWriter.WriteString(strWrapPointsResult);
                 oWriter.WriteString(L"</wp:wrapThrough>");
 			}						
 		}		
 		else 
-            oWriter.WriteString(L"<wp:wrapSquare wrapText=\"bothSides\"/>");
+            oWriter.WriteString(L"<wp:wrapSquare wrapText=\"" + strWrapText + L"\"/>");
 	}	
 	else
 	{
@@ -5963,7 +5975,7 @@ void CDrawingConverter::ConvertMainPropsToVML(const std::wstring& bsMainProps, N
 			oNodeWrap = oNode.ReadNode(L"wp:wrapSquare");
 			if (oNodeWrap.IsValid())
 			{
-				outWriter.m_strNodes += L"<w10:wrap type=\"square\"/>";
+				outWriter.m_strNodes += L"<w10:wrap type=\"square\"" + GetWrapSide(oNodeWrap) + L"/>";
 			}
 			else
 			{
@@ -5977,7 +5989,7 @@ void CDrawingConverter::ConvertMainPropsToVML(const std::wstring& bsMainProps, N
 					oNodeWrap = oNode.ReadNode(L"wp:wrapTight");
 					if (oNodeWrap.IsValid())
 					{
-						outWriter.m_strNodes += L"<w10:wrap type=\"tight\"/>";
+						outWriter.m_strNodes += L"<w10:wrap type=\"tight\"" + GetWrapSide(oNodeWrap) + L"/>";
 						oNodeWrap.GetNode(L"wp:wrapPolygon", oNodeWrapPoints);
 					}
 					else
@@ -5985,7 +5997,7 @@ void CDrawingConverter::ConvertMainPropsToVML(const std::wstring& bsMainProps, N
 						oNodeWrap = oNode.ReadNode(L"wp:wrapThrough");
 						if (oNodeWrap.IsValid())
 						{
-							outWriter.m_strNodes += L"<w10:wrap type=\"through\"/>";
+							outWriter.m_strNodes += L"<w10:wrap type=\"through\"" + GetWrapSide(oNodeWrap) + L"/>";
 							oNodeWrap.GetNode(L"wp:wrapPolygon", oNodeWrapPoints);
 						}
 					}
