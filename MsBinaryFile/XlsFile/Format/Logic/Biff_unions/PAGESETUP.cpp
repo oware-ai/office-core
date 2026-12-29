@@ -233,6 +233,9 @@ int PAGESETUP::serialize(std::wostream & stream, const std::wstring & prefix, bo
 
 	CP_XML_WRITER(stream)    
 	{
+		if (!prefix.empty()) // it comes first in a chart
+			serialize_header_footer(stream, prefix);
+
 		CP_XML_NODE(prefix + L"pageMargins")
 		{
 			CP_XML_ATTR(prefix.empty() ? L"left" : L"l",	STR::double2short(left));
@@ -245,7 +248,8 @@ int PAGESETUP::serialize(std::wostream & stream, const std::wstring & prefix, bo
 		if (setup)
 			serialize_setup(stream, prefix, chart);
 
-		serialize_header_footer(stream, prefix);
+		if (prefix.empty())
+			serialize_header_footer(stream, prefix);
 	}
 	return 0;
 }

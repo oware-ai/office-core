@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include <string>
@@ -105,6 +110,7 @@ public:
     void SaveRels(const std::wstring& strFile);
     std::wstring WriteHyperlink(const std::wstring& strHyperlink, bool isExternal = false);
     void StartLayout(int nIndexTheme);
+    void StartTheme();
 
     std::wstring WriteHyperlinkMedia(const std::wstring& strMedia, bool bExternal = true, bool newRIdAlways = false, std::wstring strRelsType = L"http://schemas.microsoft.com/office/2007/relationships/media");
     std::wstring WriteHyperlinkImage(const std::wstring& strImage, bool bExternal = true);
@@ -113,6 +119,7 @@ public:
     std::wstring WriteHyperlinkOleObject(const std::wstring& strImage, bool bExternal = true);
     std::wstring WriteMedia(const std::wstring& strMediaPath);
     std::wstring WriteImage(const std::wstring& strImagePath);
+    void WriteComments(int nIndexSlide);
     std::wstring WriteSlideRef(const std::wstring& strLocation);
     std::wstring WriteAudio(const std::wstring& strAudioPath, bool& bExternal);
     std::wstring WriteVideo(const std::wstring& strVideoPath, bool& bExternal);

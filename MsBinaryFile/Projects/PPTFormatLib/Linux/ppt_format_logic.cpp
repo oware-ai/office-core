@@ -33,9 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "../../../PptFile/Enums/RecordType.cpp"
 #include "../../../PptFile/Reader/ReadStructures.cpp"
 #include "../../../PptFile/Reader/RoundTripExtractor.cpp"
+#include "../../../PptFile/Reader/RoundTripPart.cpp"
+#include "../../../PptFile/Reader/PresentationSettings.cpp"
 #include "../../../PptFile/Reader/PPTDocumentInfoOneUser.cpp"
 #include "../../../PptFile/Reader/Records.cpp"
 #include "../../../PptFile/Reader/PPTFileReader.cpp"

@@ -14,6 +14,8 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Enums/RecordType.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/ReadStructures.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/RoundTripExtractor.cpp
+	${PPT_FILE_SOURCES_DIR}/Reader/RoundTripPart.cpp
+	${PPT_FILE_SOURCES_DIR}/Reader/PresentationSettings.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/PPTDocumentInfoOneUser.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/Records.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/PPTFileReader.cpp
@@ -265,6 +267,8 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Reader/ReadStructures.h
     ${PPT_FILE_SOURCES_DIR}/Reader/Records.h
     ${PPT_FILE_SOURCES_DIR}/Reader/RoundTripExtractor.h
+    ${PPT_FILE_SOURCES_DIR}/Reader/RoundTripPart.h
+    ${PPT_FILE_SOURCES_DIR}/Reader/PresentationSettings.h
     ${PPT_FILE_SOURCES_DIR}/Reader/SlideInfo.h
     ${PPT_FILE_SOURCES_DIR}/Reader/SlidePersist.h
     ${PPT_FILE_SOURCES_DIR}/Records/Animations/AnimationInfoAtom.h

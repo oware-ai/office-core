@@ -111,7 +111,48 @@ void CRecordPP10DocBinaryTagExtension::ReadFromStream(SRecordHeader &oHeader, PO
     LONG lPos =	0;
     StreamUtils::StreamPosition ( lPos, pStream );
 
-    StreamUtils::StreamSeek ( lPos + m_oHeader.RecLen, pStream );
+    const LONG lEnd = lPos + (LONG)m_oHeader.RecLen;
+    LONG lCur = lPos;
+    SRecordHeader header;
+
+    while (lCur + 8 <= lEnd && header.ReadFromStream(pStream))
+    {
+        const LONG lNext = lCur + 8 + (LONG)header.RecLen;
+        if (lNext > lEnd || lNext < lCur)
+            break;
+
+        if (RT_GridSpacing10Atom == header.RecType && header.RecLen >= 8)
+        {
+            m_nGridSpacingX = StreamUtils::ReadLONG(pStream);
+            m_nGridSpacingY = StreamUtils::ReadLONG(pStream);
+        }
+        else if (RT_CommentIndex10 == header.RecType)
+        {
+            CommentAuthor author;
+            LONG lChild = lCur + 8;
+            SRecordHeader child;
+            while (lChild + 8 <= lNext && child.ReadFromStream(pStream))
+            {
+                const LONG lNextChild = lChild + 8 + (LONG)child.RecLen;
+                if (lNextChild > lNext || lNextChild < lChild)
+                    break;
+
+                if (RT_CString == child.RecType)
+                    author.name = StreamUtils::ReadStringW(pStream, child.RecLen / 2);
+                else if (RT_CommentIndex10Atom == child.RecType && child.RecLen >= 8)
+                {
+                    author.colorIndex = StreamUtils::ReadLONG(pStream);
+                    author.lastIndex = StreamUtils::ReadLONG(pStream);
+                }
+                lChild = lNextChild;
+                StreamUtils::StreamSeek(lChild, pStream);
+            }
+            m_arCommentAuthors.push_back(author);
+        }
+        lCur = lNext;
+        StreamUtils::StreamSeek(lCur, pStream);
+    }
+    StreamUtils::StreamSeek ( lEnd, pStream );
 }
 
 void CRecordPP11DocBinaryTagExtension::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)
@@ -128,6 +169,19 @@ void CRecordPP12DocBinaryTagExtension::ReadFromStream(SRecordHeader &oHeader, PO
     m_oHeader =	oHeader;
     LONG lPos =	0;
     StreamUtils::StreamPosition ( lPos, pStream );
+
+    SRecordHeader oChild;
+    for (_UINT32 nRead = 0; nRead + 8 < m_oHeader.RecLen && oChild.ReadFromStream(pStream); nRead += 8 + oChild.RecLen)
+    {
+        if (oChild.RecLen > m_oHeader.RecLen - nRead - 8)
+            break;
+        if (oChild.RecType == 0x0425 && oChild.RecLen == 1) // RoundTripDocFlags12Atom
+        {
+            m_bCompressPictures = (StreamUtils::ReadBYTE(pStream) & 1) != 0;
+            break;
+        }
+        StreamUtils::StreamSkip(oChild.RecLen, pStream);
+    }
 
     StreamUtils::StreamSeek ( lPos + m_oHeader.RecLen, pStream );
 }

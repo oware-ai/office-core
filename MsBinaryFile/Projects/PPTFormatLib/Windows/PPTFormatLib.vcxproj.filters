@@ -96,6 +96,12 @@
     <ClInclude Include="..\..\..\PptFile\Reader\RoundTripExtractor.h">
       <Filter>Reader</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\Reader\RoundTripPart.h">
+      <Filter>Reader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\Reader\PresentationSettings.h">
+      <Filter>Reader</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\Reader\SlideInfo.h">
       <Filter>Reader</Filter>
     </ClInclude>
@@ -796,6 +802,12 @@
       <Filter>Reader</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\Reader\RoundTripExtractor.cpp">
+      <Filter>Reader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\Reader\RoundTripPart.cpp">
+      <Filter>Reader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\Reader\PresentationSettings.cpp">
       <Filter>Reader</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\Reader\SlidePersist.cpp">

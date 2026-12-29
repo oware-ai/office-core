@@ -134,6 +134,7 @@ SOURCES += main.cpp\
            old_excel_charts.cpp\
            old_excel_sheets.cpp\
            old_word_settings.cpp\
+           old_presentations.cpp\
            old_word_shapes.cpp\
            schema_order.cpp\
            xlsx_chart_extensions.cpp\

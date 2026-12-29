@@ -102,8 +102,11 @@ CSlide::CSlide(const CSlide &oSrc)
 
     m_bHidden = oSrc.m_bHidden;
     m_bShowMasterShapes = oSrc.m_bShowMasterShapes;
+    m_bShowMasterAnimation = oSrc.m_bShowMasterAnimation;
 
     for (int i = 0 ; i < 3 ; i++) m_PlaceholdersReplaceString[i] = oSrc.m_PlaceholdersReplaceString[i];
+    m_nFormatDate		= oSrc.m_nFormatDate;
+    m_nDateFormat		= oSrc.m_nDateFormat;
 
     m_strComment		= oSrc.m_strComment;
     m_sName				= oSrc.m_sName;

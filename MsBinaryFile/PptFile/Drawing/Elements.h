@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "Theme.h"
@@ -94,6 +99,8 @@ public:
 
     virtual CElementPtr CreateDublicate();
     bool SetUpTextPlaceholder(std::wstring newText);
+    // replaces a '*' of the text for each of m_arTextFields; a date without a text of the user gets the current one
+    void SetUpTextFields(const vector_string (&strings)[3], bool bUserDate, int nDateFormat, const std::wstring& number);
 
     virtual void SetupProperties(CSlide* pSlide, CTheme* pTheme, CLayout* pLayout);
 

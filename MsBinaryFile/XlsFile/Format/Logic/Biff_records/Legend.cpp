@@ -89,7 +89,7 @@ void Legend::writeFields(CFRecord& record)
 	record << wSpace << flags;
 }
 
-int Legend::serialize(std::wostream & _stream, int size)
+int Legend::serialize(std::wostream & _stream, int size, const std::wstring & entries)
 {
 	CrtLayout12 *crtLayout = dynamic_cast<CrtLayout12 *> (m_CrtLayout12.get());
 
@@ -150,6 +150,7 @@ int Legend::serialize(std::wostream & _stream, int size)
 					dy = dy * size;
 				}
 			}
+			_stream << entries;
 			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", m_bOverlay ? 1 : 0);}
 		}
 		else if (m_CrtLayout12)
@@ -158,11 +159,13 @@ int Legend::serialize(std::wostream & _stream, int size)
 			{
 				CP_XML_NODE(L"c:legendPos") { CP_XML_ATTR(L"val", position); }
 			}
+			_stream << entries;
 			m_CrtLayout12->serialize(_stream);
 			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", m_bOverlay ? 1 : 0);}
 		}
 		else
 		{
+			_stream << entries;
 			CP_XML_NODE(L"c:layout")
 			{
 				CP_XML_NODE(L"c:manualLayout")

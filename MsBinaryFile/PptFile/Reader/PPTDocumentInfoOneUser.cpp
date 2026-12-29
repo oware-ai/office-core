@@ -38,6 +38,8 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include <boost/make_shared.hpp>
+#include <cwchar>
+#include <set>
 
 #include "PPTDocumentInfo.h"
 
@@ -243,6 +245,14 @@ bool CPPTUserInfo::ReadDocumentPersists(POLE::Stream* pStream)
     if (RT_Document != oHeader.RecType)
     {
         return false;
+    }
+    const _UINT64 nDocumentPos = pStreamTmp->tell();
+    if (oHeader.RecLen > 0 && nDocumentPos + oHeader.RecLen <= pStreamTmp->size())
+    {
+        std::vector<unsigned char> data(oHeader.RecLen);
+        data.resize(pStreamTmp->read(data.data(), oHeader.RecLen));
+        m_oSettings.Read(data);
+        StreamUtils::StreamSeek((LONG)nDocumentPos, pStreamTmp);
     }
     m_oDocument.m_pCommonInfo = m_pDocumentInfo->m_pCommonInfo;
     m_oDocument.ReadFromStream(oHeader, pStreamTmp);
@@ -543,9 +553,23 @@ void CPPTUserInfo::FromDocument()
             m_bHasSlideNumber = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasSlideNumber;
 
             if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate)	m_nFormatDate = 2;
+            m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
         }
     }
 
+
+    for (const CRecordHeadersFootersContainer* pHeadersFooters : oArrayHeadersFootersInfo)
+    {
+        if (pHeadersFooters->m_oHeader.RecInstance != 4) continue; // of the notes and the handout
+
+        for (int i = 0; i < 3; i++)
+            m_NotesPlaceholdersReplaceString[i] = pHeadersFooters->m_HeadersFootersString[i];
+        if (pHeadersFooters->m_oHeadersFootersAtom)
+        {
+            m_nNotesFormatDate = pHeadersFooters->m_oHeadersFootersAtom->m_bHasUserDate ? 2 : 1;
+            m_nNotesDateFormat = pHeadersFooters->m_oHeadersFootersAtom->m_nFormatID;
+        }
+    }
 
     m_lSlideWidth = (oArrayDoc[0]->m_oSlideSize.X * 1587.5 + 0.5);
     m_lSlideHeight = (oArrayDoc[0]->m_oSlideSize.Y * 1587.5 + 0.5);
@@ -626,7 +650,7 @@ void CPPTUserInfo::FromDocument()
         LoadNotes(pPair->first, pSlide);
     }
 
-    CalculateEditor();
+    CalculateEditor(false, m_oSettings.firstSlideNumber);
 }
 
 void CPPTUserInfo::LoadNotes(_UINT32 dwNoteID, CSlide* pNotes)
@@ -739,11 +763,17 @@ void CPPTUserInfo::LoadNotes(_UINT32 dwNoteID, CSlide* pNotes)
     std::vector<CRecordHeadersFootersContainer*> oArrayHeadersFootersInfo;
     pRecordSlide->GetRecordsByType(&oArrayHeadersFootersInfo, true, false);
 
+    pNotes->m_nFormatDate = m_nNotesFormatDate;
+    pNotes->m_nDateFormat = m_nNotesDateFormat;
+    for (int i = 0; i < 3; i++)
+        pNotes->m_PlaceholdersReplaceString[i] = m_NotesPlaceholdersReplaceString[i];
+
     if (!oArrayHeadersFootersInfo.empty())
     {
         if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom)
         {
-
+            pNotes->m_nFormatDate = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate ? 2 : 1;
+            pNotes->m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
         }
         for (int i = 0; i < 3; i++)
             pNotes->m_PlaceholdersReplaceString[i] = oArrayHeadersFootersInfo[0]->m_HeadersFootersString[i];
@@ -988,6 +1018,9 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
         }
     }
     //------------------------------------------------------------------------------------
+    if (!bMasterColorScheme && !pTheme->m_oRoundTripTheme.empty())
+        pSlide->m_sRoundTripClrMap = GetRoundTripClrMap(pRecordSlide, pTheme);
+
     bool	bHasDate = false;
     bool	bHasSlideNumber = false;
     bool	bHasFooter = false;
@@ -1007,6 +1040,7 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
             bHasSlideNumber = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasSlideNumber;
 
             if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate)	nFormatDate = 2;
+            pSlide->m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
         }
         for (int i = 0; i < 3; i++) pSlide->m_PlaceholdersReplaceString[i] = oArrayHeadersFootersInfo[0]->m_HeadersFootersString[i];
     }
@@ -1016,9 +1050,16 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
         bHasFooter = pLayout->m_bHasFooter;
         bHasSlideNumber = pLayout->m_bHasSlideNumber;
         nFormatDate = pLayout->m_nFormatDate;
+        pSlide->m_nDateFormat = pLayout->m_nDateFormat;
 
         for (int i = 0; i < 3; i++) pSlide->m_PlaceholdersReplaceString[i] = pLayout->m_PlaceholdersReplaceString[i];
     }
+    pSlide->m_nFormatDate = nFormatDate;
+
+    // PowerPoint only shows the animations of the master if a slide of 2002 or later says so
+    const CRecordPP10SlideBinaryTagExtension* pSlideTags = pRecordSlide->m_pSlideProgTagsContainer ?
+                pRecordSlide->m_pSlideProgTagsContainer->getPP10SlideBinaryTagExtension() : nullptr;
+    pSlide->m_bShowMasterAnimation = pSlideTags && pSlideTags->m_pSlideFlagsAtom && !pSlideTags->m_pSlideFlagsAtom->m_fOverrideMasterAnimation;
     //-------------------------------------------------------------------------------------------------------
     std::vector<CRecordCString*> oArrayStrings;
     pRecordSlide->GetRecordsByType(&oArrayStrings, false, false);
@@ -1070,6 +1111,7 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
                 }
             }
         }
+        LoadConnectors(oArrayDrawing[0], pSlide->m_arElements);
     }
     std::multimap<int, int>::iterator it;
 
@@ -1091,6 +1133,44 @@ void CPPTUserInfo::LoadSlide(_UINT32 dwSlideID, CSlide* pSlide)
     }
 
     if (bHasFooter)	AddLayoutSlidePlaceholder(pSlide, PT_MasterFooter, pLayout, true);
+}
+
+void CPPTUserInfo::LoadConnectors(CRecordDrawingContainer* pDrawing, const std::vector<CElementPtr>& arElements)
+{
+    std::vector<CRecordConnectorRule*> arRules;
+    pDrawing->GetRecordsByType(&arRules, true);
+    if (arRules.empty())
+        return;
+
+    std::map<int, CElementPtr> mapElements;
+    std::vector<CElementPtr> arStack(arElements);
+    while (!arStack.empty())
+    {
+        CElementPtr pElement = arStack.back();
+        arStack.pop_back();
+        if (!pElement) continue;
+
+        mapElements[pElement->m_lID] = pElement;
+        arStack.insert(arStack.end(), pElement->m_pChildElements.begin(), pElement->m_pChildElements.end());
+    }
+
+    for (const CRecordConnectorRule* pRule : arRules)
+    {
+        auto itConnector = mapElements.find((int)pRule->m_nConnectorID);
+        if (itConnector == mapElements.end() || !pRule->m_nConnectorID)
+            continue;
+
+        if (pRule->m_nStartID && pRule->m_nStartSite < 0xFFFF && mapElements.count((int)pRule->m_nStartID))
+        {
+            itConnector->second->m_lStartID     = (int)pRule->m_nStartID;
+            itConnector->second->m_lStartSite   = (int)pRule->m_nStartSite;
+        }
+        if (pRule->m_nEndID && pRule->m_nEndSite < 0xFFFF && mapElements.count((int)pRule->m_nEndID))
+        {
+            itConnector->second->m_lEndID       = (int)pRule->m_nEndID;
+            itConnector->second->m_lEndSite     = (int)pRule->m_nEndSite;
+        }
+    }
 }
 
 void CPPTUserInfo::LoadGroupShapeContainer(CRecordGroupShapeContainer* pGroupContainer, std::vector<CElementPtr>* pParentElements, CTheme* pTheme, CLayout* pLayout,
@@ -1218,6 +1298,11 @@ CElementPtr CPPTUserInfo::AddLayoutSlidePlaceholder(CSlide* pSlide, int placehol
                 if (!pElement)
                 {
                     pElement = pElementPlaceholder->CreateDublicate();
+                    if (pElement->m_pRoundTripPlaceholder)
+                    {
+                        pElement->m_pRoundTripPlaceholder = boost::make_shared<RoundTripPlaceholder>(*pElement->m_pRoundTripPlaceholder);
+                        pElement->m_pRoundTripPlaceholder->isOnSlide = true;
+                    }
 
                     pSlide->m_arElements.push_back(pElement);
                     pSlide->m_mapPlaceholders.insert(std::make_pair(placeholderType, pElement));
@@ -1405,6 +1490,7 @@ int CPPTUserInfo::AddNewLayout(CTheme* pTheme, CRecordSlide* pRecordSlide, bool 
     pLayout->m_bHasFooter = pTheme->m_bHasFooter;
     pLayout->m_bHasSlideNumber = pTheme->m_bHasSlideNumber;
     pLayout->m_nFormatDate = pTheme->m_nFormatDate;
+    pLayout->m_nDateFormat = pTheme->m_nDateFormat;
 
     for (int i = 0; i < 3; i++) pLayout->m_PlaceholdersReplaceString[i] = pTheme->m_PlaceholdersReplaceString[i];
 
@@ -1511,6 +1597,7 @@ void CPPTUserInfo::LoadMainMaster(_UINT32 dwMasterID, bool alwaysLoad)
             pTheme->m_bHasSlideNumber = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasSlideNumber;
 
             if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate) 	pTheme->m_nFormatDate = 2;
+            pTheme->m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
         }
         for (int i = 0; i < 3; i++) pTheme->m_PlaceholdersReplaceString[i] = oArrayHeadersFootersInfo[0]->m_HeadersFootersString[i];
     }
@@ -1520,6 +1607,7 @@ void CPPTUserInfo::LoadMainMaster(_UINT32 dwMasterID, bool alwaysLoad)
         pTheme->m_bHasFooter = m_bHasFooter;
         pTheme->m_bHasSlideNumber = m_bHasSlideNumber;
         pTheme->m_nFormatDate = m_nFormatDate;
+        pTheme->m_nDateFormat = m_nDateFormat;
         for (int i = 0; i < 3; i++) pTheme->m_PlaceholdersReplaceString[i] = m_PlaceholdersReplaceString[i];
     }
     std::vector<CRecordCString*> oArrayStrings;
@@ -1638,6 +1726,8 @@ void CPPTUserInfo::LoadMainMaster(_UINT32 dwMasterID, bool alwaysLoad)
 
     pTheme->CalculateStyles();
 
+    LoadRoundTripTheme(pMaster, pTheme, pMasterWrapper->m_pStyles);
+
     CLayout* pLayout = nullptr; // There are no markers here...!!
     // ---------------------------------------------------------------------------------
 
@@ -1676,11 +1766,312 @@ void CPPTUserInfo::LoadMainMaster(_UINT32 dwMasterID, bool alwaysLoad)
             }
         }
     }
-    int lLayoutID = AddNewLayout(pTheme, pMaster, false, true);
+    // the layout of the master itself, a newer PowerPoint stores the real ones
+    if (!HasStoredLayouts(dwMasterID))
+        AddNewLayout(pTheme, pMaster, false, true);
+}
 
-    if (lLayoutID >= 0 && !pTheme->m_arLayouts.empty())
+namespace
+{
+void CollectElements(const std::vector<CElementPtr>& elements, std::vector<CElementPtr>& result)
+{
+    for (const CElementPtr& pElement : elements)
     {
-        //pLayout_->m_strLayoutType = L"obj";
+        if (!pElement) continue;
+        if (pElement->m_pChildElements.empty())
+            result.push_back(pElement);
+        else
+            CollectElements(pElement->m_pChildElements, result);
+    }
+}
+
+std::wstring GetElementMasterType(const CElementPtr& pElement)
+{
+    const int type = pElement->m_lPlaceholderType;
+    if (type < 0) return L"";
+    if (isTitlePlaceholder(type)) return L"title";
+    if (isBodyPlaceholder(type)) return L"body";
+    switch (type)
+    {
+    case PT_MasterDate:         return L"dt";
+    case PT_MasterFooter:       return L"ftr";
+    case PT_MasterSlideNumber:  return L"sldNum";
+    case PT_MasterHeader:       return L"hdr";
+    default:                    return L"";
+    }
+}
+
+std::wstring GetElementText(const CElementPtr& pElement)
+{
+    std::wstring text;
+    const CShapeElement* pShape = dynamic_cast<const CShapeElement*>(pElement.get());
+    if (!pShape || !pShape->m_pShape) return text;
+
+    for (const CParagraph& paragraph : pShape->m_pShape->m_oText.m_arParagraphs)
+    {
+        for (const CSpan& span : paragraph.m_arSpans)
+            text += span.m_strText;
+        text += L'\n';
+    }
+    return text;
+}
+
+CDoubleRect* GetElementRect(const CElementPtr& pElement)
+{
+    if (pElement->m_bChildAnchorEnabled) return &pElement->m_rcChildAnchor;
+    if (pElement->m_bAnchorEnabled) return &pElement->m_rcAnchor;
+    return nullptr;
+}
+
+// An old PowerPoint keeps the parts it doesn't know, also when the user changes what they are about
+bool IsSameTextStyle(const NSCommon::nullable_base<CTextStyles>& oStyles, const std::map<int, RoundTrip::TextLevel>& levels,
+                     const std::wstring& major, const std::wstring& minor, CTheme* pTheme)
+{
+    if (!oStyles.is_init()) return true;
+
+    for (const auto& level : levels)
+    {
+        const RoundTrip::TextLevel& text = level.second;
+        if (level.first > 4 || !oStyles->m_pLevels[level.first].is_init()) continue;
+
+        const CTextCFRun& run = oStyles->m_pLevels[level.first]->m_oCFRun;
+        const CTextPFRun& paragraph = oStyles->m_pLevels[level.first]->m_oPFRun;
+
+        if (run.Size.is_init() && text.size > 0 && std::abs(run.Size.get() - text.size) >= 1) return false;
+        if (run.FontBold.is_init() && run.FontBold.get() != (text.bold == 1)) return false;
+        if (run.FontItalic.is_init() && run.FontItalic.get() != (text.italic == 1)) return false;
+
+        if (run.fontRef.is_init() && run.fontRef.get() < pTheme->m_arFonts.size() && !text.font.empty())
+        {
+            // the records have up to 31 characters of the name
+            const std::wstring font = text.font == L"+mj-lt" ? major : text.font == L"+mn-lt" ? minor : text.font;
+            if (font.substr(0, 31) != pTheme->m_arFonts[run.fontRef.get()].Name.substr(0, 31)) return false;
+        }
+        if (run.Color.is_init() && !text.color.empty())
+        {
+            const ODRAW::CColor& color = run.Color.get();
+            const long rgb = text.color.length() == 6 ? std::wcstol(text.color.c_str(), nullptr, 16) : -1;
+            const std::map<std::wstring, int> schemeColors = {{L"bg1", 0}, {L"tx1", 1}, {L"bg2", 2}, {L"tx2", 3}, {L"accent1", 5},
+                {L"accent2", 6}, {L"hlink", 11}, {L"folHlink", 12}};
+            const auto scheme = schemeColors.find(text.color);
+            if (scheme != schemeColors.end())
+            {
+                if (pTheme->m_arColorScheme[scheme->second].GetLONG_RGB() != color.GetLONG_RGB()) return false;
+            }
+            else if (rgb >= 0 && rgb != color.GetLONG_RGB()) return false;
+        }
+        if (paragraph.textAlignment.is_init() && !text.align.empty() && paragraph.textAlignment.get() < 4)
+        {
+            const wchar_t* arAlign[] = {L"l", L"ctr", L"r", L"just"};
+            if (text.align != arAlign[paragraph.textAlignment.get()]) return false;
+        }
+        if (paragraph.hasBullet.is_init() && paragraph.hasBullet.get() && text.noBullet) return false;
+        if (paragraph.hasBullet.is_init() && !paragraph.hasBullet.get() && !text.bullet.empty()) return false;
+        if (paragraph.bulletChar.is_init() && text.bullet.length() == 1 && paragraph.hasBullet.get_value_or(true) &&
+            (paragraph.bulletChar.get() & 0xff) != (text.bullet[0] & 0xff)) return false;
+    }
+    return true;
+}
+}
+
+bool CPPTUserInfo::HasStoredLayouts(_UINT32 dwMasterID)
+{
+    for (_UINT32 dwID : m_arrMastersOrder)
+    {
+        const auto master = m_mapMasters.find(dwID);
+        if (master == m_mapMasters.end() || !master->second || dwID == dwMasterID) continue;
+
+        std::vector<RoundTripCompositeMasterId12Atom*> arMasterId;
+        std::vector<RoundTripContentMasterInfo12Atom*> arLayout;
+        master->second->GetRecordsByType(&arMasterId, false, true);
+        master->second->GetRecordsByType(&arLayout, false, true);
+        if (arMasterId.empty() || arLayout.empty()) continue;
+
+        const auto original = m_mapMasterOriginalIds.find(arMasterId[0]->m_dwID);
+        if (original != m_mapMasterOriginalIds.end() && original->second == dwMasterID)
+            return true;
+    }
+    return false;
+}
+
+void CPPTUserInfo::LoadRoundTripTheme(CRecordSlide* pMaster, CTheme* pTheme, const NSCommon::nullable_base<CTextStyles>* pStyles)
+{
+    std::vector<RoundTripTheme12Atom*> arTheme;
+    std::vector<RoundTripColorMapping12Atom*> arColorMap;
+    pMaster->GetRecordsByType(&arTheme, false, true);
+    pMaster->GetRecordsByType(&arColorMap, false, true);
+    if (arTheme.empty() || arColorMap.empty()) return;
+
+    const std::wstring& tempPath = m_pDocumentInfo->m_pCommonInfo->tempPath;
+    const std::wstring clrMap = arColorMap[0]->getPClrMap();
+    RoundTripPart theme;
+    if (clrMap.empty() || !theme.Load(arTheme[0], tempPath, {L"theme", L"theme", L"theme1.xml"})) return;
+
+    // the colors of the records, they are the colors that the presentation shows
+    const int arIndex[] = {0, 1, 2, 3, 5, 6, 11, 12};
+    const std::vector<long> colors = RoundTrip::GetThemeColors(theme.xml, clrMap);
+    for (size_t i = 0; i < colors.size(); ++i)
+    {
+        if (arIndex[i] >= (int)pTheme->m_arColorScheme.size() || pTheme->m_arColorScheme[arIndex[i]].GetLONG_RGB() != colors[i])
+            return;
+    }
+    std::wstring major, minor;
+    if (!RoundTrip::GetThemeFonts(theme.xml, major, minor)) return;
+
+    pTheme->m_oRoundTripTheme = theme;
+    pTheme->m_sRoundTripClrMap = clrMap;
+
+    RoundTripPart styles;
+    if (!pStyles)
+    {
+        std::vector<RoundTripNotesMasterTextStyles12Atom*> arStyles;
+        pMaster->GetRecordsByType(&arStyles, false, true);
+        if (!arStyles.empty() && styles.Load(arStyles[0], tempPath, {L"drs", L"slideMasters", L"slideMaster1.xml"}))
+            pTheme->m_oRoundTripStyles = styles;
+        return;
+    }
+    std::vector<RoundTripOArtTextStyles12Atom*> arStyles;
+    pMaster->GetRecordsByType(&arStyles, false, true);
+    if (arStyles.empty() || !styles.Load(arStyles[0], tempPath, {L"drs", L"slideMasters", L"slideMaster1.xml"})) return;
+
+    if (IsSameTextStyle(pStyles[0], RoundTrip::GetTextLevels(styles.xml, L"titleStyle"), major, minor, pTheme) &&
+        IsSameTextStyle(pStyles[1], RoundTrip::GetTextLevels(styles.xml, L"bodyStyle"), major, minor, pTheme))
+    {
+        pTheme->m_oRoundTripStyles = styles;
+    }
+}
+
+// The colors of the theme that the slide has in place of those of its master, empty if the records have others
+std::wstring CPPTUserInfo::GetRoundTripClrMap(CRecordSlide* pRecordSlide, CTheme* pTheme)
+{
+    std::vector<RoundTripColorMapping12Atom*> arColorMap;
+    pRecordSlide->GetRecordsByType(&arColorMap, false, true);
+    if (arColorMap.empty()) return L"";
+
+    const std::string& mapping = arColorMap[0]->m_colorMapping;
+    const size_t start = mapping.find("<a:overrideClrMapping");
+    const size_t end = start != std::string::npos ? mapping.find("/>", start) : std::string::npos;
+    if (end == std::string::npos) return L"";
+
+    const std::string clrMap = mapping.substr(start, end + 2 - start);
+    const std::wstring result(clrMap.begin(), clrMap.end());
+
+    std::vector<CRecordColorSchemeAtom*> arColors;
+    pRecordSlide->GetRecordsByType(&arColors, false);
+    for (CRecordColorSchemeAtom* pColors : arColors)
+    {
+        if (0x01 != pColors->m_oHeader.RecInstance) continue;
+
+        std::vector<CColor> scheme;
+        pColors->ToArray(&scheme);
+        const std::vector<long> colors = RoundTrip::GetThemeColors(pTheme->m_oRoundTripTheme.xml, result);
+        if (scheme.size() < colors.size()) return L"";
+        for (size_t i = 0; i < colors.size(); ++i)
+        {
+            if (scheme[i].GetLONG_RGB() != colors[i]) return L"";
+        }
+    }
+    return result;
+}
+
+void CPPTUserInfo::LoadRoundTripLayout(CRecordSlide* pMaster, CTheme* pTheme, CLayout* pLayout)
+{
+    if (pTheme->m_oRoundTripTheme.empty()) return;
+
+    std::vector<RoundTripContentMasterInfo12Atom*> arLayout;
+    pMaster->GetRecordsByType(&arLayout, false, true);
+    RoundTripPart layout;
+    if (arLayout.empty() || !layout.Load(arLayout[0], m_pDocumentInfo->m_pCommonInfo->tempPath, {L"drs", L"slideLayouts", L"slideLayout1.xml"})) return;
+
+    // The records have the title and the text of the main master in place of those of the layout,
+    // they are different if the layout was changed by an old PowerPoint
+    std::vector<CElementPtr> arElements, arMasterElements;
+    CollectElements(pLayout->m_arElements, arElements);
+    CollectElements(pTheme->m_arElements, arMasterElements);
+
+    std::map<std::wstring, CElementPtr> mapMaster;
+    for (const CElementPtr& pElement : arMasterElements)
+        mapMaster.insert(std::make_pair(GetElementMasterType(pElement), pElement));
+
+    for (const CElementPtr& pElement : arElements)
+    {
+        const std::wstring type = GetElementMasterType(pElement);
+        if (type != L"title" && type != L"body") continue;
+
+        const auto master = mapMaster.find(type);
+        if (master == mapMaster.end()) return;
+
+        CDoubleRect* pRect = GetElementRect(pElement);
+        CDoubleRect* pMasterRect = GetElementRect(master->second);
+        if (!pRect != !pMasterRect || (pRect && !pRect->IsEqual(*pMasterRect, 0.5)) ||
+            GetElementText(pElement) != GetElementText(master->second))
+            return;
+    }
+
+    std::vector<CRecordSlideAtom*> arSlideAtom;
+    pMaster->GetRecordsByType(&arSlideAtom, true);
+    pLayout->m_bRoundTripBackground = pLayout->m_bIsBackground && !arSlideAtom.empty() && !arSlideAtom[0]->m_bMasterBackground;
+
+    pLayout->m_oRoundTripLayout = layout;
+    pLayout->m_mapRoundTripPlaceholders = RoundTrip::GetPlaceholders(layout.xml);
+
+    const double dUnit = 1587.5; // EMU
+    std::set<unsigned long> usedIdx;
+    std::set<std::wstring> usedTypes;
+    for (auto& item : pLayout->m_mapRoundTripPlaceholders)
+    {
+        RoundTripPlaceholder& placeholder = item.second;
+        usedTypes.insert(placeholder.type);
+        const size_t idx = placeholder.ph.find(L" idx=\"");
+        if (idx != std::wstring::npos)
+            usedIdx.insert(std::wcstoul(placeholder.ph.c_str() + idx + 6, nullptr, 10));
+
+        // the position is the one of the master if the layout doesn't have its own
+        const auto master = mapMaster.find(RoundTrip::GetMasterType(placeholder.type));
+        CDoubleRect* pRect = master != mapMaster.end() ? GetElementRect(master->second) : nullptr;
+        if (!placeholder.hasTransform && pRect && master->second->m_dRotate == 0 && !master->second->m_bFlipH && !master->second->m_bFlipV)
+        {
+            placeholder.hasPosition = true;
+            placeholder.x = pRect->left * dUnit;
+            placeholder.y = pRect->top * dUnit;
+            placeholder.cx = pRect->GetWidth() * dUnit;
+            placeholder.cy = pRect->GetHeight() * dUnit;
+        }
+    }
+
+    // The date, the footer and the number are only in the records
+    unsigned long nextIdx = 10;
+    for (const CElementPtr& pElement : arElements)
+    {
+        const std::wstring type = GetElementMasterType(pElement);
+        if (type != L"dt" && type != L"ftr" && type != L"sldNum") continue;
+        if (!usedTypes.insert(type).second) continue;
+
+        while (usedIdx.count(nextIdx)) ++nextIdx;
+        usedIdx.insert(nextIdx);
+
+        boost::shared_ptr<RoundTripPlaceholder> pPlaceholder = boost::make_shared<RoundTripPlaceholder>();
+        pPlaceholder->type = type;
+        pPlaceholder->ph = L"<p:ph type=\"" + type + L"\"";
+        if (pElement->m_lPlaceholderSizePreset == 1) pPlaceholder->ph += L" sz=\"half\"";
+        if (pElement->m_lPlaceholderSizePreset == 2) pPlaceholder->ph += L" sz=\"quarter\"";
+        pPlaceholder->ph += L" idx=\"" + std::to_wstring(nextIdx) + L"\"/>";
+
+        if (CDoubleRect* pRect = GetElementRect(pElement))
+        {
+            pPlaceholder->hasPosition = pElement->m_dRotate == 0 && !pElement->m_bFlipH && !pElement->m_bFlipV;
+            pPlaceholder->x = pRect->left * dUnit;
+            pPlaceholder->y = pRect->top * dUnit;
+            pPlaceholder->cx = pRect->GetWidth() * dUnit;
+            pPlaceholder->cy = pRect->GetHeight() * dUnit;
+        }
+        pElement->m_pRoundTripPlaceholder = pPlaceholder;
+
+        const auto master = mapMaster.find(type);
+        CDoubleRect* pMasterRect = master != mapMaster.end() ? GetElementRect(master->second) : nullptr;
+        CDoubleRect* pRect = GetElementRect(pElement);
+        pElement->m_bRoundTripAsMaster = pMasterRect && pRect && pRect->IsEqual(*pMasterRect, 0.5) &&
+                                         GetElementText(pElement) == GetElementText(master->second);
     }
 }
 
@@ -1768,6 +2159,7 @@ void CPPTUserInfo::LoadMaster(_typeMaster type, CRecordSlide* pMaster, CSlideInf
             pTheme->m_bHasSlideNumber = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasSlideNumber;
 
             if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate) 	pTheme->m_nFormatDate = 2;
+            pTheme->m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
         }
         for (int i = 0; i < 3; i++) pTheme->m_PlaceholdersReplaceString[i] = oArrayHeadersFootersInfo[0]->m_HeadersFootersString[i];
     }
@@ -1777,7 +2169,13 @@ void CPPTUserInfo::LoadMaster(_typeMaster type, CRecordSlide* pMaster, CSlideInf
         pTheme->m_bHasFooter = m_bHasFooter;
         pTheme->m_bHasSlideNumber = m_bHasSlideNumber;
         pTheme->m_nFormatDate = m_nFormatDate;
+        pTheme->m_nDateFormat = m_nDateFormat;
         for (int i = 0; i < 3; i++) pTheme->m_PlaceholdersReplaceString[i] = m_PlaceholdersReplaceString[i];
+
+        // the notes and the handout have their own
+        pTheme->m_nFormatDate = m_nNotesFormatDate;
+        pTheme->m_nDateFormat = m_nNotesDateFormat;
+        for (int i = 0; i < 3; i++) pTheme->m_PlaceholdersReplaceString[i] = m_NotesPlaceholdersReplaceString[i];
     }
     std::vector<CRecordCString*> oArrayStrings;
     pMaster->GetRecordsByType(&oArrayStrings, false, false);
@@ -1851,6 +2249,8 @@ void CPPTUserInfo::LoadMaster(_typeMaster type, CRecordSlide* pMaster, CSlideInf
     {
         pMasterWrapper->m_pStyles[i] = m_arMasterWrapper[0].m_pStyles[i]; //main master
     }
+
+    LoadRoundTripTheme(pMaster, pTheme.get(), nullptr);
 
     CLayout* pLayout = nullptr; // There are no markers here...!!
 
@@ -2028,6 +2428,7 @@ void CPPTUserInfo::LoadNoMainMaster(_UINT32 dwMasterID)
             pLayout->m_bHasSlideNumber = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasSlideNumber;
 
             if (oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_bHasUserDate) pLayout->m_nFormatDate = 2;
+            pLayout->m_nDateFormat = oArrayHeadersFootersInfo[0]->m_oHeadersFootersAtom->m_nFormatID;
 
             for (int i = 0; i < 3; i++) pLayout->m_PlaceholdersReplaceString[i] = oArrayHeadersFootersInfo[0]->m_HeadersFootersString[i];
         }
@@ -2038,6 +2439,7 @@ void CPPTUserInfo::LoadNoMainMaster(_UINT32 dwMasterID)
         pLayout->m_bHasFooter = m_bHasFooter;
         pLayout->m_bHasSlideNumber = m_bHasSlideNumber;
         pLayout->m_nFormatDate = m_nFormatDate;
+        pLayout->m_nDateFormat = m_nDateFormat;
         for (int i = 0; i < 3; i++) pLayout->m_PlaceholdersReplaceString[i] = m_PlaceholdersReplaceString[i];
     }
 
@@ -2090,6 +2492,8 @@ void CPPTUserInfo::LoadNoMainMaster(_UINT32 dwMasterID)
             }
         }
     }
+
+    LoadRoundTripLayout(pCurMaster, pTheme, pLayout);
 
     if (pLayout->m_bHasSlideNumber)
     {

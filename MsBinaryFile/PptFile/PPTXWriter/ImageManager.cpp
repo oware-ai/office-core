@@ -310,6 +310,11 @@ void CRelsGenerator::StartLayout(int nIndexTheme)
     m_oWriter.WriteString(str);
 }
 
+void CRelsGenerator::StartTheme()
+{
+    m_oWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"));
+}
+
 void CRelsGenerator::StartNotes(int nIndexSlide, bool bMaster)
 {
     m_oWriter.WriteString(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\
@@ -341,6 +346,13 @@ void CRelsGenerator::StartSlide(int nIndexLayout, int nIndexNotes)
                               L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide"
                               + std::to_wstring(nIndexNotes + 1) + L".xml\"/>");
     }
+}
+
+void CRelsGenerator::WriteComments(int nIndexSlide)
+{
+    m_oWriter.WriteString(L"<Relationship Id=\"rId" + std::to_wstring(m_lNextRelsID++) +
+                          L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments/comment"
+                          + std::to_wstring(nIndexSlide + 1) + L".xml\"/>");
 }
 
 void CRelsGenerator::CloseRels()

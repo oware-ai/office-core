@@ -153,13 +153,13 @@ int LD::serialize (std::wostream & _stream, const std::wstring & entries)
 		double overlay = 0;
 		legend->m_bOverlay = CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingOverlay, overlay) && overlay != 0;
 
-		legend->serialize(_stream, m_countSeries);
-	}else if (m_CrtLayout12)
-		m_CrtLayout12->serialize(_stream);
-
-	
-	if (!entries.empty())
+		legend->serialize(_stream, m_countSeries, entries);
+	}
+	else
+	{
 		_stream << entries;
+		m_CrtLayout12->serialize(_stream);
+	}
 
 	if (m_FRAME)
 		m_FRAME->serialize(_stream);

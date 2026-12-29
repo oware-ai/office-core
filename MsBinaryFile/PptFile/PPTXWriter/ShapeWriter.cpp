@@ -74,7 +74,10 @@ void CStylesWriter::ConvertStyleLevel(PPT::CTextStyleLevel& oLevel, PPT::CString
     // <a:pPr>
     auto pPPr = new PPTX::Logic::TextParagraphPr;
     BulletsConverter buConverter;
-    buConverter.ConvertPFRun(*pPPr, &oLevel.m_oPFRun);
+    PPT::CTextPFRun paragraph = oLevel.m_oPFRun;
+    if (paragraph.indent.is_init() && paragraph.leftMargin.is_init())
+        paragraph.indent = paragraph.indent.get() - paragraph.leftMargin.get();
+    buConverter.ConvertPFRun(*pPPr, &paragraph);
 
     std::wstring strPPr = pPPr->toXML().substr(6); // remove <a:pPr
     strPPr = strPPr.substr(0, strPPr.size() - 8);  // remove </a:pPr>
@@ -397,6 +400,38 @@ std::wstring PPT::CShapeWriter::ConvertBrush(CBrush & brush)
     return brush_writer.GetData();
 }
 
+namespace
+{
+std::wstring GetBlackWhiteMode(const PPT::CElementPtr& pElement)
+{
+    return pElement->m_sBlackWhiteMode.empty() ? L"" : L" bwMode=\"" + pElement->m_sBlackWhiteMode + L"\"";
+}
+
+// Empty if the shape doesn't have the geometry of a connector
+std::wstring GetConnectorGeometry(PPT::CShapeElement* pElement)
+{
+    const wchar_t* arNames[] = {L"straightConnector1", L"bentConnector2", L"bentConnector3", L"bentConnector4", L"bentConnector5",
+                                L"curvedConnector2", L"curvedConnector3", L"curvedConnector4", L"curvedConnector5"};
+    const int arAdjusts[] = {0, 0, 1, 2, 3, 0, 1, 2, 3};
+
+    if (pElement->m_lShapeType == oox::msosptLine)
+        return L"<a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom>";
+
+    const int nType = pElement->m_lShapeType - 32; // msosptStraightConnector1
+    if (nType < 0 || nType > 8)
+        return L"";
+
+    std::wstring strResult = std::wstring(L"<a:prstGeom prst=\"") + arNames[nType] + L"\"><a:avLst>";
+    const auto& arValues = pElement->m_pShape->getBaseShape()->m_arAdjustments;
+    if ((int)arValues.size() >= arAdjusts[nType])
+    {
+        for (int i = 0; i < arAdjusts[nType]; ++i)
+            strResult += L"<a:gd name=\"adj" + std::to_wstring(i + 1) + L"\" fmla=\"val " + std::to_wstring((int)(arValues[i] * 100000. / 21600)) + L"\"/>";
+    }
+    return strResult + L"</a:avLst></a:prstGeom>";
+}
+}
+
 std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
 {
     std::wstring	Preset;
@@ -407,13 +442,10 @@ std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
     double dist = sqrt(shadow.DistanceY * shadow.DistanceY  + shadow.DistanceX * shadow.DistanceX);
     double dir	= 0;
 
-    if (fabs(shadow.DistanceY) > 0)
+    if (dist > 0)
     {
-        dir = 180 * atan(shadow.DistanceX / shadow.DistanceY) / 3.1415926;
-
-        if (dir < 0) dir += 180;
-
-        if (shadow.DistanceX < 0 && shadow.DistanceY < 0) dir *= 10;
+        dir = 180 * atan2(shadow.DistanceY, shadow.DistanceX) / 3.14159265358979;
+        if (dir < 0) dir += 360;
     }
 
     if (shadow.Type == 1) Preset = L"shdw13";
@@ -440,11 +472,9 @@ std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
     std::wstring strDir;
     std::wstring strDist;
 
-    if (shadow.DistanceY != 0 && shadow.DistanceX != 0)
+    if (dist > 0)
     {
-        if (shadow.DistanceY < 0 && shadow.DistanceX < 0) dir /=2;
-
-        strDir	= L" dir=\"" + std::to_wstring((int)(dir * 60000)) + L"\"";
+        strDir	= L" dir=\"" + std::to_wstring((int)(dir * 60000 + 0.5) % 21600000) + L"\"";
         strDist	= L" dist=\"" + std::to_wstring((int)dist) + L"\"";
     }
 
@@ -454,10 +484,23 @@ std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
         strSY = L" sy=\"" + std::to_wstring((int)(shadow.ScaleYToY * 100000)) + L"\"";
     }
     std::wstring strSX;
-    if (shadow.ScaleYToX < 1 || shadow.ScaleYToX > 1)
+    if (shadow.ScaleXToX < 1 || shadow.ScaleXToX > 1)
     {
-        strSX = L" kx=\"" + std::to_wstring((int)((shadow.ScaleYToX + 0.5) * 360000)) + L"\"";
+        strSX = L" sx=\"" + std::to_wstring((int)(shadow.ScaleXToX * 100000)) + L"\"";
     }
+    // the matrix has the tangent of the angles
+    std::wstring strSkew;
+    const int nSkewX = (int)(180 * atan(shadow.ScaleYToX) / 3.14159265358979 * 60000);
+    const int nSkewY = (int)(180 * atan(shadow.ScaleXToY) / 3.14159265358979 * 60000);
+    if (nSkewX != 0)
+        strSkew += L" kx=\"" + std::to_wstring(nSkewX) + L"\"";
+    if (nSkewY != 0)
+        strSkew += L" ky=\"" + std::to_wstring(nSkewY) + L"\"";
+
+    // the point that stays in place, from -0.5 to 0.5 of the size of the shape
+    const wchar_t* arAlign[3][3] = {{L"tl", L"t", L"tr"}, {L"l", L"ctr", L"r"}, {L"bl", L"b", L"br"}};
+    const std::wstring strAlign = std::wstring(L" algn=\"") + arAlign[shadow.OriginY < -0.25 ? 0 : shadow.OriginY > 0.25 ? 2 : 1]
+                                                                     [shadow.OriginX < -0.25 ? 0 : shadow.OriginX > 0.25 ? 2 : 1] + L"\"";
     PPT::CStringWriter shadow_writer;
 
     shadow_writer.WriteString(L"<a:effectLst>");
@@ -478,13 +521,6 @@ std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
     else if (Inner)
     {
         shadow_writer.WriteString(L"<a:innerShdw");
-        shadow_writer.WriteString(L" rotWithShape=\"0\"");
-        if (strSX.empty() && strSY.empty())
-        {
-            shadow_writer.WriteString(L" algn=\"ctr\"");
-        }
-        shadow_writer.WriteString(strSX);
-        shadow_writer.WriteString(strSY);
         shadow_writer.WriteString(strDir);
         shadow_writer.WriteString(strDist);
         shadow_writer.WriteString(L">");
@@ -498,12 +534,10 @@ std::wstring PPT::CShapeWriter::ConvertShadow(CShadow	& shadow)
         shadow_writer.WriteString(L"<a:outerShdw");
         shadow_writer.WriteString(strDist);
         shadow_writer.WriteString(strDir);
-        if (strSX.empty() && strSY.empty())
-        {
-            shadow_writer.WriteString(L" algn=\"ctr\"");
-        }
         shadow_writer.WriteString(strSX);
         shadow_writer.WriteString(strSY);
+        shadow_writer.WriteString(strSkew);
+        shadow_writer.WriteString(strAlign);
         shadow_writer.WriteString(L" rotWithShape=\"0\"");
         shadow_writer.WriteString(L">");
 
@@ -596,18 +630,17 @@ void PPT::CShapeWriter::WriteImageInfo()
     WriteHyperlink(m_pElement->m_arrActions);
 
     m_oWriter.WriteString(std::wstring(L"</p:cNvPr><p:cNvPicPr><a:picLocks"));
-
-    if (!m_pElement->m_bChildAnchorEnabled)
-    {
-        m_oWriter.WriteString(std::wstring(L" noGrp=\"1\""));
-    }
-    m_oWriter.WriteString(std::wstring(L" noChangeAspect=\"1\"/></p:cNvPicPr>"));
+    m_oWriter.WriteString((m_pElement->m_sLocks ? *m_pElement->m_sLocks : std::wstring(L" noChangeAspect=\"1\"")) + L"/></p:cNvPicPr>");
 
     ++m_lNextShapeID;
 
     m_oWriter.WriteString(std::wstring(L"<p:nvPr>"));
 
-    if (-1 != pImageElement->m_lPlaceholderType)
+    if (pImageElement->m_pRoundTripPlaceholder)
+    {
+        m_oWriter.WriteString(pImageElement->m_pRoundTripPlaceholder->ph);
+    }
+    else if (-1 != pImageElement->m_lPlaceholderType)
     {
         m_oWriter.WriteString(std::wstring(L"<p:ph"));
 
@@ -845,12 +878,21 @@ void PPT::CShapeWriter::WriteTableInfo()
     m_oWriter.WriteString(str2);
 }
 
+// A connector with text or in a placeholder can only be written as a shape
+bool PPT::CShapeWriter::IsConnector() const
+{
+    CShapeElement* pShapeElement = dynamic_cast<CShapeElement*>(m_pElement.get());
+    return pShapeElement && pShapeElement->m_bConnector && !m_bWordArt && !m_bTextBox && !pShapeElement->m_pRoundTripPlaceholder &&
+           pShapeElement->m_lPlaceholderType == -1 && pShapeElement->m_pShape->m_oText.m_arParagraphs.empty();
+}
+
 void PPT::CShapeWriter::WriteShapeInfo()
 {
     CShapeElement* pShapeElement = dynamic_cast<CShapeElement*>(m_pElement.get());
     if (!pShapeElement) return;
 
-    m_oWriter.WriteString(std::wstring(L"<p:nvSpPr>"));
+    const bool bConnector = IsConnector();
+    m_oWriter.WriteString(std::wstring(bConnector ? L"<p:nvCxnSpPr>" : L"<p:nvSpPr>"));
 
     if (pShapeElement->m_lID < 0)
         pShapeElement->m_lID = m_lNextShapeID;
@@ -889,22 +931,34 @@ void PPT::CShapeWriter::WriteShapeInfo()
     }
     m_oWriter.WriteString(std::wstring(L"</p:cNvPr>"));
 
+    if (bConnector)
+    {
+        ++m_lNextShapeID;
+        m_oWriter.WriteString(std::wstring(L"<p:cNvCxnSpPr>"));
+        if (pShapeElement->m_lStartID >= 0)
+            m_oWriter.WriteString(L"<a:stCxn id=\"" + std::to_wstring(pShapeElement->m_lStartID) + L"\" idx=\"" + std::to_wstring(pShapeElement->m_lStartSite) + L"\"/>");
+        if (pShapeElement->m_lEndID >= 0)
+            m_oWriter.WriteString(L"<a:endCxn id=\"" + std::to_wstring(pShapeElement->m_lEndID) + L"\" idx=\"" + std::to_wstring(pShapeElement->m_lEndSite) + L"\"/>");
+        m_oWriter.WriteString(std::wstring(L"</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>"));
+        return;
+    }
     m_oWriter.WriteString(std::wstring(L"<p:cNvSpPr"));
     if (m_bTextBox)
         m_oWriter.WriteString(std::wstring(L" txBox=\"1\""));
-    m_oWriter.WriteString(std::wstring(L"><a:spLocks"));
-
-    if (!m_pElement->m_bChildAnchorEnabled)
-    {
-        m_oWriter.WriteString(std::wstring(L" noGrp=\"1\""));
-    }
-    m_oWriter.WriteString(std::wstring(L" noChangeShapeType=\"1\"/>"));
-
-    m_oWriter.WriteString(std::wstring(L"</p:cNvSpPr>"));
+    std::wstring strLocks;
+    if (m_pElement->m_sLocks)
+        strLocks = *m_pElement->m_sLocks;
+    else if (pShapeElement->m_pRoundTripPlaceholder || -1 != pShapeElement->m_lPlaceholderType)
+        strLocks = L" noGrp=\"1\"";
+    m_oWriter.WriteString(strLocks.empty() ? std::wstring(L"/>") : L"><a:spLocks" + strLocks + L"/></p:cNvSpPr>");
 
     ++m_lNextShapeID;
 
-    if (-1 != pShapeElement->m_lPlaceholderType)
+    if (pShapeElement->m_pRoundTripPlaceholder)
+    {
+        m_oWriter.WriteString(L"<p:nvPr>" + pShapeElement->m_pRoundTripPlaceholder->ph + L"</p:nvPr>");
+    }
+    else if (-1 != pShapeElement->m_lPlaceholderType)
     {
         m_oWriter.WriteString(std::wstring(L"<p:nvPr><p:ph"));
 
@@ -919,18 +973,18 @@ void PPT::CShapeWriter::WriteShapeInfo()
             m_oWriter.WriteString(std::wstring(L" idx=\"") + strIdx + L"\"");
         }
 
-        if (pShapeElement->m_lPlaceholderSizePreset > 1 && !isTitlePlaceholder(pShapeElement->m_lPlaceholderType))
+        if (pShapeElement->m_lPlaceholderSizePreset > 0 && !isTitlePlaceholder(pShapeElement->m_lPlaceholderType))
         {
             if (pShapeElement->m_lPlaceholderSizePreset == 1)
-                m_oWriter.WriteString(std::wstring(L" size=\"half\""));
+                m_oWriter.WriteString(std::wstring(L" sz=\"half\""));
             else if (pShapeElement->m_lPlaceholderSizePreset == 2)
-                m_oWriter.WriteString(std::wstring(L" size=\"quarter\""));
+                m_oWriter.WriteString(std::wstring(L" sz=\"quarter\""));
             else if (pShapeElement->m_lPlaceholderSizePreset == 3)
             {
                 if (isBodyPlaceholder(pShapeElement->m_lPlaceholderType))
-                    m_oWriter.WriteString(std::wstring(L" size=\"half\""));
+                    m_oWriter.WriteString(std::wstring(L" sz=\"half\""));
                 else
-                    m_oWriter.WriteString(std::wstring(L" size=\"quarter\""));
+                    m_oWriter.WriteString(std::wstring(L" sz=\"quarter\""));
             }
         }
         m_oWriter.WriteString(std::wstring(L"/></p:nvPr>"));
@@ -1165,8 +1219,8 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
     std::wstring str;
     if (pShapeElement->m_pShape->m_oText.m_lWrapMode == 2)
         str = L" wrap=\"none\"";
-    else
-        str =  L" lIns=\"" + std::to_wstring((int)oTextRect.left) + L"\" tIns=\"" + std::to_wstring((int)oTextRect.top) +
+
+    str += L" lIns=\"" + std::to_wstring((int)oTextRect.left) + L"\" tIns=\"" + std::to_wstring((int)oTextRect.top) +
                 L"\" rIns=\"" + std::to_wstring((int)oTextRect.right) + L"\" bIns=\"" + std::to_wstring((int)oTextRect.bottom) + L"\"";
 
     m_oWriter.WriteString(str);
@@ -1249,7 +1303,7 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
             m_oWriter.WriteString(L"<a:lstStyle/><a:p><a:endParaRPr sz=\"" + std::to_wstring(sz) + L"\" dirty=\"0\"/></a:p></p:txBody>");
         } else
         {
-            m_oWriter.WriteString(L"<a:lstStyle/><a:p><a:endParaRPr sz=\"1400\" dirty=\"0\"/></a:p></p:txBody>");
+            m_oWriter.WriteString(L"<a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody>");
         }
         return;
     }
@@ -1258,7 +1312,22 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
     if (!m_bWordArt)
     {
         CStylesWriter styleWriter(m_pTheme);
-        styleWriter.ConvertStyles(pShapeElement->m_pShape->m_oText.m_oStyles, m_oWriter);
+        PPT::CTextStyles styles = pShapeElement->m_pShape->m_oText.m_oStyles;
+
+        const int type = pShapeElement->m_lPlaceholderType;
+        if (pShapeElement->m_bOnMaster && (type == PT_MasterDate || type == PT_MasterFooter || type == PT_MasterHeader || type == PT_MasterSlideNumber))
+        {
+            // the slides take over the formatting of the text itself
+            const PPT::CParagraph& paragraph = pShapeElement->m_pShape->m_oText.m_arParagraphs[0];
+            PPT::CTextStyleLevel level;
+            level.m_oPFRun.textAlignment = paragraph.m_oPFRun.textAlignment;
+            if (!paragraph.m_arSpans.empty()) level.m_oCFRun = paragraph.m_arSpans[0].m_oRun;
+            level.m_oCFRun.Language.reset();
+
+            if (styles.m_pLevels[0].is_init()) styles.m_pLevels[0]->ApplyAfter(level);
+            else styles.m_pLevels[0] = level;
+        }
+        styleWriter.ConvertStyles(styles, m_oWriter);
     }
 
     m_oWriter.WriteString(std::wstring(L"</a:lstStyle>"));
@@ -1287,17 +1356,31 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
         for (size_t nSpan = 0; nSpan < nCountSpans; ++nSpan)
         {
             {
-                if ((nSpan == (nCountSpans - 1)) && (L"\n" == pParagraph->m_arSpans[nSpan].m_strText || pParagraph->m_arSpans[nSpan].m_strText.empty()))
+                if ((nSpan == (nCountSpans - 1)) && !pParagraph->m_arSpans[nSpan].m_bBreak &&
+                        (L"\n" == pParagraph->m_arSpans[nSpan].m_strText || L"\r" == pParagraph->m_arSpans[nSpan].m_strText || pParagraph->m_arSpans[nSpan].m_strText.empty()))
                 {
                     PPT::CTextCFRun* pCF = &pParagraph->m_arSpans[nSpan].m_oRun;
+                    std::wstring lang = pCF->Language.is_init() ? m_lcidConverter.get_wstring(pCF->Language.get()) : L"";
+                    if (lang.empty()) lang = L"en-US";
+
+                    std::wstring end = L"<a:endParaRPr lang=\"" + lang + L"\"";
                     if ((pCF->Size.is_init()) && (pCF->Size.get() > 0) && (pCF->Size.get() < 4001))
+                        end += L" sz=\"" + std::to_wstring((int)(100 * pCF->Size.get())) + L"\"";
+                    if (pCF->FontBold.is_init())		end += pCF->FontBold.get() ? L" b=\"1\"" : L" b=\"0\"";
+                    if (pCF->FontItalic.is_init())		end += pCF->FontItalic.get() ? L" i=\"1\"" : L" i=\"0\"";
+                    if (pCF->FontUnderline.is_init())	end += pCF->FontUnderline.get() ? L" u=\"sng\"" : L" u=\"none\"";
+                    end += L">";
+                    if (!m_bWordArt && pCF->Color.is_init())
                     {
-                        m_oWriter.WriteString(L"<a:endParaRPr lang=\"en-US\" sz=\"" + std::to_wstring((int)(100 * pCF->Size.get())) + L"\"/>");
+                        if (pCF->Color->m_lSchemeIndex != -1)
+                            end += L"<a:solidFill><a:schemeClr val=\"" + CStylesWriter::GetColorInScheme(pCF->Color->m_lSchemeIndex) + L"\"/></a:solidFill>";
+                        else
+                            end += L"<a:solidFill><a:srgbClr val=\"" + XmlUtils::ToString(pCF->Color->GetLONG_RGB(), L"%06X") + L"\"/></a:solidFill>";
                     }
-                    else
-                    {
-                        m_oWriter.WriteString(std::wstring(L"<a:endParaRPr lang=\"en-US\"/>"));
-                    }
+                    if (pCF->font.font.is_init())	end += L"<a:latin" + pCF->font.font->getXmlArgsStr() + L"/>";
+                    if (pCF->font.ea.is_init())		end += L"<a:ea" + pCF->font.ea->getXmlArgsStr() + L"/>";
+                    if (pCF->font.sym.is_init())	end += L"<a:sym" + pCF->font.sym->getXmlArgsStr() + L"/>";
+                    m_oWriter.WriteString(end + L"</a:endParaRPr>");
                     continue;
                 }
             }
@@ -1320,7 +1403,17 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
             }
             else
             {
-                if (pShapeElement->m_lPlaceholderType == PT_MasterSlideNumber/* && pParagraph->m_arSpans[nSpan].m_bField*/)
+                if (!pParagraph->m_arSpans[nSpan].m_sField.empty())
+                {
+                    const std::wstring& type = pParagraph->m_arSpans[nSpan].m_sField;
+                    m_oWriter.WriteString(L"<a:fld id=\"" + std::wstring(type == L"slidenum" ? L"{D038279B-FC19-497E-A7D1-5ADD9CAF016F}" : L"{D7E01130-044F-4930-9A27-C729C70D8524}") +
+                                          L"\" type=\"" + type + L"\"><a:rPr");
+                }
+                else if (!pShapeElement->m_arTextFields.empty())
+                {
+                    m_oWriter.WriteString(std::wstring(L"<a:r><a:rPr"));
+                }
+                else if (pShapeElement->m_lPlaceholderType == PT_MasterSlideNumber/* && pParagraph->m_arSpans[nSpan].m_bField*/)
                 {
                     m_oWriter.WriteString(std::wstring(L"<a:fld id=\"{D038279B-FC19-497E-A7D1-5ADD9CAF016F}\" type=\"slidenum\"><a:rPr"));
                 }
@@ -1465,7 +1558,15 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
                 std::wstring strT2 = L"</a:t>";
                 m_oWriter.WriteString(strT2);
 
-                if ((pShapeElement->m_lPlaceholderType == PT_MasterSlideNumber ||
+                if (!pParagraph->m_arSpans[nSpan].m_sField.empty())
+                {
+                    m_oWriter.WriteString(std::wstring(L"</a:fld>"));
+                }
+                else if (!pShapeElement->m_arTextFields.empty())
+                {
+                    m_oWriter.WriteString(std::wstring(L"</a:r>"));
+                }
+                else if ((pShapeElement->m_lPlaceholderType == PT_MasterSlideNumber ||
                      (pShapeElement->m_lPlaceholderType == PT_MasterDate && pShapeElement->m_nFormatDate == 1))/* &&  pParagraph->m_arSpans[nSpan].m_bField*/)
                 {
                     m_oWriter.WriteString(std::wstring(L"</a:fld>"));
@@ -1580,7 +1681,7 @@ std::wstring PPT::CShapeWriter::ConvertGroup()
 
     m_pElement->NormalizeCoordsByMetric();
 
-    m_oWriter.WriteString(std::wstring(L"<p:grpSpPr>"));
+    m_oWriter.WriteString(L"<p:grpSpPr" + GetBlackWhiteMode(m_pElement) + L">");
 
     if (pGroupElement->m_bChildAnchorEnabled || pGroupElement->m_bAnchorEnabled)
     {
@@ -1884,6 +1985,70 @@ std::wstring PPT::CShapeWriter::ConvertTableCells()
     return L"";
 }
 
+// The slide follows the layout when it is where the layout has it. The records are in 1/576 of an inch
+bool PPT::CShapeWriter::HasLayoutPosition(const CElementPtr& pElement)
+{
+    if (!pElement->m_pRoundTripPlaceholder || !pElement->m_pRoundTripPlaceholder->hasPosition || !pElement->m_pRoundTripPlaceholder->isOnSlide) return false;
+    if (pElement->m_dRotate != 0 || pElement->m_bFlipH || pElement->m_bFlipV) return false;
+
+    const RoundTripPlaceholder& placeholder = *pElement->m_pRoundTripPlaceholder;
+    CDoubleRect& rect = pElement->m_bChildAnchorEnabled ? pElement->m_rcChildAnchor : pElement->m_rcAnchor;
+    const double dEps = 1588;
+    return std::abs(rect.left - placeholder.x) <= dEps && std::abs(rect.top - placeholder.y) <= dEps &&
+           std::abs(rect.GetWidth() - placeholder.cx) <= dEps && std::abs(rect.GetHeight() - placeholder.cy) <= dEps;
+}
+
+std::wstring PPT::CShapeWriter::ConvertMasterPlaceholder(CElementPtr pElement, unsigned int nId)
+{
+    const CShapeElement* pShapeElement = dynamic_cast<const CShapeElement*>(pElement.get());
+    if (!pShapeElement || !pShapeElement->m_pRoundTripPlaceholder) return L"";
+
+    const RoundTripPlaceholder& placeholder = *pShapeElement->m_pRoundTripPlaceholder;
+
+    CStringWriter oWriter;
+    oWriter.WriteString(L"<p:sp><p:nvSpPr><p:cNvPr id=\"" + std::to_wstring(nId) + L"\" name=\"");
+    oWriter.WriteStringXML(pShapeElement->m_sName.empty() ? L"Shape " + std::to_wstring(nId) : pShapeElement->m_sName);
+    oWriter.WriteString(L"\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>" + placeholder.ph +
+                        L"</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
+
+    bool bHasParagraph = false;
+    for (const CParagraph& paragraph : pShapeElement->m_pShape->m_oText.m_arParagraphs)
+    {
+        bHasParagraph = true;
+        std::wstring strLang;
+        oWriter.WriteString(std::wstring(L"<a:p>"));
+        for (const CSpan& span : paragraph.m_arSpans)
+        {
+            if (span.m_oRun.Language.is_init())
+            {
+                strLang = m_lcidConverter.get_wstring(span.m_oRun.Language.get());
+                if (!strLang.empty()) strLang = L" lang=\"" + strLang + L"\"";
+            }
+            std::wstring strText = span.m_strText;
+            strText.erase(std::remove_if(strText.begin(), strText.end(), [](wchar_t c) { return c < L' ' && c != L'\t'; }), strText.end());
+            if (strText.empty()) continue;
+
+            // a field has a star in its place in the text
+            if (placeholder.type == L"sldNum")
+                oWriter.WriteString(L"<a:fld id=\"{D038279B-FC19-497E-A7D1-5ADD9CAF016F}\" type=\"slidenum\"><a:rPr" + strLang + L"/><a:t>\x2039#\x203A</a:t></a:fld>");
+            else if (placeholder.type == L"dt" && strText == L"*")
+                oWriter.WriteString(L"<a:fld id=\"{D7E01130-044F-4930-9A27-C729C70D8524}\" type=\"datetimeFigureOut\"><a:rPr" + strLang + L"/><a:t>*</a:t></a:fld>");
+            else
+            {
+                oWriter.WriteString(L"<a:r><a:rPr" + strLang + L"/><a:t>");
+                oWriter.WriteStringXML(strText);
+                oWriter.WriteString(std::wstring(L"</a:t></a:r>"));
+            }
+        }
+        oWriter.WriteString(L"<a:endParaRPr" + strLang + L"/></a:p>");
+    }
+    if (!bHasParagraph)
+        oWriter.WriteString(std::wstring(L"<a:p><a:endParaRPr/></a:p>"));
+
+    oWriter.WriteString(std::wstring(L"</p:txBody></p:sp>"));
+    return oWriter.GetData();
+}
+
 std::wstring PPT::CShapeWriter::ConvertShape()
 {
     CImageElement* pImageElement = dynamic_cast<CImageElement*>(m_pElement.get());
@@ -1922,7 +2087,8 @@ std::wstring PPT::CShapeWriter::ConvertShape()
     {
         ParseXmlAlternative(pShapeElement->m_pShape->m_strXmlString);
     }
-    m_oWriter.WriteString(std::wstring(L"<p:sp>"));
+    const bool bConnector = IsConnector();
+    m_oWriter.WriteString(std::wstring(bConnector ? L"<p:cxnSp>" : L"<p:sp>"));
 
     WriteShapeInfo();
 
@@ -1938,9 +2104,9 @@ std::wstring PPT::CShapeWriter::ConvertShape()
     oInfo.m_bFlipH	= pShapeElement->m_bFlipH;
     oInfo.m_bFlipV	= pShapeElement->m_bFlipV;
 
-    m_oWriter.WriteString(std::wstring(L"<p:spPr>"));
+    m_oWriter.WriteString(L"<p:spPr" + GetBlackWhiteMode(m_pElement) + L">");
 
-    if (pShapeElement->m_bChildAnchorEnabled || pShapeElement->m_bAnchorEnabled)
+    if ((pShapeElement->m_bChildAnchorEnabled || pShapeElement->m_bAnchorEnabled) && !HasLayoutPosition(m_pElement))
     {
         m_oWriter.WriteString(std::wstring(L"<a:xfrm"));
         if (0 != pShapeElement->m_dRotate)
@@ -1996,6 +2162,15 @@ std::wstring PPT::CShapeWriter::ConvertShape()
             wasGeomAltWrote = true;
         }
     }
+    if (!wasGeomAltWrote && bConnector)
+    {
+        const std::wstring strConnector = GetConnectorGeometry(pShapeElement);
+        if (!strConnector.empty())
+        {
+            m_oWriter.WriteString(strConnector);
+            wasGeomAltWrote = true;
+        }
+    }
     if (!wasGeomAltWrote)
     {
         if ((!prstGeom.empty() || pShapeElement->m_bShapePreset) && prstTxWarp.empty() && !shape->m_bCustomShape)
@@ -2035,8 +2210,15 @@ std::wstring PPT::CShapeWriter::ConvertShape()
 
     m_oWriter.WriteString(std::wstring(L"</p:spPr>"));
 
-    WriteTextInfo();
-    m_oWriter.WriteString(std::wstring(L"</p:sp>"));
+    if (bConnector)
+    {
+        m_oWriter.WriteString(std::wstring(L"</p:cxnSp>"));
+    }
+    else
+    {
+        WriteTextInfo();
+        m_oWriter.WriteString(std::wstring(L"</p:sp>"));
+    }
 
     pShapeElement = nullptr;
 
@@ -2238,7 +2420,7 @@ std::wstring PPT::CShapeWriter::ConvertImage()
 
     m_oWriter.WriteString(std::wstring(L"</p:blipFill>"));
 
-    m_oWriter.WriteString(std::wstring(L"<p:spPr>"));
+    m_oWriter.WriteString(L"<p:spPr" + GetBlackWhiteMode(m_pElement) + L">");
 
     if (pImageElement->m_bChildAnchorEnabled || pImageElement->m_bAnchorEnabled)
     {

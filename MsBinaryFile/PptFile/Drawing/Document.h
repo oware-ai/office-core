@@ -159,11 +159,35 @@ public:
         }
     }
 
-    void ResetAutoText(CElementPtr pElement, vector_string const (&placeholdersReplaceString)[3])
+    static void SetOnMaster(const CElementPtr& pElement)
     {
+        if (!pElement) return;
+
+        pElement->m_bOnMaster = true;
+        for (const CElementPtr& pChild : pElement->m_pChildElements)
+            SetOnMaster(pChild);
+    }
+
+    // the fields of a shape and of the shapes in it
+    void SetUpFields(CElementPtr pElement, vector_string const (&strings)[3], int nFormatDate, int nDateFormat, const std::wstring& number)
+    {
+        if (!pElement) return;
+
+        CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElement.get());
+        if (pShape && !pElement->m_arTextFields.empty())
+            pShape->SetUpTextFields(strings, nFormatDate == 2, nDateFormat, number);
+
+        for (CElementPtr pChild : pElement->m_pChildElements)
+            SetUpFields(pChild, strings, nFormatDate, nDateFormat, number);
+    }
+
+    void ResetAutoText(CElementPtr pElement, vector_string const (&placeholdersReplaceString)[3], int nFormatDate, int nDateFormat, const std::wstring& number)
+    {
+        SetUpFields(pElement, placeholdersReplaceString, nFormatDate, nDateFormat, number);
+
         CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElement.get());
 
-        if (nullptr == pShape) return;
+        if (nullptr == pShape || !pElement->m_arTextFields.empty()) return;
 
         if (pElement->m_lPlaceholderType == PT_MasterSlideNumber)	pShape->SetUpTextPlaceholder(L"<#>");
 
@@ -187,7 +211,7 @@ public:
         }
     }
 
-    void CalculateEditor(bool bIsPlaceholderSetUp = false)
+    void CalculateEditor(bool bIsPlaceholderSetUp = false, int nFirstSlideNumber = 1)
     {
         // Set up autocorrects and fields here to avoid confusion
 
@@ -202,12 +226,13 @@ public:
             {
                 CElementPtr pElement = pTheme->m_arElements[nIndexEl];
 
-                if (pElement->m_lPlaceholderType > 0)
+                if (pElement->m_lPlaceholderType > 0 || !pElement->m_arTextFields.empty() || !pElement->m_pChildElements.empty())
                 {
-                    ResetAutoText(pElement, pTheme->m_PlaceholdersReplaceString);
+                    ResetAutoText(pElement, pTheme->m_PlaceholdersReplaceString, pTheme->m_nFormatDate, pTheme->m_nDateFormat, L"\x2039#\x203A");
                 }
                 pElement->m_pTheme = pTheme;
                 pElement->m_pLayout = nullptr;
+                SetOnMaster(pElement);
             }
 
             size_t nCountLayouts = pTheme->m_arLayouts.size();
@@ -220,13 +245,14 @@ public:
                 {
                     CElementPtr pElement = pLayout->m_arElements[nIndexLayoutEl];
 
-                    if (pElement->m_lPlaceholderType > 0)
+                    if (pElement->m_lPlaceholderType > 0 || !pElement->m_arTextFields.empty() || !pElement->m_pChildElements.empty())
                     {
-                        ResetAutoText(pElement, pLayout->m_PlaceholdersReplaceString);
+                        ResetAutoText(pElement, pLayout->m_PlaceholdersReplaceString, pLayout->m_nFormatDate, pLayout->m_nDateFormat, L"\x2039#\x203A");
                     }
 
                     pElement->m_pTheme = pTheme;
                     pElement->m_pLayout = nullptr;
+                    SetOnMaster(pElement);
 
                     CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElement.get());
                     if (!pLayout->m_bUseThemeColorScheme && nullptr != pShape)
@@ -273,6 +299,27 @@ public:
             }
         }
 
+        for (CThemePtr pMaster : {m_pNotesMaster, m_pHandoutMaster})
+        {
+            if (!pMaster) continue;
+            for (CElementPtr pElement : pMaster->m_arElements)
+            {
+                SetUpFields(pElement, pMaster->m_PlaceholdersReplaceString, pMaster->m_nFormatDate, pMaster->m_nDateFormat, L"\x2039#\x203A");
+                SetOnMaster(pElement);
+            }
+        }
+        for (size_t nNotes = 0; nNotes < m_arNotes.size(); ++nNotes)
+        {
+            CSlide* pNotes = m_arNotes[nNotes];
+            std::wstring number = L"\x2039#\x203A";
+            for (size_t i = 0; i < m_arSlides.size(); ++i)
+            {
+                if (m_arSlides[i]->m_lNotesID == (int)nNotes) number = std::to_wstring(nFirstSlideNumber + (int)i);
+            }
+            for (CElementPtr pElement : pNotes->m_arElements)
+                SetUpFields(pElement, pNotes->m_PlaceholdersReplaceString, pNotes->m_nFormatDate, pNotes->m_nDateFormat, number);
+        }
+
         size_t nCountSlides = m_arSlides.size();
         for (size_t i = 0; i < nCountSlides; ++i)
         {
@@ -294,9 +341,9 @@ public:
             {
                 CElementPtr pElement = pSlide->m_arElements[nIndexEl];
 
-                if (pElement->m_lPlaceholderType > 0)
+                if (pElement->m_lPlaceholderType > 0 || !pElement->m_arTextFields.empty() || !pElement->m_pChildElements.empty())
                 {
-                    ResetAutoText(pElement, pSlide->m_PlaceholdersReplaceString);
+                    ResetAutoText(pElement, pSlide->m_PlaceholdersReplaceString, pSlide->m_nFormatDate, pSlide->m_nDateFormat, std::to_wstring(nFirstSlideNumber + (int)i));
                 }
                 pElement->m_pTheme = pTheme;
                 pElement->m_pLayout = pLayout;
