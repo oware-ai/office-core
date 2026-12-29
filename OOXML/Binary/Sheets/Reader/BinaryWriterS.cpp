@@ -39,6 +39,7 @@
  */
 
 #include "BinaryWriterS.h"
+#include "../../../XlsxFormat/Worksheets/ChartSheetXml.h"
 #include "../Writer/BinaryReaderS.h"
 
 #include "../../../../Common/OfficeFileFormats.h"
@@ -4866,7 +4867,7 @@ void BinaryWorksheetTableWriter::WriteWorksheet(OOX::Spreadsheet::CSheet* pSheet
 	if (pSheet)
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerWorksheetsTypes::WorksheetProp);
-		WriteWorksheetProp(*pSheet);
+		WriteWorksheetProp(*pSheet, oWorksheet);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 	//Protection
@@ -5215,7 +5216,7 @@ void BinaryWorksheetTableWriter::WriteWorksheet(OOX::Spreadsheet::CSheet* pSheet
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
  }
-void BinaryWorksheetTableWriter::WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet)
+void BinaryWorksheetTableWriter::WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet, const OOX::Spreadsheet::CWorksheet& oWorksheet)
 {
 	//Name
 	if(oSheet.m_oName.IsInit())
@@ -5237,6 +5238,19 @@ void BinaryWorksheetTableWriter::WriteWorksheetProp(OOX::Spreadsheet::CSheet& oS
 		m_oBcw.m_oStream.WriteBYTE(c_oSerWorksheetPropTypes::State);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBYTE(oSheet.m_oState->GetValue());
+	}
+	if (oWorksheet.m_bIsChartSheet)
+	{
+		BYTE flags = OOX::Spreadsheet::ChartSheetXml::flagChartSheet;
+		if (oWorksheet.m_oSheetViews.IsInit() && !oWorksheet.m_oSheetViews->m_arrItems.empty())
+		{
+			const OOX::Spreadsheet::CSheetView* pView = oWorksheet.m_oSheetViews->m_arrItems.front();
+			if (pView && pView->m_oZoomToFit.IsInit() && pView->m_oZoomToFit->ToBool())
+				flags |= OOX::Spreadsheet::ChartSheetXml::flagZoomToFit;
+		}
+		m_oBcw.m_oStream.WriteBYTE(c_oSerWorksheetPropTypes::ChartSheet);
+		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+		m_oBcw.m_oStream.WriteBYTE(flags);
 	}
 }
 void BinaryWorksheetTableWriter::WriteCellWatches(const OOX::Spreadsheet::CCellWatches& cellWatches)

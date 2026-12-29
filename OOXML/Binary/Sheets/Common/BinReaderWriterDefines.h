@@ -573,7 +573,8 @@ namespace BinXlsxRW
 	{
 		Name = 0,
 		SheetId = 1,
-		State = 2
+		State = 2,
+		ChartSheet = 200 // see ChartSheetXml.h
 	};}
 	namespace c_oSerWorksheetColTypes{enum c_oSerWorksheetColTypes
 	{

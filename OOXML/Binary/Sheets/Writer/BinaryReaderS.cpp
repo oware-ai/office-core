@@ -58,6 +58,7 @@
 #include "../../../PPTXFormat/Logic/HeadingVariant.h"
 #include "../../../PPTXFormat/Logic/Shape.h"
 
+#include "../../../XlsxFormat/Worksheets/ChartSheetXml.h"
 #include "../../../XlsxFormat/Worksheets/Sparkline.h"
 #include "../../../XlsxFormat/Drawing/Drawing.h"
 #include "../../../XlsxFormat/Drawing/Pos.h"
@@ -4571,7 +4572,20 @@ int BinaryWorksheetsTableReader::ReadWorksheetsTableContent(BYTE type, long leng
 		boost::unordered_map<BYTE, std::vector<unsigned int>> mapPos;
 		READ1_DEF(length, res, this->ReadWorksheetSeekPositions, &mapPos);
         m_pCurWorksheet->m_bWriteDirectlyToFile = true;
-		
+
+		BYTE nChartSheetFlags = 0;
+		const auto pProp = mapPos.find(c_oSerWorksheetsTypes::WorksheetProp);
+		if (!m_bWriteToXlsb && nullptr == m_oSaveParams.pCSVWriter && pProp != mapPos.end())
+		{
+			const LONG nPos = m_oBufferedStream.GetPos();
+			m_oBufferedStream.Seek(pProp->second[0]);
+			length = pProp->second[1];
+			READ2_DEF_SPREADSHEET(length, res, this->ReadChartSheetFlags, &nChartSheetFlags);
+			m_oBufferedStream.Seek(nPos);
+			// The type gives the folder and the content type
+			m_pCurWorksheet->m_bIsChartSheet = 0 != (nChartSheetFlags & OOX::Spreadsheet::ChartSheetXml::flagChartSheet);
+		}
+
 		smart_ptr<OOX::File> oCurWorksheetFile = m_pCurWorksheet.smart_dynamic_cast<OOX::File>();
         //for correct file extension
         if(m_bWriteToXlsb)
@@ -4591,6 +4605,8 @@ int BinaryWorksheetsTableReader::ReadWorksheetsTableContent(BYTE type, long leng
             m_pCurStreamWriter = &oStreamWriter;
             res = ReadWorksheet(mapPos, oStreamWriter, poResult);
             oStreamWriter.CloseFile();
+			if (m_pCurWorksheet->m_bIsChartSheet)
+				OOX::Spreadsheet::ChartSheetXml::ConvertFile(sWsPath, 0 != (nChartSheetFlags & OOX::Spreadsheet::ChartSheetXml::flagZoomToFit));
         }
         else
         {
@@ -5637,6 +5653,13 @@ int BinaryWorksheetsTableReader::ReadWorksheetProp(BYTE type, long length, void*
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryWorksheetsTableReader::ReadChartSheetFlags(BYTE type, long length, void* poResult)
+{
+	if (c_oSerWorksheetPropTypes::ChartSheet != type)
+		return c_oSerConstants::ReadUnknown;
+	*static_cast<BYTE*>(poResult) = m_oBufferedStream.GetUChar();
+	return c_oSerConstants::ReadOk;
 }
 int BinaryWorksheetsTableReader::ReadWorksheetCols(BYTE type, long length, void* poResult)
 {

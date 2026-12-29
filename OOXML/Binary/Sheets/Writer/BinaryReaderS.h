@@ -379,6 +379,7 @@ namespace BinXlsxRW
         int ReadSheetCache(boost::unordered_map<BYTE, std::vector<unsigned int>>& mapPos, void* poResult);
 		int ReadPivotTable(BYTE type, long length, void* poResult);
 		int ReadWorksheetProp(BYTE type, long length, void* poResult);
+		int ReadChartSheetFlags(BYTE type, long length, void* poResult);
 		int ReadWorksheetCols(BYTE type, long length, void* poResult);
 		int ReadWorksheetCol(BYTE type, long length, void* poResult);
 		int ReadProtectedRanges(BYTE type, long length, void* poResult);

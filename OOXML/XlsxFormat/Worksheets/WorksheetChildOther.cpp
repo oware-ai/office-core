@@ -2153,6 +2153,7 @@ namespace OOX
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"showRuler"), m_oShowRuler)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"showWhiteSpace"), m_oShowWhiteSpace)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"showZeros"), m_oShowZeros)
+				WritingElement_ReadAttributes_Read_else_if(oReader, (L"zoomToFit"), m_oZoomToFit)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"tabSelected"), m_oTabSelected)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"topLeftCell"), m_oTopLeftCell)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"view"), m_oView)

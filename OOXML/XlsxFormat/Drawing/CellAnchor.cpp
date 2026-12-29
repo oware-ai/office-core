@@ -196,7 +196,7 @@ namespace OOX
 					std::wstring text;
 					if (L"a14" == sRequires || L"sle15" == sRequires)
 					{
-						text = L"This shape represents a table slicer.Table slicers are not supported in this version of Excel.\n\nIf the shape was modified in an earlier version of Excel, or if the workbook was saved in Excel 2007 or earlier, the slicer can't be used.";
+						text = L"This shape represents a table slicer. Table slicers are not supported in this version of Excel.\n\nIf the shape was modified in an earlier version of Excel, or if the workbook was saved in Excel 2007 or earlier, the slicer can't be used.";
 					}
 					else if (L"cx4" == sRequires)
 					{

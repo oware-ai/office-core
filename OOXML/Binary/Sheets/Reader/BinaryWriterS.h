@@ -328,7 +328,7 @@ namespace BinXlsxRW
 		
 		void WriteCellWatches(const OOX::Spreadsheet::CCellWatches& cellWatches);
 		void WriteCellWatch(const OOX::Spreadsheet::CCellWatch& cellWatch);
-		void WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet);
+		void WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet, const OOX::Spreadsheet::CWorksheet& oWorksheet);
 		void WriteProtection(const OOX::Spreadsheet::CSheetProtection& protection);
 		void WriteProtectedRanges(const OOX::Spreadsheet::CProtectedRanges& protectedRanges);
 		void WriteProtectedRange(const OOX::Spreadsheet::CProtectedRange& protectedRanges);
