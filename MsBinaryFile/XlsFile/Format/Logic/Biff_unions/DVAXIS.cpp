@@ -216,13 +216,6 @@ int DVAXIS::serialize(std::wostream & _stream)
 
 		if (value_range)
 		{
-			CP_XML_NODE(L"c:crosses")
-			{
-				if (value_range->fMaxCross == true)	CP_XML_ATTR(L"val", L"max");
-				else								CP_XML_ATTR(L"val", L"autoZero");
-			}
-			CP_XML_NODE(L"c:auto")	{  CP_XML_ATTR(L"val", !value_range->fAutoCross); }
-			
 			if (value_range->fAutoMajor == false)
 			{
 				CP_XML_NODE(L"c:majorUnit")

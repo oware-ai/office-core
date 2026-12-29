@@ -353,16 +353,17 @@ int SS::serialize_default(std::wostream & _stream, int series_type, int ind )
 			m_Chart3DBarShape->serialize(_stream);
 		}
 		
+		// else in serialize2
+		if (m_isAutoLine && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Scatter))
+		{
+			CP_XML_NODE(L"c:smooth")
+			{
+				CP_XML_ATTR(L"val", series_format && series_format->fSmoothedLine);
+			}
+		}
 		if (series_format)
 		{
-			if (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Radar || series_type == CHART_TYPE_Scatter)
-			{
-				CP_XML_NODE(L"c:smooth")
-				{
-					CP_XML_ATTR(L"val", series_format->fSmoothedLine);
-				}
-			}
-			if (series_format->f3DBubbles == true)
+			if (series_type == CHART_TYPE_Bubble && series_format->f3DBubbles == true)
 			{
 				CP_XML_NODE(L"c:bubble3D"){	CP_XML_ATTR (L"val" , 1);}
 			}
@@ -520,9 +521,7 @@ int SS::serialize2(std::wostream & _stream, int series_type)
 			}
 		}
 		
-		if (m_isAutoLine == false && (	series_type == CHART_TYPE_Line	|| 
-										series_type == CHART_TYPE_Radar/* || 
-										series_type == CHART_TYPE_Scatter*/))
+		if (m_isAutoLine == false && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Scatter))
 		{
 			if (series_format)
 			{

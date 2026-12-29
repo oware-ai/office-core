@@ -104,10 +104,11 @@ int	Bar::serialize(std::wostream & _stream)
 		{
 			CP_XML_NODE(L"c:grouping")
 			{
-				if ((chart3D) && (chart3D->fCluster))
-					CP_XML_ATTR (L"val" , L"clustered"); 
-				else		
+				// Only 3-D bars can stand behind each other
+				if ((chart3D) && (!chart3D->fCluster))
 					CP_XML_ATTR (L"val" , L"standard");
+				else
+					CP_XML_ATTR (L"val" , L"clustered");
 			}
 		}
 

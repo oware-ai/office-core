@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Euro-Office contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt and rules.xls.
+"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt, rules.xls and charts.xls.
 
     python3 old_formats.py <folder>
     soffice --headless --convert-to doc nested_table.docx wrap_side.docx bookmarks.docx
     soffice --headless --convert-to ppt freeform.pptx
-    soffice --headless --convert-to xls rules.xlsx
+    soffice --headless --convert-to xls rules.xlsx charts.xlsx
 """
 import os
 import sys
@@ -40,7 +40,7 @@ def save(name, parts, rels):
 # A table in the last cell of the text, without a paragraph after it
 par = lambda text: f'<w:p><w:r><w:t>{text}</w:t></w:r></w:p>'
 cell = lambda content, width: f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr>{content}</w:tc>'
-table = lambda rows, *widths: ('<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>'
+table = lambda rows, *widths: ('<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>' + ''.join(f'<w:{side} w:val="single" w:sz="8" w:space="0" w:color="4F81BD"/>' for side in ('top', 'left', 'bottom', 'right')) + '</w:tblBorders></w:tblPr><w:tblGrid>'
                               + ''.join(f'<w:gridCol w:w="{w}"/>' for w in widths) + '</w:tblGrid>'
                               + ''.join('<w:tr>' + ''.join(cell(c, w) for c, w in zip(row, widths)) + '</w:tr>' for row in rows) + '</w:tbl>')
 inner = table([[par('Inner 1'), par('Inner 2')], [par('Inner 3'), par('Inner 4')]], 1500, 2500)
@@ -132,3 +132,37 @@ save('rules.xlsx', {
         '<borders count="1"><border/></borders><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellXfs>'
         '<dxfs count="1"><dxf><font><color rgb="FFFF0000"/></font></dxf></dxfs></styleSheet>')},
     {'': [('officeDocument', 'xl/workbook.xml')], 'xl/workbook.xml': [('worksheet', 'worksheets/sheet1.xml'), ('styles', 'styles.xml')]})
+
+# Bars and a line with an axis of its own on the right; the categories cross the values at 5. And 3-D bars on top of each other
+C = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
+XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing'
+def series(n, more=''):
+    col = 'BCD'[n]
+    return (f'<c:ser><c:idx val="{n}"/><c:order val="{n}"/>{more}<c:cat><c:strRef><c:f>Data!$A$1:$A$3</c:f></c:strRef></c:cat>'
+            f'<c:val><c:numRef><c:f>Data!${col}$1:${col}$3</c:f></c:numRef></c:val></c:ser>')
+def axis(kind, own, other, pos, crosses, more=''):
+    return (f'<c:{kind}><c:axId val="{own}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos}"/>'
+            f'<c:crossAx val="{other}"/><c:{crosses[0]} val="{crosses[1]}"/>{more}</c:{kind}>')
+def chart(plot, view=''):
+    return (f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/>{view}'
+            f'<c:plotArea><c:layout/>{plot}</c:plotArea><c:plotVisOnly val="1"/></c:chart></c:chartSpace>')
+between, zero = '<c:crossBetween val="between"/>', ('crosses', 'autoZero')
+two = chart('<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>' + series(0) + '<c:gapWidth val="150"/><c:axId val="1"/><c:axId val="2"/></c:barChart>'
+            '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>' + series(1, '<c:marker><c:symbol val="none"/></c:marker>') + '<c:marker val="1"/><c:axId val="3"/><c:axId val="4"/></c:lineChart>'
+            + axis('catAx', 1, 2, 'b', ('crossesAt', 5)) + axis('valAx', 2, 1, 'l', zero, between)
+            + axis('catAx', 3, 4, 'b', zero) + axis('valAx', 4, 3, 'r', ('crosses', 'max'), between))
+deep = chart('<c:bar3DChart><c:barDir val="col"/><c:grouping val="stacked"/><c:varyColors val="0"/>' + series(0) + series(1) + '<c:gapWidth val="150"/><c:shape val="box"/><c:axId val="1"/><c:axId val="2"/><c:axId val="0"/></c:bar3DChart>'
+             + axis('catAx', 1, 2, 'b', zero) + axis('valAx', 2, 1, 'l', zero, between), '<c:view3D><c:rotX val="15"/><c:rotY val="20"/><c:rAngAx val="1"/></c:view3D>')
+def frame(n):
+    cell = lambda name, col, row: f'<xdr:{name}><xdr:col>{col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:{name}>'
+    return ('<xdr:twoCellAnchor>' + cell('from', 5, n * 16 - 15) + cell('to', 12, n * 16 - 1) + f'<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="{n + 1}" name="Chart {n}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
+            f'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" r:id="rId{n}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>')
+rows = ''.join(f'<row r="{r}"><c r="A{r}" t="inlineStr"><is><t>{name}</t></is></c>' + ''.join(f'<c r="{c}{r}"><v>{v}</v></c>' for c, v in zip('BC', values)) + '</row>'
+               for r, (name, values) in enumerate([('One', (10, 200)), ('Two', (20, 100)), ('Three', (30, 400))], 1))
+save('charts.xlsx', {
+    'xl/workbook.xml': ('spreadsheetml.sheet.main', f'<workbook xmlns="{X}" xmlns:r="{OD}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    'xl/worksheets/sheet1.xml': ('spreadsheetml.worksheet', f'<worksheet xmlns="{X}" xmlns:r="{OD}"><sheetData>{rows}</sheetData><drawing r:id="rId1"/></worksheet>'),
+    'xl/drawings/drawing1.xml': ('drawing', f'<xdr:wsDr xmlns:xdr="{XDR}" xmlns:a="{A}" xmlns:r="{OD}">{frame(1)}{frame(2)}</xdr:wsDr>'),
+    'xl/charts/chart1.xml': ('drawingml.chart', two), 'xl/charts/chart2.xml': ('drawingml.chart', deep)},
+    {'': [('officeDocument', 'xl/workbook.xml')], 'xl/workbook.xml': [('worksheet', 'worksheets/sheet1.xml')], 'xl/worksheets/sheet1.xml': [('drawing', '../drawings/drawing1.xml')],
+     'xl/drawings/drawing1.xml': [('chart', '../charts/chart1.xml'), ('chart', '../charts/chart2.xml')]})

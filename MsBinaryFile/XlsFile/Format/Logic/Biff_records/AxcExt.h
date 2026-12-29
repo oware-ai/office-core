@@ -58,6 +58,7 @@ public:
 	static const ElementType	type = typeAxcExt;
 
 	int serialize(std::wostream & _stream);
+	int serialize_scaling(std::wostream & _stream);
 
 //-----------------------------
 	_UINT16 catMin = 0;

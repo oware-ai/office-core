@@ -45,6 +45,9 @@
 #include "../Biff_records/CatSerRange.h"
 #include "../Biff_records/ValueRange.h"
 #include "../Biff_records/Axis.h"
+#include "../Biff_records/AxcExt.h"
+
+#include <cmath>
 
 
 
@@ -246,6 +249,48 @@ int AXES::serialize(std::wostream & _stream)
 	return serialize(_stream, false);
 }
 
+// An axis says in .xls where the other one crosses it, and in .xlsx where it crosses the other one
+void AXES::serialize_crosses(std::wostream & _stream, BaseObject* crossed)
+{
+	IVAXIS		*iv			= dynamic_cast<IVAXIS*>(crossed);
+	DVAXIS		*dv			= dynamic_cast<DVAXIS*>(crossed);
+	CatSerRange	*categories	= iv ? dynamic_cast<CatSerRange*>(iv->m_CatSerRange.get()) : NULL;
+	AxcExt		*dates		= iv && iv->bDataAxis ? dynamic_cast<AxcExt*>(iv->m_AxcExt.get()) : NULL;
+	ValueRange	*values		= dv ? dynamic_cast<ValueRange*>(dv->m_ValueRange.get()) : NULL;
+
+	bool	bMax	= (categories && categories->fMaxCross) || (values && values->fMaxCross);
+	bool	bAt		= false;
+	double	dAt		= 0;
+
+	if (dates)
+	{
+		bAt	= !dates->fAutoCross;
+		dAt	= dates->catCrossDate;
+	}
+	else if (categories)
+	{
+		bAt	= categories->catCross > 1;
+		dAt	= categories->catCross;
+	}
+	else if (values)
+	{
+		bAt	= !values->fAutoCross;
+		dAt	= values->fLog ? pow(10, values->numCross.data.value) : values->numCross.data.value;
+	}
+
+	CP_XML_WRITER(_stream)
+	{
+		if (!bMax && bAt)
+		{
+			CP_XML_NODE(L"c:crossesAt")	{ CP_XML_ATTR(L"val", dAt); }
+		}
+		else
+		{
+			CP_XML_NODE(L"c:crosses")	{ CP_XML_ATTR(L"val", bMax ? L"max" : L"autoZero"); }
+		}
+	}
+}
+
 int AXES::serialize(std::wostream & _stream, bool secondary)
 {
 	CatSerRange * iv_CatSerRange = NULL;
@@ -345,16 +390,16 @@ int AXES::serialize(std::wostream & _stream, bool secondary)
 						if (m_arAxesId[i].second == 3 && m_arAxesId[j].second == 1)continue;
 
 						CP_XML_NODE(L"c:crossAx") {CP_XML_ATTR(L"val", m_arAxesId[j].first);}
+
+						if (!ser && j < m_arAxes.size())
+							serialize_crosses(CP_XML_STREAM(), m_arAxes[j].get());
 					}
 				}
 				if (dv)
 				{
-					ValueRange *dv_ValRange = dynamic_cast<ValueRange*>(dv->m_ValueRange.get());
-					
 					CP_XML_NODE(L"c:crossBetween")
 					{
-						if (((iv_CatSerRange) && (iv_CatSerRange->fBetween == false)) ||
-							((dv_ValRange) && (dv_ValRange->fAutoCross)))
+						if ((iv_CatSerRange == NULL) || (iv_CatSerRange->fBetween == false))
 						{
 							CP_XML_ATTR(L"val", L"midCat"); 
 						}

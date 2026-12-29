@@ -90,14 +90,12 @@ void AxcExt::writeFields(CFRecord& record)
 	record << catMin << catMax << catMajor << duMajor << catMinor << duMinor << duBase << catCrossDate << flags;
 }
 
-int AxcExt::serialize(std::wostream & _stream)
+int AxcExt::serialize_scaling(std::wostream & _stream)
 {
 	if (fDateAxis == false) return 0;
-	
-	CP_XML_WRITER(_stream)    
+
+	CP_XML_WRITER(_stream)
 	{
-		CP_XML_NODE(L"c:auto")	{  CP_XML_ATTR(L"val", !fAutoCross); }
-		
 		if (fAutoMax == false)
 		{
 			CP_XML_NODE(L"c:max") 
@@ -112,6 +110,18 @@ int AxcExt::serialize(std::wostream & _stream)
 				CP_XML_ATTR(L"val", catMin); 
 			}
 		}
+	}
+	return 0;
+}
+
+int AxcExt::serialize(std::wostream & _stream)
+{
+	CP_XML_WRITER(_stream)
+	{
+		CP_XML_NODE(L"c:auto")	{  CP_XML_ATTR(L"val", fAutoDate); }
+
+		if (fDateAxis == false) return 0;
+
 		std::wstring DateUnit[] = {L"days", L"months", L"years"};
 		
 		if ( fAutoMajor == false )
@@ -135,14 +145,14 @@ int AxcExt::serialize(std::wostream & _stream)
 				CP_XML_ATTR(L"val", DateUnit[duBase]);
 			}
 		}
-		if ( duMajor < 3)
+		if ( fAutoMajor == false && duMajor < 3)
 		{
 			CP_XML_NODE(L"c:majorTimeUnit")
 			{
 				CP_XML_ATTR(L"val", DateUnit[duMajor]);
 			}
 		}
-		if (duMinor < 3)
+		if ( fAutoMinor == false && duMinor < 3)
 		{
 			CP_XML_NODE(L"c:minorTimeUnit")
 			{

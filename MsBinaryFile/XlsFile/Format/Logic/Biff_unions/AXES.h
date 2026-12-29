@@ -53,6 +53,7 @@ public:
 
 	int serialize(std::wostream & _stream);
 	int serialize(std::wostream & _stream, bool secondary);
+	void serialize_crosses(std::wostream & _stream, BaseObject* crossed);
 
 	std::vector<BaseObjectPtr >	m_arAxes;
 	std::vector<BaseObjectPtr >	m_arATTACHEDLABEL;

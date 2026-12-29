@@ -173,6 +173,8 @@ int IVAXIS::serialize(std::wostream & _stream)
 			{
 				CP_XML_NODE(L"c:orientation"){  CP_XML_ATTR(L"val", L"minMax"); }
 			}
+			if (axcExt)
+				axcExt->serialize_scaling(CP_XML_STREAM());
 		}
 		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", 0); }
 		
@@ -204,12 +206,6 @@ int IVAXIS::serialize(std::wostream & _stream)
 	
 		if (cat_ser_range)
 		{
-			CP_XML_NODE(L"c:crosses")
-			{
-				if (cat_ser_range->fMaxCross == true)	CP_XML_ATTR(L"val", L"max");
-				else									CP_XML_ATTR(L"val", L"autoZero");
-			}
-
 			if (cat_ser_range->catLabel > 1 && cat_ser_range->catLabel < 32000)
 			{
 				CP_XML_NODE(L"c:tickLblSkip")

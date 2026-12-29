@@ -297,7 +297,12 @@ const bool CRT::loadContent(BinProcessor& proc)
 
 	switch(m_ChartType->get_type())
 	{
-		case typeBar:		m_iChartType = CHART_TYPE_Bar;			break;
+		case typeBar:
+		{
+			m_iChartType = CHART_TYPE_Bar;
+			if (Bar *bar = dynamic_cast<Bar*>(m_ChartType.get()))
+				bar->m_chart3D = m_Chart3d;
+		}break;
 		case typeLine:		m_iChartType = CHART_TYPE_Line;			break;
 		case typePie:		m_iChartType = CHART_TYPE_Pie;			break;
 		case typeArea:		m_iChartType = CHART_TYPE_Area;			break;

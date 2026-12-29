@@ -172,3 +172,51 @@ TEST(OldFormats, CalculatedCells)
 	EXPECT_NE(cell("B8").find("r1=\"A1\""), std::string::npos) << cell("B8");
 	EXPECT_EQ(cell("C8").find("<f"), std::string::npos) << cell("C8");
 }
+
+TEST(OldFormats, AxesOfCharts)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"charts.xls", L"xlsx",
+		L"xl" FILE_SEPARATOR_STR L"charts" FILE_SEPARATOR_STR L"chart1.xml", xml));
+
+	auto axis = [&](const std::string& name, size_t from)
+	{
+		const size_t start = xml.find("<c:" + name + ">", from);
+		return std::string::npos == start ? std::string() : xml.substr(start, xml.find("</c:" + name + ">", start) - start);
+	};
+	const std::string first = axis("valAx", 0), last = axis("valAx", xml.rfind("<c:valAx>"));
+	ASSERT_NE(first, last) << xml;
+	EXPECT_EQ(Count(xml, "<c:crossesAt val=\"5\"/>"), 1u) << xml;
+	EXPECT_EQ(Count(first + last, "crossesAt"), 0u) << "The categories cross the values at 5, not the other way around";
+	EXPECT_EQ(Count(first, "<c:crosses val=\"autoZero\"/>"), 1u) << first;
+	EXPECT_EQ(Count(last, "<c:crosses val=\"max\"/>"), 1u) << "The second axis is on the right\n" << last;
+	EXPECT_EQ(Count(xml, "<c:crosses"), 4u) << xml;
+	EXPECT_EQ(Count(first, "<c:crossBetween val=\"between\"/>"), 1u) << first;
+	EXPECT_EQ(Count(last, "<c:crossBetween val=\"midCat\"/>"), 1u) << "LibreOffice doesn't set fBetween for the second axis\n" << last;
+	EXPECT_EQ(Count(first + last, "<c:auto "), 0u) << "Only for categories";
+	EXPECT_EQ(Count(xml, "<c:grouping val=\"clustered\"/>"), 1u) << xml;
+}
+
+TEST(OldFormats, DeepBarsOnTopOfEachOther)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"charts.xls", L"xlsx",
+		L"xl" FILE_SEPARATOR_STR L"charts" FILE_SEPARATOR_STR L"chart2.xml", xml));
+	EXPECT_EQ(Count(xml, "<c:bar3DChart>"), 1u) << xml;
+	EXPECT_EQ(Count(xml, "<c:grouping val=\"stacked\"/>"), 1u) << xml;
+	EXPECT_EQ(Count(xml, "<c:overlap "), 0u) << "Not for 3-D bars\n" << xml;
+}
+
+// Word doesn't store margins that have the usual size
+TEST(OldFormats, MarginsAndBorders)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"nested_table.doc", L"docx", L"word" FILE_SEPARATOR_STR L"document.xml", xml));
+
+	const std::string margins = xml.substr(xml.find("<w:pgMar "), xml.find("/>", xml.find("<w:pgMar ")) - xml.find("<w:pgMar "));
+	for (const char* name : {"w:top", "w:right", "w:bottom", "w:left", "w:header", "w:footer", "w:gutter"})
+		EXPECT_NE(XmlAttribute(margins, name), "") << name << "\n" << margins;
+	EXPECT_GE(Count(xml, "w:color=\"4f81bd\""), 8u) << xml;
+	EXPECT_EQ(Count(xml, "=\"#"), 0u) << "Colors of borders have no #\n" << xml;
+	EXPECT_LE(Count(xml, "<w:bidi"), Count(xml, "<w:pPr>") + 1u);
+}
