@@ -40,6 +40,8 @@
 #include "BinaryWriterD.h"
 #include "KeptXml.h"
 
+#include <algorithm>
+
 #include "../DocWrapper/FontProcessor.h"
 #include "../../../../Common/Base64.h"
 #include "../../../../Common/OfficeFileFormatChecker.h"
@@ -6619,6 +6621,12 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 		OOX::WritingElement* item = *it;
 		switch (item->getType())
 		{
+		case OOX::et_w_annotationRef:
+			{
+				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::annotationRef);
+				m_oBcw.m_oStream.WriteLONG(c_oSerPropLenType::Null);
+			}
+			break;
 		case OOX::et_w_br:
 			{
 				OOX::Logic::CBr* pBr = static_cast<OOX::Logic::CBr*>(item);
@@ -8852,6 +8860,71 @@ void BinaryCommentsTableWriter::WriteCommentsContent(OOX::CComments& oComments, 
 	for(size_t i = 0, length = aCommentsToWrite.size(); i < length; ++i)
 		delete aCommentsToWrite[i];
 };
+namespace
+{
+	// The editor shows only the text of a comment. As long as nobody changes the text, it writes the content back as it
+	// got it. That works for content that refers to nothing the editor may renumber or remove, like lists and pictures.
+	bool CanKeepRun(const OOX::Logic::CRun& run)
+	{
+		return std::all_of(run.m_arrItems.begin(), run.m_arrItems.end(), [](const OOX::WritingElement* item)
+		{
+			if (nullptr == item)
+				return true;
+
+			switch (item->getType())
+			{
+			case OOX::et_w_rPr:
+			case OOX::et_w_t:
+			case OOX::et_w_tab:
+			case OOX::et_w_br:
+			case OOX::et_w_cr:
+			case OOX::et_w_sym:
+			case OOX::et_w_softHyphen:
+			case OOX::et_w_nonBreakHyphen:
+			case OOX::et_w_annotationRef:
+			case OOX::et_w_lastRenderedPageBreak:
+				return true;
+			default:
+				return false;
+			}
+		});
+	}
+	bool CanKeepParagraphItem(const OOX::WritingElement* item)
+	{
+		if (nullptr == item)
+			return true;
+
+		switch (item->getType())
+		{
+		case OOX::et_w_pPr:
+		case OOX::et_w_proofErr:
+			return true;
+		case OOX::et_w_r:
+			return CanKeepRun(*static_cast<const OOX::Logic::CRun*>(item));
+		case OOX::et_w_hyperlink:
+		{
+			const std::vector<OOX::WritingElement*>& items = static_cast<const OOX::Logic::CHyperlink*>(item)->m_arrItems;
+			return std::all_of(items.begin(), items.end(), CanKeepParagraphItem);
+		}
+		default:
+			return false;
+		}
+	}
+	bool CanKeepContent(const std::vector<OOX::WritingElement*>& items)
+	{
+		return !items.empty() && std::all_of(items.begin(), items.end(), [](const OOX::WritingElement* item)
+		{
+			if (nullptr == item || OOX::et_w_p != item->getType())
+				return false;
+
+			const OOX::Logic::CParagraph* paragraph = static_cast<const OOX::Logic::CParagraph*>(item);
+			if (nullptr != paragraph->m_oParagraphProperty && paragraph->m_oParagraphProperty->m_oNumPr.IsInit())
+				return false;
+
+			return std::all_of(paragraph->m_arrItems.begin(), paragraph->m_arrItems.end(), CanKeepParagraphItem);
+		});
+	}
+}
 void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, BinaryDocumentTableWriter & oBinaryDocumentTableWriter)
 {
 	int nCurPos = 0;
@@ -8931,6 +9004,13 @@ void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, Binary
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::CommentContent);
 		oBinaryDocumentTableWriter.WriteDocumentContent(pComment->m_arrItems);
 		m_oBcw.WriteItemEnd(nCurPos);
+
+		if (CanKeepContent(pComment->m_arrItems))
+		{
+			nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::KeepContent);
+			m_oBcw.m_oStream.WriteBOOL(true);
+			m_oBcw.WriteItemEnd(nCurPos);
+		}
 //----------------------------
 		if (oComment.aReplies.size() > 0)
 		{

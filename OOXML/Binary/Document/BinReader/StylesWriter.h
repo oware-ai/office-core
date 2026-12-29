@@ -53,6 +53,9 @@ namespace Writers
 		NSStringUtils::CStringBuilder	m_rPrDefault;
 		NSStringUtils::CStringBuilder	m_pPrDefault;
 		int								m_nVersion;
+		// The styles Word uses for comments, empty when the document doesn't have them
+		std::wstring					m_sCommentTextId;
+		std::wstring					m_sCommentReferenceId;
 
 		StylesWriter(std::wstring sDir, int nVersion);
 

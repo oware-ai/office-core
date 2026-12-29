@@ -283,6 +283,8 @@ public:
 	_UINT32 DurableId;
     std::wstring Text;
 	std::wstring sContent;
+	std::wstring sTextStyleId;
+	std::wstring sReferenceStyleId;
     
 	std::wstring sParaId;
     std::wstring sParaIdParent;
@@ -305,6 +307,7 @@ public:
 	static std::wstring writeRef(CComment* pComment, const std::wstring& sBefore, const std::wstring& sRef, const std::wstring& sAfter);
 
 	static void writeContentWritePart(CComment* pComment, std::wstring& sText, _INT32 nPrevIndex, _INT32 nCurIndex, std::wstring& sRes);
+	std::wstring writeReferenceStyle() const;
 	static std::wstring writeContent(CComment* pComment);
 	static std::wstring writeContentExt(CComment* pComment);
 	static std::wstring writeContentExtensible(CComment* pComment);

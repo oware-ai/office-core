@@ -964,7 +964,7 @@ namespace OOX
 			WritingElement_ReadNode( oNode, oChild, L"w:calendar",          m_oCalendar );
 			WritingElement_ReadNode( oNode, oChild, L"w:dateFormat",        m_oDateFormat );
 			WritingElement_ReadNode( oNode, oChild, L"w:lid",               m_oLid );
-			WritingElement_ReadNode( oNode, oChild, L"w:storeMappedDateAs", m_oStoreMappedDateAs );
+			WritingElement_ReadNode( oNode, oChild, L"w:storeMappedDataAs", m_oStoreMappedDateAs );
 		}
 		void CDate::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -983,7 +983,7 @@ namespace OOX
 					m_oDateFormat = oReader;
 				else if ( L"w:lid" == sName )
 					m_oLid = oReader;
-				else if ( L"w:storeMappedDateAs" == sName )
+				else if ( L"w:storeMappedDataAs" == sName )
 					m_oStoreMappedDateAs = oReader;
 			}
 		}
@@ -1003,7 +1003,7 @@ namespace OOX
 			WritingElement_WriteNode_1( L"<w:calendar ",          m_oCalendar );
 			WritingElement_WriteNode_1( L"<w:dateFormat ",        m_oDateFormat );
 			WritingElement_WriteNode_1( L"<w:lid ",               m_oLid );
-			WritingElement_WriteNode_1( L"<w:storeMappedDateAs ", m_oStoreMappedDateAs );
+			WritingElement_WriteNode_1( L"<w:storeMappedDataAs ", m_oStoreMappedDateAs );
 
 			sResult += L"</w:date>";
 

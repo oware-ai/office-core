@@ -3408,6 +3408,11 @@ int BinaryStyleTableReader::ReadStyle(BYTE type, long length, void*  /*poResult*
 			odocStyle.qFormat = true;
 		}
 		odocStyle.Write(&m_oStylesWriter.m_Styles);
+
+		if (L"annotation text" == odocStyle.Name && styletype_Paragraph == odocStyle.byteType)
+			m_oStylesWriter.m_sCommentTextId = odocStyle.Id;
+		else if (L"annotation reference" == odocStyle.Name && styletype_Character == odocStyle.byteType)
+			m_oStylesWriter.m_sCommentReferenceId = odocStyle.Id;
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -3787,7 +3792,7 @@ Binary_CommentsTableReader::Binary_CommentsTableReader(NSBinPptxRW::CBinaryFileR
 	if (!m_oFileWriter.m_pComments)
 		m_oFileWriter.m_pComments = &m_oComments;
 }
-int Binary_CommentsTableReader::Read()
+int Binary_CommentsTableReader::Read(const std::wstring& sFileName)
 {
 	m_oFileWriter.m_pDrawingConverter->SetDstContentRels();
     
@@ -3804,7 +3809,7 @@ int Binary_CommentsTableReader::Read()
 		+ (m_oFileWriter.m_bGlossaryMode ? (FILE_SEPARATOR_STR + std::wstring(L"glossary")) : L"")
 		+ FILE_SEPARATOR_STR + L"_rels"
 		+ FILE_SEPARATOR_STR 
-		+ m_oFileWriter.get_comments_writer().getFilename()
+		+ sFileName
 		+ L".rels";
 
 	m_oFileWriter.m_pDrawingConverter->SaveDstContentRels(fileRelsPath.GetPath());
@@ -3818,6 +3823,8 @@ int Binary_CommentsTableReader::ReadComments(BYTE type, long length, void* poRes
 	{
 		CComment* pComment = new CComment(m_oComments.m_oParaIdCounter, m_oComments.m_oFormatIdCounter);
 		pComment->pBinary_DocumentTableReader = poResult;
+		pComment->sTextStyleId = m_oFileWriter.get_style_writers().m_sCommentTextId;
+		pComment->sReferenceStyleId = m_oFileWriter.get_style_writers().m_sCommentReferenceId;
 		
 		READ1_DEF(length, res, this->ReadCommentContent, pComment);
 
@@ -3903,7 +3910,8 @@ int Binary_CommentsTableReader::ReadCommentContent(BYTE type, long length, void*
 		pComment->sContent = doc_reader->GetCurrentStringWriter().GetData();
 		doc_reader->GetCurrentStringWriter().Clear();
 
-		_INT32 nId = m_oFileWriter.m_pComments->m_oParaIdCounter.getCurrentId();
+		// The id of the last paragraph. The counter already points to the next one
+		_INT32 nId = m_oFileWriter.m_pComments->m_oParaIdCounter.getCurrentId() - 1;
 		pComment->sParaId = XmlUtils::ToString(nId, L"%08X");
 
 	}
@@ -3933,6 +3941,8 @@ int Binary_CommentsTableReader::ReadReplies(BYTE type, long length, void* poResu
 	{
 		CComment* pNewComment = new CComment(m_oComments.m_oParaIdCounter, m_oComments.m_oFormatIdCounter);
 		pNewComment->pBinary_DocumentTableReader = pCommentParent->pBinary_DocumentTableReader;
+		pNewComment->sTextStyleId = pCommentParent->sTextStyleId;
+		pNewComment->sReferenceStyleId = pCommentParent->sReferenceStyleId;
 
 		READ1_DEF(length, res, this->ReadCommentContent, pNewComment);
 
@@ -4928,7 +4938,8 @@ int Binary_DocumentTableReader::ReadDocumentContent(BYTE type, long length, void
 			READ1_DEF(length, res, this->ReadParagraph, nullptr);
 		m_pCurWriter = pPrevWriter;
 
-		if (m_oParaId.IsInit() || m_oTextId.IsInit())
+		// Comments refer to each other by these ids, so they all come from the counter
+		if (!m_bUsedParaIdCounter && (m_oParaId.IsInit() || m_oTextId.IsInit()))
 		{
 			GetCurrentStringWriter().WriteString(L"<w:p");
 			if (m_oParaId.IsInit())
@@ -8415,6 +8426,10 @@ int Binary_DocumentTableReader::ReadRunContent(BYTE type, long length, void* poR
 		}
 		GetCurrentStringWriter().WriteString(sXml + L"/>");
 	}
+	else if (c_oSerRunType::annotationRef == type)
+	{
+		GetCurrentStringWriter().WriteString(L"<w:annotationRef/>");
+	}
 	else if (c_oSerRunType::cr == type)
 	{
         GetCurrentStringWriter().WriteString(std::wstring(_T("<w:cr/>")));
@@ -10524,7 +10539,7 @@ int BinaryFileReader::ReadMainTable()
 	if (-1 != nCommentsOffset)
 	{		
 		m_oBufferedStream.Seek(nCommentsOffset);
-		res = oBinary_CommentsTableReader.Read();
+		res = oBinary_CommentsTableReader.Read(m_oFileWriter.get_comments_writer().getFilename());
 		if (c_oSerConstants::ReadOk != res)
 			return res;
 	}
@@ -10532,7 +10547,7 @@ int BinaryFileReader::ReadMainTable()
 	if (-1 != nDocumentCommentsOffset)
 	{
 		m_oBufferedStream.Seek(nDocumentCommentsOffset);
-		res = oBinary_DocumentCommentsTableReader.Read();
+		res = oBinary_DocumentCommentsTableReader.Read(OOX::FileTypes::DocumentComments.DefaultFileName().GetPath());
 		if (c_oSerConstants::ReadOk != res)
 			return res;
 	}

@@ -627,6 +627,7 @@ extern int g_nCurFormatVersion;
 		linebreakClearLeft = 33,
 		linebreakClearRight = 34,
 		ptab = 35,
+		annotationRef = 36,
 		pptxDrawingAlternative = 0x99
 	};}
 	// children of c_oSerRunType::ptab (absolute position tab); each holds the OOXML attribute value as a string
@@ -881,7 +882,8 @@ extern int g_nCurFormatVersion;
 		ProviderId = 12,
 		CommentContent = 13,
 		DateUtc = 14,
-		UserData = 15
+		UserData = 15,
+		KeepContent = 16
 	};}
 	namespace c_oSer_SettingsType{enum c_oSer_SettingsType
 	{
