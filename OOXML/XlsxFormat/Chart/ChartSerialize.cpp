@@ -2183,7 +2183,8 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 		void CBaseAx::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
 			m_axId.toXML(L"c:axId", writer);
-			m_scaling->toXML(L"c:scaling", writer);
+			if (nullptr != m_scaling)
+				m_scaling->toXML(L"c:scaling", writer);
 			m_delete.toXML(L"c:delete", writer);
 			m_axPos.toXML(L"c:axPos", writer);
 
@@ -5944,7 +5945,8 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 					pElem->toXML(L"c:ser", writer);
 				}
 			}
-			m_bandFmts->toXML(L"c:bandFmts", writer);
+			if (nullptr != m_bandFmts)
+				m_bandFmts->toXML(L"c:bandFmts", writer);
 
 			for (size_t i = 0; i < m_axId.size(); ++i)
 			{

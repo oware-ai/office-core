@@ -7,6 +7,7 @@
 
 #include "../../DesktopEditor/common/Directory.h"
 #include "../XlsxFormat/Chart/ChartDefaults.h"
+#include "../XlsxFormat/Chart/ChartSerialize.h"
 
 using namespace OOX::Spreadsheet;
 
@@ -82,4 +83,13 @@ TEST(ChartDefaults, VersionOfTheFile)
 	NSFile::CFileBinary::SaveToFile(directory + L"/docProps/app.xml", L"<Properties><AppVersion>16.0300</AppVersion></Properties>");
 	EXPECT_FALSE(ChartDefaults::Is2007(chart));
 	NSDirectory::DeleteDirectory(directory);
+}
+
+TEST(ChartSerialize, OptionalPartsCanBeMissing)
+{
+	NSStringUtils::CStringBuilder surface, axis;
+	CT_Surface3DChart().toXML(L"c:surface3DChart", surface);
+	EXPECT_EQ(surface.GetData(), L"<c:surface3DChart></c:surface3DChart>");
+	CT_ValAx().toXML(L"c:valAx", axis);
+	EXPECT_EQ(axis.GetData().find(L"c:scaling"), std::wstring::npos) << "A null pointer was used here";
 }
