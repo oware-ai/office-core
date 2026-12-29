@@ -66,6 +66,7 @@
 #include "../../../XlsxFormat/Styles/Styles.h"
 #include "../../../XlsxFormat/Styles/Borders.h"
 #include "../../../XlsxFormat/Styles/Fills.h"
+#include "../../../XlsxFormat/Styles/Colors.h"
 #include "../../../XlsxFormat/Styles/Fonts.h"
 #include "../../../XlsxFormat/Styles/NumFmts.h"
 #include "../../../XlsxFormat/Styles/Xfs.h"
@@ -1309,6 +1310,33 @@ int BinarySharedStringTableReader::ReadRun(BYTE type, long length, void* poResul
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
+// Properties of a font that the editor only keeps
+template<typename TFont> bool ReadKeptFontProp(NSBinPptxRW::CBinaryFileReader& oStream, BYTE type, TFont& font)
+{
+	const auto readFlag = [&oStream](nullable<ComplexTypes::Spreadsheet::COnOff2>& oFlag)
+	{
+		oFlag.Init();
+		oFlag->FromBool(0 != oStream.GetUChar());
+	};
+	switch (type)
+	{
+	case c_oSerFontTypes::Family:
+		font.m_oFamily.Init();
+		font.m_oFamily->m_oFontFamily.Init();
+		font.m_oFamily->m_oFontFamily->SetValue((SimpleTypes::Spreadsheet::EFontFamily)oStream.GetUChar());
+		return true;
+	case c_oSerFontTypes::Charset:
+		font.m_oCharset.Init();
+		font.m_oCharset->m_oCharset.Init();
+		font.m_oCharset->m_oCharset->SetValue((SimpleTypes::Spreadsheet::EFontCharset)oStream.GetUChar());
+		return true;
+	case c_oSerFontTypes::Condense: readFlag(font.m_oCondense); return true;
+	case c_oSerFontTypes::Extend: readFlag(font.m_oExtend); return true;
+	case c_oSerFontTypes::Outline: readFlag(font.m_oOutline); return true;
+	case c_oSerFontTypes::Shadow: readFlag(font.m_oShadow); return true;
+	default: return false;
+	}
+}
 int BinarySharedStringTableReader::ReadRPr(BYTE type, long length, void* poResult)
 {
 	OOX::Spreadsheet::CRPr* pFont = static_cast<OOX::Spreadsheet::CRPr* >(poResult);
@@ -1362,7 +1390,7 @@ int BinarySharedStringTableReader::ReadRPr(BYTE type, long length, void* poResul
 		pFont->m_oVertAlign->m_oVerticalAlign.Init();
 		pFont->m_oVertAlign->m_oVerticalAlign->SetValue((SimpleTypes::EVerticalAlignRun)m_oBufferedStream.GetUChar());
 	}
-	else
+	else if (!ReadKeptFontProp(m_oBufferedStream, type, *pFont))
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
@@ -1456,6 +1484,12 @@ int BinaryStyleTableReader::ReadStyleTableContent(BYTE type, long length, void* 
 			m_oStyles.m_oTableStyles->m_oCount.Init();
 			m_oStyles.m_oTableStyles->m_oCount->SetValue(0);
 		}
+	}
+	else if (c_oSerStylesTypes::Colors == type)
+	{
+		XmlUtils::CXmlLiteReader oReader;
+		if (oReader.FromString(m_oBufferedStream.GetString4(length)) && oReader.ReadNextNode())
+			m_oStyles.m_oColors = oReader;
 	}
 	else if (c_oSerStylesTypes::ExtDxfs == type)
 	{
@@ -1847,7 +1881,7 @@ int BinaryStyleTableReader::ReadFont(BYTE type, long length, void* poResult)
 		pFont->m_oVertAlign->m_oVerticalAlign.Init();
 		pFont->m_oVertAlign->m_oVerticalAlign->SetValue((SimpleTypes::EVerticalAlignRun)m_oBufferedStream.GetUChar());
 	}
-	else
+	else if (!ReadKeptFontProp(m_oBufferedStream, type, *pFont))
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
@@ -3050,7 +3084,7 @@ int BinaryWorkbookTableReader::ReadWorkbookView(BYTE type, long  /*length*/, voi
 	OOX::Spreadsheet::CWorkbookView* pWorkbookView = static_cast<OOX::Spreadsheet::CWorkbookView*>(poResult);
 	int res = c_oSerConstants::ReadOk;
 	if (c_oSerWorkbookViewTypes::ActiveTab == type)
-	{ // NOLINT(bugprone-branch-clone): FirstSheet below repeats this body on purpose; kept to preserve the serialized result
+	{
 		pWorkbookView->m_oActiveTab.Init();
 		pWorkbookView->m_oActiveTab->SetValue(m_oBufferedStream.GetLong());
 	}
@@ -3061,8 +3095,8 @@ int BinaryWorkbookTableReader::ReadWorkbookView(BYTE type, long  /*length*/, voi
 	}
 	else if (c_oSerWorkbookViewTypes::FirstSheet == type)
 	{
-		pWorkbookView->m_oActiveTab.Init();
-		pWorkbookView->m_oActiveTab->SetValue(m_oBufferedStream.GetLong());
+		pWorkbookView->m_oFirstSheet.Init();
+		pWorkbookView->m_oFirstSheet->SetValue(m_oBufferedStream.GetLong());
 	}
 	else if (c_oSerWorkbookViewTypes::Minimized == type)
 	{

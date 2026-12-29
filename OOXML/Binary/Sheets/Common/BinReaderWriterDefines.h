@@ -115,8 +115,9 @@ namespace BinXlsxRW
 		CellStyle = 16,
 		SlicerStyles = 17,
 		ExtDxfs = 18,
-		TimelineStyles = 19
+		TimelineStyles = 19,
 
+		Colors = 200 // xml, only kept by the editor
 	};}
 	namespace c_oSerBorderTypes{enum c_oSerBorderTypes
 	{
@@ -201,7 +202,15 @@ namespace BinXlsxRW
 		Sz = 6,
 		Underline = 7,
 		VertAlign = 8,
-		Scheme = 9
+		Scheme = 9,
+
+		// Only kept by the editor
+		Family = 201,
+		Charset = 202,
+		Condense = 203,
+		Extend = 204,
+		Outline = 205,
+		Shadow = 206
 	};}
 	namespace c_oSerNumFmtTypes{enum c_oSerNumFmtTypes
 	{

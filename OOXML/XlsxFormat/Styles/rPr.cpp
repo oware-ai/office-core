@@ -125,6 +125,9 @@ namespace OOX
 		}
 		void CRgbColor::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			writer.WriteString(L"<rgbColor");
+			WritingStringNullableAttrString(L"rgb", m_oRgb, m_oRgb->ToString());
+			writer.WriteString(L"/>");
 		}
 		void CRgbColor::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -148,6 +151,13 @@ namespace OOX
 		}
 		void CIndexedColors::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			if (m_arrItems.empty())
+				return;
+
+			writer.WriteString(L"<indexedColors>");
+			for (const auto* pColor : m_arrItems)
+				pColor->toXML(writer);
+			writer.WriteString(L"</indexedColors>");
 		}
 		void CIndexedColors::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -451,17 +461,10 @@ namespace OOX
 			writer.StartAttributes();
 			WritingStringNullableAttrBool(L"auto", m_oAuto);
 			WritingStringNullableAttrInt(L"indexed", m_oIndexed, m_oIndexed->GetValue());
+			// Not as an index of the default palette: the file can have its own one
 			if(m_oRgb.IsInit() && !m_oIndexed.IsInit())
 			{
-				int nIndex = OOX::Spreadsheet::CIndexedColors::GetDefaultIndexByRGBA(m_oRgb->Get_R(), m_oRgb->Get_G(), m_oRgb->Get_B(), m_oRgb->Get_A());
-				if(-1 == nIndex)
-				{
-					WritingStringAttrString(L"rgb", m_oRgb->ToString());
-				}
-				else
-				{
-					WritingStringAttrInt(L"indexed", nIndex);
-				}
+				WritingStringAttrString(L"rgb", m_oRgb->ToString());
 			}
 			WritingStringNullableAttrInt(L"theme", m_oThemeColor, m_oThemeColor->GetValue());
 			WritingStringNullableAttrDouble(L"tint", m_oTint, m_oTint->GetValue());
@@ -786,6 +789,13 @@ namespace OOX
 		}
 		void CMruColors::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			if (m_arrItems.empty())
+				return;
+
+			writer.WriteString(L"<mruColors>");
+			for (const auto* pColor : m_arrItems)
+				pColor->toXML(writer);
+			writer.WriteString(L"</mruColors>");
 		}
 		void CMruColors::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -1153,7 +1163,7 @@ namespace OOX
 			{
 				m_oSz.Init();
 				m_oSz->m_oVal.Init();
-				m_oSz->m_oVal->SetValue(dyHeight / 20); // NOLINT(bugprone-integer-division): TODO: this truncates 10.5 pt to 10; kept so the stored size does not change
+				m_oSz->m_oVal->SetValue(dyHeight / 20.0);
 			}
 			_UINT16 grbit = oStream.GetUShort();
 			if(0 != (grbit & 0x2))

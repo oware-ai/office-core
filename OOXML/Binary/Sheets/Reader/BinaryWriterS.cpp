@@ -1094,6 +1094,28 @@ void BinaryTableWriter::WriteTableStyleInfo(const OOX::Spreadsheet::CTableStyleI
 	}
 }
 
+// Properties of a font that the editor only keeps
+template<typename TFont> void WriteKeptFontProps(NSBinPptxRW::CBinaryFileWriter& oStream, const TFont& font)
+{
+	const auto writeByte = [&oStream](BYTE type, BYTE value)
+	{
+		oStream.WriteBYTE(type);
+		oStream.WriteBYTE(c_oSerPropLenType::Byte);
+		oStream.WriteBYTE(value);
+	};
+	if (font.m_oFamily.IsInit() && font.m_oFamily->m_oFontFamily.IsInit())
+		writeByte(c_oSerFontTypes::Family, (BYTE)font.m_oFamily->m_oFontFamily->GetValue());
+	if (font.m_oCharset.IsInit() && font.m_oCharset->m_oCharset.IsInit())
+		writeByte(c_oSerFontTypes::Charset, (BYTE)font.m_oCharset->m_oCharset->GetValue());
+	if (font.m_oCondense.IsInit())
+		writeByte(c_oSerFontTypes::Condense, font.m_oCondense->ToBool() ? 1 : 0);
+	if (font.m_oExtend.IsInit())
+		writeByte(c_oSerFontTypes::Extend, font.m_oExtend->ToBool() ? 1 : 0);
+	if (font.m_oOutline.IsInit())
+		writeByte(c_oSerFontTypes::Outline, font.m_oOutline->ToBool() ? 1 : 0);
+	if (font.m_oShadow.IsInit())
+		writeByte(c_oSerFontTypes::Shadow, font.m_oShadow->ToBool() ? 1 : 0);
+}
 BinaryStyleTableWriter::BinaryStyleTableWriter(NSBinPptxRW::CBinaryFileWriter &oCBufferedStream, NSFontCutter::CEmbeddedFontsManager* pEmbeddedFontsManager):m_oBcw(oCBufferedStream),m_pEmbeddedFontsManager(pEmbeddedFontsManager)
 {
 }
@@ -1166,6 +1188,17 @@ void BinaryStyleTableWriter::WriteStylesContent(OOX::Spreadsheet::CStyles& style
 		nCurPos = m_oBcw.WriteItemStart(c_oSerStylesTypes::Dxfs);
 		WriteDxfs(styles.m_oDxfs.get(), pIndexedColors, pTheme, oFontProcessor);
 		m_oBcw.WriteItemEnd(nCurPos);
+	}
+//Colors
+	if(styles.m_oColors.IsInit())
+	{
+		NSStringUtils::CStringBuilder oColors;
+		styles.m_oColors->toXML(oColors);
+		if(oColors.GetCurSize() > 0)
+		{
+			m_oBcw.m_oStream.WriteBYTE(c_oSerStylesTypes::Colors);
+			m_oBcw.m_oStream.WriteStringW(oColors.GetData());
+		}
 	}
 //TableStyles
 	if(styles.m_oTableStyles.IsInit())
@@ -1775,6 +1808,7 @@ void BinaryStyleTableWriter::WriteFont(const OOX::Spreadsheet::CFont& font, OOX:
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBYTE(font.m_oVertAlign->m_oVerticalAlign->GetValue());
 	}
+	WriteKeptFontProps(m_oBcw.m_oStream, font);
 }
 void BinaryStyleTableWriter::WriteNumFmts(const OOX::Spreadsheet::CNumFmts& numFmts)
 {
@@ -2163,6 +2197,7 @@ void BinarySharedStringTableWriter::WriteRPr(const OOX::Spreadsheet::CRPr& rPr, 
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBYTE(rPr.m_oVertAlign->m_oVerticalAlign->GetValue());
 	}
+	WriteKeptFontProps(m_oBcw.m_oStream, rPr);
 }
 
 
@@ -2758,9 +2793,8 @@ void BinaryWorkbookTableWriter::WriteConnectionTextField(const OOX::Spreadsheet:
 void BinaryWorkbookTableWriter::WriteBookViews(const OOX::Spreadsheet::CBookViews& bookViews)
 {
 	int nCurPos;
-	if (!bookViews.m_arrItems.empty())
+	for (OOX::Spreadsheet::CWorkbookView* pWorkbookView : bookViews.m_arrItems)
 	{
-		OOX::Spreadsheet::CWorkbookView* pWorkbookView = static_cast<OOX::Spreadsheet::CWorkbookView*>(bookViews.m_arrItems[0]);
 		nCurPos = m_oBcw.WriteItemStart(c_oSerWorkbookTypes::WorkbookView);
 		WriteWorkbookView(*pWorkbookView);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
