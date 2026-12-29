@@ -183,7 +183,10 @@ namespace PPTX
 		// An extension of a drawing. Empty if it can't be written somewhere else
 		static std::wstring GetExtension(XmlUtils::CXmlNode& oNode)
 		{
-			std::wstring sXml = oNode.GetXml();
+			return GetExtension(oNode.GetXml());
+		}
+		static std::wstring GetExtension(std::wstring sXml)
+		{
 			if (!Detach(sXml, {}))
 				return L"";
 

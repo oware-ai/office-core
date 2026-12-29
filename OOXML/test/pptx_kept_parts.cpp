@@ -126,6 +126,48 @@ TEST_F(PptxKeptParts, ShapesKeepWhatTheEditorDoesNotDraw)
 	EXPECT_NE(slide.find("extrusionH=\"762000\"", shape), std::string::npos) << slide;
 }
 
+TEST_F(PptxKeptParts, ShapesKeepWhatWasTurnedOff)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const size_t shape = slide.find("name=\"Cube\"");
+	ASSERT_NE(shape, std::string::npos) << slide;
+	const std::string properties = slide.substr(shape, slide.find("</p:spPr>", shape) - shape);
+	EXPECT_LT(properties.find("</a:sp3d>"), properties.find("<a14:hiddenLine ")) << properties;
+	EXPECT_TRUE(Has(properties, "w=\"9525\"")) << properties;
+	EXPECT_TRUE(Has(properties, "<a14:hiddenEffects ")) << properties;
+	EXPECT_TRUE(Has(properties, "dist=\"35921\"")) << properties;
+	const std::string rels = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(slide, "r:embed", slide.find("<a14:hiddenFill "))), "../media/keptimage1.png") << properties << rels;
+	EXPECT_TRUE(Has(Part(L"handoutMasters" FILE_SEPARATOR_STR L"handoutMaster1.xml"), "<a:fillRect"));
+}
+
+TEST_F(PptxKeptParts, PicturesKeepTheirOriginalAndLink)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const std::string rels  = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	const size_t start = slide.find("name=\"Original\"");
+	ASSERT_NE(start, std::string::npos) << slide;
+	const std::string picture = slide.substr(start, slide.find("</p:pic>", start) - start);
+
+	for (const char* text : {"preferRelativeResize=\"0\"", "noChangeArrowheads=\"1\"", "dpi=\"150\"", "cstate=\"print\"", "<a14:artisticBlur", "<a14:useLocalDpi "})
+		EXPECT_TRUE(Has(picture, text)) << text << " in " << picture;
+	EXPECT_LT(picture.find("<a:grayscl"), picture.find("<a:extLst")) << picture;
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(picture, "r:link", 0)), "file:///C:\\Pictures\\a%20&amp;%20b.png") << rels;
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(picture, "r:embed", picture.find("<a14:imgLayer "))), "../media/keptphoto1.wdp") << rels;
+	EXPECT_EQ(Part(L"media" FILE_SEPARATOR_STR L"keptphoto1.wdp"), "the original");
+	EXPECT_TRUE(Has(ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml"), "\"image/vnd.ms-photo\""));
+}
+
+TEST_F(PptxKeptParts, ViewKeepsItsPanes)
+{
+	const std::string view = Part(L"viewProps.xml");
+	const size_t normal = view.find("<p:normalViewPr");
+	ASSERT_NE(normal, std::string::npos) << view;
+	const std::string element = view.substr(normal, view.find('>', normal) - normal);
+	for (const char* attribute : {"showOutlineIcons=\"0\"", "snapVertSplitter=\"1\"", "vertBarState=\"minimized\"", "horzBarState=\"maximized\"", "preferSingleView=\"1\""})
+		EXPECT_TRUE(Has(element, attribute)) << attribute << " in " << element;
+}
+
 TEST_F(PptxKeptParts, TagsStayWithTheirShapeAndSlide)
 {
 	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
@@ -179,7 +221,7 @@ TEST_F(PptxKeptParts, ObjectsStayNextToTheirPicture)
 	const std::string rels  = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
 	const std::string types = ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml");
 	ASSERT_EQ(Count(slide, "<mc:Fallback><p:pic>"), 3u) << slide;
-	EXPECT_EQ(Count(slide, "<p:pic>"), 3u) << "Each picture is there once";
+	EXPECT_EQ(Count(slide, "<p:pic>"), 4u) << "Each picture is there once, and one is just a picture";
 	// It was declared at the root of the slide
 	EXPECT_TRUE(Has(slide, "xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"")) << slide;
 

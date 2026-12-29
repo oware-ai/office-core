@@ -54,7 +54,8 @@ namespace Spreadsheet
 			return L"{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}" == sUri // the tables of the data model
 				|| L"{140A7094-0E35-4892-8432-C4D2E57EDEB5}" == sUri // workbookPr: chartTrackingRefBase
 				|| L"{79F54976-1DA5-4618-B147-4CDE4B953A38}" == sUri // workbookPr: defaultImageDpi, discardImageEditData
-				|| L"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}" == sUri; // features of the calculation
+				|| L"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}" == sUri // features of the calculation
+				|| L"{7626C862-2A13-11E5-B345-FEFF819CDC9F}" == sUri; // LibreOffice: how texts with references are read
 		}
 
 		// oReader is at the root of the part

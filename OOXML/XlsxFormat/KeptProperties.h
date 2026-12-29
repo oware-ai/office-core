@@ -13,6 +13,7 @@
 #include "../../DesktopEditor/common/Base64.h"
 #include "../../DesktopEditor/common/File.h"
 #include "../DocxFormat/ContentTypes.h"
+#include "../Common/ReadPart.h"
 #include "../DocxFormat/File.h"
 #include "../DocxFormat/IFileContainer.h"
 #include "../DocxFormat/Rels.h"
@@ -104,6 +105,7 @@ namespace Spreadsheet
 			BYTE* pData = nullptr;
 			DWORD nSize = 0;
 			if (!pRelation || pRelation->IsExternal() || sRelationType != pRelation->Type()
+				|| !IsInPackage((oPart.GetDirectory() / pRelation->Target()).GetPath(), oPart.GetPath())
 				|| !NSFile::CFileBinary::ReadAllBytes((oPart.GetDirectory() / pRelation->Target()).GetPath(), &pData, nSize))
 				return false;
 

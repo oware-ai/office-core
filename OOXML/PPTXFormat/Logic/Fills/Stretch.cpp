@@ -97,7 +97,11 @@ namespace PPTX
 			pWriter->StartNode(strName);
 			pWriter->EndAttributes();
 
-			pWriter->Write(fillRect);
+			// Office always writes it, also for a picture that fills everything
+			if (fillRect.IsInit())
+				pWriter->Write(fillRect);
+			else
+				pWriter->WriteString(XMLWRITER_DOC_TYPE_WORDART == pWriter->m_lDocType ? L"<w14:fillRect/>" : L"<a:fillRect/>");
 
 			pWriter->EndNode(strName);
 		}

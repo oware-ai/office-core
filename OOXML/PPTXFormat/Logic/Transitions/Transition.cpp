@@ -129,7 +129,7 @@ namespace PPTX
 					pWriter->WriteRecord1(0, trSerialize);
 				}
 
-				const std::wstring sKept = CKeptObject::StoreTransition(m_sKept, CKeptParts::GetContainer(*this, pWriter), pWriter);
+				const std::wstring sKept = CKeptObject::StoreXml(m_sKept, CKeptParts::GetContainer(*this, pWriter), pWriter);
 				if (!sKept.empty())
 				{
 					pWriter->StartRecord(CKeptParts::c_nRecord);

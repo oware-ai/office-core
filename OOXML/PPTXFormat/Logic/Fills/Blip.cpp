@@ -66,6 +66,7 @@ namespace PPTX
 			cstate	= oSrc.cstate;
 			embed	= oSrc.embed;
 			link	= oSrc.link;
+			keptExt	= oSrc.keptExt;
 
 			m_namespace		= oSrc.m_namespace;
 
@@ -113,9 +114,10 @@ namespace PPTX
 					int nParentDepth1 = oReader.GetDepth();
 					while (oReader.ReadNextSiblingNode(nParentDepth1))
 					{
-						Ext element;
-						ExtLst.push_back(element);
-						ExtLst.back().fromXML(oReader);
+						const std::wstring sXml = oReader.GetOuterXml();
+						XmlUtils::CXmlNode oNode;
+						if (oNode.FromXmlString(sXml))
+							ReadExtension(oNode, sXml);
 					}
 				}
 				else
@@ -147,16 +149,23 @@ namespace PPTX
 					{
 						XmlUtils::CXmlNode& oNode = oNodes[i];
 
-						Ext element;
-						element.fromXML(oNode);
-					
-						ExtLst.push_back(element);
+						ReadExtension(oNode, oNode.GetXml());
 					}
 				}
 			}
 			Effects.clear();
 			XmlMacroLoadArray(node, L"*", Effects, UniEffect);
 			FillParentPointersForChilds();
+		}
+		void Blip::ReadExtension(XmlUtils::CXmlNode& oNode, const std::wstring& sXml)
+		{
+			Ext element;
+			element.fromXML(oNode);
+
+			if (element.link_svg.IsInit())
+				ExtLst.push_back(element);
+			else
+				keptExt.Add(sXml);
 		}
 		std::wstring Blip::toXML() const
 		{
@@ -285,7 +294,15 @@ namespace PPTX
 			{
 				Effects[i].toXmlWriter(pWriter);
 			}
-			pWriter->WriteArray(L"a:extLst", ExtLst);
+			if (keptExt.IsEmpty())
+				pWriter->WriteArray(L"a:extLst", ExtLst);
+			else
+			{
+				pWriter->WriteString(L"<a:extLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">" + keptExt.GetXml());
+				for (const Ext& oExt : ExtLst)
+					oExt.toXmlWriter(pWriter);
+				pWriter->WriteString(L"</a:extLst>");
+			}
 
 			pWriter->EndNode(strName);
 		}

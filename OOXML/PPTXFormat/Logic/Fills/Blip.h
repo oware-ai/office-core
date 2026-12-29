@@ -38,6 +38,7 @@
 #include "../../Limit/BlipCompression.h"
 #include "../UniEffect.h"
 #include "../ExtP.h"
+#include "../../KeptExtensions.h"
 #include "../../../DocxFormat/RId.h"
 
 namespace PPTX
@@ -59,6 +60,8 @@ namespace PPTX
 			
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
 
+			void ReadExtension(XmlUtils::CXmlNode& oNode, const std::wstring& sXml);
+
 			virtual std::wstring toXML() const;
 			virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;
 
@@ -70,6 +73,7 @@ namespace PPTX
 
 			std::vector<UniEffect>	Effects;
 			std::vector<Ext>		ExtLst;
+			CKeptExtensions			keptExt; // the ones that the editor doesn't use
 
 			nullable_limit<Limit::BlipCompression> cstate;
 			nullable<OOX::RId>	embed;

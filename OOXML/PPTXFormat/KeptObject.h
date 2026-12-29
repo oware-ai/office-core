@@ -15,6 +15,7 @@
 #include "../../DesktopEditor/common/File.h"
 #include "../../DesktopEditor/xml/include/xmlutils.h"
 #include "../Binary/Presentation/BinaryFileReaderWriter.h"
+#include "../Common/ReadPart.h"
 #include "../DocxFormat/ContentTypes.h"
 #include "../DocxFormat/Rels.h"
 #include "../DocxFormat/IFileContainer.h"
@@ -118,10 +119,10 @@ namespace PPTX
 			return sXml.substr(0, nChoice + 1) + sStart + sXml.substr(nGraphic, nEnd + sEndTag.length() - nGraphic) + sEnd + L"</mc:Choice>";
 		}
 
-		// The transition of a slide with the names of its files. Empty if it can't be kept
-		static std::wstring StoreTransition(const std::wstring& sTransition, const OOX::IFileContainer* pContainer, NSBinPptxRW::CBinaryFileWriter* pWriter)
+		// Xml that is saved again as it is, with the names of its files. Empty if it can't be kept
+		static std::wstring StoreXml(const std::wstring& sSource, const OOX::IFileContainer* pContainer, NSBinPptxRW::CBinaryFileWriter* pWriter)
 		{
-			std::wstring sXml = Declare(sTransition);
+			std::wstring sXml = Declare(sSource);
 			const size_t nPos = sXml.find_first_of(L" >");
 			if (0 == sXml.find(L"<mc:") && std::wstring::npos == sXml.substr(0, sXml.find(L'>')).find(L"xmlns:mc="))
 				sXml.insert(nPos, L" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"");
@@ -133,6 +134,8 @@ namespace PPTX
 		}
 		static std::wstring RestoreXml(const std::wstring& sXml, NSBinPptxRW::CBinaryFileReader* pReader)
 		{
+			if (std::wstring::npos == sXml.find(L" r:"))
+				return sXml;
 			if (!pReader->m_pRels || !pReader->m_pRels->m_pManager || !pReader->m_pRels->m_pManager->m_pContentTypes)
 				return L"";
 			return ReplaceIds(sXml, [&](const std::wstring& sName) { return Restore(sName, pReader); });
@@ -166,7 +169,10 @@ namespace PPTX
 				{L"keptink", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml", L"ink", L"application/inkml+xml"},
 				{L"keptaddin", L"http://schemas.microsoft.com/office/2011/relationships/webextension", L"webextensions", L"application/vnd.ms-office.webextension+xml"},
 				{L"keptimage", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", L"media", L""},
-				{L"keptaudio", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio", L"media", L""}
+				{L"keptaudio", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio", L"media", L""},
+				{L"keptphoto", L"http://schemas.microsoft.com/office/2007/relationships/hdphoto", L"media", L"image/vnd.ms-photo"},
+				{L"keptcontrol", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/control", L"activeX", L"application/vnd.ms-office.activeX+xml"},
+				{L"keptcontroldata", L"http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary", L"activeX", L"application/vnd.ms-office.activeX"}
 			};
 			return arKinds;
 		}
@@ -184,6 +190,9 @@ namespace PPTX
 				{L"wp", L"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"},
 				{L"wp14", L"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing"},
 				{L"wpi", L"http://schemas.microsoft.com/office/word/2010/wordprocessingInk"},
+				{L"a14", L"http://schemas.microsoft.com/office/drawing/2010/main"},
+				{L"a15", L"http://schemas.microsoft.com/office/drawing/2012/main"},
+				{L"a16", L"http://schemas.microsoft.com/office/drawing/2014/main"},
 				{L"am3d", L"http://schemas.microsoft.com/office/drawing/2017/model3d"},
 				{L"aink", L"http://schemas.microsoft.com/office/drawing/2016/ink"},
 				{L"p14", L"http://schemas.microsoft.com/office/powerpoint/2010/main"},
@@ -251,6 +260,8 @@ namespace PPTX
 				const size_t nEnd   = std::wstring::npos == nStart ? nStart : sXml.find(L'"', nStart + 2);
 				if (std::wstring::npos == nEnd)
 					return L"";
+				if (nEnd == nStart + 2)
+					continue; // points to nothing
 				const std::wstring sId = getId(sXml.substr(nStart + 2, nEnd - nStart - 2));
 				if (sId.empty())
 					return L"";
@@ -273,12 +284,12 @@ namespace PPTX
 				for (const CKind& oKind : GetKinds())
 				{
 					if (oKind.sRelation == pRelation->Type())
-						return mapNames[sId] = StoreFile(oKind, (OOX::CPath(sPart).GetDirectory() / pRelation->Target()).GetPath(), sMedia);
+						return mapNames[sId] = StoreFile(oKind, (OOX::CPath(sPart).GetDirectory() / pRelation->Target()).GetPath(), sPart, sMedia);
 				}
 				return L"";
 			});
 		}
-		static std::wstring StoreFile(const CKind& oKind, const std::wstring& sSource, const std::wstring& sMedia)
+		static std::wstring StoreFile(const CKind& oKind, const std::wstring& sSource, const std::wstring& sPart, const std::wstring& sMedia)
 		{
 			const std::wstring sExtension = XmlUtils::GetLower(NSFile::GetFileExtention(sSource));
 			std::wstring sName;
@@ -289,11 +300,48 @@ namespace PPTX
 			}
 			while (NSFile::CFileBinary::Exists(sMedia + FILE_SEPARATOR_STR + sName));
 
-			if (!FindKind(sName) || !NSFile::CFileBinary::Exists(sSource) || !NSFile::CFileBinary::Copy(sSource, sMedia + FILE_SEPARATOR_STR + sName))
+			if (!FindKind(sName) || !OOX::IsInPackage(sSource, sPart) || !NSFile::CFileBinary::Exists(sSource) || !NSFile::CFileBinary::Copy(sSource, sMedia + FILE_SEPARATOR_STR + sName))
 				return L"";
 			if (std::wstring(L"keptaddin") == oKind.sName && !RemoveSnapshot(sMedia + FILE_SEPARATOR_STR + sName))
 				return L"";
+			if (std::wstring(L"keptcontrol") == oKind.sName && !StoreFilesOf(sSource, sMedia + FILE_SEPARATOR_STR + sName, sMedia))
+				return L"";
 			return sName;
+		}
+		// A control has its data in parts of its own. sCopy gets their names instead of ids
+		static bool StoreFilesOf(const std::wstring& sSource, const std::wstring& sCopy, const std::wstring& sMedia)
+		{
+			std::wstring sXml;
+			if (!NSFile::CFileBinary::ReadAllTextUtf8(sSource, sXml))
+				return false;
+			sXml = Store(sXml, sSource, sMedia);
+			return !sXml.empty() && NSFile::CFileBinary::SaveToFile(sCopy, sXml);
+		}
+		static bool RestoreFilesOf(const std::wstring& sSource, const std::wstring& sFolder, const std::wstring& sName, NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			std::wstring sXml, sRels;
+			if (!NSFile::CFileBinary::ReadAllTextUtf8(sSource, sXml))
+				return false;
+			int nId = 0;
+			sXml = ReplaceIds(sXml, [&](const std::wstring& sFile) -> std::wstring
+			{
+				const CKind* pKind = FindKind(sFile);
+				// A control in a control would never end
+				if (!pKind || std::wstring(L"keptcontrol") == pKind->sName || !CopyFile(*pKind, sFile, pReader))
+					return L"";
+				const std::wstring sId = L"rId" + std::to_wstring(++nId);
+				sRels += L"<Relationship Id=\"" + sId + L"\" Type=\"" + pKind->sRelation + L"\" Target=\"../" + pKind->sFolder + L"/" + sFile + L"\"/>";
+				return sId;
+			});
+			if (sXml.empty() || !NSFile::CFileBinary::SaveToFile(sFolder + FILE_SEPARATOR_STR + sName, sXml))
+				return false;
+			if (sRels.empty())
+				return true;
+			const std::wstring sRelsFolder = sFolder + FILE_SEPARATOR_STR + L"_rels";
+			NSDirectory::CreateDirectory(sRelsFolder);
+			return NSFile::CFileBinary::SaveToFile(sRelsFolder + FILE_SEPARATOR_STR + sName + L".rels",
+				L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+				+ sRels + L"</Relationships>");
 		}
 		// The preview of an add-in is in another part. It makes a new one when it is shown
 		static bool RemoveSnapshot(const std::wstring& sFile)
@@ -334,29 +382,39 @@ namespace PPTX
 		static std::wstring Restore(const std::wstring& sName, NSBinPptxRW::CBinaryFileReader* pReader)
 		{
 			const CKind* pKind = FindKind(sName);
-			const std::wstring sSource = pReader->m_strFolder + FILE_SEPARATOR_STR + L"media" + FILE_SEPARATOR_STR + sName;
-			if (!pKind || !NSFile::CFileBinary::Exists(sSource))
+			if (!pKind || !CopyFile(*pKind, sName, pReader))
 				return L"";
+			const std::wstring sUp = XMLWRITER_DOC_TYPE_DOCX == pReader->m_nDocumentType ? L"" : L"../";
+			return L"rId" + std::to_wstring(pReader->m_pRels->WriteRels(pKind->sRelation, sUp + pKind->sFolder + L"/" + sName, L""));
+		}
+		// From the media folder into the saved file
+		static bool CopyFile(const CKind& oKind, const std::wstring& sName, NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			const std::wstring sSource = pReader->m_strFolder + FILE_SEPARATOR_STR + L"media" + FILE_SEPARATOR_STR + sName;
+			if (!NSFile::CFileBinary::Exists(sSource))
+				return false;
 
 			NSBinPptxRW::CImageManager2* pManager = pReader->m_pRels->m_pManager;
 			const bool bText = XMLWRITER_DOC_TYPE_DOCX == pReader->m_nDocumentType;
 			const std::wstring sRoot = bText ? L"word" : XMLWRITER_DOC_TYPE_XLSX == pReader->m_nDocumentType ? L"xl" : L"ppt";
 			const std::wstring sParts = NSDirectory::GetFolderPath(pManager->GetDstMedia());
 			if (NSFile::GetFileName(sParts) != sRoot)
-				return L"";
-			const std::wstring sFolder = sParts + FILE_SEPARATOR_STR + pKind->sFolder;
+				return false;
+			const std::wstring sFolder = sParts + FILE_SEPARATOR_STR + oKind.sFolder;
 			// A copy of the picture has the same file
 			if (!NSFile::CFileBinary::Exists(sFolder + FILE_SEPARATOR_STR + sName))
 			{
 				NSDirectory::CreateDirectory(sFolder);
-				if (!NSFile::CFileBinary::Copy(sSource, sFolder + FILE_SEPARATOR_STR + sName))
-					return L"";
-				if (std::wstring(pKind->sType).empty())
+				const bool bCopied = std::wstring(L"keptcontrol") == oKind.sName ? RestoreFilesOf(sSource, sFolder, sName, pReader)
+					: NSFile::CFileBinary::Copy(sSource, sFolder + FILE_SEPARATOR_STR + sName);
+				if (!bCopied)
+					return false;
+				if (std::wstring(oKind.sType).empty())
 					pManager->m_pContentTypes->AddDefault(sName.substr(sName.find(L'.') + 1));
 				else
-					pManager->m_pContentTypes->Registration(pKind->sType, L"/" + sRoot + L"/" + pKind->sFolder, sName);
+					pManager->m_pContentTypes->Registration(oKind.sType, L"/" + sRoot + L"/" + oKind.sFolder, sName);
 			}
-			return L"rId" + std::to_wstring(pReader->m_pRels->WriteRels(pKind->sRelation, std::wstring(bText ? L"" : L"../") + pKind->sFolder + L"/" + sName, L""));
+			return true;
 		}
 
 		// The first element with this name, whatever its prefix is

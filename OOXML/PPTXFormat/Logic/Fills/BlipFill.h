@@ -80,6 +80,9 @@ namespace PPTX
 			std::wstring oleData;
 
 		protected:
+			void WriteKept(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
+			void ReadKept(NSBinPptxRW::CBinaryFileReader* pReader);
+
 			virtual void FillParentPointersForChilds();
 			void Normalize();
 		};

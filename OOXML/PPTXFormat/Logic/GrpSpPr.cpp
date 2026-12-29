@@ -34,6 +34,7 @@
  */
 
 #include "GrpSpPr.h"
+#include "../KeptParts.h"
 
 namespace PPTX
 {
@@ -52,6 +53,7 @@ namespace PPTX
 			Fill		= oSrc.Fill;
 			EffectList	= oSrc.EffectList;
 			scene3d		= oSrc.scene3d;
+			keptExt		= oSrc.keptExt;
 			bwMode		= oSrc.bwMode;
 			return *this;
 		}
@@ -89,18 +91,11 @@ namespace PPTX
 				{
 					EffectList.fromXML(oReader);
 				}
+				else if ( L"scene3d"	== sName )
+					scene3d = oReader;
 				else if ( L"extLst"		== sName )
 				{
-					if ( oReader.IsEmptyNode() )
-						continue;
-
-					int nParentDepth1 = oReader.GetDepth();
-					while( oReader.ReadNextSiblingNode( nParentDepth1 ) )
-					{
-						Ext element;
-						element.fromXML(oReader);
-						extLst.push_back (element);
-					}
+					keptExt.Read(oReader);
 				}
 			}
 			FillParentPointersForChilds();
@@ -150,6 +145,8 @@ namespace PPTX
 					{
 						EffectList.fromXML(oNode);
 					}
+					else if (L"extLst" == strName)
+						keptExt.Read(oNode);
 				}
 			}
 
@@ -189,6 +186,7 @@ namespace PPTX
 			Fill.toXmlWriter(pWriter);
 			EffectList.toXmlWriter(pWriter);
 			pWriter->Write(scene3d);
+			pWriter->WriteString(keptExt.toXML());
 
 			pWriter->EndNode(namespace_ + L":grpSpPr");
 		}
@@ -202,6 +200,7 @@ namespace PPTX
 			pWriter->WriteRecord1(1, Fill);
 			pWriter->WriteRecord1(2, EffectList);
 			pWriter->WriteRecord2(3, scene3d);
+			keptExt.toPPTY(pWriter, CKeptParts::GetContainer(*this, pWriter));
 		}
 		void GrpSpPr::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -253,8 +252,14 @@ namespace PPTX
 						scene3d->fromPPTY(pReader);
 						break;
 					}
+					case CKeptParts::c_nRecord:
+					{
+						keptExt.fromPPTY(pReader);
+					}break;
 					default:
-						break;
+					{
+						pReader->SkipRecord();
+					}break;
 				}
 			}
 

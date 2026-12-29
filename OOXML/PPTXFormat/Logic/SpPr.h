@@ -44,6 +44,7 @@
 #include "Sp3d.h"
 #include "Geometry.h"
 #include "ExtP.h"
+#include "../KeptExtensions.h"
 
 #include "../../../DesktopEditor/graphics/aggplustypes.h" //for RECT
 
@@ -89,7 +90,7 @@ namespace PPTX
 
 			nullable_limit<Limit::BWMode> bwMode;
 
-			std::vector<Ext>			extLst;
+			CKeptExtensions				keptExt;
 
 			std::wstring				m_namespace;
 

@@ -34,6 +34,7 @@
  */
 
 #include "SrgbClr.h"
+#include "../../../Common/ReadPart.h"
 
 namespace PPTX
 {
@@ -90,15 +91,26 @@ namespace PPTX
 			Modifiers.clear();
 			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);
 		}
+		// In 1/1000 percent, or with a percent sign in strict files
+		static unsigned char GetScRgb(const std::wstring& value)
+		{
+			const double part = XmlUtils::GetDouble(value) / (std::wstring::npos == value.find(L'%') ? 100000.0 : 100.0);
+			return (unsigned char)(255 * SrgbClr().scRGB_to_sRGB(part) + 0.5);
+		}
+		void SrgbClr::fromXMLScRgb(XmlUtils::CXmlLiteReader& oReader)
+		{
+			red		= GetScRgb(OOX::ReadAttribute(oReader, L"r"));
+			green	= GetScRgb(OOX::ReadAttribute(oReader, L"g"));
+			blue	= GetScRgb(OOX::ReadAttribute(oReader, L"b"));
+
+			Modifiers.clear();
+			fromXML(oReader); // it has no val, so only the modifiers
+		}
 		void SrgbClr::fromXMLScRgb(XmlUtils::CXmlNode& node)
 		{
-			int cred	= node.GetAttributeInt(std::wstring(L"r"), 0);
-			int cgreen	= node.GetAttributeInt(std::wstring(L"g"), 0);
-			int cblue	= node.GetAttributeInt(std::wstring(L"b"), 0);
-
-			red		= (unsigned char)(255 * scRGB_to_sRGB(cred / 100000.0));
-			green	= (unsigned char)(255 * scRGB_to_sRGB(cgreen / 100000.0));
-			blue	= (unsigned char)(255 * scRGB_to_sRGB(cblue / 100000.0));
+			red		= GetScRgb(node.GetAttribute(L"r"));
+			green	= GetScRgb(node.GetAttribute(L"g"));
+			blue	= GetScRgb(node.GetAttribute(L"b"));
 
 			Modifiers.clear();
 			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);

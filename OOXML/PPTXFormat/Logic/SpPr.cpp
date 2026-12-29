@@ -35,6 +35,7 @@
 
 
 #include "SpPr.h"
+#include "../KeptParts.h"
 #include "PrstGeom.h"
 #include "CustGeom.h"
 
@@ -114,16 +115,7 @@ namespace PPTX
 				}
 				else if ( L"extLst"		== sName)
 				{
-					if ( oReader.IsEmptyNode() )
-						continue;
-
-					int nParentDepth1 = oReader.GetDepth();
-					while( oReader.ReadNextSiblingNode( nParentDepth1 ) )
-					{
-						Ext element;
-						element.fromXML(oReader);
-						extLst.push_back (element);
-					}
+					keptExt.Read(oReader);
 				}
 			}
 			FillParentPointersForChilds();
@@ -171,6 +163,8 @@ namespace PPTX
 					{
 						Geometry.fromXML(oNode);
 					}
+					else if (L"extLst" == strName)
+						keptExt.Read(oNode);
 				}
 			}
 			FillParentPointersForChilds();
@@ -275,8 +269,14 @@ namespace PPTX
 						sp3d = new Logic::Sp3d();
 						sp3d->fromPPTY(pReader);						
 					}break;
+					case CKeptParts::c_nRecord:
+					{
+						keptExt.fromPPTY(pReader);
+					}break;
 					default:
-						break;
+					{
+						pReader->SkipRecord();
+					}break;
 				}
 			}
 
@@ -341,6 +341,7 @@ namespace PPTX
 			EffectList.toXmlWriter(pWriter);
 			pWriter->Write(scene3d);
 			pWriter->Write(sp3d);
+			pWriter->WriteString(keptExt.toXML());
 
 			pWriter->EndNode(name_);
 		}
@@ -357,6 +358,7 @@ namespace PPTX
 			pWriter->WriteRecord1(4, EffectList);
 			pWriter->WriteRecord2(5, scene3d);
 			pWriter->WriteRecord2(6, sp3d);
+			keptExt.toPPTY(pWriter, CKeptParts::GetContainer(*this, pWriter));
 		}
 	} // namespace Logic
 } // namespace PPTX

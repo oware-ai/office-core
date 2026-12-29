@@ -43,6 +43,7 @@
 #include "EffectProperties.h"
 #include "Scene3d.h"
 #include "ExtP.h"
+#include "../KeptExtensions.h"
 
 namespace PPTX
 {
@@ -76,7 +77,7 @@ namespace PPTX
 			EffectProperties			EffectList;
 			nullable<Scene3d>			scene3d;
 
-			std::vector<Ext>			extLst;
+			CKeptExtensions				keptExt;
 
 			nullable_limit<Limit::BWMode>	bwMode;
 

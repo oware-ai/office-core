@@ -252,6 +252,7 @@ add_library(PPTXFormatLib STATIC
 	${PPTX_FORMAT_DIR}/Logic/SmartArt.cpp
 	${PPTX_FORMAT_DIR}/Logic/Sp3d.cpp
 	${PPTX_FORMAT_DIR}/Logic/SpPr.cpp
+	${PPTX_FORMAT_DIR}/KeptExtensions.cpp
 	${PPTX_FORMAT_DIR}/Logic/SpTree.cpp
 	${PPTX_FORMAT_DIR}/Logic/SpTreeElem.cpp
 	${PPTX_FORMAT_DIR}/Logic/StyleRef.cpp

@@ -87,9 +87,7 @@ namespace PPTX
 			else if (name == _T("scrgbClr"))
 			{
 				Logic::SrgbClr* pSrgbClr = new Logic::SrgbClr();
-				*pSrgbClr = oReader;
-
-				pSrgbClr->fromXML(oReader);
+				pSrgbClr->fromXMLScRgb(oReader);
 				Color.reset(pSrgbClr);
 			}
 			else if (name == _T("prstClr"))
