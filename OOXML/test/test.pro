@@ -124,6 +124,8 @@ SOURCES += main.cpp\
            docx_drawing_ext.cpp\
            docx_symbols.cpp\
            old_formats.cpp\
+           schema_order.cpp\
+           xlsx_chart_extensions.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
            xlsx_untyped_cell_text.cpp\

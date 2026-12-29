@@ -63,7 +63,7 @@ TEST(XlsxChartExtensions, TakeTheValuesOfTheEditor)
 	const std::wstring xml = list.toXMLWithNS(L"c:");
 	EXPECT_EQ(xml.find(L"Old!"), std::wstring::npos);
 	EXPECT_NE(xml.find(L"<c15:datalabelsRange><c15:f>New!$A$1</c15:f></c15:datalabelsRange><c15:other/></c:ext></c:extLst>"), std::wstring::npos);
-	EXPECT_EQ(xml.find(L"<c:ext"), xml.rfind(L"<c:ext ") ) << "One extension";
+	EXPECT_EQ(xml.find(L"<c:ext "), xml.rfind(L"<c:ext ")) << "One extension";
 }
 
 TEST(XlsxChartExtensions, SizeOfALabelFromTheEditor)
