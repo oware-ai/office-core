@@ -229,6 +229,12 @@ namespace PPTX
 					continue;
 				}
 				const std::wstring sTag = sXml.substr(nTag, nPos - nTag);
+				if (0 != std::count(sTag.begin(), sTag.end(), L'"') % 2)
+				{
+					// inside of the value of an attribute, like a tooltip
+					++nPos;
+					continue;
+				}
 				const size_t nValue = nPos + 1 + sAttribute.length();
 				const size_t nEnd = sXml.find(L'"', nValue);
 				if (0 != sXml.compare(nPos + 1, sAttribute.length(), sAttribute) || std::wstring::npos == nEnd
