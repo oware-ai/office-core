@@ -1647,55 +1647,31 @@ namespace DocFileFormat
 		}
 	}
 
-	// Finds the FC of the next row end mark.
 	int DocumentMapping::findRowEndFc(int initialCp, int& rowEndCp, unsigned int nestingLevel )
 	{
+		const std::vector<wchar_t>& text = *m_document->Text;
+		const bool bInnerTable = nestingLevel > 1;
+
+		// An inner table has an "inner table trailer paragraph", an outer one a "table trailer paragraph"
+		const wchar_t mark = bInnerTable ? TextMark::ParagraphEnd : TextMark::CellOrRowMark;
+
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
-		TableInfo tai( papx, m_document->nWordVersion );
+		TableInfo tai( findValidPapx( fc ), m_document->nWordVersion );
 
-		if ( nestingLevel > 1 )
+		while ( tai.fInTable && !( bInnerTable ? tai.fInnerTtp : tai.fTtp ) )
 		{
-			//Its an inner table.
-			//Search the "inner table trailer paragraph"
-			while ( ( !tai.fInnerTtp ) && ( tai.fInTable ) )
-			{
-				while ( m_document->Text->at( cp ) != TextMark::ParagraphEnd )
-				{
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-
+			while ( static_cast<size_t>(cp) < text.size() && text[cp] != mark )
 				cp++;
-			}
-		}
-		else 
-		{
-			//Its an outer table.
-			//Search the "table trailer paragraph"
-			while ( ( !tai.fTtp ) && ( tai.fInTable ) )
-			{
-				while ( true )
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::CellOrRowMark)
-					{ break; }
-					cp++;
-				}
 
-				fc = m_document->FindFileCharPos( cp );
+			// The rest of the text can be without a mark, e.g. after the last inner table
+			if ( static_cast<size_t>(cp) >= text.size() )
+				break;
 
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-				cp++;
-			}
+			fc = m_document->FindFileCharPos( cp );
+			tai = TableInfo( findValidPapx( fc ), m_document->nWordVersion );
+			cp++;
 		}
 
 		rowEndCp = cp;
@@ -1708,59 +1684,8 @@ namespace DocFileFormat
 		if (static_cast<size_t>(initialCp) >= m_document->Text->size())
 		{ return initialCp; }
 
-		int cp = initialCp;
-		int fc = m_document->FindFileCharPos( cp );
-
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
-		TableInfo tai( papx, m_document->nWordVersion );
-
-		if ( nestingLevel > 1 )
-		{
-			//Its an inner table.
-			//Search the "inner table trailer paragraph"
-			while ( ( !tai.fInnerTtp ) && ( tai.fInTable ) )
-			{
-				while ( true )
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::ParagraphEnd)
-					{ break; }
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-
-				cp++;
-			}
-		}
-		else 
-		{
-			//Its an outer table.
-			//Search the "table trailer paragraph"
-			while ( ( !tai.fTtp ) && ( tai.fInTable ) )
-			{
-				while (true)
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::CellOrRowMark)
-					{ break; }
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-				cp++;
-			}
-		}
-
-		return fc;
+		int rowEndCp = initialCp;
+		return findRowEndFc( initialCp, rowEndCp, nestingLevel );
 	}
 
 	/// Writes the table row that starts at the given cp value and ends at the next row end mark
@@ -1792,7 +1717,7 @@ namespace DocFileFormat
 		{
 			//It's an inner table.
 			//Write until the first "inner trailer paragraph" is reached
-			while ( ( ( m_document->Text->at( cp ) != TextMark::ParagraphEnd ) || !( tai.fInnerTtp ) ) && tai.fInTable )
+			while ( static_cast<size_t>(cp) < m_document->Text->size() && ( ( m_document->Text->at( cp ) != TextMark::ParagraphEnd ) || !( tai.fInnerTtp ) ) && tai.fInTable )
 			{
 				cp = writeTableCell( cp, &tapx, grid, gridIndex, cellIndex, nestingLevel );
 				cellIndex++;
@@ -1808,7 +1733,7 @@ namespace DocFileFormat
 		{
 			//It's a outer table
 			//Write until the first "row end trailer paragraph" is reached
-			while ( ( ( m_document->Text->at( cp ) != TextMark::CellOrRowMark ) || !( tai.fTtp ) ) 
+			while ( static_cast<size_t>(cp) < m_document->Text->size() && ( ( m_document->Text->at( cp ) != TextMark::CellOrRowMark ) || !( tai.fTtp ) ) 
 				&& tai.fInTable )
 			{
 				cp = writeTableCell( cp, &tapx, grid, gridIndex, cellIndex, nestingLevel );
@@ -1899,7 +1824,7 @@ namespace DocFileFormat
 			ParagraphPropertyExceptions* papx = findValidPapx( fc );
 			TableInfo tai( papx, m_document->nWordVersion );
 
-			while ( !tai.fInnerTableCell )
+			while ( static_cast<size_t>(cpCellEnd) < m_document->Text->size() && !tai.fInnerTableCell )
 			{
 				cpCellEnd++;
 
@@ -1913,7 +1838,7 @@ namespace DocFileFormat
 		}
 		else 
 		{
-			while ( m_document->Text->at( cpCellEnd ) != TextMark::CellOrRowMark )
+			while ( static_cast<size_t>(cpCellEnd) < m_document->Text->size() && m_document->Text->at( cpCellEnd ) != TextMark::CellOrRowMark )
 			{
 				cpCellEnd++;
 			}
