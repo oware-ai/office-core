@@ -81,6 +81,46 @@ TEST(KeptObjects, Document)
 	EXPECT_EQ(Count(types, "PartName=\"/word/" + model + "\" ContentType=\"model/gltf.binary\""), 1u) << types;
 }
 
+namespace
+{
+	// The data of the control with this name. Checks its shape, too
+	std::string GetControlData(const std::wstring& dir, const std::string& name)
+	{
+		const std::wstring word = dir + L"word" + SEP;
+		const std::string xml = ReadFileBytes(word + L"document.xml");
+		const size_t pos = xml.find("w:name=\"" + name + "\"");
+		if (std::string::npos == pos)
+			return "No control in " + xml;
+		const std::string control = xml.substr(xml.rfind('<', pos));
+		EXPECT_TRUE(Has(xml, " id=\"" + Attribute(control, "<w:control ", "w:shapeid") + "\"")) << xml;
+
+		const std::string part = Target(ReadFileBytes(word + L"_rels" + SEP + L"document.xml.rels"), Attribute(control, "<w:control ", "r:id"));
+		EXPECT_EQ(part.substr(0, 8), "activeX/") << part;
+		EXPECT_TRUE(Has(ReadFileBytes(dir + L"[Content_Types].xml"), "PartName=\"/word/" + part + "\" ContentType=\"application/vnd.ms-office.activeX+xml\""));
+		const std::string ocx  = ReadFileBytes(word + ToPath(part));
+		const std::string data = Target(ReadFileBytes(word + L"activeX" + SEP + L"_rels" + SEP + ToPath(part.substr(8)) + L".rels"), Attribute(ocx, "<ax:ocx ", "r:id"));
+		return ReadFileBytes(word + L"activeX" + SEP + ToPath(data));
+	}
+}
+
+TEST(KeptObjects, Controls)
+{
+	const std::wstring dir = Save(L"ExampleFiles" + SEP + L"docx2bin" + SEP + L"kept_objects.docx", L".docx");
+	const std::string xml  = ReadFileBytes(dir + L"word" + SEP + L"document.xml");
+	EXPECT_EQ(GetControlData(dir, "CheckBox1"), "settings of the control");
+	EXPECT_TRUE(Has(xml, "<w:object w:dxaOrig=\"1440\" w:dyaOrig=\"480\">")) << xml;
+	EXPECT_FALSE(Has(xml, "w:kept")) << xml;
+
+	// Without a picture
+	const std::wstring source = L"ExampleFiles" + SEP + L"activex_groupname" + SEP + L"groupname.docx";
+	const std::wstring original = GetWorkDir() + SEP + L"source";
+	std::string error;
+	ASSERT_TRUE(Unpack(source, original, error)) << error;
+	const std::wstring options = Save(source, L".docx");
+	EXPECT_EQ(GetControlData(options, "OptionButton1"), ReadFileBytes(original + SEP + L"word" + SEP + L"activeX" + SEP + L"activeX1.bin"));
+	EXPECT_EQ(GetControlData(options, "OptionButton2"), ReadFileBytes(original + SEP + L"word" + SEP + L"activeX" + SEP + L"activeX2.bin"));
+}
+
 TEST(KeptObjects, Sheet)
 {
 	const std::wstring dir = Save(L"ExampleFiles" + SEP + L"xlsx2bin" + SEP + L"kept_objects.xlsx", L".xlsx");

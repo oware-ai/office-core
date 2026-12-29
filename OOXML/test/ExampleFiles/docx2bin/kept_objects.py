@@ -29,11 +29,16 @@ M3=MS+'drawing/2017/model3d'
 # Word itself has the prefixes at the root, and a VML picture for ink
 ink=both('Requires="wpi"',drawing(1,'Ink 1',INKURI,f'<w14:contentPart bwMode="auto" r:id="rId2"><w14:nvContentPartPr><w14:cNvContentPartPr/></w14:nvContentPartPr><w14:xfrm>{XFRM}</w14:xfrm></w14:contentPart>'),'<w:pict><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"/><v:shape id="Ink 1" o:spid="_x0000_i1025" type="#_x0000_t75" style="width:70.85pt;height:47.25pt"><v:imagedata r:id="rId1" o:title=""/></v:shape></w:pict>')
 model=both(f'xmlns:am3d="{M3}" Requires="am3d"',drawing(2,'Model',M3,f'<am3d:model3d r:embed="rId3"><am3d:spPr><a:xfrm>{XFRM}</a:xfrm></am3d:spPr><am3d:raster rName="Office3DRenderer" rVer="16.0.8326"><am3d:blip r:embed="rId1"/></am3d:raster></am3d:model3d>'),drawing(2,'Model',DML+'picture',PIC))
+AX='http://schemas.microsoft.com/office/2006/activeX'
+control='<w:object w:dxaOrig="1440" w:dyaOrig="480"><v:shape id="_x0000_i1026" type="#_x0000_t75" style="width:72pt;height:24pt" o:ole=""><v:imagedata r:id="rId1" o:title=""/></v:shape><w:control r:id="rId4" w:name="CheckBox1" w:shapeid="_x0000_i1026"/></w:object>'
 write(sys.argv[1],{
-'[Content_Types].xml':types([('word/document.xml',OX+'wordprocessingml.document.main+xml'),('word/ink/ink1.xml','application/inkml+xml')]),
+'[Content_Types].xml':types([('word/document.xml',OX+'wordprocessingml.document.main+xml'),('word/ink/ink1.xml','application/inkml+xml'),('word/activeX/activeX1.xml','application/vnd.ms-office.activeX+xml'),('word/activeX/activeX1.bin','application/vnd.ms-office.activeX')]),
 '_rels/.rels':rels([('rId1',REL+'/officeDocument','word/document.xml')]),
-'word/document.xml':HEAD+f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{REL}" {MC} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:wp="{DML}wordprocessingDrawing" xmlns:w14="{MS}word/2010/wordml" xmlns:wpi="{INKURI}"><w:body><w:p><w:r>{ink}</w:r></w:p><w:p><w:r>{model}</w:r></w:p></w:body></w:document>',
-'word/_rels/document.xml.rels':rels([('rId1',REL+'/image','media/image1.png'),('rId2',REL+'/customXml','ink/ink1.xml'),('rId3',MODEL,'media/model3d1.glb')]),
+'word/document.xml':HEAD+f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{REL}" {MC} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:wp="{DML}wordprocessingDrawing" xmlns:w14="{MS}word/2010/wordml" xmlns:wpi="{INKURI}"><w:body><w:p><w:r>{ink}</w:r></w:p><w:p><w:r>{model}</w:r></w:p><w:p><w:r>{control}</w:r></w:p></w:body></w:document>',
+'word/_rels/document.xml.rels':rels([('rId1',REL+'/image','media/image1.png'),('rId2',REL+'/customXml','ink/ink1.xml'),('rId3',MODEL,'media/model3d1.glb'),('rId4',REL+'/control','activeX/activeX1.xml')]),
+'word/activeX/activeX1.xml':HEAD+f'<ax:ocx ax:classid="{{8BD21D40-EC42-11CE-9E0D-00AA006002F3}}" ax:persistence="persistStreamInit" r:id="rId1" xmlns:ax="{AX}" xmlns:r="{REL}"/>',
+'word/activeX/_rels/activeX1.xml.rels':rels([('rId1',MS+'2006/relationships/activeXControlBinary','activeX1.bin')]),
+'word/activeX/activeX1.bin':b'settings of the control',
 'word/media/image1.png':PNG,'word/media/model3d1.glb':b'glTF of the model','word/ink/ink1.xml':INK})
 M='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 XINK=MS+'excel/2010/spreadsheetDrawing'

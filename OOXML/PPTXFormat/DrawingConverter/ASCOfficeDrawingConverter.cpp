@@ -1790,6 +1790,10 @@ bool CDrawingConverter::ParceObject(const std::wstring& strXml, std::wstring* pM
 					//std::wstring test;
 					if (pElem)
 					{
+						if (pElem->is<PPTX::Logic::Pic>())
+							pElem->as<PPTX::Logic::Pic>().spPr.keptExt.AddControl(oParseNode);
+						else if (pElem->is<PPTX::Logic::Shape>())
+							pElem->as<PPTX::Logic::Shape>().spPr.keptExt.AddControl(oParseNode);
 						m_pBinaryWriter->WriteRecord1(1, *pElem);
 						//test = pElem->toXML();
 					}
@@ -5350,9 +5354,17 @@ void CDrawingConverter::SaveObject(LONG lStart, LONG lLength, const std::wstring
 				m_pOOXToVMLRenderer = new COOXToVMLGeometry();
 			oXmlWriter.m_pOOXToVMLRenderer = m_pOOXToVMLRenderer;
 
+			std::wstring sControl;
+			if (!bOle && !bSignatureLine && m_pBinaryReader->m_nDocumentType == XMLWRITER_DOC_TYPE_DOCX)
+				sControl = GetControl(oElem, bsMainProps, oXmlWriter);
+
 			if(bOle)
 			{
 				ConvertPicVML(oElem, bsMainProps, oXmlWriter);
+			}
+			else if (!sControl.empty())
+			{
+				oXmlWriter.WriteString(sControl);
 			}
 			else if(bSignatureLine)
 			{
@@ -5636,6 +5648,36 @@ std::wstring CDrawingConverter::SaveObjectBackground(LONG lStart, LONG lLength)
 	return oXmlWriter.GetXmlString();
 }
 
+// A form control in Word is always with a VML shape. Empty for other shapes and pictures
+std::wstring CDrawingConverter::GetControl(PPTX::Logic::SpTreeElem& oElem, const std::wstring& bsMainProps, NSBinPptxRW::CXmlWriter& oWriter)
+{
+	const bool bPicture = oElem.is<PPTX::Logic::Pic>();
+	if (!bPicture && !oElem.is<PPTX::Logic::Shape>())
+		return L"";
+
+	const PPTX::CKeptExtensions& oKept = bPicture ? oElem.as<PPTX::Logic::Pic>().spPr.keptExt : oElem.as<PPTX::Logic::Shape>().spPr.keptExt;
+	if (oKept.GetControl(L"<v:shape />").empty())
+		return L"";
+
+	NSBinPptxRW::CXmlWriter oShapeWriter(oWriter.m_lDocType);
+	oShapeWriter.m_lObjectIdVML         = oWriter.m_lObjectIdVML;
+	oShapeWriter.m_lObjectIdOle         = oWriter.m_lObjectIdOle;
+	oShapeWriter.m_bIsUseOffice2007     = oWriter.m_bIsUseOffice2007;
+	oShapeWriter.m_bIsTop               = oWriter.m_bIsTop;
+	oShapeWriter.m_pOOXToVMLRenderer    = oWriter.m_pOOXToVMLRenderer;
+	if (bPicture)
+		ConvertPicVML(oElem, bsMainProps, oShapeWriter);
+	else
+		ConvertShapeVML(oElem, bsMainProps, oShapeWriter);
+
+	const std::wstring sControl = oKept.GetControl(oShapeWriter.GetXmlString());
+	if (!sControl.empty())
+	{
+		oWriter.m_lObjectIdVML = oShapeWriter.m_lObjectIdVML;
+		oWriter.m_lObjectIdOle = oShapeWriter.m_lObjectIdOle;
+	}
+	return sControl;
+}
 void CDrawingConverter::ConvertPicVML(PPTX::Logic::SpTreeElem& oElem, const std::wstring& bsMainProps, NSBinPptxRW::CXmlWriter& oWriter)
 {
     ConvertMainPropsToVML(bsMainProps, oWriter, oElem);
