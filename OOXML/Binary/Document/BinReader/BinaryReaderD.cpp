@@ -41,6 +41,7 @@
 #include "BinaryReaderD.h"
 
 #include "../BinWriter/BinReaderWriterDefines.h"
+#include "../BinWriter/KeptXml.h"
 #include "../../Sheets/Writer/BinaryReaderS.h"
 
 #include "../../../PPTXFormat/Logic/HeadingVariant.h"
@@ -894,6 +895,10 @@ int Binary_rPrReader::ReadContent(BYTE type, long length, void* poResult)
 			pRPr->m_oKern.Init(); pRPr->m_oKern->m_oVal.Init();
 			pRPr->m_oKern->m_oVal->FromHps(m_oBufferedStream.GetLong());
 		}break;
+		case KeptXml::c_nType:
+		{
+			KeptXml::Read(*pRPr, m_oBufferedStream.GetString3(length));
+		}break;
 		
 		default:
 		res = c_oSerConstants::ReadUnknown;
@@ -1067,6 +1072,10 @@ int Binary_pPrReader::ReadContent(BYTE type, long length, void* poResult)
 	{
 		pPPr->m_oBidi.Init();
 		pPPr->m_oBidi->m_oVal.FromBool(m_oBufferedStream.GetBool());
+	}break;
+	case KeptXml::c_nType:
+	{
+		KeptXml::Read(*pPPr, m_oBufferedStream.GetString3(length));
 	}break;
 	default:
 		res = c_oSerConstants::ReadUnknown;
@@ -1584,6 +1593,10 @@ int Binary_pPrReader::Read_SecPr(BYTE type, long length, void* poResult)
 	{
 		pSectPr->m_oBidi.Init();
 		pSectPr->m_oBidi->m_oVal.FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (KeptXml::c_nType == type)
+	{
+		KeptXml::Read(*pSectPr, m_oBufferedStream.GetString3(length));
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -2656,6 +2669,12 @@ int Binary_tblPrReader::Read_RowPr(BYTE type, long length, void* poResult)
 		READ1_DEF(length, res, this->oBinary_pPrReader.ReadCnfStyle, &cnf);
 		
 		pCStringWriter->WriteString(L"<w:cnfStyle" + cnf.ToString() + L"/>");
+	}
+	else if (KeptXml::c_nType == type)
+	{
+		OOX::Logic::CTableRowProperties rowPr;
+		KeptXml::Read(rowPr, m_oBufferedStream.GetString3(length));
+		pCStringWriter->WriteString(KeptXml::GetInnerXml(rowPr.toXML()));
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;

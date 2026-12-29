@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "BinaryWriterD.h"
+#include "KeptXml.h"
 
 #include "../DocWrapper/FontProcessor.h"
 #include "../../../../Common/Base64.h"
@@ -942,6 +943,7 @@ void Binary_rPrWriter::Write_rPr(OOX::Logic::CRunProperty* rPr)
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
 		m_oBcw.m_oStream.WriteLONG(rPr->m_oKern.get().m_oVal.get().ToHps());
 	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, *rPr);
 }
 void Binary_rPrWriter::Write_rPrChange(const OOX::Logic::CRPrChange& rPrChange)
 {
@@ -1172,7 +1174,9 @@ void Binary_pPrWriter::Write_pPr(const OOX::Logic::CParagraphProperty& pPr)
 		m_oBcw.m_oStream.WriteBYTE(c_oSerProp_pPrType::Bidi);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBOOL(pPr.m_oBidi->m_oVal.ToBool());
-	}}
+	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, pPr);
+}
 void Binary_pPrWriter::WritePPrChange(const OOX::Logic::CPPrChange& pPrChange)
 {
 	int nCurPos = 0;
@@ -1573,6 +1577,7 @@ void Binary_pPrWriter::WriteSectPr (OOX::Logic::CSectionProperty* pSectPr)
 		m_oBcw.m_oStream.WriteBOOL(pSectPr->m_oBidi->m_oVal.ToBool());
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
+	KeptXml::WriteItems(m_oBcw, *pSectPr);
 }
 void Binary_pPrWriter::WritePageSettings(OOX::Logic::CSectionProperty* pSectPr)
 {
@@ -2413,6 +2418,7 @@ void Binary_tblPrWriter::WriteRowPr(const OOX::Logic::CTableRowProperties& rowPr
 		bpPrs.WriteCnfStyle(rowPr.m_oCnfStyle.GetPointer());
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, rowPr);
 }
 void Binary_tblPrWriter::WriteAfter(const nullable<ComplexTypes::Word::CDecimalNumber>& GridAfter, const nullable<ComplexTypes::Word::CTblWidth>& WAfter)
 {

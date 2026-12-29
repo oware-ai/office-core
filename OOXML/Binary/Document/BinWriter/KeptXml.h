@@ -1,0 +1,175 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Euro-Office contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+#pragma once
+
+#include <string>
+#include <type_traits>
+
+#include "../../../../DesktopEditor/xml/include/xmlutils.h"
+#include "../../../DocxFormat/Logic/RunProperty.h"
+#include "../../../DocxFormat/Logic/ParagraphProperty.h"
+#include "../../../DocxFormat/Logic/SectionProperty.h"
+#include "../../../DocxFormat/Logic/TableProperty.h"
+
+// Child elements of properties that the binary format has no types for. The editor doesn't use them, but keeps them and
+// writes them back, so they are sent as XML: one item per element, inside the element it belongs to.
+namespace BinDocxRW
+{
+namespace KeptXml
+{
+	// Same type for all kinds of properties, far away from the numbers that are given one after another
+	const unsigned char c_nType = 200;
+
+	template<typename TFunc> void ForEach(const OOX::Logic::CRunProperty*, TFunc func)
+	{
+		using T = OOX::Logic::CRunProperty;
+		func(&T::m_oBdr);
+		func(&T::m_oEastAsianLayout);
+		func(&T::m_oEffect);
+		func(&T::m_oEm);
+		func(&T::m_oEmboss);
+		func(&T::m_oFitText);
+		func(&T::m_oImprint);
+		func(&T::m_oNoProof);
+		func(&T::m_oOutline);
+		func(&T::m_oShadow);
+		func(&T::m_oSpecVanish);
+		func(&T::m_oStylisticSets);
+		func(&T::m_oWebHidden);
+	}
+	template<typename TFunc> void ForEach(const OOX::Logic::CParagraphProperty*, TFunc func)
+	{
+		using T = OOX::Logic::CParagraphProperty;
+		func(&T::m_oAdjustRightInd);
+		func(&T::m_oAutoSpaceDE);
+		func(&T::m_oAutoSpaceDN);
+		func(&T::m_oDivID);
+		func(&T::m_oKinsoku);
+		func(&T::m_oMirrorIndents);
+		func(&T::m_oOverflowPunct);
+		func(&T::m_oSuppressAutoHyphens);
+		func(&T::m_oSuppressOverlap);
+		func(&T::m_oTextAlignment);
+		func(&T::m_oTextboxTightWrap);
+		func(&T::m_oTextDirection);
+		func(&T::m_oTopLinePunct);
+		func(&T::m_oWordWrap);
+	}
+	template<typename TFunc> void ForEach(const OOX::Logic::CSectionProperty*, TFunc func)
+	{
+		using T = OOX::Logic::CSectionProperty;
+		func(&T::m_oFormProt);
+		func(&T::m_oNoEndnote);
+		func(&T::m_oPaperSrc);
+		func(&T::m_oTextDirection);
+		func(&T::m_oVAlign);
+	}
+	template<typename TFunc> void ForEach(const OOX::Logic::CTableRowProperties*, TFunc func)
+	{
+		using T = OOX::Logic::CTableRowProperties;
+		func(&T::m_oDivId);
+		func(&T::m_oHidden);
+	}
+
+	// <w:rPr><w:em w:val="dot"/></w:rPr> has no namespaces, so it can't be parsed on its own
+	inline std::wstring AddNamespaces(std::wstring xml)
+	{
+		const size_t pos = xml.find_first_of(L" >/", 1);
+		if (std::wstring::npos != pos)
+			xml.insert(pos, L" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+							L" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
+							L" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
+		return xml;
+	}
+
+	// <w:trPr><w:hidden/></w:trPr> -> <w:hidden/>
+	inline std::wstring GetInnerXml(const std::wstring& xml)
+	{
+		const size_t start = xml.find(L'>');
+		const size_t end   = xml.rfind(L"</");
+		return std::wstring::npos == start || std::wstring::npos == end || end <= start ? L"" : xml.substr(start + 1, end - start - 1);
+	}
+
+	// The color of an underline. The binary format has only its kind
+	inline bool HasUnderlineColor(const ComplexTypes::Word::CUnderline& underline)
+	{
+		return underline.m_oColor.IsInit() || underline.m_oThemeColor.IsInit();
+	}
+
+	template<typename TOut> void WriteSpecial(const OOX::Logic::CRunProperty& pr, TOut out)
+	{
+		if (pr.m_oU.IsInit() && HasUnderlineColor(pr.m_oU.get()))
+		{
+			OOX::Logic::CRunProperty element;
+			element.m_oU = pr.m_oU;
+			out(element.toXML());
+		}
+	}
+	template<typename TPr, typename TOut> void WriteSpecial(const TPr&, TOut) {}
+
+	template<typename TPr, typename TOut> void ForEachXml(const TPr& pr, TOut out)
+	{
+		ForEach(&pr, [&](auto member)
+		{
+			if (!(pr.*member).IsInit())
+				return;
+
+			TPr element;
+			element.*member = pr.*member;
+			out(element.toXML());
+		});
+		WriteSpecial(pr, out);
+	}
+	// For properties that are written as type, length type, value
+	template<typename TStream, typename TPr> void WriteProperties(TStream& stream, const TPr& pr)
+	{
+		ForEachXml(pr, [&](const std::wstring& xml)
+		{
+			stream.WriteBYTE(c_nType);
+			stream.WriteBYTE(6); // c_oSerPropLenType::Variable
+			stream.WriteStringW(xml);
+		});
+	}
+	// For properties that are written as type, length, value
+	template<typename TWriter, typename TPr> void WriteItems(TWriter& writer, const TPr& pr)
+	{
+		ForEachXml(pr, [&](const std::wstring& xml)
+		{
+			const int pos = writer.WriteItemStart(c_nType);
+			writer.m_oStream.WriteStringW3(xml);
+			writer.WriteItemEnd(pos);
+		});
+	}
+
+	inline void ReadSpecial(OOX::Logic::CRunProperty& pr, const OOX::Logic::CRunProperty& element)
+	{
+		if (!element.m_oU.IsInit() || !pr.m_oU.IsInit())
+			return;
+
+		pr.m_oU->m_oColor      = element.m_oU->m_oColor;
+		pr.m_oU->m_oThemeColor = element.m_oU->m_oThemeColor;
+		pr.m_oU->m_oThemeShade = element.m_oU->m_oThemeShade;
+		pr.m_oU->m_oThemeTint  = element.m_oU->m_oThemeTint;
+	}
+	template<typename TPr> void ReadSpecial(TPr&, const TPr&) {}
+
+	template<typename TPr> void Read(TPr& pr, const std::wstring& xml)
+	{
+		XmlUtils::CXmlLiteReader reader;
+		if (xml.empty() || !reader.FromString(AddNamespaces(xml)) || !reader.ReadNextNode())
+			return;
+
+		TPr element;
+		element.fromXML(reader);
+		ForEach(&pr, [&](auto member)
+		{
+			if ((element.*member).IsInit())
+				pr.*member = element.*member;
+		});
+		ReadSpecial(pr, element);
+	}
+}
+}

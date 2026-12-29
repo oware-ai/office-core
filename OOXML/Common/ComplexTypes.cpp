@@ -1867,7 +1867,7 @@ namespace Word
 		}
 		if (m_oID.IsInit())
 		{
-			sResult += L"w:themeTint=\"";
+			sResult += L"w:id=\"";
 			sResult += m_oID->ToString();
 			sResult += L"\" ";
 		}
@@ -1880,7 +1880,7 @@ namespace Word
 		if (m_oVertCompress.IsInit())
 		{
 			sResult += L"w:vertCompress=\"";
-			sResult += m_oVert->ToString();
+			sResult += m_oVertCompress->ToString();
 			sResult += L"\" ";
 		}
 		return sResult;
@@ -2105,7 +2105,7 @@ namespace Word
 		if (m_oColor.IsInit())
 		{
 			sResult += L"w:color=\"";
-			sResult += m_oColor->ToString();
+			sResult += m_oColor->ToStringNoAlpha();
 			sResult += L"\" ";
 		}
 		if (m_oThemeColor.IsInit())

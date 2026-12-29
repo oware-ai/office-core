@@ -66,6 +66,24 @@ namespace OOX
 		CStylisticSets::CStylisticSets(OOX::Document *pMain) : WritingElementWithChilds<ComplexTypes::Word::CStylisticSet>(pMain)
 		{
 		}
+		// The items belong to the list, so a copy needs its own
+		CStylisticSets::CStylisticSets(const CStylisticSets& other) : WritingElementWithChilds<ComplexTypes::Word::CStylisticSet>(other.m_pMainDocument)
+		{
+			*this = other;
+		}
+		CStylisticSets& CStylisticSets::operator=(const CStylisticSets& other)
+		{
+			if (this == &other)
+				return *this;
+
+			ClearItems();
+			for (const ComplexTypes::Word::CStylisticSet* item : other.m_arrItems)
+			{
+				if (item)
+					m_arrItems.push_back(new ComplexTypes::Word::CStylisticSet(*item));
+			}
+			return *this;
+		}
 		CStylisticSets::~CStylisticSets() {}
 		void CStylisticSets::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -77,7 +95,7 @@ namespace OOX
 			{
 				std::wstring sName = oReader.GetNameNoNS();
 
-				if (L"stylisticSet" == sName)
+				if (L"styleSet" == sName)
 				{
 					m_arrItems.push_back(PPTX::CreatePtrXmlContent<ComplexTypes::Word::CStylisticSet>(oReader));
 				}
@@ -94,7 +112,7 @@ namespace OOX
 			{
 				if (m_arrItems[i])
 				{
-					sResult += m_arrItems[i]->ValNode(L"w14:stylisticSet");
+					sResult += m_arrItems[i]->ValNode(L"w14:styleSet");
 				}
 			}
 

@@ -62,6 +62,8 @@ namespace OOX
 		public:
 			WritingElement_AdditionMethods(CStylisticSets)
 			CStylisticSets(OOX::Document *pMain = nullptr);
+			CStylisticSets(const CStylisticSets& other);
+			CStylisticSets& operator=(const CStylisticSets& other);
 			virtual ~CStylisticSets();
 
 			virtual std::wstring toXML() const;
