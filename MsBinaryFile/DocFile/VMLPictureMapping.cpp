@@ -168,11 +168,17 @@ namespace DocFileFormat
 
 		return !newXmlString.empty();
 	}
-	bool VMLPictureMapping::ParseEmbeddedEquation(std::pair<boost::shared_array<char>, size_t>& data, std::wstring& xmlString)
+	bool VMLPictureMapping::ParseEmbeddedEquation(const std::pair<boost::shared_array<char>, size_t>& data, std::wstring& xmlString, std::wstring& paraXmlString)
 	{
 		xmlString.clear();
+		paraXmlString.clear();
 
 		if (data.second == 0 || !data.first) return false;
+
+		// The text ends with a zero. The parser stops there and loses the last part it has read
+		size_t nSize = data.second;
+		while (nSize > 0 && data.first[nSize - 1] == 0) --nSize;
+		if (nSize == 0) return false;
 
 		std::wstring sTempFolder = m_context->_doc->m_sTempFolder;
 		if (sTempFolder.empty())
@@ -184,7 +190,7 @@ namespace DocFileFormat
 
 		NSFile::CFileBinary file;
 		file.CreateFileW(sTempXmlFile);
-		file.WriteFile((BYTE*)data.first.get(), data.second);
+		file.WriteFile((BYTE*)data.first.get(), nSize);
 		file.CloseFile();
 
 		OOX::CPath path(sTempXmlFile);
@@ -217,6 +223,7 @@ namespace DocFileFormat
 							{
 								res = true;
 								xmlString = (*kt)->toXML();
+								paraXmlString = mathPara->toXML();
 								break;
 							}
 						}
@@ -337,7 +344,7 @@ namespace DocFileFormat
 
 					m_embeddedData = pXml->data;
 
-					if (ParseEmbeddedEquation(m_embeddedData, m_equationXml))
+					if (ParseEmbeddedEquation(m_embeddedData, m_equationXml, m_equationParaXml))
 					{
 						m_isEmbedded = false;
 					}

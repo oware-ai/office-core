@@ -84,13 +84,14 @@ namespace DocFileFormat
 			m_pXmlWriter->WriteAttribute( L"xmlns:wp14", L"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing");
 			m_pXmlWriter->WriteAttribute( L"xmlns:wp", L"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing");
 			m_pXmlWriter->WriteAttribute( L"xmlns:w14", L"http://schemas.microsoft.com/office/word/2010/wordml" );
+			m_pXmlWriter->WriteAttribute( L"xmlns:w15", L"http://schemas.microsoft.com/office/word/2012/wordml" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:wpg", L"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:wpi", L"http://schemas.microsoft.com/office/word/2010/wordprocessingInk" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:wne", L"http://schemas.microsoft.com/office/word/2006/wordml" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:wps", L"http://schemas.microsoft.com/office/word/2010/wordprocessingShape" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:a", L"http://schemas.openxmlformats.org/drawingml/2006/main" );
 			m_pXmlWriter->WriteAttribute( L"xmlns:m", L"http://schemas.openxmlformats.org/officeDocument/2006/math" );
-			m_pXmlWriter->WriteAttribute( L"mc:Ignorable", L"w14 wp14" );
+			m_pXmlWriter->WriteAttribute( L"mc:Ignorable", L"w14 w15 wp14" );
             m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
 			PictureBulletsMapping();
@@ -100,6 +101,7 @@ namespace DocFileFormat
 				//start abstractNum
                 m_pXmlWriter->WriteNodeBegin( L"w:abstractNum", TRUE );
                 m_pXmlWriter->WriteAttribute( L"w:abstractNumId", FormatUtils::SizeTToWideString( i /*+ 1 */));
+				m_pXmlWriter->WriteAttribute( L"w15:restartNumberingAfterBreak", L"0" );
                 m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
 				//nsid
@@ -136,7 +138,7 @@ namespace DocFileFormat
 				for (size_t j = 0; j < length; ++j)
 				{
 					ListLevel* lvl = rglst->listData[i]->rglvl->at(j);
-					LevelMapping(lvl, j, rglst->listData[i]->rgistd[j]);
+					LevelMapping(lvl, j, rglst->listData[i]->rgistd[j], j < rglst->listData[i]->levelTemplates.size() ? rglst->listData[i]->levelTemplates[j] : 0);
 				}
 
 				//end abstractNum
@@ -199,7 +201,7 @@ namespace DocFileFormat
                         m_pXmlWriter->WriteNodeEnd( L"", TRUE );
 					}
 
-					LevelMapping((*iter)->lvl, 0, ListData::ISTD_NIL);
+					LevelMapping((*iter)->lvl, (*iter)->ilvl, ListData::ISTD_NIL);
 
                     m_pXmlWriter->WriteNodeEnd(L"w:lvlOverride");
 				}
@@ -564,7 +566,7 @@ namespace DocFileFormat
         m_pXmlWriter->WriteNodeEnd(L"w:lvl");
 	}
 
-	void NumberingMapping::LevelMapping(const ListLevel* lvl, unsigned int level, short styleIndex)
+	void NumberingMapping::LevelMapping(const ListLevel* lvl, unsigned int level, short styleIndex, int templateCode)
 	{
 		if (!lvl) return;
 
@@ -578,6 +580,10 @@ namespace DocFileFormat
 
         m_pXmlWriter->WriteNodeBegin( L"w:lvl", TRUE );
         m_pXmlWriter->WriteAttribute( L"w:ilvl", FormatUtils::IntToWideString(level));
+		if (templateCode != 0)
+			m_pXmlWriter->WriteAttribute( L"w:tplc", FormatUtils::IntToFormattedWideString(templateCode, L"%08X"));
+		if (lvl->fTentative)
+			m_pXmlWriter->WriteAttribute( L"w:tentative", L"1" );
         m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
 // starts at
@@ -592,11 +598,14 @@ namespace DocFileFormat
         m_pXmlWriter->WriteAttribute( L"w:val", GetNumberFormatWideString(lvl->nfc));
         m_pXmlWriter->WriteNodeEnd( L"", TRUE );
 
-// suffix
+// the level that starts the numbers again
 
-        m_pXmlWriter->WriteNodeBegin( L"w:suff", TRUE );
-        m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString(lvl->ixchFollow, &FollowingCharMap[0][0], 3, 8));
-        m_pXmlWriter->WriteNodeEnd( L"", TRUE );
+		if (lvl->fNoRestart)
+		{
+			m_pXmlWriter->WriteNodeBegin( L"w:lvlRestart", TRUE );
+			m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::IntToWideString(lvl->ilvlRestartLim));
+			m_pXmlWriter->WriteNodeEnd( L"", TRUE );
+		}
 
 // style
 // The style id is used for a reverse reference. 
@@ -608,6 +617,20 @@ namespace DocFileFormat
             m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::XmlEncode(StyleSheetMapping::MakeStyleId(m_document->Styles->Styles->at(styleIndex))));
             m_pXmlWriter->WriteNodeEnd( L"", TRUE );
 		}
+
+// all numbers as digits
+
+		if (lvl->fLegal)
+		{
+			m_pXmlWriter->WriteNodeBegin( L"w:isLgl", TRUE );
+			m_pXmlWriter->WriteNodeEnd( L"", TRUE );
+		}
+
+// suffix
+
+        m_pXmlWriter->WriteNodeBegin( L"w:suff", TRUE );
+        m_pXmlWriter->WriteAttribute( L"w:val", FormatUtils::MapValueToWideString(lvl->ixchFollow, &FollowingCharMap[0][0], 3, 8));
+        m_pXmlWriter->WriteNodeEnd( L"", TRUE );
 
 // Number level text
 
@@ -622,6 +645,8 @@ namespace DocFileFormat
 		{
             m_pXmlWriter->WriteNodeBegin( L"w:legacy", TRUE );
             m_pXmlWriter->WriteAttribute( L"w:legacy", L"1" );
+            m_pXmlWriter->WriteAttribute( L"w:legacySpace", FormatUtils::IntToWideString(lvl->dxaSpace));
+            m_pXmlWriter->WriteAttribute( L"w:legacyIndent", FormatUtils::IntToWideString(lvl->dxaIndent));
             m_pXmlWriter->WriteNodeEnd( L"", TRUE );
 		}
 // jc

@@ -62,6 +62,7 @@ namespace DocFileFormat
 	friend class FontTableMapping;
 	friend class StyleSheetMapping;
 	friend class NumberingMapping;
+	friend class SettingsMapping;
   
     private:
       bool fTrueType;			// When true, font is a TrueType font

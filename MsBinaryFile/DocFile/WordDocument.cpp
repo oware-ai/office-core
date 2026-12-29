@@ -120,6 +120,18 @@ namespace DocFileFormat
 		nDocumentCodePageInfo = 0;
 	}
 
+	bool WordDocument::ReadTableData(unsigned int nOffset, unsigned int nSize, std::vector<unsigned char>& arData) const
+	{
+		arData.clear();
+		if (!TableStream || nSize == 0 || nOffset >= TableStream->size() || nSize > TableStream->size() - nOffset) return false;
+
+		arData.resize(nSize);
+		TableStream->seek(nOffset);
+		if (TableStream->read(arData.data(), nSize) != nSize) arData.clear();
+
+		return !arData.empty();
+	}
+
 	WordDocument::~WordDocument()
 	{
 		Clear();

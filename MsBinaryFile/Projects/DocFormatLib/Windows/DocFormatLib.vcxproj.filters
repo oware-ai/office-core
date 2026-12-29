@@ -478,6 +478,15 @@
     <ClInclude Include="..\..\..\DocFile\SettingsMapping.h">
       <Filter>Converter</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\DocFile\ExtraPartsMapping.h">
+      <Filter>Converter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\DocFile\BuiltInStyleNames.h">
+      <Filter>Converter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\DocFile\TableStyleCellMapping.h">
+      <Filter>Converter</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\DocFile\StyleSheetMapping.h">
       <Filter>Converter</Filter>
     </ClInclude>
@@ -636,6 +645,9 @@
       <Filter>Converter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\DocFile\SettingsMapping.cpp">
+      <Filter>Converter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\DocFile\ExtraPartsMapping.cpp">
       <Filter>Converter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\DocFile\StyleSheetMapping.cpp">

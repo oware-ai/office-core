@@ -77,5 +77,14 @@ namespace DocFileFormat
       void writeNoteSettings( const WordDocumentProperties* dop );
       void appendNoteSettings( XMLTools::XMLElement& oNotePr, short nPosition, short nFormat, short nStart, short nRestart );
       void writeCompatibilitySettings( const WordDocumentProperties* dop );
+      void writeFlag( const wchar_t* sName, bool bValue );
+      void writeValue( const wchar_t* sName, const std::wstring& sValue );
+      void writeDocumentFlags( const WordDocumentProperties* dop );
+      void writeProtection( const WordDocumentProperties* dop );
+      void writeVariables();
+      void writeMathSettings( const WordDocumentProperties* dop );
+      void writeThemeSettings();
+      void writeShapeDefaults();
+      std::wstring getStyleId( int istd );
   };
 }

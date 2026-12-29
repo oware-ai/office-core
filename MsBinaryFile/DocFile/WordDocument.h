@@ -99,6 +99,7 @@ namespace DocFileFormat
 		friend class OpenXmlPackage;
 		friend class TextboxMapping;
 		friend class SettingsMapping;
+		friend class ExtraPartsMapping;
 		friend class WordprocessingDocument;
 	public:
 
@@ -153,6 +154,13 @@ namespace DocFileFormat
 					return -1;
 				return fc;
 			}
+		}
+		/// The bytes of a part of the table stream, false if the file doesn't have it
+		bool ReadTableData(unsigned int nOffset, unsigned int nSize, std::vector<unsigned char>& arData) const;
+
+		inline bool HasEndnotesPart() const
+		{
+			return FIB->m_RgLw97.ccpEdn > 0 || (headerAndFooterTable && (headerAndFooterTable->GetNoteStory(3) || headerAndFooterTable->GetNoteStory(4)));
 		}
 		inline int GetCharSize(int cp)
 		{

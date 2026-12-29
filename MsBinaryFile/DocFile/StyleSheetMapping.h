@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "WordDocument.h"
@@ -68,6 +73,9 @@ namespace DocFileFormat
 		/// Chooses the correct style name.
 		/// Word 2007 needs the identifier instead of the stylename for translating it into the UI language.
 		std::wstring getStyleName( StyleSheetDescription* std );
+		void writeLatentStyles( StyleSheet* sheet );
+		/// Writes the formatting of the first row, the last column, the bands etc. of a table style
+		void writeConditionalFormatting( StyleSheet* sheet, StyleSheetDescription* style );
 		/// Writes the "NormalTable" default style
 		void writeNormalTableStyle();
 	};

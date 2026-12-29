@@ -107,7 +107,6 @@ namespace DocFileFormat
         XMLTools::XMLElement pgNumType	(L"w:pgNumType");
 
 		HeaderAndFooterTable* pTable = _ctx->_doc->headerAndFooterTable;
-        bool bHasEndnoteNumFmt = false;
 
 		if (pTable)
 		{
@@ -339,7 +338,6 @@ namespace DocFileFormat
 			case sprmSNfcEdnRef:
             {
                 appendValueElement( &endnotePr, L"numFmt", NumberingMapping::GetNumberFormatWideString( FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize ) ), true );
-                bHasEndnoteNumFmt = true;
             }
                 break;
 
@@ -424,6 +422,19 @@ namespace DocFileFormat
 			case sprmSFTitlePage:
 			{
                 appendFlagElement (m_pXmlNode, *iter, L"titlePg", true );
+			}break;
+
+			case sprmSFProtected:
+			{
+				// the part of a protected form that anybody may change
+				if ( iter->argumentsSize > 0 && iter->Arguments[0] != 0 )
+					appendValueElement( m_pXmlNode, L"formProt", L"0", true );
+			}break;
+
+			case sprmSLBetween:
+			{
+				if ( iter->argumentsSize > 0 && iter->Arguments[0] != 0 )
+					appendValueAttribute( &cols, L"w:sep", std::wstring( L"1" ) );
 			}break;
 
 			case sprmSFRTLGutter:
@@ -513,11 +524,6 @@ namespace DocFileFormat
 		appendValueAttribute( &pgMar, L"w:header", std::wstring( L"720" ) );
 		appendValueAttribute( &pgMar, L"w:footer", std::wstring( L"720" ) );
 		appendValueAttribute( &pgMar, L"w:gutter", std::wstring( L"0" ) );
-
-        if (!bHasEndnoteNumFmt)
-        {
-            appendValueElement( &endnotePr, L"numFmt", L"decimal", true );
-        }
 
 		if (bWasSprmSFPgnRestart && !wsSprmSPgnStart.empty() )
             appendValueAttribute( &pgNumType, L"w:start", wsSprmSPgnStart );

@@ -161,6 +161,18 @@ namespace DocFileFormat
                     appendFlagElement( _pPr, *iter, L"autoSpaceDN", true );
 				}break;				
 
+				case sprmPFAdjustRight:
+				{
+					appendFlagElement( _pPr, *iter, L"adjustRightInd", true );
+				}break;
+
+				case sprmPWAlignFont:
+				{
+					static const wchar_t* arAlign[] = { L"top", L"center", L"baseline", L"bottom", L"auto" };
+					const unsigned short nAlign = FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize );
+					if ( nAlign < 5 ) appendValueElement( _pPr, L"textAlignment", arAlign[nAlign], true );
+				}break;
+
 				case sprmPFBiDi:
 				{
 					bool val = iter->argumentsSize > 0 ? (iter->Arguments[0] != 0) : true;
@@ -464,8 +476,8 @@ namespace DocFileFormat
 
 				case sprmPIlvl:
 				{
-					if(nullptr != m_document->listTable && !m_document->listTable->listData.empty())
-                        appendValueElement( &numPr, L"ilvl", iter->Arguments[0], true );
+					// a level without a list is possible in a style
+					appendValueElement( &numPr, L"ilvl", iter->Arguments[0], true );
 				}break;
 
 				case sprmPIlfo:

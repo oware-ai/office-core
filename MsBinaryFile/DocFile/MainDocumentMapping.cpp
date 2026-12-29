@@ -103,7 +103,14 @@ namespace DocFileFormat
 			if (bFilled)
 			{
 				m_pXmlWriter->WriteNodeBegin ( L"w:background", TRUE);
-					m_pXmlWriter->WriteAttribute ( L"w:color", L"FFFFFF");
+					std::wstring sColor = L"FFFFFF";
+					if (ODRAW::OfficeArtFOPTEPtr pColor = pShape->ExtractOption(ODRAW::fillColor))
+					{
+						ODRAW::OfficeArtCOLORREF oColor((_UINT32)pColor->op);
+						m_document->CorrectColor(oColor, 0xffffff, 1);
+						if (!oColor.sColorRGB.empty()) sColor = oColor.sColorRGB;
+					}
+					m_pXmlWriter->WriteAttribute ( L"w:color", sColor);
 				m_pXmlWriter->WriteNodeEnd( L"",  TRUE, FALSE );
 				
 				VMLShapeMapping oVmlWriter (m_context, m_pXmlWriter, nullptr, nullptr,  _caller);
@@ -152,7 +159,8 @@ namespace DocFileFormat
 				else
 				{
 					//this PAPX is for a normal paragraph
-					cp = writeParagraph(cp, countTextRel);
+					// the end of the text belongs to the last paragraph, which may have nothing else
+					cp = writeParagraph(cp, m_document->nWordVersion > 0 ? countTextRel : countText);
 				}
 			}
 			else

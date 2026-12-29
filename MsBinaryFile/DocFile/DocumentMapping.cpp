@@ -49,6 +49,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <sstream>
 #include <boost/algorithm/string.hpp>
 
 namespace DocFileFormat
@@ -232,7 +233,7 @@ namespace DocFileFormat
 
 				int inpCpEnd = ( std::min )( cpEnd, cpParaEnd );
 				int	fc		 = m_document->FindFileCharPos( cp );
-				int	fcEnd	 = m_document->FindFileCharPos( inpCpEnd );
+				int	fcEnd	 = ( inpCpEnd > cp ) ? m_document->FindFileCharPosEnd( inpCpEnd ) : m_document->FindFileCharPos( inpCpEnd );
 
 				if ( fc < 0 || fcEnd < 0 || fc == fcEnd )
 					return -1;
@@ -588,7 +589,6 @@ namespace DocFileFormat
 		bool bWord			= search( f.begin(), f.end(), Word.begin(),			Word.end())				!= f.end();
 		bool bHYPERLINK		= search( f.begin(), f.end(), HYPERLINK.begin(),	HYPERLINK.end())		!= f.end();
 		bool bQUOTE			= search( f.begin(), f.end(), QUOTE.begin(),		QUOTE.end())			!= f.end();
-		(void)bQUOTE;
 		bool bEquation		= search( f.begin(), f.end(), Equation.begin(),		Equation.end())			!= f.end();
 		(void)bEquation;
 		bool bPAGE			= search( f.begin(), f.end(), PAGE.begin(),			PAGE.end())				!= f.end();
@@ -610,6 +610,12 @@ namespace DocFileFormat
 
         if (bTOC || bTocn)
 			_bContentWrite = true;
+
+		if (bQUOTE && isEquationField(cpFieldStart, cpFieldEnd))
+		{
+			_fieldLevels.back().bEquation = true;
+			return;
+		}
 
 		if ( bFORM )
 		{
@@ -652,7 +658,9 @@ namespace DocFileFormat
 		}
 		else if ( ( bMERGEFORMAT || bExcel || bWord || bOpendocument )
 				&& 
-				( ( bEMBED || bLINK ) && bChart) )
+				( ( bEMBED || bLINK ) && bChart)
+				// a chart with its workbook is an object like any other
+				&& !( bEMBED && bExcel && m_document->nWordVersion == 0 && searchNextTextMark( m_document->Text, cpFieldStart, TextMark::Picture ) < cpFieldEnd ) )
 		{
             m_pXmlWriter->WriteNodeBegin( L"w:fldChar", true );
                 m_pXmlWriter->WriteAttribute( L"w:fldCharType", L"begin" );
@@ -720,6 +728,9 @@ namespace DocFileFormat
 
 				RevisionData oData = RevisionData(chpxObj);
 
+				// the run has its own properties already
+				m_pXmlWriter->WriteString(L"</w:r><w:r>");
+
 				CharacterPropertiesMapping* rPr = new CharacterPropertiesMapping(m_pXmlWriter, m_document, &oData, _lastValidPapx, false);
 				if(rPr)
 				{
@@ -773,6 +784,14 @@ namespace DocFileFormat
 						CharacterPropertyExceptions* chpxSep = chpxs->front();
 						
 						OleObject ole ( chpxSep, m_document);
+						if (bEMBED && ole.Program.empty())
+						{
+							// only the field says which program the object is for
+							std::wistringstream oWords(f);
+							std::wstring sWord;
+							while (oWords >> sWord && std::wstring::npos == sWord.find(EMBED)) {}
+							oWords >> ole.Program;
+						}
 						OleObjectMapping oleObjectMapping( &oleObjectWriter, m_context, &pic, _caller, oVmlMapper.m_shapeId );
 						
 						if (oVmlMapper.m_isEmbedded)
@@ -846,6 +865,11 @@ namespace DocFileFormat
 		{
 			wchar_t c = chars->at(i), code = c;
 
+			if (!_fieldLevels.empty() && _fieldLevels.back().bEquation && !_fieldLevels.back().bSeparate
+				&& TextMark::FieldSeparator != code && TextMark::FieldEndMark != code)
+			{
+				continue;
+			}
 			if (TextMark::Tab == code)
 			{
                 writeTextElement(text, textType);
@@ -935,10 +959,13 @@ namespace DocFileFormat
 				{
 					_fieldLevels.back().bSeparate = true;
                     
-					XMLTools::XMLElement elem( L"w:fldChar" );
-                    elem.AppendAttribute( L"w:fldCharType", L"separate" );
+					if (!_fieldLevels.back().bEquation)
+					{
+						XMLTools::XMLElement elem( L"w:fldChar" );
+						elem.AppendAttribute( L"w:fldCharType", L"separate" );
 
-					m_pXmlWriter->WriteString( elem.GetXMLString() );
+						m_pXmlWriter->WriteString( elem.GetXMLString() );
+					}
 				}
 				if (_embeddedObject)	_skipRuns += 2;
 			}
@@ -972,6 +999,14 @@ namespace DocFileFormat
 
 				if (_fieldLevels.empty())
 					_bContentWrite = false;
+			}
+			else if (fSpec && (code == 0x0003 || code == 0x0004) && textType == L"t")
+			{
+				writeTextElement(text, textType);
+				text.clear();
+
+				XMLTools::XMLElement elem(code == 0x0003 ? L"w:separator" : L"w:continuationSeparator");
+				m_pXmlWriter->WriteString(elem.GetXMLString());
 			}
 			else if ((TextMark::Symbol == code) && fSpec)
 			{
@@ -1093,7 +1128,8 @@ namespace DocFileFormat
                                 {
                                     //oMath can't be written in Run
                                     //m_pXmlWriter->WriteString(oVmlMapper.m_equationXml);
-                                    _writeAfterRun = oVmlMapper.m_equationXml;
+                                    _writeAfterRun = (!oVmlMapper.m_equationParaXml.empty() && isOnlyTextOfParagraph(cp + (int)i))
+                                        ? oVmlMapper.m_equationParaXml : oVmlMapper.m_equationXml;
                                     bFormula = true;
                                 }
                                 else if (oVmlMapper.m_isBlob)
@@ -1798,6 +1834,103 @@ namespace DocFileFormat
 
 		return cpCellEnd;
 	}
+	// Word writes an equation in the text for older versions as { QUOTE equation } with the equation again as the result
+	bool DocumentMapping::isEquationField(int cpFieldStart, int cpFieldEnd)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+		if (m_document->nWordVersion > 0 || cpFieldEnd >= (int)oText.size()) return false;
+
+		std::wstring sInstruction, sResult;
+		int cpPicture = -1;
+		bool bResult = false;
+
+		for (int cp = cpFieldStart + 1; cp < cpFieldEnd; ++cp)
+		{
+			const wchar_t c = oText[cp];
+
+			if (TextMark::FieldBeginMark == c) return false;
+			if (TextMark::FieldSeparator == c) { bResult = true; continue; }
+			if (L' ' == c) continue;
+			if (bResult && TextMark::Picture == c) cpPicture = cp;
+
+			(bResult ? sResult : sInstruction) += c;
+		}
+		const std::wstring sPicture(1, TextMark::Picture);
+		if (sInstruction != L"QUOTE" + sPicture || sResult != sPicture) return false;
+
+		const int fc = m_document->FindFileCharPos(cpPicture);
+		if (fc < 0) return false;
+
+		std::unique_ptr<std::vector<CharacterPropertyExceptions*>> pChpxs(m_document->GetCharacterPropertyExceptions(fc, fc + 1));
+		if (!pChpxs || pChpxs->empty()) return false;
+
+		PictureDescriptor oPicture(pChpxs->front(), m_document->DataStream, 0x7fffffff, m_document->nWordVersion);
+
+		return oPicture.shapeContainer && oPicture.shapeContainer->ExtractOption(ODRAW::wzEquationXML);
+	}
+	bool DocumentMapping::isOnlyTextOfParagraph(int cp)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+
+		auto isEnd = [](wchar_t c)
+		{
+			return TextMark::ParagraphEnd == c || TextMark::CellOrRowMark == c || TextMark::PageBreakOrSectionMark == c;
+		};
+		return cp >= 0 && cp + 1 < (int)oText.size() && isEnd(oText[cp + 1]) && (cp == 0 || isEnd(oText[cp - 1]));
+	}
+	void DocumentMapping::writeNoteSeparators(const std::wstring& sNode, bool bEndnotes)
+	{
+		const int nFirstStory = bEndnotes ? 3 : 0;
+		int nNoticeId = 1; // after the ids of the notes
+		if (bEndnotes && m_document->EndnoteReferenceCharactersPlex) nNoticeId += (int)m_document->EndnoteReferenceCharactersPlex->Elements.size();
+		if (!bEndnotes && m_document->FootnoteReferenceCharactersPlex) nNoticeId += (int)m_document->FootnoteReferenceCharactersPlex->Elements.size();
+
+		static const wchar_t* arTypes[3] = { L"separator", L"continuationSeparator", L"continuationNotice" };
+		const int arIds[3] = { -1, 0, nNoticeId };
+
+		for (int i = 0; i < 3; ++i)
+		{
+			CharacterRange* pRange = m_document->headerAndFooterTable ? m_document->headerAndFooterTable->GetNoteStory(nFirstStory + i) : nullptr;
+
+			// the text ends with a mark of its own that isn't part of the separator
+			int cp = pRange ? pRange->GetCharacterPosition() : 0;
+			const int cpMax = pRange ? (std::min)(cp + pRange->GetCharacterCount() - 1, (int)m_document->Text->size()) : 0;
+
+			if (cp >= cpMax && i == 2) break;
+
+			m_pXmlWriter->WriteNodeBegin( sNode, true );
+			m_pXmlWriter->WriteAttribute( L"w:type", arTypes[i] );
+			m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString( arIds[i] ) );
+			m_pXmlWriter->WriteNodeEnd( L"", true, false );
+
+			if (cp >= cpMax)
+			{
+				m_pXmlWriter->WriteString( std::wstring( L"<w:p><w:pPr><w:pBdr/><w:spacing/><w:ind/><w:rPr/></w:pPr><w:r><w:" ) + arTypes[i] + L"/></w:r><w:r/></w:p>" );
+			}
+			while (cp < cpMax)
+			{
+				const int cpStart = cp;
+				const int fc = m_document->FindFileCharPos( cp );
+				if (fc < 0) break;
+
+				ParagraphPropertyExceptions* papx = findValidPapx( fc );
+				TableInfo tai( papx, m_document->nWordVersion );
+
+				if (tai.fInTable)
+				{
+					Table table( this, cp, ( ( tai.iTap > 0 ) ? ( 1 ) : ( 0 ) ) );
+					table.Convert( this );
+					cp = table.GetCPEnd();
+				}
+				else
+				{
+					cp = writeParagraph( cp, 0x7fffffff );
+				}
+				if (cp <= cpStart) cp = cpStart + 1;
+			}
+			m_pXmlWriter->WriteNodeEnd( sNode );
+		}
+	}
 	bool DocumentMapping::writeNotesReferences(int cp)
 	{
 		if ((m_document->FootnoteReferenceCharactersPlex != nullptr) && (m_document->FootnoteReferenceCharactersPlex->IsCpExists(cp)))
@@ -1811,10 +1944,10 @@ namespace DocFileFormat
 			{
 				desc->bUsed = true;
 				m_pXmlWriter->WriteNodeBegin( L"w:footnoteReference", true );
-				//if (desc->aFtnIdx == 0)
-				//{
-				//	m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
-				//}
+				if (desc->aFtnIdx == 0)
+				{
+					m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
+				}
                 _footnoteNr++;
                 m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(_footnoteNr ) );
 				m_pXmlWriter->WriteNodeEnd( L"", true );
@@ -1827,16 +1960,20 @@ namespace DocFileFormat
 		}
 		else if ((m_document->EndnoteReferenceCharactersPlex != nullptr) && (m_document->EndnoteReferenceCharactersPlex->IsCpExists(cp)))
 		{
-			EndnoteDescriptor* desc = dynamic_cast<EndnoteDescriptor*>(m_document->EndnoteReferenceCharactersPlex->Elements[_endnoteNr]);
+			EndnoteDescriptor* desc = nullptr;
+
+			if (static_cast<size_t>(_endnoteNr) < m_document->EndnoteReferenceCharactersPlex->Elements.size())
+			{ desc = dynamic_cast<EndnoteDescriptor*>(m_document->EndnoteReferenceCharactersPlex->Elements[_endnoteNr]); }
+
 			if ((desc) && (!desc->bUsed))
 			{
 				desc->bUsed = true;
 				m_pXmlWriter->WriteNodeBegin( L"w:endnoteReference", true );
-				//if (desc->aEndIdx == 0)
-				//{
-				//	m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
-				//}
-				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(_endnoteNr++ ));
+				if (desc->aEndIdx == 0)
+				{
+					m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
+				}
+				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(++_endnoteNr ));
 				m_pXmlWriter->WriteNodeEnd( L"", true );
 			}
 		}

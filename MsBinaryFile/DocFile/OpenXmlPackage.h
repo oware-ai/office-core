@@ -128,6 +128,8 @@ namespace DocFileFormat
 	public:
 		const WordDocument* docFile;
 	private: 
+		friend class ExtraPartsMapping;
+
 		ContentTypesFile DocumentContentTypesFile;
 		RelationshipsFile MainRelationshipsFile;
 		RelationshipsFile DocumentRelationshipsFile;

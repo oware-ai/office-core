@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "FileInformationBlock.h"
@@ -72,6 +77,14 @@ namespace DocFileFormat
 
 		ShapeContainer* GetShapeContainer (int spid);
 		const DrawingGroup* GetDrawingGroup () const;
+
+		/// True if a header or a footer has a drawing
+		bool HasHeaderDrawings() const
+		{
+			for (const OfficeArtWordDrawing& drawing : m_arrDrawings)
+				if (drawing.container && drawing.dgglbl == OfficeArtContent::Header) return true;
+			return false;
+		}
 
 		unsigned int m_uLastShapeId;
 

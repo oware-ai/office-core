@@ -151,6 +151,10 @@ namespace DocFileFormat
 					nFtn			= (short)FormatUtils::GetUIntFromBytesBits( ( bytes + 2 ), 2, 2, 14 );
 
 					fOutlineDirtySave	= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 0 );
+					fPrintFractionalWidth		= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 1 );
+					fPrintPostScriptOverText	= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 2 );
+					fHideSpelling				= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 8 );
+					fHideGrammar				= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 9 );
 					fOnlyMacPics		= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 8 );
 					fOnlyWinPics		= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 9 );
 					fLabelDoc			= FormatUtils::GetBitFromBytes( ( bytes + 4 ), 2, 10 );
@@ -168,10 +172,10 @@ namespace DocFileFormat
 					fMirrorMargins		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 5 );
 
 					fDflttrueType		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 7 );
-					fProtEnabled		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 8 );
-					fDispFormFldSel		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 9 );
-					fRMView				= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 10 );
-					fRMPrint			= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 11 );
+					fProtEnabled		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 9 );
+					fDispFormFldSel		= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 10 );
+					fRMView				= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 11 );
+					fRMPrint			= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 12 );
 
 					fLockRev			= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 14 );
 					fEmbedFonts			= FormatUtils::GetBitFromBytes( ( bytes + 6 ), 2, 15 );
@@ -280,6 +284,7 @@ namespace DocFileFormat
 							fHideLastVersion = FormatUtils::GetBitFromBytes((bytes + 410), 2, 8);
 							fHtmlDoc = FormatUtils::GetBitFromBytes((bytes + 410), 2, 9);
 
+							bHasLayoutFlags = true;
 							fSnapBorder = FormatUtils::GetBitFromBytes((bytes + 410), 2, 11);
 							fIncludeHeader = FormatUtils::GetBitFromBytes((bytes + 410), 2, 12);
 							fIncludeFooter = FormatUtils::GetBitFromBytes((bytes + 410), 2, 13);
@@ -303,8 +308,8 @@ namespace DocFileFormat
 
 							cDBC = FormatUtils::BytesToInt32(bytes, 480, size);
 							cDBCFtnEdn = FormatUtils::BytesToInt32(bytes, 484, size);
-							nfcEdnRef = FormatUtils::BytesToInt16(bytes, 492, size);
-							nfcFtnRef = FormatUtils::BytesToInt16(bytes, 494, size);
+							nfcFtnRef = FormatUtils::BytesToInt16(bytes, 492, size);
+							nfcEdnRef = FormatUtils::BytesToInt16(bytes, 494, size);
 							hpsZoonFontPag = FormatUtils::BytesToInt16(bytes, 496, size);
 							dywDispPag = FormatUtils::BytesToInt16(bytes, 498, size);
 
@@ -423,6 +428,7 @@ namespace DocFileFormat
 
 								if (size > 544 && size > 592) //start && stop bound /* && fib->m_FibNew.nFibNew > Fib2000*/
 								{
+									bHasDop2002 = true;
 									cpMaxListCacheMainDoc = FormatUtils::BytesToInt32(bytes, 544, size);	//unused
 
 									//split bytes 548,549 into bits
@@ -459,6 +465,7 @@ namespace DocFileFormat
 									if (size > 594 && size > 609)
 									{
 										const size_t dop2003_offset = 594;
+										bHasDop2003 = true;
 
 										_UINT32 flags = FormatUtils::BytesToUInt32(bytes, dop2003_offset, size);
 										fTreatLockAtnAsReadOnly = GETBIT(flags, 0);
@@ -498,18 +505,27 @@ namespace DocFileFormat
 										{
 											const size_t dop2007_offset = 616;
 
+											bHasDop2007 = true;
 											//4 bytes reserved
-											bool fRMTrackFormatting = FormatUtils::GetBitFromBytes((bytes + dop2007_offset + 4), 2, 0);
-											(void)fRMTrackFormatting;
-											bool fRMTrackMoves = FormatUtils::GetBitFromBytes((bytes + dop2007_offset + 4), 2, 1);
-											(void)fRMTrackMoves;
-											//dopMth  = 34 bytes from 624 = 658
+											const _UINT32 flags2007 = FormatUtils::BytesToUInt32(bytes, dop2007_offset + 4, size);
+											fRMTrackFormatting = GETBIT(flags2007, 0);
+											fRMTrackMoves = GETBIT(flags2007, 1);
+											nStyleSort = GETBITS(flags2007, 5, 8);
+											fAutoCompressPictures = GETBIT(flags2007, 10);
 
-											if (size > 674/* && fib->m_FibNew.nFibNew > Fib2007*/)
+											const size_t dopMath_offset = dop2007_offset + 24;
+											if (size >= 674)
 											{
-												if (size > 690/* && fib->m_FibNew.nFibNew > Fib2010*/)
-												{
-												}
+												nMathFlags		= FormatUtils::BytesToUInt32(bytes, dopMath_offset, size);
+												nMathFont		= FormatUtils::BytesToUInt16(bytes, dopMath_offset + 4, size);
+												nMathLeft		= FormatUtils::BytesToInt32(bytes, dopMath_offset + 6, size);
+												nMathRight		= FormatUtils::BytesToInt32(bytes, dopMath_offset + 10, size);
+												nMathWrapIndent	= FormatUtils::BytesToInt32(bytes, dopMath_offset + 30, size);
+											}
+											if (size >= 690)
+											{
+												fDiscardImageData	= GETBIT(FormatUtils::BytesToUInt32(bytes, 682, size), 0);
+												nImageDPI			= FormatUtils::BytesToInt32(bytes, 686, size);
 											}
 										}
 									}

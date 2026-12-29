@@ -134,6 +134,10 @@ namespace DocFileFormat
 		bool writeBookmarkEnd	( size_t index );
 
 		bool writeNotesReferences(int cp);
+		// Writes the separators of the footnotes or endnotes as the file has them
+		void writeNoteSeparators(const std::wstring& sNode, bool bEndnotes);
+		bool isEquationField(int cpFieldStart, int cpFieldEnd);
+		bool isOnlyTextOfParagraph(int cp);
 
 		bool writeAnnotations	( int cp );
 		bool writeAnnotationStart( short id );
@@ -188,6 +192,7 @@ namespace DocFileFormat
 			bool bResult = false;
 			//bool bInstrText = false;
 			bool bEnd = false;
+			bool bEquation = false; // the field only wraps an equation: its instruction repeats the equation
 		};
 		std::vector<fieldLevels> _fieldLevels;
 		bool _bContentWrite;

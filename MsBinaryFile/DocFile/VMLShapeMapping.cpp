@@ -352,6 +352,16 @@ namespace DocFileFormat
 		for (size_t i = 0; i < options.size(); i++)
 		{
 			ODRAW::OfficeArtFOPTEPtr& iter = options[i];
+
+			// how the shape is printed in black and white
+			if ((int)iter->opid == 0x0304)
+			{
+				static const wchar_t* arModes[] = { L"color", L"auto", L"grayScale", L"lightGrayscale", L"inverseGray", L"grayOutline",
+					L"blackTextAndLines", L"highContrast", L"black", L"white", L"undrawn" };
+				if (iter->op > 1 && iter->op < 11)
+					m_pXmlWriter->WriteAttribute(L"o:bwmode", arModes[iter->op]);
+				continue;
+			}
 			switch (iter->opid)
 			{
 				//BOOLEANS
@@ -387,6 +397,10 @@ namespace DocFileFormat
 				if (booleans->fUsefUseShapeAnchor && booleans->fUseShapeAnchor)
 				{
 					appendValueAttribute(&m_fill, L"rotate", L"t");
+				}
+				if (booleans->fUsefRecolorFillAsPicture && booleans->fRecolorFillAsPicture)
+				{
+					appendValueAttribute(&m_fill, L"recolor", L"t");
 				}
 			}break;
 			case ODRAW::lineStyleBooleanProperties:

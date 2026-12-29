@@ -483,7 +483,11 @@ namespace DocFileFormat
 							hint.SetValue(L"cs");
 							rFonts->AppendAttribute(hint);
 						}break;
-						case 0:					// default
+						case 0:
+						{
+							hint.SetValue(L"default");
+							rFonts->AppendAttribute(hint);
+						}break;
 						case 0xFF:				//No ST_Hint equivalent
 						default: break;
 						}

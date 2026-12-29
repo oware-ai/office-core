@@ -130,6 +130,7 @@ SOURCES += main.cpp\
            docx_shape_defaults.cpp\
            docx_symbols.cpp\
            old_formats.cpp\
+           old_word_settings.cpp\
            schema_order.cpp\
            xlsx_chart_extensions.cpp\
            xlsx_control_placement.cpp\
