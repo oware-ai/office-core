@@ -1596,6 +1596,13 @@ void Binary_pPrWriter::WriteSectPr (OOX::Logic::CSectionProperty* pSectPr)
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
 	KeptXml::WriteItems(m_oBcw, *pSectPr);
+	const std::wstring sPrinterSettings = KeptXml::GetPrinterSettings(*pSectPr, m_oParamsWriter.m_pCurRels);
+	if (!sPrinterSettings.empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(KeptXml::c_nType);
+		m_oBcw.m_oStream.WriteStringW3(sPrinterSettings);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
 }
 void Binary_pPrWriter::WritePageSettings(OOX::Logic::CSectionProperty* pSectPr)
 {

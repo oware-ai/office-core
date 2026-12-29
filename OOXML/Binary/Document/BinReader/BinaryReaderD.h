@@ -149,6 +149,7 @@ public:
 	int ReadPageBorders(BYTE type, long length, void* poResult);
 	int ReadPageBorder(BYTE type, long length, void* poResult);
 	int ReadCnfStyle(BYTE type, long length, void* poResult);
+	void ReadKeptSection(OOX::Logic::CSectionProperty& sectPr, const std::wstring& xml);
 	int ReadDocGrid(BYTE type, long length, void* poResult);
 };
 class Binary_tblPrReader : public Binary_CommonReader

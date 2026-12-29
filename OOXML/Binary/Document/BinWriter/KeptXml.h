@@ -13,6 +13,8 @@
 #include "../../../DocxFormat/Logic/ParagraphProperty.h"
 #include "../../../DocxFormat/Logic/SectionProperty.h"
 #include "../../../DocxFormat/Logic/TableProperty.h"
+#include "../../../DocxFormat/Document.h"
+#include "../../../XlsxFormat/KeptProperties.h"
 
 // Child elements of properties that the binary format has no types for. The editor doesn't use them, but keeps them and
 // writes them back, so they are sent as XML: one item per element, inside the element it belongs to.
@@ -110,6 +112,17 @@ namespace KeptXml
 		if (pr.m_oRuby.IsInit())
 			out(L"<w:rPr>" + pr.m_oRuby->toXML() + L"</w:rPr>");
 	}
+	template<typename TOut> void WriteSpecial(const OOX::Logic::CParagraphProperty& pr, TOut out)
+	{
+		// The other values of the frame have types
+		if (pr.m_oFramePr.IsInit() && pr.m_oFramePr->m_oAnchorLock.IsInit())
+		{
+			OOX::Logic::CParagraphProperty element;
+			element.m_oFramePr.Init();
+			element.m_oFramePr->m_oAnchorLock = pr.m_oFramePr->m_oAnchorLock;
+			out(element.toXML());
+		}
+	}
 	template<typename TPr, typename TOut> void WriteSpecial(const TPr&, TOut) {}
 
 	template<typename TPr, typename TOut> void ForEachXml(const TPr& pr, TOut out)
@@ -159,7 +172,34 @@ namespace KeptXml
 		pr.m_oU->m_oThemeShade = element.m_oU->m_oThemeShade;
 		pr.m_oU->m_oThemeTint  = element.m_oU->m_oThemeTint;
 	}
+	inline void ReadSpecial(OOX::Logic::CParagraphProperty& pr, const OOX::Logic::CParagraphProperty& element)
+	{
+		if (element.m_oFramePr.IsInit() && pr.m_oFramePr.IsInit())
+			pr.m_oFramePr->m_oAnchorLock = element.m_oFramePr->m_oAnchorLock;
+	}
 	template<typename TPr> void ReadSpecial(TPr&, const TPr&) {}
+
+	// The settings of a printer are a part that a section points to
+	const wchar_t* const c_sPrinterStart = L"<w:sectPr><printerSettings data=\"";
+	const wchar_t* const c_sPrinterEnd   = L"\"/></w:sectPr>";
+
+	inline std::wstring GetPrinterSettings(const OOX::Logic::CSectionProperty& pr, const OOX::IFileContainer* container)
+	{
+		const OOX::CDocument* document = dynamic_cast<const OOX::CDocument*>(container);
+		std::wstring data;
+		if (!document || !pr.m_oPrinterSettings.IsInit() || !pr.m_oPrinterSettings->m_oId.IsInit()
+			|| !OOX::Spreadsheet::KeptProperties::ReadBase64(document->m_oReadPath, pr.m_oPrinterSettings->m_oId->GetValue(),
+				OOX::Spreadsheet::KeptProperties::PrinterSettings().RelationType(), data))
+			return L"";
+		return c_sPrinterStart + data + c_sPrinterEnd;
+	}
+	// False if it is something else
+	inline bool ReadPrinterSettings(const std::wstring& xml, std::vector<BYTE>& data)
+	{
+		const std::wstring start = c_sPrinterStart, end = c_sPrinterEnd;
+		return xml.size() > start.size() + end.size() && 0 == xml.compare(0, start.size(), start)
+			&& OOX::Spreadsheet::KeptProperties::Decode(xml.substr(start.size(), xml.size() - start.size() - end.size()), data);
+	}
 
 	template<typename TPr> void Read(TPr& pr, const std::wstring& xml)
 	{

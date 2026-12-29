@@ -2187,6 +2187,7 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 [[annotations]]
 path = [
     "OOXML/test/ExampleFiles/docx2bin/drawing_ext.docx",
+    "OOXML/test/ExampleFiles/docx2bin/page_settings.docx",
     "OOXML/test/ExampleFiles/docx2bin/symbols.docx",
     "OOXML/test/ExampleFiles/old_formats/bookmarks.doc",
     "OOXML/test/ExampleFiles/old_formats/charts.xls",

@@ -31,6 +31,9 @@ namespace NSKeptPackage
 	// The converter writes a part for the web settings of a document that has almost nothing in it. This one replaces it
 	const wchar_t* const c_sWebSettings = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings";
 
+	// Nothing in a presentation points to its printer settings. In documents and sheets the pages do, so they go with them
+	const wchar_t* const c_sPrinterSettings = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings";
+
 	struct CRelation
 	{
 		std::wstring sId, sType, sTarget;
@@ -61,7 +64,8 @@ namespace NSKeptPackage
 		if (c_sMain == sFrom)
 			return L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/powerPivotData" == sType
 				|| L"http://schemas.microsoft.com/office/2006/relationships/keyMapCustomizations" == sType
-				|| c_sWebSettings == sType;
+				|| c_sWebSettings == sType
+				|| c_sPrinterSettings == sType;
 		// Of the parts above
 		return L"http://schemas.microsoft.com/office/2011/relationships/webextension" == sType
 			|| L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" == sType;
@@ -218,6 +222,8 @@ namespace NSKeptPackage
 			for (const CRelation& oRelation : ReadRelations(sDirectory, sSource))
 			{
 				if (oRelation.bExternal || !IsKeptRelation(sFrom, oRelation.sType))
+					continue;
+				if (c_sPrinterSettings == oRelation.sType && 0 != sSource.find(L"/ppt/"))
 					continue;
 				CGroup oGroup;
 				CLink oLink = {sFrom, oRelation};

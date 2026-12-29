@@ -1608,7 +1608,7 @@ int Binary_pPrReader::Read_SecPr(BYTE type, long length, void* poResult)
 	}
 	else if (KeptXml::c_nType == type)
 	{
-		KeptXml::Read(*pSectPr, m_oBufferedStream.GetString3(length));
+		ReadKeptSection(*pSectPr, m_oBufferedStream.GetString3(length));
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -1730,6 +1730,38 @@ int Binary_pPrReader::ReadSectPrChange(BYTE type, long length, void* poResult)
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+void Binary_pPrReader::ReadKeptSection(OOX::Logic::CSectionProperty& sectPr, const std::wstring& xml)
+{
+	std::vector<BYTE> data;
+	if (!KeptXml::ReadPrinterSettings(xml, data))
+	{
+		KeptXml::Read(sectPr, xml);
+		return;
+	}
+
+	const std::wstring folder = m_oFileWriter.get_document_writer().m_sDir + FILE_SEPARATOR_STR + L"word" + FILE_SEPARATOR_STR + L"printerSettings";
+	NSDirectory::CreateDirectory(folder);
+	std::wstring name;
+	int index = 0;
+	do
+	{
+		name = L"printerSettings" + std::to_wstring(++index) + L".bin";
+	}
+	while (NSFile::CFileBinary::Exists(folder + FILE_SEPARATOR_STR + name));
+
+	NSFile::CFileBinary file;
+	if (!file.CreateFileW(folder + FILE_SEPARATOR_STR + name))
+		return;
+	if (!data.empty())
+		file.WriteFile(data.data(), (DWORD)data.size());
+	file.CloseFile();
+
+	m_oFileWriter.m_pDrawingConverter->GetContentTypes()->Registration(L"application/vnd.openxmlformats-officedocument.wordprocessingml.printerSettings", L"/word/printerSettings", name);
+	unsigned int id = 0;
+	m_oFileWriter.m_pDrawingConverter->WriteRels(OOX::Spreadsheet::KeptProperties::PrinterSettings().RelationType(), L"/word/printerSettings/" + name, L"", &id);
+	sectPr.m_oPrinterSettings.Init();
+	sectPr.m_oPrinterSettings->m_oId = SimpleTypes::CRelationshipId(L"rId" + std::to_wstring(id));
 }
 int Binary_pPrReader::ReadCnfStyle(BYTE type, long  /*length*/, void* poResult)
 {
@@ -2894,7 +2926,7 @@ int Binary_tblPrReader::Read_CellPr(BYTE type, long length, void* poResult)
 		ComplexTypes::Word::CCnf cnf;
 		READ1_DEF(length, res, this->oBinary_pPrReader.ReadCnfStyle, &cnf);
 
-		pCStringWriter->WriteString(cnf.ToString());
+		pCStringWriter->WriteString(L"<w:cnfStyle" + cnf.ToString() + L"/>");
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;

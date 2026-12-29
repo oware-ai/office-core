@@ -21,16 +21,28 @@ namespace OOX
 {
 namespace Spreadsheet
 {
-	// customProperties of a sheet: values that add-ins store with it. Each is a small part of its own. In the kept XML
-	// the value is in the attribute data (base64) instead of a relationship
+	// Small parts with binary data that an element of a sheet points to: values that add-ins store with it
+	// (customProperties) and the settings of a printer (pageSetup). In the kept XML the data is in the attribute data
+	// (base64) instead of a relationship
 	namespace KeptProperties
 	{
-		static const wchar_t* const c_sRelationType = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customProperty";
+		inline const FileType& CustomProperty()
+		{
+			static const FileType oType(L"../customProperty", L"customProperty.bin", L"application/vnd.openxmlformats-officedocument.spreadsheetml.customProperty",
+				L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customProperty", L"customProperty", true, true);
+			return oType;
+		}
+		inline const FileType& PrinterSettings()
+		{
+			static const FileType oType(L"../printerSettings", L"printerSettings.bin", L"application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings",
+				L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings", L"printerSettings", true, true);
+			return oType;
+		}
 
 		class CFile : public OOX::File
 		{
 		public:
-			CFile(OOX::Document* pMain, std::vector<BYTE> arData) : OOX::File(pMain), m_arData(std::move(arData))
+			CFile(OOX::Document* pMain, const FileType& oType, std::vector<BYTE> arData) : OOX::File(pMain), m_oType(oType), m_arData(std::move(arData))
 			{
 			}
 			virtual void read(const CPath&)
@@ -48,8 +60,7 @@ namespace Spreadsheet
 			}
 			virtual const FileType type() const
 			{
-				static const FileType oType(L"../customProperty", L"customProperty.bin", L"application/vnd.openxmlformats-officedocument.spreadsheetml.customProperty", c_sRelationType, L"customProperty", true, true);
-				return oType;
+				return m_oType;
 			}
 			virtual const CPath DefaultDirectory() const
 			{
@@ -61,6 +72,7 @@ namespace Spreadsheet
 			}
 
 		private:
+			const FileType& m_oType;
 			std::vector<BYTE> m_arData;
 		};
 
@@ -83,40 +95,53 @@ namespace Spreadsheet
 			return sXml;
 		}
 
-		// sPart: the sheet in the opened file
-		inline std::wstring Store(const std::wstring& sXml, const CPath& oPart)
+		// False if it isn't a part of this type
+		inline bool ReadBase64(const CPath& oPart, const std::wstring& sId, const std::wstring& sRelationType, std::wstring& sData)
 		{
 			CRels oRels(oPart);
+			Rels::CRelationShip* pRelation = nullptr;
+			oRels.GetRel(RId(sId), &pRelation);
+			BYTE* pData = nullptr;
+			DWORD nSize = 0;
+			if (!pRelation || pRelation->IsExternal() || sRelationType != pRelation->Type()
+				|| !NSFile::CFileBinary::ReadAllBytes((oPart.GetDirectory() / pRelation->Target()).GetPath(), &pData, nSize))
+				return false;
+
+			int nLength = NSBase64::Base64EncodeGetRequiredLength((int)nSize, NSBase64::B64_BASE64_FLAG_NOCRLF);
+			std::string sBase64(nLength, '\0');
+			const bool bRes = 0 == nSize || NSBase64::Base64Encode(pData, (int)nSize, (BYTE*)&sBase64[0], &nLength, NSBase64::B64_BASE64_FLAG_NOCRLF);
+			delete[] pData;
+			sData = 0 == nSize ? L"" : std::wstring(sBase64.begin(), sBase64.begin() + nLength);
+			return bRes;
+		}
+		inline bool Decode(const std::wstring& sValue, std::vector<BYTE>& arData)
+		{
+			const std::string sData(sValue.begin(), sValue.end());
+			int nSize = NSBase64::Base64DecodeGetRequiredLength((int)sData.size());
+			arData.assign(nSize + 1, 0);
+			if (!sData.empty() && !NSBase64::Base64Decode(sData.c_str(), (int)sData.size(), arData.data(), &nSize))
+				return false;
+			arData.resize(sData.empty() ? 0 : nSize);
+			return true;
+		}
+
+		// sPart: the sheet in the opened file
+		inline std::wstring Store(const std::wstring& sXml, const CPath& oPart, const FileType& oType = CustomProperty())
+		{
 			return Replace(sXml, L"r:id", L"data", [&](std::wstring& sValue)
 			{
-				Rels::CRelationShip* pRelation = nullptr;
-				oRels.GetRel(RId(sValue), &pRelation);
-				BYTE* pData = nullptr;
-				DWORD nSize = 0;
-				if (!pRelation || pRelation->IsExternal() || c_sRelationType != pRelation->Type()
-					|| !NSFile::CFileBinary::ReadAllBytes((oPart.GetDirectory() / pRelation->Target()).GetPath(), &pData, nSize))
-					return false;
-
-				int nLength = NSBase64::Base64EncodeGetRequiredLength((int)nSize, NSBase64::B64_BASE64_FLAG_NOCRLF);
-				std::string sData(nLength, '\0');
-				const bool bRes = 0 == nSize || NSBase64::Base64Encode(pData, (int)nSize, (BYTE*)&sData[0], &nLength, NSBase64::B64_BASE64_FLAG_NOCRLF);
-				delete[] pData;
-				sValue = 0 == nSize ? L"" : std::wstring(sData.begin(), sData.begin() + nLength);
-				return bRes;
+				return ReadBase64(oPart, sValue, oType.RelationType(), sValue);
 			});
 		}
-		inline std::wstring Restore(const std::wstring& sXml, OOX::IFileContainer& oSheet, OOX::Document* pMain)
+		inline std::wstring Restore(const std::wstring& sXml, OOX::IFileContainer& oSheet, OOX::Document* pMain, const FileType& oType = CustomProperty())
 		{
 			return Replace(sXml, L"data", L"r:id", [&](std::wstring& sValue)
 			{
-				const std::string sData(sValue.begin(), sValue.end());
-				int nSize = NSBase64::Base64DecodeGetRequiredLength((int)sData.size());
-				std::vector<BYTE> arData(nSize + 1);
-				if (!sData.empty() && !NSBase64::Base64Decode(sData.c_str(), (int)sData.size(), arData.data(), &nSize))
+				std::vector<BYTE> arData;
+				if (!Decode(sValue, arData))
 					return false;
-				arData.resize(sData.empty() ? 0 : nSize);
 
-				smart_ptr<OOX::File> pFile(new CFile(pMain, std::move(arData)));
+				smart_ptr<OOX::File> pFile(new CFile(pMain, oType, std::move(arData)));
 				sValue = oSheet.Add(pFile).ToString();
 				return true;
 			});

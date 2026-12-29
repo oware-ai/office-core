@@ -122,6 +122,7 @@ SOURCES += main.cpp\
            kept_objects.cpp\
            docx_lists_and_styles.cpp\
            docx_drawing_ext.cpp\
+           docx_page_settings.cpp\
            docx_symbols.cpp\
            old_formats.cpp\
            schema_order.cpp\
