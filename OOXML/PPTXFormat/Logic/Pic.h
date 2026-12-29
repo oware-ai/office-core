@@ -39,6 +39,7 @@
 #include "Fills/BlipFill.h"
 #include "SpPr.h"
 #include "ShapeStyle.h"
+#include "../KeptObject.h"
 
 namespace OOX
 {
@@ -162,6 +163,7 @@ namespace PPTX
 			nullable_string			macro;
 			//internal
 			nullable<COLEObject>	oleObject; 
+			CKeptObject				keptObject; // what this is the picture of
 
 			std::wstring			m_namespace;
 			nullable_string			m_sClientDataXml;

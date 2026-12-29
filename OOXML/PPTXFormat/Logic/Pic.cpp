@@ -985,6 +985,15 @@ namespace PPTX
 				pWriter->WriteString1(0, *macro);
 				pWriter->EndRecord();
 			}
+			if (pWriter->m_sKeptObject.empty())
+				keptObject.toPPTY(pWriter, spPr.xfrm, CKeptParts::GetContainer(*this, pWriter));
+			else
+			{
+				CKeptObject oObject;
+				oObject.ReadChoice(pWriter->m_sKeptObject);
+				pWriter->m_sKeptObject.clear();
+				oObject.toPPTY(pWriter, spPr.xfrm, CKeptParts::GetContainer(*this, pWriter));
+			}
 			pWriter->EndRecord();
 		}
 		void Pic::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
@@ -1071,6 +1080,17 @@ namespace PPTX
 						pWriter->WriteString(L"<p:embed/>");
 				}
 			}
+			std::wstring sObject;
+			if ((pWriter->m_lDocType == XMLWRITER_DOC_TYPE_PPTX || pWriter->m_lDocType == XMLWRITER_DOC_TYPE_XLSX) && !bOle)
+			{
+				CNvPr oProperties = nvPicPr.cNvPr;
+				if (oProperties.id < 0)
+					oProperties.id = pWriter->m_lObjectId; // The picture gets it too
+				sObject = keptObject.GetChoice(oProperties, spPr.xfrm);
+			}
+			if (!sObject.empty())
+				pWriter->WriteString(L"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">" + sObject + L"<mc:Fallback>");
+
 			pWriter->StartNode(namespace_ + L":pic");
 
 			if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DOCX ||
@@ -1094,6 +1114,8 @@ namespace PPTX
 			pWriter->Write(style);
 
 			pWriter->EndNode(namespace_ + L":pic");
+			if (!sObject.empty())
+				pWriter->WriteString(L"</mc:Fallback></mc:AlternateContent>");
 			
 			if (pWriter->m_lDocType != XMLWRITER_DOC_TYPE_XLSX &&
 				pWriter->m_lDocType != XMLWRITER_DOC_TYPE_DOCX && 
@@ -1203,6 +1225,10 @@ namespace PPTX
 					{
 						pReader->Skip(5); // type + size
 						macro = pReader->GetString2();
+					}break;
+					case CKeptParts::c_nRecord:
+					{
+						keptObject.fromPPTY(pReader);
 					}break;
 					default:
 					{

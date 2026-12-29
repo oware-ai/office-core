@@ -5353,7 +5353,18 @@ void CDrawingConverter::SaveObject(LONG lStart, LONG lLength, const std::wstring
 			
 				bool bIsNeedConvert2007 = false;
 
-				if (m_bIsUseConvertion2007)
+				std::wstring sKeptObject;
+				if (oElem.is<PPTX::Logic::Pic>() && m_pBinaryReader->m_nDocumentType == XMLWRITER_DOC_TYPE_DOCX)
+				{
+					const PPTX::Logic::Pic& oPic = oElem.as<PPTX::Logic::Pic>();
+					sKeptObject = oPic.keptObject.GetChoice(oPic.spPr.xfrm, L"<w:drawing>" + strMainProps,
+						strMainPropsTail + (bIsInline ? L"</wp:inline>" : L"</wp:anchor>") + L"</w:drawing>");
+				}
+				if (!sKeptObject.empty())
+					oXmlWriter.WriteString(L"<mc:AlternateContent>" + sKeptObject + L"<mc:Fallback>");
+
+				// The picture of a kept object is a fallback already
+				if (m_bIsUseConvertion2007 && sKeptObject.empty())
 				{
 					if (oElem.is<PPTX::Logic::SpTree>()	|| 
 						oElem.is<PPTX::Logic::Shape>()	||
@@ -5473,6 +5484,8 @@ void CDrawingConverter::SaveObject(LONG lStart, LONG lLength, const std::wstring
 					oXmlWriter.WriteString(L"</w:pict>");
 					oXmlWriter.WriteString(L"</mc:Fallback></mc:AlternateContent>");
 				}
+				if (!sKeptObject.empty())
+					oXmlWriter.WriteString(L"</mc:Fallback></mc:AlternateContent>");
 			}
 			--m_nCurrentIndexObject;
 

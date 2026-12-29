@@ -62,6 +62,7 @@ namespace OOX
 		static boost::unordered_map<std::wstring, size_t>	m_mapEnumeratedGlobal;
 		OOX::Document*										m_pMainDocument;
         smart_ptr<OOX::CRels>								m_pCurRels;
+		std::wstring										m_sReadPath; // of the part. Empty if it isn't from a file
 
 		void Read (const OOX::CPath& oRootPath, const OOX::CPath& oPath);
 		

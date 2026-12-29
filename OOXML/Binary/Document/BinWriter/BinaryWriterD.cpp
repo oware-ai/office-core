@@ -6964,7 +6964,9 @@ bool BinaryDocumentTableWriter::WriteDrawingPptx(OOX::WritingElement* item)
 				if (!pAlternateContent->m_arrFallbackItems.empty())
 				{
 					we = pAlternateContent->m_arrFallbackItems[0];
+					m_oBcw.m_oStream.m_sKeptObject = pAlternateContent->m_sKeptChoice;
 					res = WriteDrawingPptx(we);
+					m_oBcw.m_oStream.m_sKeptObject.clear();
 				}
 			}
 		}

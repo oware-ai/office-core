@@ -119,6 +119,7 @@ SOURCES += main.cpp\
            xlsx_date_cells.cpp\
            pptx_custgeom_handles.cpp\
            chart_defaults.cpp\
+           kept_objects.cpp\
            docx_lists_and_styles.cpp\
            docx_drawing_ext.cpp\
            pptx_kept_parts.cpp\

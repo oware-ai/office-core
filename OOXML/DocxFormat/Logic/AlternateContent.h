@@ -67,6 +67,7 @@ namespace OOX
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader, nullable_string & oRequires);
 
 			nullable_string					m_oChoiceRequires;
+			std::wstring					m_sKeptChoice; // an object that is shown as the picture in Fallback
 	
 			std::vector<WritingElement *>	m_arrChoiceItems;
 			std::vector<WritingElement *>	m_arrFallbackItems;

@@ -104,3 +104,75 @@ TEST_F(PptxKeptParts, ThemesKeepTheirFamilyAndOwnColours)
 	EXPECT_LT(theme.find("</a:objectDefaults>"), theme.find("<a:custClrLst>"));
 	EXPECT_LT(theme.find("</a:custClrLst>"), theme.find("<a:extLst><a:ext uri=\"{05A4C25C"));
 }
+
+TEST_F(PptxKeptParts, ShapesKeepWhatTheEditorDoesNotDraw)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const size_t shape = slide.find("name=\"Cube\"");
+	ASSERT_NE(shape, std::string::npos) << slide;
+	EXPECT_NE(slide.find("<adec:decorative ", shape), std::string::npos) << slide;
+	EXPECT_NE(slide.find("<a:camera prst=\"isometricTopUp\"", shape), std::string::npos) << slide;
+	EXPECT_NE(slide.find("extrusionH=\"762000\"", shape), std::string::npos) << slide;
+}
+
+TEST_F(PptxKeptParts, TagsStayWithTheirShapeAndSlide)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const std::string rels  = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	ASSERT_EQ(Count(slide, "<p:tags "), 2u) << slide;
+
+	const size_t ofShape = slide.find("<p:tags ");
+	const size_t ofSlide = slide.find("<p:tags ", ofShape + 1);
+	EXPECT_LT(ofShape, slide.find("</p:spTree>"));
+	EXPECT_GT(ofSlide, slide.find("</p:spTree>"));
+
+	const auto getTags = [&](const std::string& xml, const std::string& rels, size_t pos)
+	{
+		const std::string target = RelTarget(rels, XmlAttribute(xml, "r:id", pos)); // ../tags/tag1.xml
+		const size_t slash = target.rfind('/');
+		if (std::string::npos == slash)
+			return std::string();
+		const std::string name = target.substr(slash + 1);
+		EXPECT_EQ(Count(ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml"), "PartName=\"/ppt/tags/" + name + "\""), 1u);
+		return Part(L"tags" FILE_SEPARATOR_STR + std::wstring(name.begin(), name.end()));
+	};
+	EXPECT_TRUE(Has(getTags(slide, rels, ofShape), "val=\"of the shape &amp; more\"")) << rels;
+	EXPECT_TRUE(Has(getTags(slide, rels, ofSlide), "val=\"of the slide\"")) << rels;
+
+	const std::string presentation = Part(L"presentation.xml");
+	const size_t ofAll = presentation.find("<p:tags ");
+	ASSERT_NE(ofAll, std::string::npos) << presentation;
+	EXPECT_TRUE(Has(presentation, "<p:custDataLst><p:tags ")) << presentation;
+	EXPECT_LT(ofAll, presentation.find("<p:kinsoku"));
+	EXPECT_TRUE(Has(getTags(presentation, Part(L"_rels" FILE_SEPARATOR_STR L"presentation.xml.rels"), ofAll), "val=\"of the presentation\""));
+}
+
+TEST_F(PptxKeptParts, ObjectsStayNextToTheirPicture)
+{
+	const std::string slide = Part(L"slides" FILE_SEPARATOR_STR L"slide2.xml");
+	const std::string rels  = Part(L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	const std::string types = ReadFileBytes(dir + FILE_SEPARATOR_STR L"[Content_Types].xml");
+	ASSERT_EQ(Count(slide, "<mc:Fallback><p:pic>"), 3u) << slide;
+	EXPECT_EQ(Count(slide, "<p:pic>"), 3u) << "Each picture is there once";
+	// It was declared at the root of the slide
+	EXPECT_TRUE(Has(slide, "xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"")) << slide;
+
+	const auto getFile = [&](const std::string& element, const std::string& attribute, const std::string& type)
+	{
+		const std::string target = RelTarget(rels, XmlAttribute(slide, attribute, slide.find(element)));
+		EXPECT_EQ(target.substr(0, 3), "../") << element << rels;
+		const std::string name = target.size() > 3 ? target.substr(3) : "";
+		EXPECT_TRUE(Has(types, "PartName=\"/ppt/" + name + "\" ContentType=\"" + type + "\"")) << types;
+		std::wstring path;
+		for (char c : name)
+			path += '/' == c ? std::wstring(FILE_SEPARATOR_STR) : std::wstring(1, c);
+		return Part(path);
+	};
+	EXPECT_EQ(getFile("<am3d:model3d ", "r:embed", "model/gltf.binary"), "glTF of the model");
+	EXPECT_TRUE(Has(getFile("<p:contentPart ", "r:id", "application/inkml+xml"), "<inkml:trace>1 2, 3 4</inkml:trace>"));
+	const std::string addIn = getFile("<we:webextensionref ", "r:id", "application/vnd.ms-office.webextension+xml");
+	EXPECT_TRUE(Has(addIn, "id=\"wa000000000\"")) << addIn;
+	EXPECT_FALSE(Has(addIn, "we:snapshot")) << "It points to a part that isn't there";
+	EXPECT_TRUE(Has(slide, "<p14:cNvPr id=\"82\" name=\"Ink\"")) << slide;
+	EXPECT_TRUE(Has(slide, "<p14:xfrm><a:off x=\"2000000\" y=\"200000\">")) << slide;
+}

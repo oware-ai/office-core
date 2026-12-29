@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Generate kept_parts.pptx: a presentation with the parts that the editor only saves again.
 
-A handout master, custom shows, guides, print and show settings, animations of a master, and own colours of a theme.
+A handout master, custom shows, guides, print and show settings, animations of a master, own colours of a theme,
+tags, a decorative shape with 3D settings, and objects with a picture for other programs (3D model, ink, add-in).
 presentation.xml doesn't list the notes master, as in files of python-pptx.
 
     python3 kept_parts.py ../../../PPTXFormat/test/ExampleFiles/modern_comments.pptx kept_parts.pptx
@@ -55,5 +56,39 @@ g=lambda pos:'<p:extLst><p:ext uri="{27BBF7A9-308A-43DC-89C8-2F10F3537804}"><p15
 f[m]=(re.sub(r'<p:extLst>(?:(?!<p:extLst>).)*</p:extLst>(</p:sldMaster>)',r'\1',s,flags=re.S).replace('</p:sldMaster>',g(777)+'</p:sldMaster>')).encode()
 l='ppt/slideLayouts/slideLayout2.xml'; s=f[l].decode()
 f[l]=(re.sub(r'<p:extLst>(?:(?!<p:extLst>).)*</p:extLst>(</p:sldLayout>)',r'\1',s,flags=re.S).replace('</p:clrMapOvr>','</p:clrMapOvr>'+tm).replace('</p:sldLayout>',g(888)+'</p:sldLayout>')).encode()
+n='ppt/slides/slide2.xml'; s=f[n].decode()
+DEC='<a:extLst><a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}"><adec:decorative xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative" val="1"/></a:ext></a:extLst>'
+s=s.replace('</p:spTree>','<p:sp><p:nvSpPr><p:cNvPr id="77" name="Cube">'+DEC+'</p:cNvPr><p:cNvSpPr/><p:nvPr><p:custDataLst><p:tags r:id="rId71"/></p:custDataLst></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="100000" y="100000"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="336699"/></a:solidFill><a:scene3d><a:camera prst="isometricTopUp"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d extrusionH="762000"><a:bevelT w="63500" h="25400"/></a:sp3d></p:spPr></p:sp></p:spTree><p:custDataLst><p:tags r:id="rId72"/></p:custDataLst>',1)
+if ' xmlns:r=' not in s: s=s.replace('<p:sld ','<p:sld xmlns:r="'+R+'" ',1)
+f[n]=s.encode()
+n='ppt/slides/_rels/slide2.xml.rels'
+f[n]=f[n].replace(b'</Relationships>',f'<Relationship Id="rId71" Type="{R}/tags" Target="../tags/tag5.xml"/><Relationship Id="rId72" Type="{R}/tags" Target="../tags/tag6.xml"/></Relationships>'.encode())
+for i,v in ((5,'of the shape &amp; more'),(6,'of the slide')):
+    f[f'ppt/tags/tag{i}.xml']=f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:tagLst {NS}><p:tag name="ADDIN" val="{v}"/></p:tagLst>'.encode()
+    f['[Content_Types].xml']=f['[Content_Types].xml'].replace(b'</Types>',f'<Override PartName="/ppt/tags/tag{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tags+xml"/></Types>'.encode())
+# Tags of the whole presentation
+f['ppt/presentation.xml']=f['ppt/presentation.xml'].replace(b'<p:kinsoku',b'<p:custDataLst><p:tags r:id="rId902"/></p:custDataLst><p:kinsoku',1)
+f['ppt/_rels/presentation.xml.rels']=f['ppt/_rels/presentation.xml.rels'].replace(b'</Relationships>',f'<Relationship Id="rId902" Type="{R}/tags" Target="tags/tag7.xml"/></Relationships>'.encode())
+f['ppt/tags/tag7.xml']=f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:tagLst {NS}><p:tag name="ADDIN" val="of the presentation"/></p:tagLst>'.encode()
+f['[Content_Types].xml']=f['[Content_Types].xml'].replace(b'</Types>',b'<Override PartName="/ppt/tags/tag7.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tags+xml"/></Types>')
+MS='http://schemas.microsoft.com/office/'
+def pic(i,name,x): return f'<p:pic><p:nvPicPr><p:cNvPr id="{i}" name="{name}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId81"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="{x}" y="200000"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
+def both(requires,choice,picture): return f'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice {requires}>{choice}</mc:Choice><mc:Fallback>{picture}</mc:Fallback></mc:AlternateContent>'
+def frame(i,name,x,uri,xml): return f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{i}" name="{name}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="{x}" y="200000"/><a:ext cx="900000" cy="900000"/></p:xfrm><a:graphic><a:graphicData uri="{uri}">{xml}</a:graphicData></a:graphic></p:graphicFrame>'
+M3=MS+'drawing/2017/model3d'
+objects=both(f'xmlns:am3d="{M3}" Requires="am3d"',frame(81,'Model',1000000,M3,'<am3d:model3d r:embed="rId82"><am3d:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="900000" cy="900000"/></a:xfrm></am3d:spPr><am3d:raster rName="Office3DRenderer" rVer="16.0.8326"><am3d:blip r:embed="rId81"/></am3d:raster></am3d:model3d>'),pic(81,'Model',1000000))
+# p14 is declared at the root of the slide
+objects+=both('Requires="p14"','<p:contentPart p14:bwMode="auto" r:id="rId83"><p14:nvContentPartPr><p14:cNvPr id="82" name="Ink"/><p14:cNvContentPartPr/><p14:nvPr/></p14:nvContentPartPr><p14:xfrm><a:off x="2000000" y="200000"/><a:ext cx="900000" cy="900000"/></p14:xfrm></p:contentPart>',pic(82,'Ink',2000000))
+objects+=both(f'xmlns:we="{MS}webextensions/webextension/2010/11" Requires="we"',frame(83,'Add-in',3000000,MS+'webextensions/webextension/2010/11','<we:webextensionref r:id="rId84"/>'),pic(83,'Add-in',3000000))
+n='ppt/slides/slide2.xml'; s=f[n].decode().replace('</p:spTree>',objects+'</p:spTree>',1)
+if ' xmlns:p14=' not in s[:s.index('<p:cSld')]: s=s.replace('<p:sld ',f'<p:sld xmlns:p14="{MS}powerpoint/2010/main" ',1)
+f[n]=s.encode()
+n='ppt/slides/_rels/slide2.xml.rels'
+f[n]=f[n].replace(b'</Relationships>',f'<Relationship Id="rId81" Type="{R}/image" Target="../media/handout.png"/><Relationship Id="rId82" Type="{MS}2017/06/relationships/model3d" Target="../media/model3d1.glb"/><Relationship Id="rId83" Type="{R}/customXml" Target="../ink/ink1.xml"/><Relationship Id="rId84" Type="{MS}2011/relationships/webextension" Target="../webextensions/webextension1.xml"/></Relationships>'.encode())
+f['ppt/media/model3d1.glb']=b'glTF of the model'
+f['ppt/ink/ink1.xml']=b'<?xml version="1.0" encoding="UTF-8"?><inkml:ink xmlns:inkml="http://www.w3.org/2003/InkML"><inkml:trace>1 2, 3 4</inkml:trace></inkml:ink>'
+f['ppt/webextensions/webextension1.xml']=f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><we:webextension xmlns:we="{MS}webextensions/webextension/2010/11" id="{{33333333-3333-3333-3333-333333333333}}"><we:reference id="wa000000000" version="1.0.0.0" store="en-US" storeType="OMEX"/><we:alternateReferences/><we:properties/><we:bindings/><we:snapshot xmlns:r="{R}" r:embed="rId1"/></we:webextension>'.encode()
+f['ppt/webextensions/_rels/webextension1.xml.rels']=f'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{R}/image" Target="../media/handout.png"/></Relationships>'.encode()
+f['[Content_Types].xml']=re.sub(rb'(<Types[^>]*>)',rb'\1<Default Extension="glb" ContentType="model/gltf.binary"/>',f['[Content_Types].xml']).replace(b'</Types>',b'<Override PartName="/ppt/ink/ink1.xml" ContentType="application/inkml+xml"/><Override PartName="/ppt/webextensions/webextension1.xml" ContentType="application/vnd.ms-office.webextension+xml"/></Types>')
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as o:
     for n,b in f.items(): o.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,zipfile.ZIP_DEFLATED)

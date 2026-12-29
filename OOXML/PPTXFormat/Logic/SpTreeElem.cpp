@@ -448,6 +448,7 @@ namespace PPTX
 				if ( oReader.IsEmptyNode() )
 					return;
 				int nCurDepth = oReader.GetDepth();
+				std::wstring sKeptChoice; // an object that is shown as the picture in Fallback
 				while( oReader.ReadNextSiblingNode( nCurDepth ) )
 				{
 					std::wstring strName = oReader.GetName();
@@ -458,6 +459,12 @@ namespace PPTX
 					if (strName == L"mc:Choice")
 					{
 						ReadAttributesRequires(oReader);
+						if (CKeptObject::IsKept(m_sRequires))
+						{
+							m_sRequires.clear();
+							sKeptChoice = oReader.GetOuterXml(); // Moves to the end of the element
+							continue;
+						}
 
 						oReader.ReadNextSiblingNode(nCurDepth + 1);
 
@@ -473,6 +480,8 @@ namespace PPTX
 					{
 						oReader.ReadNextSiblingNode(nCurDepth + 1);
 						fromXML(oReader);
+						if (!sKeptChoice.empty() && m_elem.is<Logic::Pic>())
+							m_elem.as<Logic::Pic>().keptObject.ReadChoice(sKeptChoice);
 					}
 				}
 			}
@@ -559,6 +568,8 @@ namespace PPTX
 
 							fromXML(oNodeC);
 							isEmpty = false;
+							if (m_elem.is<Logic::Pic>())
+								m_elem.as<Logic::Pic>().keptObject.Read(node);
 						}
 					}	
 				}
