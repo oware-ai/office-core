@@ -45,6 +45,24 @@ TEST(ChartDefaults, LeavesTheRestAlone)
 		EXPECT_TRUE(ChartDefaults::Fill(xml, true).empty()) << "The caller reads the file itself";
 }
 
+TEST(ChartDefaults, TitleOfASingleSeries)
+{
+	const auto HasTitle = [](const std::wstring& title, const std::wstring& series, bool is2007)
+	{
+		return std::wstring::npos != ChartDefaults::Fill(GetChart(L"<c:chart>" + title + L"<c:plotArea><c:pieChart>" + series + L"</c:pieChart></c:plotArea></c:chart>"), is2007)
+			.find(L"<c:title><c:overlay val=\"0\"/></c:title>");
+	};
+	const std::wstring shown = L"<c:autoTitleDeleted val=\"0\"/>", named = L"<c:ser><c:tx><c:v>A</c:v></c:tx></c:ser>";
+	EXPECT_TRUE(HasTitle(shown, named, false));
+	EXPECT_TRUE(HasTitle(L"", named, true));
+	EXPECT_FALSE(HasTitle(L"", named, false)) << "Left out is deleted in all but Office 2007";
+	EXPECT_FALSE(HasTitle(L"<c:autoTitleDeleted/>", named, true));
+	EXPECT_FALSE(HasTitle(L"<c:autoTitleDeleted val=\"1\"/>", named, true));
+	EXPECT_FALSE(HasTitle(shown, named + named, false));
+	EXPECT_FALSE(HasTitle(shown, L"<c:ser/>", false)) << "Without a name";
+	EXPECT_FALSE(HasTitle(L"<c:title><c:layout/></c:title>" + shown, named, false)) << "Has a title of its own";
+}
+
 TEST(ChartDefaults, VersionOfTheFile)
 {
 	// Other tests change the temporary folder of NSFile

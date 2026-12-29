@@ -101,6 +101,13 @@ namespace OOX
 				}
 				return std::wstring::npos;
 			}
+			// xml: of the start tag
+			inline bool IsOff(const std::wstring& xml)
+			{
+				return std::wstring::npos != xml.find(L"\"0\"") || std::wstring::npos != xml.find(L"\"false\"")
+					|| std::wstring::npos != xml.find(L"'0'") || std::wstring::npos != xml.find(L"'false'");
+			}
+			// A chart with one named series has the name as its title, unless the title was deleted. Office adds it on opening.
 			// The order of the elements doesn't matter to the classes that read the result.
 			// Returns an empty string if this is not the XML of a chart
 			inline std::wstring Fill(const std::wstring& xml, const bool is2007)
@@ -113,6 +120,8 @@ namespace OOX
 				std::vector<Element> elements;
 				std::wstring prefix, result;
 				size_t written = 0;
+				int series = 0, namedSeries = 0;
+				bool isTitleDeleted = !is2007;
 
 				for (size_t pos = xml.find(L'<'); std::wstring::npos != pos; pos = xml.find(L'<', pos))
 				{
@@ -142,6 +151,8 @@ namespace OOX
 							return L"";
 						if (!elements.empty())
 							elements.back().children.insert(element.name);
+						if (L"autoTitleDeleted" == element.name)
+							isTitleDeleted = !IsOff(xml.substr(pos, end - pos));
 						elements.push_back(element);
 					}
 					if (isEnd || isEmpty)
@@ -152,6 +163,13 @@ namespace OOX
 						elements.pop_back();
 
 						std::wstring missing;
+						if (L"ser" == element.name)
+						{
+							++series;
+							namedSeries += (int)element.children.count(L"tx");
+						}
+						else if (L"chart" == element.name && !isTitleDeleted && 1 == series && 1 == namedSeries && !element.children.count(L"title"))
+							missing = L"<" + prefix + L"title><" + prefix + L"overlay val=\"0\"/></" + prefix + L"title>";
 						for (const std::wstring& name : GetNames(element.name, elements.empty() ? L"" : elements.back().name, element.children, is2007))
 						{
 							if (!element.children.count(name))
