@@ -1425,6 +1425,10 @@ namespace OOX
 		}
 		void CFormula::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			// The other cells of an array formula: only the first one has it in the file
+			if (m_sText.empty() && !m_oT.IsInit() && !m_oRef.IsInit() && !m_oSi.IsInit() && !m_oCa.IsInit())
+				return;
+
 			writer.WriteString(_T("<f"));
 			WritingStringNullableAttrString(L"t", m_oT, m_oT->ToString());
 			WritingStringNullableAttrBool(L"aca", m_oAca);

@@ -13,6 +13,7 @@
 #include "../../DesktopEditor/common/Directory.h"
 #include "../../DesktopEditor/common/File.h"
 #include "../XlsxFormat/Worksheets/SharedFormula.h"
+#include "../XlsxFormat/Worksheets/SheetData.h"
 
 #include <gtest/gtest.h>
 
@@ -591,4 +592,19 @@ TEST(SharedFormulaKey, GoogleSheetsWrapperUnwrapsLikeACharacterLoop)
 	}
 	// Most of the formulas have to get a key, or the comparison proves little.
 	EXPECT_GT(nShared, 2500);
+}
+
+// The editor gives every cell of an array formula a formula without text; Excel writes nothing for them
+TEST(ArrayFormula, OnlyTheFirstCellHasAFormulaElement)
+{
+	OOX::Spreadsheet::CFormula formula;
+	NSStringUtils::CStringBuilder empty;
+	formula.toXML(empty);
+	EXPECT_EQ(empty.GetData(), L"");
+
+	formula.m_oCa.Init();
+	formula.m_oCa->FromBool(true);
+	NSStringUtils::CStringBuilder volatileCell;
+	formula.toXML(volatileCell);
+	EXPECT_EQ(volatileCell.GetData(), L"<f ca=\"1\"/>");
 }
