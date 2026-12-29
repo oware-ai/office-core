@@ -1918,7 +1918,8 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
         auto timing =
             Converter::Timing(intermediateSlideAnimation).
             Convert(&(m_pUserInfo->m_oExMedia), &oRels);
-        oWriter.WriteString(timing.toXML());
+        if (timing.tnLst.IsInit() || timing.bldLst.IsInit())
+            oWriter.WriteString(timing.toXML());
     }
 
     std::vector<std::wstring> CPPTXWriter::GrepPaths(const std::vector<std::wstring>& paths, const std::wstring& strRegEx)

@@ -157,7 +157,7 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 			{
 				pTextColor->extPropData.color.serialize(CP_XML_STREAM(), L"color");
 			}
-			else if (icvFore < 0x7fff) 
+			else if (icvFore >= 0 && icvFore < 0x7fff) // -1: not changed
 			{
 				CP_XML_NODE(L"color")
 				{

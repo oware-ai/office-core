@@ -366,8 +366,8 @@ std::wstring PPT::CShapeWriter::ConvertBrush(CBrush & brush)
             double val = 360 - brush.LinearAngle;
             val += 90;
 
-            if (val < 0)	val += 360;
-            if (val >= 360)	val -= 360;
+            while (val < 0)	val += 360;
+            while (val >= 360)	val -= 360;
 
             std::wstring str = std::to_wstring((int)(val * 60000));
             brush_writer.WriteString(str);

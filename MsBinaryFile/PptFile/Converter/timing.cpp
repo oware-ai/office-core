@@ -63,6 +63,8 @@ PPTX::Logic::Timing Timing::Convert(PPT::CExMedia *pExMedia, CRelsGenerator *pRe
 
     if (timing.bldLst.IsInit() && timing.bldLst->list.empty())    // You can't leave an empty tag <p:bldLst/>
         timing.bldLst.reset();
+    if (timing.tnLst.IsInit() && timing.tnLst->list.empty())    // nor an empty <p:tnLst/>
+        timing.tnLst.reset();
 
     return std::move(timing);
 }
