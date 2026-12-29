@@ -53,6 +53,7 @@ namespace PPTX
 		//FileContainer::read(filename, map);
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {});
 
 		cSld = oNode.ReadNode(L"p:cSld");
 		cSld.SetParentFilePointer(this);
@@ -72,6 +73,7 @@ namespace PPTX
 		pWriter->WriteRecord1(0, cSld);
 		pWriter->WriteRecord1(1, clrMap);
 		pWriter->WriteRecord2(2, hf);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -90,6 +92,7 @@ namespace PPTX
 		clrMap.toXmlWriter(pWriter);
 		pWriter->Write(hf);
 
+		kept.WriteExtLst(pWriter);
 		pWriter->EndNode(L"p:handoutMaster");
 	}
 	void HandoutMaster::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
@@ -117,6 +120,11 @@ namespace PPTX
 			{
 				hf = new Logic::HF();
 				hf->fromPPTY(pReader);
+				break;
+			}
+			case CKeptParts::c_nRecord:
+			{
+				kept.fromPPTY(pReader);
 				break;
 			}
 			default:

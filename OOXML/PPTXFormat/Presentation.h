@@ -36,6 +36,7 @@
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 #include "FileTypes.h"
 
 #include "Presentation/PresentationChildElements.h"
@@ -90,6 +91,8 @@ namespace PPTX
 		{
 			return type().DefaultFileName();
 		}
+
+		CKeptParts kept;
 
 		nullable<Logic::TextListStyle>				defaultTextStyle;
 		std::vector<nsPresentation::EmbeddedFont>	embeddedFontLst;

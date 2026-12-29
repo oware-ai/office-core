@@ -214,7 +214,10 @@ namespace PPTX
 			PPTX_LOGIC_BASE(CustShow)
 			CustShow& operator=(const CustShow&) = default;
 
+			nullable_string			name;
+			nullable_int			id;
 			std::vector<OOX::RId>	arSldIdLst;
+			std::vector<int>		arSlides; // Indexes of the slides in the presentation, in the binary format
 
 			virtual void fromXML(XmlUtils::CXmlNode& node);
 

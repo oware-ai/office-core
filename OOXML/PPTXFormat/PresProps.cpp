@@ -58,6 +58,7 @@ namespace PPTX
 	{
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename); // 
+		kept.Read(filename.m_strFilename, {L"webPr", L"prnPr", L"clrMru"});
 
 		ClrMru.clear();
 		XmlUtils::CXmlNode oNodeClr;
@@ -82,9 +83,8 @@ namespace PPTX
 	{
 		pWriter->StartRecord(NSBinPptxRW::NSMainTables::PresProps);
 
-		pWriter->WriteRecordArray(0, 0, ClrMru);
 		pWriter->WriteRecord2(1, showPr);
-		pWriter->WriteRecord2(2, printPr);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -100,9 +100,16 @@ namespace PPTX
 
 		pWriter->EndAttributes();
 
-		pWriter->WriteArray(L"p:clrMru", ClrMru);
-		pWriter->Write(showPr);
-		pWriter->Write(printPr);
+		kept.Write(pWriter, L"webPr");
+		kept.Write(pWriter, L"prnPr");
+		if (showPr.IsInit())
+		{
+			nsPresentation::ShowPr oShowPr(*showPr);
+			oShowPr.m_sExtensions = kept.Get(L"showPrExt");
+			oShowPr.toXmlWriter(pWriter);
+		}
+		kept.Write(pWriter, L"clrMru");
+		kept.WriteExtLst(pWriter);
 
 		pWriter->EndNode(L"p:presentationPr");
 	}
@@ -151,6 +158,11 @@ namespace PPTX
 					printPr = new nsPresentation::PrintPr();
 					printPr->fromPPTY(pReader);
 				}break;
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					break;
+				}
 				default:
 				{
 					pReader->SkipRecord();

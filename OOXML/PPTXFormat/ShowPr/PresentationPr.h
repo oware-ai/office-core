@@ -82,6 +82,8 @@ namespace PPTX
 			nullable_bool showNarration;
 			nullable_bool useTimings;
 
+			std::wstring m_sExtensions; // Only for writing, see CKeptParts
+
 		protected:
 			virtual void FillParentPointersForChilds();
 		};

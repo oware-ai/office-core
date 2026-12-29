@@ -45,6 +45,25 @@
 
 namespace PPTX2EditorAdvanced
 {
+	// The masters listed in presentation.xml. Some programs only write the relationship,
+	// PowerPoint uses the master then too.
+	template <typename T>
+	static std::vector<smart_ptr<T>> GetMasters(PPTX::Presentation& oPresentation, const std::vector<PPTX::Logic::XmlId>& arIds, const OOX::FileType& oType)
+	{
+		std::vector<smart_ptr<T>> arMasters;
+		arMasters.reserve(arIds.size());
+		for (const PPTX::Logic::XmlId& oId : arIds)
+			arMasters.push_back(oPresentation[oId.rid.get()].smart_dynamic_cast<T>());
+
+		if (arMasters.empty())
+		{
+			smart_ptr<T> pMaster = oPresentation.Get(oType).smart_dynamic_cast<T>();
+			if (pMaster.IsInit())
+				arMasters.push_back(pMaster);
+		}
+		return arMasters;
+	}
+
 	DWORD Convert(NSBinPptxRW::CBinaryFileWriter& oBinaryWriter, PPTX::Document& oFolder, const std::wstring&  /*strSourceDirectory*/, const std::wstring& strDstFile, bool bIsNoBase64)
 	{
 		NSBinPptxRW::CCommonWriter* pCommon = oBinaryWriter.m_pCommon;
@@ -131,10 +150,11 @@ namespace PPTX2EditorAdvanced
 		}
 
 		// write all notesMasters
-		size_t nCountNoteMasters = presentation->notesMasterIdLst.size();
+		std::vector<smart_ptr<PPTX::NotesMaster>> notesMasters = GetMasters<PPTX::NotesMaster>(*presentation, presentation->notesMasterIdLst, OOX::Presentation::FileTypes::NotesMaster);
+		size_t nCountNoteMasters = notesMasters.size();
 		for (size_t nNote = 0; nNote < nCountNoteMasters; ++nNote)
 		{
-			smart_ptr<PPTX::NotesMaster> noteMaster = ((*presentation)[presentation->notesMasterIdLst[nNote].rid.get()]).smart_dynamic_cast<PPTX::NotesMaster>();
+			smart_ptr<PPTX::NotesMaster> noteMaster = notesMasters[nNote];
 			if (!noteMaster.IsInit())
 			{
 				// this shouldn't happen
@@ -171,10 +191,11 @@ namespace PPTX2EditorAdvanced
 		}
 
 		// writing all handoutMasters
-		size_t nCountHandoutMasters = presentation->handoutMasterIdLst.size();
+		std::vector<smart_ptr<PPTX::HandoutMaster>> handoutMasters = GetMasters<PPTX::HandoutMaster>(*presentation, presentation->handoutMasterIdLst, OOX::Presentation::FileTypes::HandoutMaster);
+		size_t nCountHandoutMasters = handoutMasters.size();
 		for (size_t nHandout = 0; nHandout < nCountHandoutMasters; ++nHandout)
 		{
-			smart_ptr<PPTX::HandoutMaster> handoutMaster = ((*presentation)[presentation->handoutMasterIdLst[nHandout].rid.get()]).smart_dynamic_cast<PPTX::HandoutMaster>();
+			smart_ptr<PPTX::HandoutMaster> handoutMaster = handoutMasters[nHandout];
 			if (!handoutMaster.IsInit())
 			{
 				// this shouldn't happen

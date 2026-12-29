@@ -1,0 +1,181 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Euro-Office contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../DesktopEditor/xml/include/xmlutils.h"
+#include "../Binary/Presentation/BinaryFileReaderWriter.h"
+#include "../Binary/Presentation/XmlWriter.h"
+
+namespace PPTX
+{
+	// Child elements of a part that the editor has no types for. It doesn't use them, but keeps them and writes them back,
+	// so they are sent as XML. Every extension is an item of its own, named "ext".
+	class CKeptParts
+	{
+	public:
+		// Far away from the numbers that are given one after another
+		static const BYTE c_nRecord = 200;
+
+		void Read(const std::wstring& sFile, const std::vector<std::wstring>& arNames)
+		{
+			XmlUtils::CXmlLiteReader oReader;
+			if (!oReader.FromFile(sFile) || !oReader.ReadNextNode() || oReader.IsEmptyNode())
+				return;
+
+			ReadNamespaces(oReader);
+			const int nDepth = oReader.GetDepth();
+			while (oReader.ReadNextSiblingNode(nDepth))
+			{
+				const std::wstring sName = XmlUtils::GetNameNoNS(oReader.GetName());
+				if (L"extLst" == sName)
+					ReadExtensions(oReader, L"ext");
+				else if (L"showPr" == sName)
+					ReadShowExtensions(oReader);
+				else
+				{
+					for (const std::wstring& sKept : arNames)
+					{
+						if (sKept == sName)
+							Add(sName, oReader.GetOuterXml());
+					}
+				}
+			}
+		}
+
+		void toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
+		{
+			for (const auto& oItem : m_arItems)
+			{
+				pWriter->StartRecord(c_nRecord);
+				pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
+				pWriter->WriteString1(0, oItem.first);
+				pWriter->WriteString1(1, oItem.second);
+				pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
+				pWriter->EndRecord();
+			}
+		}
+		// After the type of the record
+		void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			const LONG nEnd = pReader->GetPos() + pReader->GetRecordSize() + 4;
+			std::pair<std::wstring, std::wstring> oItem;
+
+			pReader->Skip(1); // attribute start
+			while (pReader->GetPos() < nEnd)
+			{
+				const BYTE nAttribute = pReader->GetUChar_TypeNode();
+				if (0 == nAttribute)
+					oItem.first = pReader->GetString2();
+				else if (1 == nAttribute)
+					oItem.second = pReader->GetString2();
+				else
+					break;
+			}
+			if (!oItem.second.empty())
+				m_arItems.push_back(oItem);
+			pReader->Seek(nEnd);
+		}
+
+		std::wstring Get(const std::wstring& sName) const
+		{
+			std::wstring sXml;
+			for (const auto& oItem : m_arItems)
+			{
+				if (oItem.first == sName)
+					sXml += oItem.second;
+			}
+			return sXml;
+		}
+		void Write(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sName) const
+		{
+			pWriter->WriteString(Get(sName));
+		}
+		// sOther: extensions that are written from typed values
+		void WriteExtLst(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sOther = L"") const
+		{
+			const std::wstring sXml = sOther + Get(L"ext");
+			if (!sXml.empty())
+				pWriter->WriteString(L"<p:extLst>" + sXml + L"</p:extLst>");
+		}
+
+	private:
+		std::vector<std::pair<std::wstring, std::wstring>> m_arItems;
+		std::vector<std::pair<std::wstring, std::wstring>> m_arNamespaces; // of the part: prefix, uri
+
+		static bool Contains(const std::wstring& sXml, const std::wstring& sText)
+		{
+			return std::wstring::npos != sXml.find(sText);
+		}
+		static bool UsesPrefix(const std::wstring& sXml, const std::wstring& sPrefix)
+		{
+			return Contains(sXml, L"<" + sPrefix + L":") || Contains(sXml, L" " + sPrefix + L":");
+		}
+
+		void ReadNamespaces(XmlUtils::CXmlLiteReader& oReader)
+		{
+			const std::wstring sXmlns = L"xmlns:";
+			for (bool bNext = oReader.MoveToFirstAttribute(); bNext; bNext = oReader.MoveToNextAttribute())
+			{
+				const std::wstring sName = oReader.GetName();
+				// These are always declared where the item is written
+				if (0 == sName.compare(0, sXmlns.length(), sXmlns) && L"xmlns:a" != sName && L"xmlns:p" != sName)
+					m_arNamespaces.emplace_back(sName.substr(sXmlns.length()), oReader.GetText());
+			}
+			oReader.MoveToElement();
+		}
+		void Add(const std::wstring& sName, std::wstring sXml)
+		{
+			// The ids of relationships are not the same in the saved file
+			const std::wstring sRelationships = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+			if (UsesPrefix(sXml, L"r") || (Contains(sXml, sRelationships) && !Contains(sXml, L"xmlns:r=")))
+				return;
+
+			for (const auto& oNamespace : m_arNamespaces)
+			{
+				if (!UsesPrefix(sXml, oNamespace.first))
+					continue;
+				if (sRelationships == oNamespace.second)
+					return;
+
+				const size_t nPos = sXml.find_first_of(L" >/", 1);
+				const size_t nEnd = sXml.find(L'>');
+				const std::wstring sDeclaration = L" xmlns:" + oNamespace.first + L"=\"";
+				if (std::wstring::npos != nPos && !Contains(sXml.substr(0, nEnd), sDeclaration))
+					sXml.insert(nPos, sDeclaration + oNamespace.second + L"\"");
+			}
+			m_arItems.emplace_back(sName, sXml);
+		}
+		void ReadExtensions(XmlUtils::CXmlLiteReader& oReader, const std::wstring& sKeptName)
+		{
+			if (oReader.IsEmptyNode())
+				return;
+
+			const int nDepth = oReader.GetDepth();
+			while (oReader.ReadNextSiblingNode(nDepth))
+			{
+				const std::wstring sXml = oReader.GetOuterXml();
+				// Sections have types
+				if (std::wstring::npos == sXml.find(L"{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"))
+					Add(sKeptName, sXml);
+			}
+		}
+		void ReadShowExtensions(XmlUtils::CXmlLiteReader& oReader)
+		{
+			if (oReader.IsEmptyNode())
+				return;
+
+			const int nDepth = oReader.GetDepth();
+			while (oReader.ReadNextSiblingNode(nDepth))
+			{
+				if (L"extLst" == XmlUtils::GetNameNoNS(oReader.GetName()))
+					ReadExtensions(oReader, L"showPrExt");
+			}
+		}
+	};
+} // namespace PPTX

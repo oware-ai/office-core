@@ -38,6 +38,7 @@
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 
 #include "Logic/CSld.h"
 #include "Limit/SlideLayoutType.h"
@@ -75,6 +76,8 @@ namespace PPTX
 
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
+
+		CKeptParts kept;
 
 		virtual void GetLevelUp(WrapperWritingElement* pElem);
 

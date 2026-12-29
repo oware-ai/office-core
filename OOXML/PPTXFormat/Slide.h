@@ -36,6 +36,7 @@
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 #include "Comments.h"
 
 namespace OOX
@@ -75,6 +76,8 @@ namespace PPTX
 
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
+
+		CKeptParts kept;
 
 //-------------------------------------------------
 		virtual DWORD GetRGBAFromMap(const std::wstring& str) const;

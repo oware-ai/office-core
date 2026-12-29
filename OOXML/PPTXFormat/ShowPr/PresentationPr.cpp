@@ -123,6 +123,8 @@ namespace PPTX
 				PenClr.toXmlWriter(pWriter);
 				pWriter->WriteString(L"</p:penClr>");
 			}
+			if (!m_sExtensions.empty())
+				pWriter->WriteString(L"<p:extLst>" + m_sExtensions + L"</p:extLst>");
 
 			pWriter->EndNode(L"p:showPr");
 		}

@@ -36,6 +36,7 @@
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 #include "FileTypes.h"
 
 #include "Logic/UniColor.h"
@@ -65,6 +66,8 @@ namespace PPTX
 		virtual const OOX::FileType type() const;
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
+
+		CKeptParts kept;
 
 		std::vector<Logic::UniColor> ClrMru;
 		nullable<nsPresentation::ShowPr>	showPr;

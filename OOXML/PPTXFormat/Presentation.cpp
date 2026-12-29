@@ -73,6 +73,7 @@ namespace PPTX
 
 		XmlUtils::CXmlNode oNodeRoot;
 		oNodeRoot.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {L"photoAlbum", L"kinsoku", L"modifyVerifier"});
 
 		XmlMacroReadAttributeBase(oNodeRoot, L"autoCompressPictures", attrAutoCompressPictures);
 		XmlMacroReadAttributeBase(oNodeRoot, L"bookmarkIdSeed", attrBookmarkIdSeed);
@@ -247,6 +248,27 @@ namespace PPTX
 		pWriter->WriteRecord2(9, m_pJsaProject);
 		pWriter->WriteRecord2(10, comments);
 
+		if (custShowLst.IsInit())
+		{
+			// The editor knows slides by their index
+			nsPresentation::CustShowLst oShows(*custShowLst);
+			for (nsPresentation::CustShow& oShow : oShows.arCustShowLst)
+			{
+				for (const OOX::RId& oId : oShow.arSldIdLst)
+				{
+					for (size_t i = 0; i < sldIdLst.size(); ++i)
+					{
+						if (sldIdLst[i].rid == oId)
+							oShow.arSlides.push_back((int)i);
+					}
+				}
+			}
+			pWriter->StartRecord(201);
+			oShows.toPPTY(pWriter);
+			pWriter->EndRecord();
+		}
+		kept.toPPTY(pWriter);
+
 		pWriter->EndRecord();
 	}
 	void Presentation::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
@@ -384,6 +406,15 @@ namespace PPTX
 				comments = new PPTX::Comments(OOX::File::m_pMainDocument);
 				comments->fromPPTY(pReader);
 			}break;
+			case 201:
+			{
+				custShowLst = new nsPresentation::CustShowLst();
+				custShowLst->fromPPTY(pReader);
+			}break;
+			case CKeptParts::c_nRecord:
+			{
+				kept.fromPPTY(pReader);
+			}break;
 			default:
 			{
 				pReader->SkipRecord();
@@ -431,8 +462,24 @@ namespace PPTX
 
 		pWriter->Write(sldSz);
 		pWriter->Write(notesSz);
-		pWriter->Write(photoAlbum);
-		pWriter->Write(kinsoku);
+		if (custShowLst.IsInit() && !custShowLst->arCustShowLst.empty())
+		{
+			nsPresentation::CustShowLst oShows(*custShowLst);
+			for (nsPresentation::CustShow& oShow : oShows.arCustShowLst)
+			{
+				if (oShow.arSlides.empty())
+					continue;
+
+				oShow.arSldIdLst.clear();
+				for (int nSlide : oShow.arSlides)
+				{
+					if (nSlide >= 0 && nSlide < (int)sldIdLst.size())
+						oShow.arSldIdLst.push_back(sldIdLst[nSlide].rid);
+				}
+			}
+			oShows.toXmlWriter(pWriter);
+		}
+		kept.Write(pWriter, L"photoAlbum");
 
 		if (false == custDataLst.empty())
 		{
@@ -451,19 +498,22 @@ namespace PPTX
 
 			pWriter->EndNode(L"p:custDataLst");
 		}
-		pWriter->Write(custShowLst);
+		kept.Write(pWriter, L"kinsoku");
 
 		pWriter->Write(defaultTextStyle);
+		kept.Write(pWriter, L"modifyVerifier");
 
-		std::vector<Logic::Ext> extLst;
-
+		std::wstring sSections;
 		if (sectionLst.IsInit())
 		{
-			Logic::Ext exp;
-			exp.sectionLst = sectionLst;
-			extLst.push_back(exp);
+			Logic::Ext oExt;
+			oExt.sectionLst = sectionLst;
+
+			NSBinPptxRW::CXmlWriter oWriter;
+			oExt.toXmlWriter(&oWriter);
+			sSections = oWriter.GetXmlString();
 		}
-		pWriter->WriteArray(L"p:extLst", extLst);
+		kept.WriteExtLst(pWriter, sSections);
 
 		pWriter->EndNode(L"p:presentation");
 	}

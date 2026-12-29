@@ -63,6 +63,7 @@ namespace PPTX
 
 			XmlUtils::CXmlNode oNode;
 			oNode.FromXmlFile(filename.m_strFilename);
+			kept.Read(filename.m_strFilename, {});
 
 			XmlMacroReadAttributeBase(oNode, L"preserve", preserve);
 
@@ -210,11 +211,12 @@ namespace PPTX
 
 			pWriter->WriteRecord1(0, cSld);
 			pWriter->WriteRecord1(1, clrMap);
-			pWriter->WriteRecordArray(2, 0, sldLayoutIdLst);
-			pWriter->WriteRecord2(3, transition);
-			pWriter->WriteRecord2(4, timing);
+			// The same numbers as in layouts and slides
+			pWriter->WriteRecord2(2, transition);
+			pWriter->WriteRecord2(3, timing);
 			pWriter->WriteRecord2(5, hf);
 			pWriter->WriteRecord2(6, txStyles);
+			kept.toPPTY(pWriter);
 
 			pWriter->EndRecord();
 		}
@@ -233,11 +235,12 @@ namespace PPTX
 
 			cSld.toXmlWriter(pWriter);
 			clrMap.toXmlWriter(pWriter);
+			pWriter->WriteArray(_T("p:sldLayoutIdLst"), sldLayoutIdLst);
 			pWriter->Write(transition);
 			pWriter->Write(timing);
-			pWriter->WriteArray(_T("p:sldLayoutIdLst"), sldLayoutIdLst);
 			pWriter->Write(hf);
 			pWriter->Write(txStyles);
+			kept.WriteExtLst(pWriter);
 
 			pWriter->EndNode(_T("p:sldMaster"));
 		}
@@ -283,10 +286,15 @@ namespace PPTX
 						break;
 					}
 					case 2:
-					case 3:
-					case 4:
 					{
-						pReader->SkipRecord();
+						transition = new Logic::Transition();
+						transition->fromPPTY(pReader);
+						break;
+					}
+					case 3:
+					{
+						timing = new Logic::Timing();
+						timing->fromPPTY(pReader);
 						break;
 					}
 					case 5:
@@ -301,7 +309,13 @@ namespace PPTX
 						txStyles->fromPPTY(pReader);
 						break;
 					}
+					case CKeptParts::c_nRecord:
+					{
+						kept.fromPPTY(pReader);
+						break;
+					}
 					default:
+						pReader->SkipRecord();
 						break;
 				}
 			}

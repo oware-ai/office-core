@@ -58,6 +58,7 @@ namespace PPTX
 
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {});
 
 		cSld = oNode.ReadNode(L"p:cSld");
 		cSld.SetParentFilePointer(this);
@@ -109,6 +110,7 @@ namespace PPTX
 		pWriter->WriteRecord1(1, clrMap);
 		pWriter->WriteRecord2(2, hf);
 		pWriter->WriteRecord2(3, notesStyle);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -128,6 +130,7 @@ namespace PPTX
 		pWriter->Write(hf);
 		pWriter->Write(notesStyle);
 
+		kept.WriteExtLst(pWriter);
 		pWriter->EndNode(L"p:notesMaster");
 	}
 	void NotesMaster::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
@@ -163,7 +166,12 @@ namespace PPTX
 					notesStyle->fromPPTY(pReader);
 					break;
 				}
-				default:
+				case CKeptParts::c_nRecord:
+			{
+				kept.fromPPTY(pReader);
+				break;
+			}
+			default:
 				{
 					pReader->SkipRecord();
 					break;

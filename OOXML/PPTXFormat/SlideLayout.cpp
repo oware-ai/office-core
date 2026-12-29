@@ -64,6 +64,7 @@ namespace PPTX
 
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {});
 
 		cSld = oNode.ReadNode(_T("p:cSld"));
 		cSld.SetParentFilePointer(this);
@@ -219,6 +220,7 @@ namespace PPTX
 		pWriter->WriteRecord2(2, transition);
 		pWriter->WriteRecord2(3, timing);
 		pWriter->WriteRecord2(4, hf);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -292,6 +294,23 @@ namespace PPTX
 					clrMapOvr->fromPPTY(pReader);
 					break;
 				}
+				case 2:
+				{
+					transition = new Logic::Transition();
+					transition->fromPPTY(pReader);
+					break;
+				}
+				case 3:
+				{
+					timing = new Logic::Timing();
+					timing->fromPPTY(pReader);
+					break;
+				}
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					break;
+				}
 				case 4:
 				{
 					hf = new Logic::HF();
@@ -337,6 +356,7 @@ namespace PPTX
 		pWriter->Write(transition);
 		pWriter->Write(timing);
 		pWriter->Write(hf);
+		kept.WriteExtLst(pWriter);
 
 		pWriter->EndNode(_T("p:sldLayout"));
 	}

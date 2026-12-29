@@ -106,6 +106,7 @@ namespace PPTX
 	{
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {});
 
 		XmlMacroReadAttributeBase(oNode, L"show", show);
 		XmlMacroReadAttributeBase(oNode, L"showMasterPhAnim", showMasterPhAnim);
@@ -190,6 +191,7 @@ namespace PPTX
 		pWriter->WriteRecord2(3, timing);
 
 		pWriter->WriteRecord2(4, comments);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -221,13 +223,13 @@ namespace PPTX
 		pWriter->Write(timing);
 
 
+		std::wstring sComments;
 		if (ridModernComment.IsInit())
-		{ 
-			pWriter->WriteString(L"<p:extLst>");
-				pWriter->WriteString(L"<p:ext uri=\"{6950BFC3-D8DA-4A85-94F7-54DA5524770B}\"><p188:commentRel \
-xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\" r:id=\"" + *ridModernComment + L"\"/></p:ext>");
-			pWriter->WriteString(L"</p:extLst>");
+		{
+			sComments = L"<p:ext uri=\"{6950BFC3-D8DA-4A85-94F7-54DA5524770B}\"><p188:commentRel \
+xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\" r:id=\"" + *ridModernComment + L"\"/></p:ext>";
 		}
+		kept.WriteExtLst(pWriter, sComments);
 
 		pWriter->EndNode(L"p:sld");
 	}
@@ -285,6 +287,11 @@ xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\" r:id=\
 				{
 					comments = new PPTX::Comments(OOX::File::m_pMainDocument);
 					comments->fromPPTY(pReader);
+					break;
+				}
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
 					break;
 				}
 				default:
