@@ -39,6 +39,7 @@
  */
 
 #include "Chart.h"
+#include "ChartDefaults.h"
 #include "../../DocxFormat/Drawing/DrawingExt.h"
 
 namespace OOX
@@ -72,7 +73,7 @@ namespace OOX
 
 			XmlUtils::CXmlLiteReader oReader;
 
-			if ( !oReader.FromFile( oPath.GetPath() ) )
+			if ( !ChartDefaults::Read(oPath.GetPath(), oReader) )
 				return;
 
 			if ( !oReader.ReadNextNode() )

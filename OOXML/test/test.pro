@@ -95,6 +95,7 @@ SOURCES += main.cpp\
            sheetdata_scanner.cpp\
            xlsx_date_cells.cpp\
            pptx_custgeom_handles.cpp\
+           chart_defaults.cpp\
            pptx_kept_parts.cpp\
            xlsx_untyped_cell_text.cpp\
 
