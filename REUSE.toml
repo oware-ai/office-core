@@ -808,7 +808,6 @@ path = [
     "OOXML/test/ExampleFiles/odp2bin/notes-bareframe.odp",
     "OOXML/test/ExampleFiles/odp2bin/notesmaster-bareframe.odp",
     "OOXML/test/ExampleFiles/pptx2bin/mixed_handles.pptx",
-    "OOXML/test/ExampleFiles/xlsx2csv/time_formats.xlsx",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
@@ -1240,6 +1239,31 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = [
+    "OOXML/test/ExampleFiles/activex_groupname/groupname.docx",
+    "OOXML/test/ExampleFiles/docx2odt/vml_margin.docx",
+    "OOXML/test/ExampleFiles/pivot_show_data_as/runTotal.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2bin/checkbox.xlsx",
+    "OOXML/test/ExampleFiles/docx2bin/page_background_picture.docx",
+    "OOXML/test/ExampleFiles/xlsx2bin/richvalue-fallback.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/no_body.xml",
+    "OOXML/test/ExampleFiles/docxflat/no_styles.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/integer_formats.xlsx",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_with_compatibility_mode.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_compat.xml",
+    "OOXML/test/ExampleFiles/docxflat/version_without_settings.xml",
+    "OOXML/test/ExampleFiles/xlsx2csv/colour_condition_formats.xlsx",
+    "OOXML/test/ExampleFiles/odp2bin/notes-bareframe.odp",
+    "OOXML/test/ExampleFiles/odp2bin/notesmaster-bareframe.odp",
+    "OOXML/test/ExampleFiles/xlsx2csv/time_formats.xlsx",
+]
+SPDX-FileCopyrightText = "2026 Euro-Office contributors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Vendored POLE
 
 [[annotations]]
 path = "OOXML/test/ExampleFiles/odt2bin/lists.odt"
