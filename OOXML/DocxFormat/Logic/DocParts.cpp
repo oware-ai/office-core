@@ -46,6 +46,7 @@
 #include "../Math/OMath.h"
 
 #include "../../Common/ComplexTypes.h"
+#include "SmartTag.h"
 
 namespace OOX
 {
@@ -169,8 +170,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CCommentRangeEnd, oItem)
 						else if (L"w:commentRangeStart" == sName)
 							AssignPtrXmlContent(pItem, CCommentRangeStart, oItem)
-						//else if ( L"w:customXml" == sName )
-						//	pItem = new CCustomXml( oItem );
+						else if (L"w:customXml" == sName)
+							AssignPtrXmlContent(pItem, CSmartTag, oItem)
 						else if (L"w:customXmlDelRangeEnd" == sName)
 							AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oItem)
 						else if (L"w:customXmlDelRangeStart" == sName)
@@ -247,8 +248,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if (L"w:commentRangeStart" == sName)
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( L"w:customXml" == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if (L"w:customXml" == sName)
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if (L"w:customXmlDelRangeEnd" == sName)
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if (L"w:customXmlDelRangeStart" == sName)

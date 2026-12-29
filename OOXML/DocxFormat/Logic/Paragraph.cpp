@@ -141,8 +141,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CCommentRangeEnd, oItem)
 						else if (L"w:commentRangeStart" == sName )
 							AssignPtrXmlContent(pItem, CCommentRangeStart, oItem)
-						//else if (L"w:customXml" == sName )
-						//	pItem = new CCustomXml( oItem );
+						else if (L"w:customXml" == sName )
+							AssignPtrXmlContent(pItem, CSmartTag, oItem)
 						else if (L"w:customXmlDelRangeEnd" == sName )
 							AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oItem)
 						else if (L"w:customXmlDelRangeStart" == sName )
@@ -287,8 +287,8 @@ namespace OOX
 						}
 					}
 				}
-				//else if (L"customXml" == sName )
-				//	pItem = new CCustomXml( document );
+				else if (L"customXml" == sName )
+					pItem = new CSmartTag( document );
 				else if (L"customXmlDelRangeEnd" == sName )
 					pItem = new CCustomXmlDelRangeEnd( document );
 				else if (L"customXmlDelRangeStart" == sName )

@@ -107,6 +107,8 @@ namespace KeptXml
 			element.m_oU = pr.m_oU;
 			out(element.toXML());
 		}
+		if (pr.m_oRuby.IsInit())
+			out(L"<w:rPr>" + pr.m_oRuby->toXML() + L"</w:rPr>");
 	}
 	template<typename TPr, typename TOut> void WriteSpecial(const TPr&, TOut) {}
 
@@ -146,6 +148,9 @@ namespace KeptXml
 
 	inline void ReadSpecial(OOX::Logic::CRunProperty& pr, const OOX::Logic::CRunProperty& element)
 	{
+		if (element.m_oRuby.IsInit())
+			pr.m_oRuby = element.m_oRuby;
+
 		if (!element.m_oU.IsInit() || !pr.m_oU.IsInit())
 			return;
 

@@ -288,6 +288,8 @@ namespace OOX
 
 				if ( L"w:b" == sName )
 					FROM_XML_ELEM(m_oBold, oReader, pRun)
+				else if ( L"w:ruby" == sName )
+					m_oRuby = oReader;
 				else if ( L"w:bCs" == sName )
 					FROM_XML_ELEM(m_oBoldCs, oReader, pRun)
 				else if ( L"w:bdr" == sName )
@@ -732,6 +734,7 @@ namespace OOX
 			m_oNumSpacing.reset();
 			m_oNumForm.reset();
 			m_oStylisticSets.reset();
+			m_oRuby.reset();
 			m_oCntxtAlts.reset();
 			m_oReflection.reset();
 			m_oGlow.reset();

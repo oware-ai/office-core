@@ -4780,6 +4780,18 @@ void BinaryDocumentTableWriter::WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink
 			m_oBcw.WriteItemWithLengthEnd(nCurPos);
 			nIndexStart = it; nIndexStart++;
 		}
+		else if (OOX::et_w_ruby == item->getType())
+		{
+			if (bWasText)
+			{
+				bWasText = false;
+				nCurPos = m_oBcw.WriteItemStart(nRecordType);
+					WritePreparedRun(pRun, bHyperlink, nIndexStart, it);
+				m_oBcw.WriteItemWithLengthEnd(nCurPos);
+			}
+			WriteRuby(*static_cast<OOX::Logic::CRuby*>(item), *pRun, bHyperlink);
+			nIndexStart = it; nIndexStart++;
+		}
 		else if (OOX::et_w_rPr != item->getType())
 			bWasText = true;
 	}
@@ -4789,6 +4801,33 @@ void BinaryDocumentTableWriter::WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink
 			WritePreparedRun( pRun, bHyperlink, nIndexStart, nIndexEnd);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+}
+void BinaryDocumentTableWriter::WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink)
+{
+	if (!oRuby.IsText())
+	{
+		std::vector<OOX::WritingElement*> arrItems;
+		for (const auto& pItem : oRuby.m_arrBase)
+			arrItems.push_back(pItem.get());
+		WriteParagraphContent(arrItems, bHyperlink);
+		return;
+	}
+
+	// The text is a run like any other, what is above it is kept in its properties
+	const OOX::Logic::CRunProperty* pBaseProperty = static_cast<OOX::Logic::CRun*>(oRuby.m_arrBase.front().get())->m_oRunProperty;
+	const OOX::Logic::CRunProperty oEmpty;
+	OOX::Logic::CRunProperty* pProperty = new OOX::Logic::CRunProperty(OOX::Logic::CRunProperty::Merge(
+		oRun.m_oRunProperty ? *oRun.m_oRunProperty : oEmpty, pBaseProperty ? *pBaseProperty : oEmpty));
+	pProperty->m_oRuby = oRuby;
+
+	OOX::Logic::CText* pText = new OOX::Logic::CText();
+	pText->m_sText = oRuby.m_sText;
+
+	OOX::Logic::CRun oTextRun;
+	oTextRun.m_oRunProperty = pProperty;
+	oTextRun.m_arrItems.push_back(pProperty);
+	oTextRun.m_arrItems.push_back(pText);
+	WriteRun(&oTextRun, bHyperlink, false);
 }
 void BinaryDocumentTableWriter::WriteMathArgNodes(const std::vector<OOX::WritingElement*>& arrItems)
 {

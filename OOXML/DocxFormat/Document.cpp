@@ -49,6 +49,7 @@
 #include "Logic/Table.h"
 #include "Logic/DocParts.h"
 #include "Logic/Vml.h"
+#include "Logic/SmartTag.h"
 
 namespace OOX
 {
@@ -342,8 +343,8 @@ namespace OOX
 				pItem = new Logic::CCommentRangeEnd( document );
 			else if (L"commentRangeStart" == sName )
 				pItem = new Logic::CCommentRangeStart( document );
-			//else if (L"customXml" == sName )
-			//	pItem = new Logic::CCustomXml( document );
+			else if (L"customXml" == sName )
+				pItem = new Logic::CSmartTag( document );
 			else if (L"customXmlDelRangeEnd" == sName )
 				pItem = new Logic::CCustomXmlDelRangeEnd( document );
 			else if (L"customXmlDelRangeStart" == sName )

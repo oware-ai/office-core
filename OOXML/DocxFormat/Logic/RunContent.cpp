@@ -39,6 +39,9 @@
  */
 
 #include "RunContent.h"
+#include "Paragraph.h"
+#include "Run.h"
+#include "RunProperty.h"
 
 #include "../../PPTXFormat/Logic/Xfrm.h"
 
@@ -497,12 +500,88 @@ namespace OOX
 		}
 		void CRuby::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
-			if ( !oReader.IsEmptyNode() )
-				oReader.ReadTillEnd( oReader.GetDepth() );
+			if (oReader.IsEmptyNode())
+				return;
+
+			const int nDepth = oReader.GetDepth();
+			while (oReader.ReadNextSiblingNode(nDepth))
+			{
+				const std::wstring sName = XmlUtils::GetNameNoNS(oReader.GetName());
+				if (L"rubyPr" == sName && !oReader.IsEmptyNode())
+				{
+					const int nPrDepth = oReader.GetDepth();
+					while (oReader.ReadNextSiblingNode(nPrDepth))
+					{
+						nullable_string sValue;
+						const std::wstring sPrName = XmlUtils::GetNameNoNS(oReader.GetName());
+						WritingElement_ReadAttributes_ReadSingle2(oReader, L"w:val", sValue);
+						m_arrPr.emplace_back(sPrName, sValue.IsInit() ? *sValue : L"");
+					}
+				}
+				else if (L"rt" == sName || L"rubyBase" == sName)
+				{
+					// Both have the same content as a paragraph
+					CParagraph oContent(WritingElement::m_pMainDocument);
+					oContent.fromXML(oReader);
+
+					const bool bBase = L"rubyBase" == sName;
+					for (WritingElement* pItem : oContent.m_arrItems)
+					{
+						std::shared_ptr<WritingElement> pOwned(pItem);
+						if (!pItem || et_w_proofErr == pItem->getType())
+							continue;
+
+						if (et_w_r == pItem->getType())
+						{
+							for (WritingElement* pChild : static_cast<CRun*>(pItem)->m_arrItems)
+							{
+								if (pChild && et_w_t == pChild->getType())
+								{
+									if (bBase)
+										m_sText += static_cast<CText*>(pChild)->m_sText;
+								}
+								else if (pChild && et_w_rPr != pChild->getType())
+									m_bText = false;
+							}
+						}
+						else
+							m_bText = false;
+
+						(bBase ? m_sBase : m_sRt) += pItem->toXML();
+						if (bBase)
+							m_arrBase.push_back(pOwned);
+					}
+					oContent.m_arrItems.clear();
+				}
+				else if (!oReader.IsEmptyNode())
+					oReader.ReadTillEnd(oReader.GetDepth());
+			}
+		}
+		bool CRuby::IsText() const
+		{
+			return m_bText && !m_sText.empty();
 		}
 		std::wstring CRuby::toXML() const
 		{
-			return _T("<w:ruby/>");
+			std::wstring sResult = L"<w:ruby><w:rubyPr>";
+			for (const auto& oPr : m_arrPr)
+			{
+				sResult += L"<w:" + oPr.first;
+				if (!oPr.second.empty())
+					sResult += L" w:val=\"" + XmlUtils::EncodeXmlString(oPr.second) + L"\"";
+				sResult += L"/>";
+			}
+			return sResult + L"</w:rubyPr><w:rt>" + m_sRt + L"</w:rt><w:rubyBase>" + m_sBase + L"</w:rubyBase></w:ruby>";
+		}
+		std::wstring CRuby::toXML(const std::wstring& sRunProperty) const
+		{
+			// Runs with different properties can't be told apart any more
+			if (1 != m_arrBase.size())
+				return toXML();
+
+			CRuby oRuby(*this);
+			oRuby.m_sBase = L"<w:r>" + sRunProperty + L"<w:t xml:space=\"preserve\">" + XmlUtils::EncodeXmlString(m_sText) + L"</w:t></w:r>";
+			return oRuby.toXML();
 		}
 		EElementType CRuby::getType() const
 		{

@@ -95,8 +95,8 @@ namespace OOX
 				AssignPtrXmlContent(pItem, Logic::CCommentRangeEnd, oReader)
 			else if ( L"commentRangeStart" ==sName )
 				AssignPtrXmlContent(pItem, Logic::CCommentRangeStart, oReader)
-			//else if ( L"customXml" ==sName )
-			//	pItem = new Logic::CCustomXml( oReader );
+			else if ( L"customXml" ==sName )
+				AssignPtrXmlContent(pItem, Logic::CSmartTag, oReader)
 			else if ( L"customXmlDelRangeEnd" ==sName )
 				AssignPtrXmlContent(pItem, Logic::CCustomXmlDelRangeEnd, oReader)
 			else if ( L"customXmlDelRangeStart" ==sName )

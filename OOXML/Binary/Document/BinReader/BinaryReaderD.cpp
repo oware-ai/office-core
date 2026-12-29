@@ -5286,9 +5286,12 @@ int Binary_DocumentTableReader::ReadParagraphContent(BYTE type, long length, voi
 	if ( c_oSerParType::Run == type )
 	{
 		m_oCur_rPr.Clear();
+		m_sCurRunText.clear();
+		const size_t nRunStart = GetCurrentStringWriter().GetCurSize();
         GetCurrentStringWriter().WriteString(std::wstring(_T("<w:r>")));
 		READ1_DEF(length, res, this->ReadRun, nullptr);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</w:r>")));
+		WriteRuby(nRunStart);
 	}
 	else if ( c_oSerParType::CommentStart == type )
 	{
@@ -8395,6 +8398,37 @@ int Binary_DocumentTableReader::ReadRun(BYTE type, long length, void*  /*poResul
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+// Puts the text above the text (w:ruby) back if the run still has the text that it belongs to
+void Binary_DocumentTableReader::WriteRuby(size_t nRunStart)
+{
+	if (!m_oCur_rPr.m_oRuby.IsInit() || !m_oCur_rPr.m_oRuby->IsText())
+		return;
+
+	const OOX::Logic::CRuby& oRuby = m_oCur_rPr.m_oRuby.get();
+	const size_t nPos = m_sCurRunText.find(oRuby.m_sText);
+	if (std::wstring::npos == nPos)
+		return;
+
+	const std::wstring sProperty = m_oCur_rPr.IsNoEmpty() ? m_oCur_rPr.toXML() : L"";
+	auto getRun = [&sProperty](const std::wstring& sContent) { return L"<w:r>" + sProperty + sContent + L"</w:r>"; };
+	auto getText = [](const std::wstring& sText)
+	{
+		return L"<w:t xml:space=\"preserve\">" + XmlUtils::EncodeXmlString(sText) + L"</w:t>";
+	};
+
+	// Anything else than text: left as it is
+	NSStringUtils::CStringBuilder& oWriter = GetCurrentStringWriter();
+	if (oWriter.GetSubData(nRunStart) != getRun(getText(m_sCurRunText)))
+		return;
+
+	oWriter.SetCurSize(nRunStart);
+	if (nPos > 0)
+		oWriter.WriteString(getRun(getText(m_sCurRunText.substr(0, nPos))));
+	oWriter.WriteString(getRun(oRuby.toXML(sProperty)));
+	const size_t nEnd = nPos + oRuby.m_sText.size();
+	if (nEnd < m_sCurRunText.size())
+		oWriter.WriteString(getRun(getText(m_sCurRunText.substr(nEnd))));
+}
 int Binary_DocumentTableReader::ReadPTab(BYTE type, long length, void* poResult)
 {
 	std::wstring* aPTab = static_cast<std::wstring*>(poResult);
@@ -8417,6 +8451,7 @@ int Binary_DocumentTableReader::ReadRunContent(BYTE type, long length, void* poR
 	{
         GetCurrentStringWriter().WriteString(std::wstring(_T("<w:t xml:space=\"preserve\">")));
         std::wstring sText(m_oBufferedStream.GetString3(length));
+		m_sCurRunText += sText;
 		sText = XmlUtils::EncodeXmlString(sText);
 		GetCurrentStringWriter().WriteString(sText);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</w:t>")));

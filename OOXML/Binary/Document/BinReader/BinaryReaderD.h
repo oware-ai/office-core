@@ -298,6 +298,7 @@ private:
 	NSStringUtils::CStringBuilder*	m_pCurWriter;
    
 	OOX::Logic::CRunProperty		m_oCur_rPr;
+	std::wstring					m_sCurRunText;
 	OOX::Logic::CRunProperty		m_oMath_rPr;
 	OOX::Logic::CParagraphProperty	m_oCur_pPr;
 	nullable<SimpleTypes::CLongHexNumber> m_oParaId;
@@ -446,6 +447,7 @@ public:
 	int ReadMathZeroWid(BYTE type, long length, void* poResult);
 	int ReadRun(BYTE type, long length, void* poResult);
 	int ReadRunContent(BYTE type, long length, void* poResult);
+	void WriteRuby(size_t nRunStart);
 	int ReadFootnoteRef(BYTE type, long length, void* poResult);
 	int ReadEndnoteRef(BYTE type, long length, void* poResult);
 	void ReadDrawing(CDrawingProperty &oCDrawingProperty);

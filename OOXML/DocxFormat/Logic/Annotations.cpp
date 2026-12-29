@@ -854,8 +854,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -970,8 +970,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -1339,8 +1339,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -1460,8 +1460,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )

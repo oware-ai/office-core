@@ -370,6 +370,7 @@ namespace BinDocxRW
 		void WriteHyperlink(OOX::Logic::CHyperlink* pHyperlink);
 		void WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink);
 		void WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink = false, bool bMathRun = false);
+		void WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink);
 		void WriteMathArgNodes(const std::vector<OOX::WritingElement*>& arrItems);
 		void WriteMathRunContent(OOX::Logic::CMRun* pMRun);
 		void WriteMathAccPr(const OOX::Logic::CAccPr &pAccPr);
