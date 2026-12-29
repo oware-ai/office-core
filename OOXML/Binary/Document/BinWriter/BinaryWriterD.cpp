@@ -200,6 +200,19 @@ void BinaryCommonWriter::WriteBorder(const ComplexTypes::Word::CBorder& border)
 		m_oStream.WriteBYTE(c_oSerBorderType::ValueType);
 		m_oStream.WriteBYTE(c_oSerPropLenType::Long);
 		m_oStream.WriteLONG(border.m_oVal.get().GetValue());
+
+		if (border.m_oFrame.IsInit())
+		{
+			m_oStream.WriteBYTE(c_oSerBorderType::Frame);
+			m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+			m_oStream.WriteBOOL(border.m_oFrame->ToBool());
+		}
+		if (border.m_oShadow.IsInit())
+		{
+			m_oStream.WriteBYTE(c_oSerBorderType::Shadow);
+			m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+			m_oStream.WriteBOOL(border.m_oShadow->ToBool());
+		}
 	}
 }
 void BinaryCommonWriter::WriteTblBorders(const OOX::Logic::CTblBorders& Borders)

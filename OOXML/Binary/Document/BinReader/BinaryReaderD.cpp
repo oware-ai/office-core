@@ -1403,6 +1403,16 @@ int Binary_pPrReader::ReadBorder(BYTE type, long length, void* poResult)
 		pBorder->m_oVal.Init();
 		pBorder->m_oVal->SetValue((SimpleTypes::EBorder)m_oBufferedStream.GetLong());
 	}
+	else if ( c_oSerBorderType::Frame == type )
+	{
+		pBorder->m_oFrame.Init();
+		pBorder->m_oFrame->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if ( c_oSerBorderType::Shadow == type )
+	{
+		pBorder->m_oShadow.Init();
+		pBorder->m_oShadow->FromBool(m_oBufferedStream.GetBool());
+	}
 	else if ( c_oSerBorderType::ColorTheme == type )
 	{
 		CThemeColor ThemeColor;

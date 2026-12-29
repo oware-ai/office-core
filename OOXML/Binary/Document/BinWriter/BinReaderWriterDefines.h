@@ -788,7 +788,9 @@ extern int g_nCurFormatVersion;
 		ColorTheme = 4,
 		SpacePoint = 5,
 		Size8Point = 6,
-		ValueType = 7
+		ValueType = 7,
+		Frame		= 200,
+		Shadow		= 201
 	};}
 	namespace c_oSerShdType{enum c_oSerShdType
 	{
