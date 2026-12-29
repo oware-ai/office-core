@@ -1,33 +1,33 @@
 header XLSY;v10;0;
 main table: 8 tables
-  App(6) @925
-  Core(7) @1161
-  SharedStrings(1) @1312
-  Styles(2) @2222
-  Workbook(3) @4132
-  Worksheets(4) @4262
-  Other(0) @4877
-  Customs(10) @5859
-main table padding: 873 bytes, not all zero (never read, not compared)
-table App(6) @925 span=236
+  App(6) @949
+  Core(7) @1185
+  SharedStrings(1) @1336
+  Styles(2) @2246
+  Workbook(3) @4174
+  Worksheets(4) @4709
+  Other(0) @5324
+  Customs(10) @6306
+main table padding: 897 bytes, not all zero (never read, not compared)
+table App(6) @949 span=236
   (no length prefix)
   #1 len=231
     (PPTY records)
     attrs hex 00 00 00 00 00 [1]'LibreOffice/25.8.5.2$Linux_X86_64 LibreOffice_project/252c20f6956e3db0b52e6e2f9dda67263513c8fc' [4]'15.0000' hex 05 01 00 00 00
     #0 len=2
       attrs (empty)
-table Core(7) @1161 span=151
+table Core(7) @1185 span=151
   (no length prefix)
   #2 len=146
     (PPTY records)
     attrs hex 00 00 00 00 00 01 00 00 00 00 02 00 00 00 00 03 01 00 00 00 31 00 [4]'2026-03-09T08:55:37Z' [5]'2026-03-09T08:57:35Z'
     #0 len=27
       attrs hex 08 00 00 00 00 [11]'en-US' hex 0d 00 00 00 00
-table SharedStrings(1) @1312 span=910
+table SharedStrings(1) @1336 span=910
   Si(0) len=901
     Text(3) len=896
       utf16 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam at purus mi. Nam egestas odio ac iaculis porta. Nunc mattis sit amet purus et elementum. Sed odio sem, laoreet eu dui in, pretium semper sem. Proin pretium, risus at placerat fermentum, dui odio egestas mauris, nec pretium ligula risus ac purus. Cras viverra dapibus odio et dictum. Praesent lacinia, mi et feugiat ultrices, risus ante vestibulum justo, ac vestibulum orci felis a metus.'
-table Styles(2) @2222 span=1910
+table Styles(2) @2246 span=1928
   Borders(0) len=42
     Border(1) len=37
       Bottom(0) len=0
@@ -64,33 +64,39 @@ table Styles(2) @2222 span=1910
           #0 Long: -8388480
         PatternBgColor(4) len=6
           #0 Long: -8388480
-  Fonts(6) len=210
-    Font(7) len=26
+  Fonts(6) len=228
+    Font(7) len=29
       RFont(4) Variable len=10
         utf16 'Arial'
       Sz(6) Double: 10.0
-    Font(7) len=26
+      Family(201) Byte: 2
+    Font(7) len=29
       RFont(4) Variable len=10
         utf16 'Arial'
       Sz(6) Double: 10.0
-    Font(7) len=26
+      Family(201) Byte: 0
+    Font(7) len=29
       RFont(4) Variable len=10
         utf16 'Arial'
       Sz(6) Double: 10.0
-    Font(7) len=26
+      Family(201) Byte: 0
+    Font(7) len=29
       RFont(4) Variable len=10
         utf16 'Arial'
       Sz(6) Double: 10.0
-    Font(7) len=38
+      Family(201) Byte: 0
+    Font(7) len=41
       RFont(4) Variable len=22
         utf16 'DejaVu Sans'
       Sz(6) Double: 12.0
-    Font(7) len=38
+      Family(201) Byte: 2
+    Font(7) len=41
       Color(1) Variable len=6
         #0 Long: -8388480
       RFont(4) Variable len=10
         utf16 'Arial'
       Sz(6) Double: 10.0
+      Family(201) Byte: 2
   NumFmts(8) len=31
     NumFmt(9) len=26
       FormatCode(0) Variable len=14
@@ -411,7 +417,7 @@ table Styles(2) @2222 span=1910
         utf16 'Percent'
       XfId(5) len=4
         i32 19
-table Workbook(3) @4132 span=130
+table Workbook(3) @4174 span=535
   WorkbookPr(0) len=3
     Date1904(0) Byte: 0
   Protection(21) len=0
@@ -436,9 +442,14 @@ table Workbook(3) @4132 span=130
       u32 100
     IterateDelta(6) len=8
       f64 0.001
+  KeptItems(200) len=400
+    #0 len=100
+      utf16 '<workbookPr backupFile="false" showObjects="all"/>'
+    #0 len=290
+      utf16 '<ext xmlns:loext="http://schemas.libreoffice.org/" uri="{7626C862-2A13-11E5-B345-FEFF819CDC9F}"><loext:extCalcPr stringRefSyntax="CalcA1"/></ext>'
   AppName(17) len=8
     utf16 'Calc'
-table Worksheets(4) @4262 span=615
+table Worksheets(4) @4709 span=615
   Worksheet(0) len=606
     WorksheetProp(1) len=27
       Name(0) Variable len=12
@@ -541,7 +552,7 @@ table Worksheets(4) @4262 span=615
         utf16 '&C&"Times New Roman,Regular"&12Page &P'
       OddHeader(9) len=66
         utf16 '&C&"Times New Roman,Regular"&12&A'
-table Other(0) @4877 span=982
+table Other(0) @5324 span=982
   Theme(5) len=973
     #20 len=968
       (PPTY records)
@@ -677,5 +688,5 @@ table Other(0) @4877 span=982
                     attrs hex 00 0e
       #4 len=4
         count 0
-table Customs(10) @5859 span=4
+table Customs(10) @6306 span=4
   (empty)

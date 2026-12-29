@@ -4,22 +4,22 @@ main table: 20 tables
   App(1) @169
   Core(2) @405
   PresProps(7) @804
-  Presentation(3) @832
-  Themes(20) @882
-  SlideMasters(22) @1859
-  SlideLayouts(23) @2230
-  Slides(24) @48150
-  NotesSlides(26) @53738
-  NotesMasters(25) @53742
-  HandoutMasters(30) @53746
-  ImageMap(42) @53750
-  FontMap(43) @53807
-  SlideRels(40) @53896
-  SlideNotesRels(45) @53923
-  ThemeRels(41) @53950
-  NotesRels(46) @54023
-  NotesMastersRels(47) @54030
-  HandoutMastersRels(49) @54037
+  Presentation(3) @823
+  Themes(20) @873
+  SlideMasters(22) @1850
+  SlideLayouts(23) @2032
+  Slides(24) @47952
+  NotesSlides(26) @56320
+  NotesMasters(25) @56324
+  HandoutMasters(30) @56328
+  ImageMap(42) @56332
+  FontMap(43) @56389
+  SlideRels(40) @56478
+  SlideNotesRels(45) @56505
+  ThemeRels(41) @56532
+  NotesRels(46) @56605
+  NotesMastersRels(47) @56612
+  HandoutMastersRels(49) @56619
 main table padding: 50 zero bytes
 table Main(255) @161 span=8
   hex 59 54 50 50 00 00 00 00
@@ -33,14 +33,12 @@ table Core(2) @405 span=399
     attrs [0]'Lights' hex 01 00 00 00 00 02 00 00 00 00 03 01 00 00 00 32 00 [4]'2026-03-09T08:46:09Z' [5]'2026-03-09T08:49:05Z'
     #0 len=263
       attrs [8]'This work is licensed under a Creative Commons 0 License.\nIt makes use of the works of kka_libo_design@ashisuto.co.jp.' [11]'en-US' hex 0d 00 00 00 00
-table PresProps(7) @804 span=28
-  #7 len=23
-    #0 len=4
-      count 0
+table PresProps(7) @804 span=19
+  #7 len=14
     #1 len=9
       attrs hex 02 01
       #3 len=0
-table Presentation(3) @832 span=50
+table Presentation(3) @823 span=50
   #3 len=45
     attrs (empty)
     #1 len=4
@@ -49,7 +47,7 @@ table Presentation(3) @832 span=50
       attrs hex 00 fb 59 73 00 01 e5 24 a3 00
     #5 len=12
       attrs hex 00 71 d1 99 00 01 96 86 56 00
-table Themes(20) @882 span=977
+table Themes(20) @873 span=977
   count 1
   #20 len=968
     attrs [0]'Office'
@@ -184,9 +182,9 @@ table Themes(20) @882 span=977
                   attrs hex 00 0e
     #4 len=4
       count 0
-table SlideMasters(22) @1859 span=371
+table SlideMasters(22) @1850 span=182
   count 1
-  #22 len=362
+  #22 len=173
     attrs (empty)
     #0 len=135
       attrs (empty)
@@ -212,17 +210,7 @@ table SlideMasters(22) @1859 span=371
             count 0
     #1 len=26
       attrs hex 06 0c 0f 08 07 0d 10 09 00 00 01 01 02 02 03 03 04 04 05 05 0b 0b 0a 0a
-    #2 len=184
-      count 4
-      #0 len=40
-        attrs [0]'2147483649' hex 01 08 00 00 00 72 00 49 00 64 00 32 00
-      #0 len=40
-        attrs [0]'2147483650' hex 01 08 00 00 00 72 00 49 00 64 00 33 00
-      #0 len=40
-        attrs [0]'2147483651' hex 01 08 00 00 00 72 00 49 00 64 00 34 00
-      #0 len=40
-        attrs [0]'2147483652' hex 01 08 00 00 00 72 00 49 00 64 00 35 00
-table SlideLayouts(23) @2230 span=45920
+table SlideLayouts(23) @2032 span=45920
   count 4
   #23 len=12102
     attrs hex 01 01 05 1a
@@ -6705,9 +6693,9 @@ table SlideLayouts(23) @2230 span=45920
                               #11 len=7
                                 attrs (empty)
                                 #0 len=0
-table Slides(24) @48150 span=5588
+table Slides(24) @47952 span=8368
   count 4
-  #24 len=1756
+  #24 len=2451
     attrs (empty)
     #0 len=1735
       attrs (empty)
@@ -6897,9 +6885,11 @@ table Slides(24) @48150 span=5588
                               #11 len=7
                                 attrs (empty)
                                 #0 len=0
-    #2 len=9
+    #2 len=704
       attrs hex 02 d0 07 00 00 03 02
-  #24 len=1268
+      #200 len=690
+        bytes len=690 sha256=7874d9e57294f89e
+  #24 len=1963
     attrs (empty)
     #0 len=1247
       attrs (empty)
@@ -7073,9 +7063,11 @@ table Slides(24) @48150 span=5588
                         #0 len=116
                           #2 len=111
                             attrs [0]'{A359B368-D1A6-4AB5-87D2-BB589802B32F}' [1]'slidenum' hex 02 01 00 00 00 32 00
-    #2 len=9
+    #2 len=704
       attrs hex 02 d0 07 00 00 03 02
-  #24 len=1270
+      #200 len=690
+        bytes len=690 sha256=7874d9e57294f89e
+  #24 len=1965
     attrs (empty)
     #0 len=1249
       attrs (empty)
@@ -7249,9 +7241,11 @@ table Slides(24) @48150 span=5588
                         #0 len=116
                           #2 len=111
                             attrs [0]'{1725E47B-A40A-4B0A-93FD-4D2CBBB2E9E3}' [1]'slidenum' hex 02 01 00 00 00 33 00
-    #2 len=9
+    #2 len=704
       attrs hex 02 d0 07 00 00 03 02
-  #24 len=1270
+      #200 len=690
+        bytes len=690 sha256=7874d9e57294f89e
+  #24 len=1965
     attrs (empty)
     #0 len=1249
       attrs (empty)
@@ -7425,35 +7419,37 @@ table Slides(24) @48150 span=5588
                         #0 len=116
                           #2 len=111
                             attrs [0]'{00AB4C71-7DDE-4CBD-84F9-9008F9348D15}' [1]'slidenum' hex 02 01 00 00 00 34 00
-    #2 len=9
+    #2 len=704
       attrs hex 02 d0 07 00 00 03 02
-table NotesSlides(26) @53738 span=4
+      #200 len=690
+        bytes len=690 sha256=7874d9e57294f89e
+table NotesSlides(26) @56320 span=4
   count 0
-table NotesMasters(25) @53742 span=4
+table NotesMasters(25) @56324 span=4
   count 0
-table HandoutMasters(30) @53746 span=4
+table HandoutMasters(30) @56328 span=4
   count 0
-table ImageMap(42) @53750 span=57
+table ImageMap(42) @56332 span=57
   #42 len=52
     attrs [0]'image1.jpg' [1]'image2.png'
-table FontMap(43) @53807 span=89
+table FontMap(43) @56389 span=89
   #43 len=84
     attrs [0]'Arial' [1]'DejaVu Sans' [2]'Symbol' [3]'Wingdings'
-table SlideRels(40) @53896 span=27
+table SlideRels(40) @56478 span=27
   #40 len=22
     attrs hex 00 01 00 00 00 00 02 00 00 00 00 03 00 00 00 00 03 00 00 00
-table SlideNotesRels(45) @53923 span=27
+table SlideNotesRels(45) @56505 span=27
   #45 len=22
     attrs hex 00 ff ff ff ff 00 ff ff ff ff 00 ff ff ff ff 00 ff ff ff ff
-table ThemeRels(41) @53950 span=73
+table ThemeRels(41) @56532 span=73
   bytes len=73 sha256=61bfe45329ed08e1
-table NotesRels(46) @54023 span=7
+table NotesRels(46) @56605 span=7
   #46 len=2
     attrs (empty)
-table NotesMastersRels(47) @54030 span=7
+table NotesMastersRels(47) @56612 span=7
   #47 len=2
     attrs (empty)
-table HandoutMastersRels(49) @54037 span=7
+table HandoutMastersRels(49) @56619 span=7
   #49 len=2
     attrs (empty)
 package files:
