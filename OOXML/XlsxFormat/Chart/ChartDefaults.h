@@ -116,12 +116,13 @@ namespace OOX
 				{
 					std::wstring name; // without the prefix. Empty for elements of other namespaces
 					std::set<std::wstring> children;
+					size_t contentStart = 0;
 				};
 				std::vector<Element> elements;
 				std::wstring prefix, result;
 				size_t written = 0;
 				int series = 0, namedSeries = 0;
-				bool isTitleDeleted = !is2007;
+				bool isTitleDeleted = !is2007, hasName = false;
 
 				for (size_t pos = xml.find(L'<'); std::wstring::npos != pos; pos = xml.find(L'<', pos))
 				{
@@ -153,6 +154,7 @@ namespace OOX
 							elements.back().children.insert(element.name);
 						if (L"autoTitleDeleted" == element.name)
 							isTitleDeleted = !IsOff(xml.substr(pos, end - pos));
+						element.contentStart = end;
 						elements.push_back(element);
 					}
 					if (isEnd || isEmpty)
@@ -166,7 +168,17 @@ namespace OOX
 						if (L"ser" == element.name)
 						{
 							++series;
-							namedSeries += (int)element.children.count(L"tx");
+							namedSeries += hasName ? 1 : 0;
+							hasName = false;
+						}
+						else if (L"v" == element.name && !isEmpty && elements.size() >= 2 && pos > element.contentStart)
+						{
+							// tx/v, or tx/strRef/strCache/pt/v
+							const size_t count = elements.size();
+							if (L"tx" == elements[count - 1].name && L"ser" == elements[count - 2].name)
+								hasName = true;
+							else if (count >= 5 && L"pt" == elements[count - 1].name && L"tx" == elements[count - 4].name && L"ser" == elements[count - 5].name)
+								hasName = true;
 						}
 						else if (L"chart" == element.name && !isTitleDeleted && 1 == series && 1 == namedSeries && !element.children.count(L"title"))
 							missing = L"<" + prefix + L"title><" + prefix + L"overlay val=\"0\"/></" + prefix + L"title>";

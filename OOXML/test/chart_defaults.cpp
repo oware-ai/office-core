@@ -60,6 +60,10 @@ TEST(ChartDefaults, TitleOfASingleSeries)
 	EXPECT_FALSE(HasTitle(L"<c:autoTitleDeleted val=\"1\"/>", named, true));
 	EXPECT_FALSE(HasTitle(shown, named + named, false));
 	EXPECT_FALSE(HasTitle(shown, L"<c:ser/>", false)) << "Without a name";
+	EXPECT_FALSE(HasTitle(shown, L"<c:ser><c:tx><c:v></c:v></c:tx><c:cat><c:strRef><c:strCache><c:pt><c:v>B</c:v></c:pt></c:strCache></c:strRef></c:cat></c:ser>", false))
+		<< "An empty name, the category doesn't count";
+	EXPECT_TRUE(HasTitle(shown, L"<c:ser><c:tx><c:strRef><c:f>A1</c:f><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>A</c:v></c:pt></c:strCache></c:strRef></c:tx></c:ser>", false));
+	EXPECT_FALSE(HasTitle(shown, L"<c:ser><c:tx><c:strRef><c:f>A1</c:f><c:strCache><c:pt idx=\"0\"><c:v/></c:pt></c:strCache></c:strRef></c:tx></c:ser>", false));
 	EXPECT_FALSE(HasTitle(L"<c:title><c:layout/></c:title>" + shown, named, false)) << "Has a title of its own";
 }
 
