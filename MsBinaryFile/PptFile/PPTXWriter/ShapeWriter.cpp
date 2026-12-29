@@ -39,6 +39,7 @@
  */
 #include "ShapeWriter.h"
 #include "../../Common/Vml/OldShapes.h"
+#include "DiagramWriter.h"
 #include "StylesWriter.h"
 #include "BulletsConverter.h"
 
@@ -589,6 +590,30 @@ std::wstring PPT::CShapeWriter::ConvertColor(CColor & color, long alpha)
     }
     return color_writer.GetData();
 }
+void PPT::CShapeWriter::WriteImagePlaceholder(const CImageElement* pImageElement)
+{
+    if (pImageElement->m_pRoundTripPlaceholder)
+    {
+        m_oWriter.WriteString(pImageElement->m_pRoundTripPlaceholder->ph);
+    }
+    else if (-1 != pImageElement->m_lPlaceholderType)
+    {
+        m_oWriter.WriteString(std::wstring(L"<p:ph"));
+
+        if (pImageElement->m_lPlaceholderType > 0 && pImageElement->m_lPlaceholderType != PT_Body_Empty)
+            m_oWriter.WriteString(std::wstring(L" type=\"") + GetPhType(pImageElement->m_lPlaceholderType) + L"\"");
+        else if (pImageElement->m_lPlaceholderID == -1)
+            m_oWriter.WriteString(std::wstring(L" type=\"obj\""));
+
+        if (-1 != pImageElement->m_lPlaceholderID)
+        {
+            std::wstring strIdx = std::to_wstring(pImageElement->m_lPlaceholderID );
+            m_oWriter.WriteString(std::wstring(L" idx=\"") + strIdx + L"\"");
+
+        }
+        m_oWriter.WriteString(std::wstring(L"/>"));
+    }
+}
 void PPT::CShapeWriter::WriteImageInfo()
 {
     CImageElement*	pImageElement = dynamic_cast<CImageElement*>(m_pElement.get());
@@ -637,27 +662,7 @@ void PPT::CShapeWriter::WriteImageInfo()
 
     m_oWriter.WriteString(std::wstring(L"<p:nvPr>"));
 
-    if (pImageElement->m_pRoundTripPlaceholder)
-    {
-        m_oWriter.WriteString(pImageElement->m_pRoundTripPlaceholder->ph);
-    }
-    else if (-1 != pImageElement->m_lPlaceholderType)
-    {
-        m_oWriter.WriteString(std::wstring(L"<p:ph"));
-
-        if (pImageElement->m_lPlaceholderType > 0 && pImageElement->m_lPlaceholderType != PT_Body_Empty)
-            m_oWriter.WriteString(std::wstring(L" type=\"") + GetPhType(pImageElement->m_lPlaceholderType) + L"\"");
-        else if (pImageElement->m_lPlaceholderID == -1)
-            m_oWriter.WriteString(std::wstring(L" type=\"obj\""));
-
-        if (-1 != pImageElement->m_lPlaceholderID)
-        {
-            std::wstring strIdx = std::to_wstring(pImageElement->m_lPlaceholderID );
-            m_oWriter.WriteString(std::wstring(L" idx=\"") + strIdx + L"\"");
-
-        }
-        m_oWriter.WriteString(std::wstring(L"/>"));
-    }
+    WriteImagePlaceholder(pImageElement);
 
     std::wstring sMediaFile;
 
@@ -2282,6 +2287,48 @@ void PPT::CShapeWriter::ParseXmlAlternative(const std::wstring & xml)
     }
 }
 
+bool PPT::CShapeWriter::WriteDiagram(CImageElement* pImageElement)
+{
+    // Changed as a picture by an old program
+    const bool bChanged = 0 != pImageElement->m_dRotate || pImageElement->m_bFlipH || pImageElement->m_bFlipV ||
+        0 != pImageElement->m_lcropFromLeft || 0 != pImageElement->m_lcropFromTop || 0 != pImageElement->m_lcropFromRight || 0 != pImageElement->m_lcropFromBottom ||
+        0 != pImageElement->m_lpictureBrightness || 0x10000 != pImageElement->m_lpictureContrast;
+    CDiagramWriter oDiagram;
+    if (pImageElement->m_arModernCopy.empty() || bChanged || etPicture != pImageElement->m_etType || !m_pRels ||
+        !(pImageElement->m_bChildAnchorEnabled || pImageElement->m_bAnchorEnabled) || !oDiagram.Load(pImageElement->m_arModernCopy))
+        return false;
+
+    pImageElement->NormalizeCoordsByMetric();
+    const auto& oAnchor = pImageElement->m_bChildAnchorEnabled ? pImageElement->m_rcChildAnchor : pImageElement->m_rcAnchor;
+    CDiagramWriter::Rect oPicture;
+    oPicture.x = oAnchor.left;
+    oPicture.y = oAnchor.top;
+    oPicture.cx = oAnchor.GetWidth();
+    oPicture.cy = oAnchor.GetHeight();
+    const CDiagramWriter::Rect oPosition = oDiagram.GetPosition(oPicture);
+
+    if (pImageElement->m_lID < 0)
+        pImageElement->m_lID = m_lNextShapeID;
+    ++m_lNextShapeID;
+
+    m_oWriter.WriteString(L"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"" + std::to_wstring(pImageElement->m_lID) + L"\"");
+    if (pImageElement->m_bHidden)
+        m_oWriter.WriteString(L" hidden=\"1\"");
+    for (const wchar_t* sName : {L"name", L"descr", L"title"})
+    {
+        const std::wstring sValue = oDiagram.GetAttribute(sName);
+        if (!sValue.empty() || 0 == std::wcscmp(sName, L"name"))
+            m_oWriter.WriteString(std::wstring(L" ") + sName + L"=\"" + XmlUtils::EncodeXmlStringExtend(sValue, true) + L"\"");
+    }
+    m_oWriter.WriteString(L">");
+    WriteHyperlink(pImageElement->m_arrActions);
+    m_oWriter.WriteString(L"</p:cNvPr>" + (oDiagram.GetLocks().empty() ? std::wstring(L"<p:cNvGraphicFramePr/>") : oDiagram.GetLocks()) + L"<p:nvPr>");
+    WriteImagePlaceholder(pImageElement);
+    m_oWriter.WriteString(L"</p:nvPr></p:nvGraphicFramePr><p:xfrm><a:off x=\"" + std::to_wstring(std::llround(oPosition.x)) + L"\" y=\"" + std::to_wstring(std::llround(oPosition.y)) +
+        L"\"/><a:ext cx=\"" + std::to_wstring(std::llround(oPosition.cx)) + L"\" cy=\"" + std::to_wstring(std::llround(oPosition.cy)) + L"\"/></p:xfrm>");
+    m_oWriter.WriteString(oDiagram.Write(*m_pRels->GetManager(), *m_pRels) + L"</p:graphicFrame>");
+    return true;
+}
 std::wstring PPT::CShapeWriter::ConvertImage()
 {    
     CImageElement* pImageElement = dynamic_cast<CImageElement*>(m_pElement.get());
@@ -2295,6 +2342,8 @@ std::wstring PPT::CShapeWriter::ConvertImage()
         pImageElement->m_strImageFileName.clear();
         pImageElement->m_bImagePresent = true;
     }
+    if (WriteDiagram(pImageElement)) return m_oWriter.GetData();
+
     std::wstring strRid;
     if (!pImageElement->m_strImageFileName.empty())
     {

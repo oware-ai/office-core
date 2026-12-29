@@ -172,6 +172,8 @@ private:
 
 public:
 	std::wstring getXmlForGraphicFrame(int ID, int idx)const;
+	// The table for newer programs is as it was when they saved it, an old program may have changed the cells since
+	bool isModernTableCurrent();
 private:
 	void CorrectGraphicFrame(PPTX::Logic::GraphicFrame& oGraphicFrame);
 	void FillnvPr(PPTX::Logic::NvPr& oNvPr);

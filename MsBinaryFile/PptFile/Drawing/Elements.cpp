@@ -336,6 +336,7 @@ namespace PPT
 		target.m_bOLE = m_bOLE;
 		target.m_bImagePresent = m_bImagePresent;
 		target.m_sImageName = m_sImageName;
+		target.m_arModernCopy = m_arModernCopy;
 	}
 	CElementPtr CImageElement::CreateDublicate()
 	{

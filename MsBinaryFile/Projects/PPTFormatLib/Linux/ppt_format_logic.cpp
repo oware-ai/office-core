@@ -49,6 +49,7 @@
 #include "../../../PptFile/Reader/SlidePersist.cpp"
 #include "../../../PptFile/PPTXWriter/Converter.cpp"
 #include "../../../PptFile/PPTXWriter/ShapeWriter.cpp"
+#include "../../../PptFile/PPTXWriter/DiagramWriter.cpp"
 #include "../../../PptFile/PPTXWriter/TableWriter.cpp"
 #include "../../../PptFile/PPTXWriter/TxBodyConverter.cpp"
 #include "../../../PptFile/PPTXWriter/StylesWriter.cpp"

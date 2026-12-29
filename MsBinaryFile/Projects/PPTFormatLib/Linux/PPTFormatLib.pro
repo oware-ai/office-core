@@ -70,6 +70,7 @@ HEADERS += \
 	../../../PptFile/Enums/enums.h \
 	../../../PptFile/PPTFormatLib.h \
 	../../../PptFile/PPTXWriter/BulletsConverter.h \
+	../../../PptFile/PPTXWriter/DiagramWriter.h \
 	../../../PptFile/PPTXWriter/TableWriter.h \
 	../../../PptFile/PPTXWriter/TxBodyConverter.h \
 	../../../PptFile/Reader/ClassesAtom.h \
@@ -326,6 +327,7 @@ SOURCES += \
 	../../../PptFile/Reader/SlidePersist.cpp \
 	../../../PptFile/PPTXWriter/Converter.cpp \
 	../../../PptFile/PPTXWriter/ShapeWriter.cpp \
+	../../../PptFile/PPTXWriter/DiagramWriter.cpp \
 	../../../PptFile/PPTXWriter/TableWriter.cpp \
 	../../../PptFile/PPTXWriter/TxBodyConverter.cpp \
 	../../../PptFile/PPTXWriter/StylesWriter.cpp \

@@ -723,6 +723,9 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
@@ -832,6 +835,9 @@
       <Filter>OOXElements</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.cpp">
       <Filter>OOXWriter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TableWriter.cpp">

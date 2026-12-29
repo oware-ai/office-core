@@ -56,6 +56,35 @@ void CMediaManager::Clear()
     m_lIndexNextAudio = 0;
     m_lIndexNextVideo = 0;
     m_lIndexNextOleObject = 0;
+
+    m_nDiagrams = 0;
+    m_strDiagramTypes.clear();
+}
+void CMediaManager::SetDstDiagrams(const std::wstring& strDst)
+{
+    m_strDstDiagrams = strDst;
+}
+void CMediaManager::AddDiagramPart(const std::wstring& strName, const std::wstring& strContentType, const std::string& sXml, const std::wstring& strRelations)
+{
+    NSDirectory::CreateDirectory(m_strDstDiagrams);
+    NSFile::CFileBinary oFile;
+    if (oFile.CreateFileW(m_strDstDiagrams + strName))
+    {
+        oFile.WriteFile((const BYTE*)sXml.data(), (DWORD)sXml.size());
+        oFile.CloseFile();
+    }
+    if (!strRelations.empty())
+    {
+        const std::wstring strRels = m_strDstDiagrams + L"_rels" + FILE_SEPARATOR_STR;
+        NSDirectory::CreateDirectory(strRels);
+        if (oFile.CreateFileW(strRels + strName + L".rels"))
+        {
+            oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + strRelations + L"</Relationships>");
+            oFile.CloseFile();
+        }
+    }
+    m_strDiagramTypes += L"<Override PartName=\"/ppt/diagrams/" + strName + L"\" ContentType=\"" + strContentType + L"\"/>";
 }
 
 std::wstring CMediaManager::FindMedia(const std::wstring &strInput)

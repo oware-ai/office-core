@@ -850,6 +850,10 @@ void CPPTElement::SetUpPropertyImage(CElementPtr pElement, CTheme* pTheme, CSlid
     case pictureBrightness:
         image_element->m_lpictureBrightness = (_INT32)pProperty->m_lValue;
         break;
+    case metroBlob:
+        if (pProperty->m_bComplex && pProperty->m_pOptions && pProperty->m_lValue > 0)
+            image_element->m_arModernCopy.assign(pProperty->m_pOptions, pProperty->m_pOptions + pProperty->m_lValue);
+        break;
     // TODO to fix 53541
     case fillBackColor:
     default:

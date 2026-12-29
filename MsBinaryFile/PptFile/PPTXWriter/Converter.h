@@ -93,6 +93,7 @@ namespace PPT
 
 		void WriteApp			(NSFile::CFileBinary& oFile);
 		void WriteContentTypes	();
+		void WriteDiagramTypes	();
 		void WritePresInfo		();
 		void WriteAll			();
 		template<typename T>
@@ -113,6 +114,8 @@ namespace PPT
         void WriteSlide			(int nIndexSlide);
         void WriteNotes			(int nIndexNotes);
         void WriteTiming        (CStringWriter& oWriter, CRelsGenerator &oRels, int nIndexSlide);
+        std::wstring GetModernTiming(CRecordSlide* pSlide, CRelsGenerator& oRels, const std::wstring& strSlide);
+        std::map<std::wstring, std::wstring> GetModernShapeIds(CRecordSlide* pSlide);
 		
         void WriteTransition	(CStringWriter& oWriter, CSlideShowInfo& oSSInfo);
 		void WriteColorScheme	(CStringWriter& oWriter, const std::wstring & name, const std::vector<CColor> & colors, bool extra = false);

@@ -62,6 +62,10 @@ private:
     std::wstring							m_strTempMedia;
     std::wstring							m_strDstEmbeddings;
 
+    std::wstring                            m_strDstDiagrams;
+    std::wstring                            m_strDiagramTypes;
+    int                                     m_nDiagrams = 0;
+
 public:
     CMediaManager();
     ~CMediaManager();
@@ -71,6 +75,12 @@ public:
     void SetDstEmbeddings(const std::wstring& strDst);
     void SetDstMedia(const std::wstring& strDst);
     void SetTempMedia(const std::wstring& strSrc);
+    void SetDstDiagrams(const std::wstring& strDst);
+    const std::wstring& GetTempMedia() const { return m_strTempMedia; }
+    const std::wstring& GetDiagramTypes() const { return m_strDiagramTypes; } // for [Content_Types].xml
+    int GetNextDiagram() { return ++m_nDiagrams; }
+    // strRelations: the content of the relations of the part
+    void AddDiagramPart(const std::wstring& strName, const std::wstring& strContentType, const std::string& sXml, const std::wstring& strRelations);
 
     std::wstring GenerateVideo(const std::wstring& strInput, const std::wstring& strExt = L"");
     std::wstring GenerateAudio(const std::wstring& strInput, const std::wstring& strExt = L"");
@@ -126,4 +136,5 @@ public:
     std::wstring WriteOleObject(const std::wstring& strOleObjectPath);
 
     int getRId()const { return m_lNextRelsID; }
+    CMediaManager* GetManager() const { return m_pManager; }
 };

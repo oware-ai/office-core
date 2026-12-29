@@ -67,6 +67,7 @@
 
 #include <algorithm>
 #include <cwchar>
+#include <map>
 #include <set>
 
 
@@ -111,6 +112,7 @@ namespace PPT
         m_oManager.Clear();
         m_oManager.SetDstMedia(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"media" + FILE_SEPARATOR_STR);
         m_oManager.SetDstEmbeddings(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"embeddings" + FILE_SEPARATOR_STR);
+        m_oManager.SetDstDiagrams(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"diagrams" + FILE_SEPARATOR_STR);
        
         m_oManager.SetTempMedia(m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath);
         
@@ -153,6 +155,7 @@ namespace PPT
         WritePresInfo();
 
         WriteAll();
+        WriteDiagramTypes();
     }
 
     void CPPTXWriter::CreateFile(CDocument* pDocument)
@@ -161,6 +164,7 @@ namespace PPT
         m_oManager.Clear();
         m_oManager.SetDstMedia(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"media" + FILE_SEPARATOR_STR);
         m_oManager.SetDstEmbeddings(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"embeddings" + FILE_SEPARATOR_STR);
+        m_oManager.SetDstDiagrams(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"diagrams" + FILE_SEPARATOR_STR);
 
         m_pShapeWriter->InitNextId();
 
@@ -198,6 +202,7 @@ namespace PPT
         WritePresInfo();
 
         WriteAll();
+        WriteDiagramTypes();
     }
 
     void CPPTXWriter::CloseFile()
@@ -205,6 +210,28 @@ namespace PPT
         m_oManager.Clear();
     }
 
+
+    // Diagrams are only known when the slides have been written
+    void CPPTXWriter::WriteDiagramTypes()
+    {
+        if (m_oManager.GetDiagramTypes().empty())
+            return;
+
+        const std::wstring strFile = m_strDestPath + FILE_SEPARATOR_STR + L"[Content_Types].xml";
+        std::wstring strTypes;
+        if (!NSFile::CFileBinary::ReadAllTextUtf8(strFile, strTypes))
+            return;
+        const size_t nEnd = strTypes.rfind(L"</Types>");
+        if (std::wstring::npos == nEnd)
+            return;
+
+        NSFile::CFileBinary oFile;
+        if (oFile.CreateFileW(strFile))
+        {
+            oFile.WriteStringUTF8(strTypes.insert(nEnd, m_oManager.GetDiagramTypes()));
+            oFile.CloseFile();
+        }
+    }
 
     void CPPTXWriter::WriteContentTypes()
     {
@@ -1099,7 +1126,7 @@ namespace PPT
 
         PPTX::Logic::GraphicFrame gf;
         TableWriter table(pTableElement, &oRels);
-        if (pTableElement->m_xmlRawData.empty())
+        if (pTableElement->m_xmlRawData.empty() || !table.isModernTableCurrent())
         {
             table.Convert(gf);
             oWriter.WriteString(gf.toXML());
@@ -1665,7 +1692,72 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
         auto timing =
             Converter::Timing(intermediateSlideAnimation).
             Convert(&(m_pUserInfo->m_oExMedia), &oRels);
-        if (timing.tnLst.IsInit() || timing.bldLst.IsInit())
-            oWriter.WriteString(timing.toXML());
+        const std::wstring strTiming = timing.tnLst.IsInit() || timing.bldLst.IsInit() ? timing.toXML() : L"";
+        const std::wstring strModern = std::wstring::npos == strTiming.find(L"<p:seq") ? GetModernTiming(slide_iter->second, oRels, oWriter.GetData()) : L"";
+        oWriter.WriteString(strModern.empty() ? strTiming : strModern);
+    }
+    // Animations that old programs don't know, like the ones of the parts of a diagram, are stored next to the old records.
+    // They are only used for slides without old animations: these may have been added later by an old program
+    std::wstring CPPTXWriter::GetModernTiming(CRecordSlide* pSlide, CRelsGenerator& oRels, const std::wstring& strSlide)
+    {
+        std::vector<RoundTripAnimationAtom12Atom*> arTimings;
+        pSlide->GetRecordsByType(&arTimings, true, true);
+        RoundTripPart oPart;
+        if (arTimings.empty() || !oPart.Load(arTimings[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath, {L"drs", L"timingInfo.xml"}))
+            return L"";
+
+        const std::map<std::wstring, std::wstring> mapIds = GetModernShapeIds(pSlide);
+        std::wstring strResult = oPart.GetXml([&oRels](const std::wstring& image) { return oRels.WriteImage(image); });
+        const std::wstring strAttribute = L" spid=\"";
+        const bool bParts = std::wstring::npos != strResult.find(L"<p:graphicEl>");
+        for (size_t nPos = strResult.find(strAttribute); std::wstring::npos != nPos; nPos = strResult.find(strAttribute, nPos))
+        {
+            nPos += strAttribute.length();
+            const size_t nEnd = strResult.find(L'"', nPos);
+            const auto oFound = mapIds.find(strResult.substr(nPos, nEnd - nPos));
+            if (mapIds.end() == oFound)
+                return L"";
+            // The parts of a diagram that was written as a picture don't exist
+            const std::wstring strId = L"<p:cNvPr id=\"" + oFound->second + L"\"";
+            if (std::wstring::npos == strSlide.find((bParts ? L"<p:nvGraphicFramePr>" : L"") + strId))
+                return L"";
+            strResult.replace(nPos, nEnd - nPos, oFound->second);
+        }
+        return strResult;
+    }
+    // Id in newer programs -> id in the old file
+    std::map<std::wstring, std::wstring> CPPTXWriter::GetModernShapeIds(CRecordSlide* pSlide)
+    {
+        std::map<std::wstring, std::wstring> mapIds;
+        std::vector<CRecordShapeContainer*> arShapes;
+        pSlide->GetRecordsByType(&arShapes, true);
+        for (CRecordShapeContainer* pContainer : arShapes)
+        {
+            std::vector<CRecordShape*> arShape;
+            std::vector<CRecordShapeProperties*> arProperties;
+            pContainer->GetRecordsByType(&arShape, false);
+            pContainer->GetRecordsByType(&arProperties, false);
+            for (CRecordShapeProperties* pProperties : arProperties)
+            {
+                for (const CProperty& oProperty : pProperties->m_oProperties.m_arProperties)
+                {
+                    if (ODRAW::metroBlob != oProperty.m_ePID || !oProperty.m_pOptions || oProperty.m_lValue <= 0 || arShape.empty())
+                        continue;
+                    COfficeUtils oUtils(nullptr);
+                    BYTE* pData = nullptr;
+                    ULONG nSize = 0;
+                    XmlUtils::CXmlNode oNode;
+                    if (S_OK == oUtils.LoadFileFromArchive(oProperty.m_pOptions, oProperty.m_lValue, L"drs/downrev.xml", &pData, nSize) && pData &&
+                        oNode.FromXmlStringA(std::string((const char*)pData, nSize)))
+                    {
+                        const std::wstring strId = oNode.GetAttribute(L"shapeId");
+                        if (!strId.empty() && L"0" != strId)
+                            mapIds[strId] = std::to_wstring(arShape[0]->m_nID);
+                    }
+                    delete[] pData;
+                }
+            }
+        }
+        return mapIds;
     }
 }

@@ -22,6 +22,7 @@ add_library(PptFormatLib STATIC
 	${PPT_FILE_SOURCES_DIR}/Reader/SlidePersist.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/Converter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ShapeWriter.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/StylesWriter.cpp
@@ -255,6 +256,7 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Enums/_includer.h
     ${PPT_FILE_SOURCES_DIR}/Enums/enums.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/BulletsConverter.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.h
     ${PPT_FILE_SOURCES_DIR}/Reader/ClassesAtom.h

@@ -469,6 +469,8 @@ namespace PPT
 		void WriteShapeInfo();
 		bool IsConnector() const;
 		void WriteImageInfo();
+		void WriteImagePlaceholder(const CImageElement* pImageElement);
+		bool WriteDiagram(CImageElement* pImageElement); // false: write the picture
 		void WriteOleObjectInfo(const std::wstring& strRid, const std::wstring& xfrm);
 		void WriteTextInfo(CTextCFRun *pLastCF = nullptr);
         static std::wstring WriteBullets(CTextPFRun* pPF, CRelsGenerator *pRels);

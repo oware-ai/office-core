@@ -71,6 +71,8 @@ public:
 
     std::wstring	m_sImageName;
 
+    std::vector<BYTE> m_arModernCopy; // package with what newer programs show instead of the picture
+
     CImageElement();
     virtual ~CImageElement();
     virtual CElementPtr CreateDublicate();
