@@ -56,7 +56,7 @@ namespace PPTX
 			virtual void toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
 			virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 
-			int				sz;
+			int				sz = 0;
 			nullable_bool	autoAdjust;
 
 			std::wstring	name;
