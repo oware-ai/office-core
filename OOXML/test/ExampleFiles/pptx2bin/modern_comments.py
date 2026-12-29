@@ -31,6 +31,12 @@ files['ppt/authors.xml'] = ('<?xml version="1.0" encoding="UTF-8" standalone="ye
     + author(BO2, 'Bo Berg', 'BB', 'bo2@example.com::3') + '</p188:authorLst>').encode()
 
 body = lambda xml: f'<p188:txBody><a:bodyPr/><a:lstStyle/>{xml}</p188:txBody>'
+link = ('<a:p><a:r><a:rPr lang="da-DK"><a:hlinkClick r:id="rId7" tooltip="Read r:id"/></a:rPr><a:t>a r:id link</a:t></a:r>'
+        '<a:r><a:rPr lang="da-DK"><a:hlinkClick r:id="rId3"/></a:rPr><a:t>mail</a:t></a:r></a:p>')
+files['ppt/comments/_rels/modernComment1.xml.rels'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + ''.join(
+        f'<Relationship Id="{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="{t}" TargetMode="External"/>'
+        for i, t in (('rId3', 'mailto:anna@example.com?subject=a b'), ('rId7', 'https://example.com/x?a=1&amp;b=&quot;2&quot;#c'))) + '</Relationships>').encode()
 reaction = ('<p188:extLst><p:ext xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" uri="{57CB4572-C831-44C2-8A1C-0ADB6CCDFE69}">'
             f'<p223:reactions><p223:rxn type="&#x1F44D;"><p223:instance time="2026-10-16T10:09:00.000" authorId="{BO}"/></p223:rxn></p223:reactions></p:ext></p188:extLst>')
 files['ppt/comments/modernComment1.xml'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -41,7 +47,7 @@ files['ppt/comments/modernComment1.xml'] = ('<?xml version="1.0" encoding="UTF-8
     f'<p188:replyLst><p188:reply id="{guid(6)}" authorId="{BO}" created="2026-10-16T10:01:00.456">'
     + body('<a:p><a:r><a:rPr lang="da-DK"/><a:t>First reply</a:t></a:r></a:p>') + '</p188:reply>'
     f'<p188:reply id="{guid(7)}" authorId="{BO2}" created="2026-10-16T10:02:00.789">'
-    + body('<a:p><a:r><a:rPr lang="da-DK"/><a:t>Second reply</a:t></a:r></a:p>') + '</p188:reply></p188:replyLst>'
+    + body('<a:p><a:r><a:rPr lang="da-DK"/><a:t>Second reply</a:t></a:r></a:p>' + link) + '</p188:reply></p188:replyLst>'
     + body('<a:p><a:r><a:rPr lang="da-DK" b="1"/><a:t>Bold &lt;1&gt;</a:t></a:r><a:r><a:rPr lang="da-DK"/><a:t> </a:t></a:r>'
            '<a:r><a:rPr lang="da-DK"/><a:t>plain</a:t></a:r></a:p><a:p><a:r><a:rPr lang="da-DK"/><a:t>Line two</a:t></a:r></a:p>')
     + reaction + '</p188:cm>'

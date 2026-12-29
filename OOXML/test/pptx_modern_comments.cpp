@@ -34,6 +34,7 @@ namespace
 			const std::wstring ppt = dir + FILE_SEPARATOR_STR L"ppt" FILE_SEPARATOR_STR;
 			xml = ReadFileBytes(ppt + L"comments" FILE_SEPARATOR_STR L"modernComment1.xml");
 			authors = ReadFileBytes(ppt + L"authors.xml");
+			links = ReadFileBytes(ppt + L"comments" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"modernComment1.xml.rels");
 		}
 		void Has(const std::string& text) const
 		{
@@ -43,6 +44,7 @@ namespace
 		std::wstring bin;
 		std::string xml;
 		std::string authors;
+		std::string links;
 	};
 }
 
@@ -53,6 +55,17 @@ TEST_F(PptxModernComments, KeepsFormattedTextAndReactions)
 	Has("Line two");
 	Has("<p223:reactions");
 	Has("xmlns:p223=\"http://schemas.microsoft.com/office/powerpoint/2022/03/main\"");
+}
+
+TEST_F(PptxModernComments, KeepsLinksInText)
+{
+	Has("<a:hlinkClick r:id=\"rId1\" tooltip=\"Read r:id\">");
+	Has("<a:t>a r:id link</a:t>");
+	Has("<a:hlinkClick r:id=\"rId2\">");
+	EXPECT_NE(links.find("Id=\"rId1\""), std::string::npos) << links;
+	EXPECT_NE(links.find("Target=\"https://example.com/x?a=1&amp;b=&quot;2&quot;#c\" TargetMode=\"External\""), std::string::npos) << links;
+	EXPECT_NE(links.find("Target=\"mailto:anna@example.com?subject=a b\""), std::string::npos) << links;
+	EXPECT_LT(links.find("https:"), links.find("mailto:")) << links;
 }
 
 TEST_F(PptxModernComments, KeepsRepliesInTheirComment)

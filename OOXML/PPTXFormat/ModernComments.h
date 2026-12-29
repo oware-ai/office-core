@@ -15,6 +15,8 @@
 
 #include "../../DesktopEditor/xml/include/xmlutils.h"
 #include "../Base/Unit.h"
+#include "../DocxFormat/External/HyperLink.h"
+#include "../DocxFormat/Rels.h"
 #include "../Binary/Presentation/BinaryFileReaderWriter.h"
 #include "KeptParts.h"
 
@@ -212,7 +214,65 @@ namespace PPTX
 				sAnchor.replace(nValue, sAnchor.find(L'"', nValue) - nValue, sSlideId);
 			}
 		}
-		// <p14:creationId val="..."/> in the extensions of a slide
+		// Calls oReplace with the value of every r:id. False if it returns false or if there are other relationships
+		template<typename T>
+		bool ReplaceLinks(std::wstring& sXml, T&& oReplace)
+		{
+			const std::wstring sAttribute = L"r:id=\"";
+			for (size_t nPos = sXml.find(L" r:"); std::wstring::npos != nPos; nPos = sXml.find(L" r:", nPos))
+			{
+				// text can have the same letters
+				const size_t nTag = sXml.rfind(L'<', nPos), nTagEnd = sXml.rfind(L'>', nPos);
+				if (std::wstring::npos == nTag || (std::wstring::npos != nTagEnd && nTagEnd > nTag))
+				{
+					++nPos;
+					continue;
+				}
+				const std::wstring sTag = sXml.substr(nTag, nPos - nTag);
+				const size_t nValue = nPos + 1 + sAttribute.length();
+				const size_t nEnd = sXml.find(L'"', nValue);
+				if (0 != sXml.compare(nPos + 1, sAttribute.length(), sAttribute) || std::wstring::npos == nEnd
+					|| (0 != sTag.compare(0, 13, L"<a:hlinkClick") && 0 != sTag.compare(0, 17, L"<a:hlinkMouseOver")))
+					return false;
+
+				std::wstring sValue = sXml.substr(nValue, nEnd - nValue);
+				if (!sValue.empty() && !oReplace(sValue))
+					return false;
+				sXml.replace(nValue, nEnd - nValue, sValue);
+				nPos = nValue + sValue.length();
+			}
+			return true;
+		}
+		// The ids of relationships are not the same in the saved file: the kept text has the addresses in their place
+		inline bool LinksToAddresses(std::wstring& sXml, OOX::CRels& oRels)
+		{
+			std::wstring sResult = sXml;
+			const bool bResult = ReplaceLinks(sResult, [&oRels](std::wstring& sValue)
+			{
+				OOX::Rels::CRelationShip* pRelation = nullptr;
+				oRels.GetRel(OOX::RId(sValue), &pRelation);
+				if (!pRelation || !pRelation->IsExternal())
+					return false;
+				sValue = XmlUtils::EncodeXmlString(pRelation->Target().m_strFilename);
+				return !sValue.empty();
+			});
+			if (bResult)
+				sXml = sResult;
+			return bResult;
+		}
+		// arLinks: addresses, the first one is rId1
+		inline void AddressesToLinks(std::wstring& sXml, std::vector<std::wstring>& arLinks)
+		{
+			ReplaceLinks(sXml, [&arLinks](std::wstring& sValue)
+			{
+				for (const auto& oEntity : std::vector<std::pair<std::wstring, std::wstring>>{{L"&lt;", L"<"}, {L"&gt;", L">"},
+					{L"&quot;", L"\""}, {L"&apos;", L"'"}, {L"&#39;", L"'"}, {L"&amp;", L"&"}})
+					XmlUtils::replace_all(sValue, oEntity.first, oEntity.second);
+				arLinks.push_back(sValue);
+				sValue = L"rId" + std::to_wstring(arLinks.size());
+				return true;
+			});
+		}
 
 	} // namespace ModernComments
 } // namespace PPTX

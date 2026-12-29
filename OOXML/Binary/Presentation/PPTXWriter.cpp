@@ -789,6 +789,7 @@ namespace NSBinPptxRW
 
 						OOX::CPath pathComment = pathFolderCommentDir + FILE_SEPARATOR_STR + strCommentFile;
 						oXmlWriter.SaveToFile(pathComment.GetPath());
+						m_arSlides[i].comments->WriteLinks(pathComment);
 
 						m_oImageManager.m_pContentTypes->Registration(m_arSlides[i].comments->type().OverrideType(),
 							m_oPresentation.type().DefaultDirectory() / m_arSlides[i].comments->type().DefaultDirectory(),

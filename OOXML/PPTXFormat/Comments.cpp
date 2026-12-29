@@ -769,7 +769,7 @@ namespace PPTX
 				additional_data->append(L"4;38;{" + XmlUtils::GenerateGuid() + L"}");
 			}
 		}
-		void Comment::ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces)
+		void Comment::ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces, OOX::CRels& oRels)
 		{
 			ReadNamespaces(node, arNamespaces);
 
@@ -787,7 +787,8 @@ namespace PPTX
 					continue;
 				}
 				std::wstring sXml = oNode.GetXml();
-				if (!CKeptParts::Detach(sXml, arNamespaces))
+				const bool bLinks = strName == L"txBody" && ModernComments::LinksToAddresses(sXml, oRels);
+				if (!CKeptParts::Detach(sXml, arNamespaces, bLinks))
 					continue;
 				if (strName == L"txBody")
 					kept.sBody = sXml;
@@ -1205,6 +1206,9 @@ namespace PPTX
 
 		if (XmlUtils::GetNamespace(oNode.GetName()) == L"p188")
 			bModern = true;
+		OOX::CRels oRels;
+		if (bModern)
+			oRels.Read(filename);
 
 		std::vector<std::pair<std::wstring, std::wstring>> arNamespaces;
 		Logic::ReadNamespaces(oNode, arNamespaces);
@@ -1228,7 +1232,7 @@ namespace PPTX
 				m_arComments.back().fromXML(oCm);
 				if (m_arComments.back().bModern)
 				{
-					m_arComments.back().ReadModern(oCm, arNamespaces);
+					m_arComments.back().ReadModern(oCm, arNamespaces, oRels);
 					const int nIdx = (int)m_arComments.size();
 					m_arComments.back().idx = nIdx;
 
@@ -1243,7 +1247,7 @@ namespace PPTX
 						Logic::Comment& oComment = m_arComments.back();
 						oComment.bModern = true;
 						oComment.fromXML(oReply);
-						oComment.ReadModern(oReply, arNamespaces);
+						oComment.ReadModern(oReply, arNamespaces, oRels);
 						oComment.idx = (int)m_arComments.size();
 						oComment.parentCommentId = nIdx;
 					}
@@ -1254,6 +1258,16 @@ namespace PPTX
 	void Comments::write(const OOX::CPath& filename, const OOX::CPath& directory, OOX::CContentTypes& content)const
 	{
 		WrapperFile::write(filename, directory, content);
+	}
+	void Comments::WriteLinks(const OOX::CPath& filename) const
+	{
+		OOX::CRels oRels;
+		for (size_t i = 0; i < m_arLinks.size(); ++i)
+		{
+			smart_ptr<OOX::External> pLink = new OOX::HyperLink(m_pMainDocument, OOX::CPath(m_arLinks[i], false));
+			oRels.Registration(OOX::RId(L"rId" + std::to_wstring(i + 1)), pLink);
+		}
+		oRels.Write(filename);
 	}
 	bool Comments::HasKept() const
 	{
@@ -1307,6 +1321,7 @@ namespace PPTX
 		using namespace ModernComments;
 
 		bModern = true;
+		m_arLinks.clear();
 		std::set<std::wstring> arIds;
 		for (Logic::Comment& oComment : m_arComments)
 		{
@@ -1319,6 +1334,7 @@ namespace PPTX
 			const std::wstring sText = TrimEnd(oComment.text.get_value_or(L""));
 			if (oKept.sBody.empty() || sText != oKept.sSentText)
 				oKept.sBody = CreateBody(sText);
+			AddressesToLinks(oKept.sBody, m_arLinks);
 
 			std::wstring sDate = Get(Date);
 			if (sDate.empty())

@@ -149,7 +149,8 @@ namespace PPTX
 		}
 	public:
 		// Makes xml independent of the part it was in. False if it has relationships, which can't be kept
-		static bool Detach(std::wstring& sXml, const std::vector<std::pair<std::wstring, std::wstring>>& arNamespaces)
+		// bLinks: the caller takes care of them
+		static bool Detach(std::wstring& sXml, const std::vector<std::pair<std::wstring, std::wstring>>& arNamespaces, bool bLinks = false)
 		{
 			// The ids of relationships are not the same in the saved file
 			const std::wstring sRelationships = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -160,7 +161,7 @@ namespace PPTX
 			{
 				if (!UsesPrefix(sXml, oNamespace.first))
 					continue;
-				if (sRelationships == oNamespace.second)
+				if (!bLinks && sRelationships == oNamespace.second)
 					return false;
 
 				const size_t nPos = sXml.find_first_of(L" >/", 1);

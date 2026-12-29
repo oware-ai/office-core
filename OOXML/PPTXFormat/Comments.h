@@ -360,7 +360,7 @@ namespace PPTX
 			CKeptComment kept;
 //------------------------------------------------------------------------------------------
 			// arNamespaces: declared above the node
-			void ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces);
+			void ReadModern(XmlUtils::CXmlNode& node, std::vector<std::pair<std::wstring, std::wstring>> arNamespaces, OOX::CRels& oRels);
 			// sName: p188:cm or p188:reply
 			void WriteModern(NSBinPptxRW::CXmlWriter* pWriter, const std::wstring& sName, const std::vector<const Comment*>& arReplies) const;
 			bool IsReply() const { return parentCommentId.IsInit(); }
@@ -388,6 +388,7 @@ namespace PPTX
 	public:
 		std::vector<PPTX::Logic::Comment> m_arComments;
 		bool bModern = false;
+		std::vector<std::wstring> m_arLinks; // addresses in the text of modern comments, for the relationships of the written file
 
 		Comments(OOX::Document* pMain);
 		Comments(OOX::Document* pMain, const OOX::CPath& filename, FileMap& map);
@@ -406,6 +407,8 @@ namespace PPTX
 		virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 
 		bool HasKept() const;
+		// The relationships of m_arLinks, next to the written file
+		void WriteLinks(const OOX::CPath& filename) const;
 		// After reading a file: what the editor gets to see of modern comments
 		void SetAuthors(const Authors& oAuthors);
 		// Before writing a file: puts together what the file had and what was changed in the editor
