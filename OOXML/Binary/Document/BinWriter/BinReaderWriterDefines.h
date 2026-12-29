@@ -886,7 +886,8 @@ extern int g_nCurFormatVersion;
 		CommentContent = 13,
 		DateUtc = 14,
 		UserData = 15,
-		KeepContent = 16
+		KeepContent = 16,
+		NumIdPositions = 17
 	};}
 	namespace c_oSer_SettingsType{enum c_oSer_SettingsType
 	{

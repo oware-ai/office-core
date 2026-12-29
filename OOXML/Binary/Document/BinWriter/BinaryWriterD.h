@@ -109,6 +109,9 @@ namespace BinDocxRW
 		std::wstring AddEmbeddedStyle(const std::wstring & styleId);
 
 		bool bWriteAlternative = false;
+
+		// If set, gets the stream position of every numbering id that is written
+		std::vector<_UINT32>*	m_pNumIdPositions = nullptr;
 	};
 	class ParamsDocumentWriter
 	{

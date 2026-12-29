@@ -1391,6 +1391,8 @@ void Binary_pPrWriter::WriteNumPr(const OOX::Logic::CNumPr& numPr, const OOX::Lo
 	//pos	
 		m_oBcw.m_oStream.WriteBYTE(c_oSerProp_pPrType::numPr_id);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
+		if (nullptr != m_oParamsWriter.m_pNumIdPositions && listNum > 0)
+			m_oParamsWriter.m_pNumIdPositions->push_back(m_oBcw.m_oStream.GetPosition());
 		m_oBcw.m_oStream.WriteLONG(listNum);
 	}
 	if (numPr.m_oIlvl.IsInit())
@@ -8890,7 +8892,19 @@ void BinaryCommentsTableWriter::WriteCommentsContent(OOX::CComments& oComments, 
 namespace
 {
 	// The editor shows only the text of a comment. As long as nobody changes the text, it writes the content back as it
-	// got it. That works for content that refers to nothing the editor may renumber or remove, like lists and pictures.
+	// got it. That works for content that refers to nothing the editor may renumber or remove. Lists get new numbers on
+	// saving, so the editor also gets the positions of their ids.
+	bool IsPicture(const OOX::Logic::CDrawing& drawing)
+	{
+		const PPTX::Logic::GraphicFrame* graphic = nullptr;
+		if (drawing.m_bAnchor && drawing.m_oAnchor.IsInit())
+			graphic = &drawing.m_oAnchor->m_oGraphic;
+		else if (drawing.m_oInline.IsInit())
+			graphic = &drawing.m_oInline->m_oGraphic;
+
+		return nullptr != graphic && graphic->element.is_init() && graphic->element.is<PPTX::Logic::Pic>()
+			&& !graphic->element.as<PPTX::Logic::Pic>().oleObject.IsInit();
+	}
 	bool CanKeepRun(const OOX::Logic::CRun& run)
 	{
 		return std::all_of(run.m_arrItems.begin(), run.m_arrItems.end(), [](const OOX::WritingElement* item)
@@ -8911,6 +8925,8 @@ namespace
 			case OOX::et_w_annotationRef:
 			case OOX::et_w_lastRenderedPageBreak:
 				return true;
+			case OOX::et_w_drawing:
+				return IsPicture(*static_cast<const OOX::Logic::CDrawing*>(item));
 			default:
 				return false;
 			}
@@ -8945,9 +8961,6 @@ namespace
 				return false;
 
 			const OOX::Logic::CParagraph* paragraph = static_cast<const OOX::Logic::CParagraph*>(item);
-			if (nullptr != paragraph->m_oParagraphProperty && paragraph->m_oParagraphProperty->m_oNumPr.IsInit())
-				return false;
-
 			return std::all_of(paragraph->m_arrItems.begin(), paragraph->m_arrItems.end(), CanKeepParagraphItem);
 		});
 	}
@@ -9029,7 +9042,11 @@ void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, Binary
 		m_oBcw.WriteItemEnd(nCurPos);
 //----------------------------
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::CommentContent);
+		const _UINT32 nContentPos = m_oBcw.m_oStream.GetPosition();
+		std::vector<_UINT32> arNumIdPositions;
+		m_oParamsWriter.m_pNumIdPositions = &arNumIdPositions;
 		oBinaryDocumentTableWriter.WriteDocumentContent(pComment->m_arrItems);
+		m_oParamsWriter.m_pNumIdPositions = nullptr;
 		m_oBcw.WriteItemEnd(nCurPos);
 
 		if (CanKeepContent(pComment->m_arrItems))
@@ -9037,6 +9054,14 @@ void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, Binary
 			nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::KeepContent);
 			m_oBcw.m_oStream.WriteBOOL(true);
 			m_oBcw.WriteItemEnd(nCurPos);
+
+			if (!arNumIdPositions.empty())
+			{
+				nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::NumIdPositions);
+				for (const _UINT32 nPosition : arNumIdPositions)
+					m_oBcw.m_oStream.WriteULONG(nPosition - nContentPos);
+				m_oBcw.WriteItemEnd(nCurPos);
+			}
 		}
 //----------------------------
 		if (oComment.aReplies.size() > 0)
