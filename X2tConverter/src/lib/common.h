@@ -47,6 +47,8 @@
 #include "../../../DesktopEditor/xmlsec/src/include/CertificateCommon.h"
 #include "../../../DesktopEditor/xmlsec/src/include/OOXMLSigner.h"
 
+#include "kept_package.h"
+
 namespace NExtractTools
 {
 	namespace NSSign

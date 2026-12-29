@@ -103,6 +103,7 @@ namespace NExtractTools
 
 				delete pptx_file;
 			}
+			NSKeptPackage::Store(sFrom, sTo);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";
@@ -181,6 +182,8 @@ namespace NExtractTools
 			params.m_bMacro = pptx_file->GetMacroEnabled();
 			delete pptx_file;
 		}
+		if (SUCCEEDED_X2T(nRes))
+			NSKeptPackage::Restore(sFrom, convertParams.m_sTempResultOOXMLDirectory);
 		// remove EditorWithChanges because it isn't in Temp
 		if (sFrom != sTargetBin)
 			NSFile::CFileBinary::Remove(sTargetBin);

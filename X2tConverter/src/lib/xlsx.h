@@ -163,6 +163,7 @@ namespace NExtractTools
 			}
 
 			nRes = oCXlsxSerializer.saveToFile(sTo, sFrom, convertParams.m_bTempIsXmlOptions ? params.getXmlOptionsFrom() : L"");
+			NSKeptPackage::Store(sFrom, sTo);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";
@@ -310,6 +311,8 @@ namespace NExtractTools
 			params.m_bMacro = oCXlsxSerializer.getMacroEnabled();
 			convertParams.m_nEditorBinSourceFileType = oCXlsxSerializer.getSourceFileType();
 		}
+		if (SUCCEEDED_X2T(nRes))
+			NSKeptPackage::Restore(sFrom, convertParams.m_sTempResultOOXMLDirectory);
 		// remove EditorWithChanges because it isn't in Temp
 		if (sFrom != sTargetBin)
 			NSFile::CFileBinary::Remove(sTargetBin);
