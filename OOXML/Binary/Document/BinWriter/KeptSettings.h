@@ -1,0 +1,298 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Euro-Office contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+#pragma once
+
+#include <algorithm>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../../../DesktopEditor/common/File.h"
+#include "../../../../DesktopEditor/common/Directory.h"
+#include "../../../../DesktopEditor/xml/include/xmlutils.h"
+
+// Settings and descriptions of fonts that the editor doesn't use. They go through it as one piece of XML
+// <w:kept><w:content><w:settings/><w:rels/><w:fonts/></w:content></w:kept> and are merged into what it saves.
+namespace BinDocxRW
+{
+namespace KeptSettings
+{
+	using Element  = std::pair<std::wstring, std::wstring>; // name, xml
+	using Elements = std::vector<Element>;
+
+	const wchar_t* const c_sRecipientsContentType = L"application/vnd.openxmlformats-officedocument.wordprocessingml.mailMergeRecipientData+xml";
+
+	// All children of w:settings in the order of the schema. What the file format got later follows them
+	inline const std::vector<std::wstring>& GetOrder()
+	{
+		static const std::vector<std::wstring> order = {
+			L"w:writeProtection", L"w:view", L"w:zoom", L"w:removePersonalInformation", L"w:removeDateAndTime",
+			L"w:doNotDisplayPageBoundaries", L"w:displayBackgroundShape", L"w:printPostScriptOverText",
+			L"w:printFractionalCharacterWidth", L"w:printFormsData", L"w:embedTrueTypeFonts", L"w:embedSystemFonts",
+			L"w:saveSubsetFonts", L"w:saveFormsData", L"w:mirrorMargins", L"w:alignBordersAndEdges",
+			L"w:bordersDoNotSurroundHeader", L"w:bordersDoNotSurroundFooter", L"w:gutterAtTop", L"w:hideSpellingErrors",
+			L"w:hideGrammaticalErrors", L"w:activeWritingStyle", L"w:proofState", L"w:formsDesign", L"w:attachedTemplate",
+			L"w:linkStyles", L"w:stylePaneFormatFilter", L"w:stylePaneSortMethod", L"w:documentType", L"w:mailMerge",
+			L"w:revisionView", L"w:trackRevisions", L"w:doNotTrackMoves", L"w:doNotTrackFormatting", L"w:documentProtection",
+			L"w:autoFormatOverride", L"w:styleLockTheme", L"w:styleLockQFSet", L"w:defaultTabStop", L"w:autoHyphenation",
+			L"w:consecutiveHyphenLimit", L"w:hyphenationZone", L"w:doNotHyphenateCaps", L"w:showEnvelope",
+			L"w:summaryLength", L"w:clickAndTypeStyle", L"w:defaultTableStyle", L"w:evenAndOddHeaders",
+			L"w:bookFoldRevPrinting", L"w:bookFoldPrinting", L"w:bookFoldPrintingSheets", L"w:drawingGridHorizontalSpacing",
+			L"w:drawingGridVerticalSpacing", L"w:displayHorizontalDrawingGridEvery", L"w:displayVerticalDrawingGridEvery",
+			L"w:doNotUseMarginsForDrawingGridOrigin", L"w:drawingGridHorizontalOrigin", L"w:drawingGridVerticalOrigin",
+			L"w:doNotShadeFormData", L"w:noPunctuationKerning", L"w:characterSpacingControl", L"w:printTwoOnOne",
+			L"w:strictFirstAndLastChars", L"w:noLineBreaksAfter", L"w:noLineBreaksBefore", L"w:savePreviewPicture",
+			L"w:doNotValidateAgainstSchema", L"w:saveInvalidXml", L"w:ignoreMixedContent", L"w:alwaysShowPlaceholderText",
+			L"w:doNotDemarcateInvalidXml", L"w:saveXmlDataOnly", L"w:useXSLTWhenSaving", L"w:saveThroughXslt",
+			L"w:showXMLTags", L"w:alwaysMergeEmptyNamespace", L"w:updateFields", L"w:hdrShapeDefaults", L"w:footnotePr",
+			L"w:endnotePr", L"w:compat", L"w:docVars", L"w:rsids", L"m:mathPr", L"w:attachedSchema", L"w:themeFontLang",
+			L"w:clrSchemeMapping", L"w:doNotIncludeSubdocsInStats", L"w:doNotAutoCompressPictures", L"w:forceUpgrade",
+			L"w:captions", L"w:readModeInkLockDown", L"w:smartTagType", L"sl:schemaLibrary", L"w:shapeDefaults",
+			L"w:doNotEmbedSmartTags", L"w:decimalSymbol", L"w:listSeparator"};
+		return order;
+	}
+	// The editor writes these itself, or they describe what changes with each save
+	inline bool IsWrittenByEditor(const std::wstring& name)
+	{
+		static const std::set<std::wstring> names = {
+			L"w:writeProtection", L"w:mirrorMargins", L"w:gutterAtTop", L"w:proofState", L"w:revisionView",
+			L"w:trackRevisions", L"w:documentProtection", L"w:defaultTabStop", L"w:autoHyphenation",
+			L"w:consecutiveHyphenLimit", L"w:hyphenationZone", L"w:doNotHyphenateCaps", L"w:evenAndOddHeaders",
+			L"w:hdrShapeDefaults", L"w:footnotePr", L"w:endnotePr", L"w:compat", L"w:rsids", L"m:mathPr",
+			L"w:clrSchemeMapping", L"w:shapeDefaults", L"w:decimalSymbol", L"w:listSeparator"};
+		return names.count(name) > 0;
+	}
+	// Its presence depends on the background of the page, which can be changed
+	inline bool IsAddedByEditor(const std::wstring& name)
+	{
+		return L"w:displayBackgroundShape" == name;
+	}
+	inline bool HasKnownPrefix(const std::wstring& name)
+	{
+		static const std::set<std::wstring> prefixes = {L"w", L"m", L"sl", L"w14", L"w15"};
+		return prefixes.count(name.substr(0, name.find(L':'))) > 0;
+	}
+	inline size_t GetPosition(const std::wstring& name)
+	{
+		const std::vector<std::wstring>& order = GetOrder();
+		return std::find(order.begin(), order.end(), name) - order.begin();
+	}
+
+	inline std::wstring GetNamespaces()
+	{
+		return L" xmlns:o=\"urn:schemas-microsoft-com:office:office\""
+			   L" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
+			   L" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\""
+			   L" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+			   L" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
+			   L" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\""
+			   L" xmlns:sl=\"http://schemas.openxmlformats.org/schemaLibrary/2006/main\"";
+	}
+	inline Elements ReadChildren(XmlUtils::CXmlLiteReader& reader)
+	{
+		Elements result;
+		if (reader.IsEmptyNode())
+			return result;
+
+		const int depth = reader.GetDepth();
+		while (reader.ReadNextSiblingNode(depth))
+		{
+			const std::wstring name = reader.GetName();
+			result.push_back(Element(name, reader.GetOuterXml()));
+		}
+		return result;
+	}
+	inline Elements GetChildren(const std::wstring& xml)
+	{
+		XmlUtils::CXmlLiteReader reader;
+		return !xml.empty() && reader.FromString(xml) && reader.ReadNextNode() ? ReadChildren(reader) : Elements();
+	}
+	inline Elements GetFileChildren(const std::wstring& path)
+	{
+		XmlUtils::CXmlLiteReader reader;
+		return NSFile::CFileBinary::Exists(path) && reader.FromFile(path) && reader.ReadNextNode() ? ReadChildren(reader) : Elements();
+	}
+	// <a><b/><c/></a> -> <b/><c/> of the child with this name
+	inline Elements GetPart(const std::wstring& kept, const std::wstring& name)
+	{
+		std::wstring xml = kept;
+		const size_t pos = xml.find_first_of(L" >/", 1);
+		if (std::wstring::npos == pos)
+			return Elements();
+		xml.insert(pos, GetNamespaces());
+
+		for (const Element& content : GetChildren(xml))
+		{
+			for (const Element& part : GetChildren(L"<w:content" + GetNamespaces() + content.second.substr(std::wstring(L"<w:content").length())))
+			{
+				if (name == part.first)
+					return GetChildren(L"<" + name + GetNamespaces() + part.second.substr(name.length() + 1));
+			}
+		}
+		return Elements();
+	}
+	inline std::wstring GetAttribute(const std::wstring& xml, const std::wstring& name)
+	{
+		XmlUtils::CXmlLiteReader reader;
+		const size_t pos = xml.find_first_of(L" >/", 1);
+		if (std::wstring::npos == pos || !reader.FromString(std::wstring(xml).insert(pos, GetNamespaces())) || !reader.ReadNextNode() || !reader.MoveToFirstAttribute())
+			return L"";
+		do
+		{
+			if (name == reader.GetName())
+				return reader.GetText();
+		}
+		while (reader.MoveToNextAttribute());
+		return L"";
+	}
+
+	// settingsPath: word/settings.xml of the opened file
+	inline std::wstring Collect(const std::wstring& settingsPath)
+	{
+		std::wstring settings, rels, fonts;
+		std::set<std::wstring> usedIds;
+
+		const std::wstring directory = NSFile::GetDirectoryName(settingsPath);
+		const std::wstring separator = FILE_SEPARATOR_STR;
+		std::map<std::wstring, std::wstring> fileRels;
+		for (const Element& rel : GetFileChildren(directory + separator + L"_rels" + separator + NSFile::GetFileName(settingsPath) + L".rels"))
+			fileRels[GetAttribute(rel.second, L"Id")] = rel.second;
+
+		for (const Element& element : GetFileChildren(settingsPath))
+		{
+			if (IsWrittenByEditor(element.first) || !HasKnownPrefix(element.first))
+				continue;
+
+			// Without the other end of its relationship an element makes the file invalid
+			bool isComplete = true;
+			std::wstring elementRels;
+			for (size_t pos = element.second.find(L" r:id=\""); std::wstring::npos != pos; pos = element.second.find(L" r:id=\"", pos))
+			{
+				pos += 7;
+				const std::wstring id = element.second.substr(pos, element.second.find(L'"', pos) - pos);
+
+				const auto rel = fileRels.find(id);
+				if (fileRels.end() == rel)
+				{
+					isComplete = false;
+					break;
+				}
+
+				const std::wstring type = GetAttribute(rel->second, L"Type");
+				const bool isExternal   = L"External" == GetAttribute(rel->second, L"TargetMode");
+				std::wstring target     = GetAttribute(rel->second, L"Target");
+				std::wstring content;
+				if (!isExternal)
+				{
+					const std::wstring name = NSFile::GetFileName(target);
+					if (std::wstring::npos == type.find(L"ecipientData")
+						|| !NSFile::CFileBinary::ReadAllTextUtf8(directory + separator + name, content))
+					{
+						isComplete = false;
+						break;
+					}
+					target = name;
+				}
+				if (usedIds.insert(id).second)
+					elementRels += L"<w:rel w:id=\"" + id + L"\" w:type=\"" + XmlUtils::EncodeXmlString(type)
+						+ L"\" w:target=\"" + XmlUtils::EncodeXmlString(target) + L"\" w:external=\"" + (isExternal ? L"1" : L"0")
+						+ L"\" w:content=\"" + XmlUtils::EncodeXmlString(content) + L"\"/>";
+			}
+			if (!isComplete)
+				continue;
+
+			settings += element.second;
+			rels     += elementRels;
+		}
+		for (Element element : GetFileChildren(directory + separator + L"fontTable.xml"))
+		{
+			if (L"w:font" != element.first)
+				continue;
+
+			// The files of embedded fonts don't go through the editor
+			for (size_t pos = element.second.find(L"<w:embed"); std::wstring::npos != pos; pos = element.second.find(L"<w:embed", pos))
+				element.second.erase(pos, element.second.find(L'>', pos) + 1 - pos);
+			fonts += element.second;
+		}
+		return L"<w:kept><w:content><w:settings>" + settings + L"</w:settings><w:rels>" + rels + L"</w:rels><w:fonts>" + fonts
+			   + L"</w:fonts></w:content></w:kept>";
+	}
+
+	// settings: what the editor saves. Without kept settings it is a new document, which gets the defaults
+	inline std::wstring MergeSettings(const std::wstring& settings, const std::wstring& kept)
+	{
+		const size_t start = settings.find(L'>', settings.find(L"<w:settings"));
+		const size_t end   = settings.rfind(L"</w:settings>");
+		if (kept.empty() || std::wstring::npos == start || std::wstring::npos == end)
+			return settings;
+
+		const Elements keptElements = GetPart(kept, L"w:settings");
+		std::set<std::wstring> names;
+		Elements elements;
+		for (const Element& element : keptElements)
+		{
+			names.insert(element.first);
+			elements.push_back(element);
+		}
+		for (const Element& element : GetChildren(settings))
+		{
+			if (IsWrittenByEditor(element.first) || (IsAddedByEditor(element.first) && !names.count(element.first)))
+				elements.push_back(element);
+		}
+		std::stable_sort(elements.begin(), elements.end(), [](const Element& first, const Element& second)
+		{
+			return GetPosition(first.first) < GetPosition(second.first);
+		});
+
+		std::wstring result = settings.substr(0, start + 1);
+		for (const Element& element : elements)
+			result += element.second;
+		return result + settings.substr(end);
+	}
+	// Returns the names of the parts, which need a content type
+	inline std::vector<std::wstring> WriteRels(const std::wstring& settingsPath, const std::wstring& kept)
+	{
+		std::vector<std::wstring> parts;
+		const Elements rels = kept.empty() ? Elements() : GetPart(kept, L"w:rels");
+		if (rels.empty())
+			return parts;
+
+		const std::wstring directory = NSFile::GetDirectoryName(settingsPath);
+		std::wstring xml = L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+						   L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">";
+		for (const Element& rel : rels)
+		{
+			// The name comes from the document
+			const bool isExternal     = L"1" == GetAttribute(rel.second, L"w:external");
+			const std::wstring target = isExternal ? GetAttribute(rel.second, L"w:target") : L"recipients" + std::to_wstring(parts.size() + 1) + L".xml";
+			if (!isExternal)
+			{
+				NSFile::CFileBinary::SaveToFile(directory + FILE_SEPARATOR_STR + target, GetAttribute(rel.second, L"w:content"));
+				parts.push_back(target);
+			}
+			xml += L"<Relationship Id=\"" + XmlUtils::EncodeXmlString(GetAttribute(rel.second, L"w:id"))
+				+ L"\" Type=\"" + XmlUtils::EncodeXmlString(GetAttribute(rel.second, L"w:type"))
+				+ L"\" Target=\"" + XmlUtils::EncodeXmlString(target) + (isExternal ? L"\" TargetMode=\"External\"/>" : L"\"/>");
+		}
+		xml += L"</Relationships>";
+
+		const std::wstring relsDirectory = directory + FILE_SEPARATOR_STR + L"_rels";
+		NSDirectory::CreateDirectory(relsDirectory);
+		NSFile::CFileBinary::SaveToFile(relsDirectory + FILE_SEPARATOR_STR + NSFile::GetFileName(settingsPath) + L".rels", xml);
+		return parts;
+	}
+	// In the order of the file
+	inline Elements GetFonts(const std::wstring& kept)
+	{
+		Elements result;
+		for (const Element& font : kept.empty() ? Elements() : GetPart(kept, L"w:fonts"))
+			result.push_back(Element(GetAttribute(font.second, L"w:name"), font.second));
+		return result;
+	}
+}
+}

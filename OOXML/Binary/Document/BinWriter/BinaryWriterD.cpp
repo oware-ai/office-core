@@ -39,6 +39,7 @@
  */
 #include "BinaryWriterD.h"
 #include "KeptXml.h"
+#include "KeptSettings.h"
 
 #include <algorithm>
 
@@ -3156,6 +3157,12 @@ void BinaryNumberingTableWriter::WriteAbstractNum(const OOX::Numbering::CAbstrac
 	{
 		m_oBcw.m_oStream.WriteBYTE(c_oSerNumTypes::StyleLink);
 		m_oBcw.m_oStream.WriteStringW(num.m_oStyleLink.get().ToString2());
+	}
+	if (num.m_oTmpl.IsInit() && num.m_oTmpl->m_oVal.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::Tmpl);
+		m_oBcw.m_oStream.WriteULONG(num.m_oTmpl->m_oVal->GetValue());
+		m_oBcw.WriteItemEnd(nCurPos);
 	}
 	if (num.m_oNsid.IsInit() && num.m_oNsid->m_oVal.IsInit())
 	{
@@ -9234,6 +9241,12 @@ void BinarySettingsTableWriter::WriteSettingsContent(OOX::CSettings& oSettings, 
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_SettingsType::DisplayVerticalDrawingGridEvery);
 		m_oBcw.m_oStream.WriteLONG(*oSettings.m_oDisplayVerticalDrawingGridEvery->m_oVal);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (!oSettings.m_sFilePath.empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(KeptXml::c_nType);
+		m_oBcw.m_oStream.WriteStringW3(KeptSettings::Collect(oSettings.m_sFilePath));
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
 };

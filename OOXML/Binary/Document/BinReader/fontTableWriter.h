@@ -49,6 +49,7 @@ namespace Writers
         std::wstring					m_sDir;
         NSFonts::IApplicationFonts*		m_pApplicationFonts;
         NSFonts::IFontManager*			m_pFontManager;
+		std::wstring					m_sKept;
 
 	public:
         boost::unordered_map<std::wstring, char> m_mapFonts;
@@ -58,6 +59,7 @@ namespace Writers
 
 		void Write(bool bGlossary = false);
 		void WriteFont(std::wstring sFontName);
+		void SetKept(const std::wstring& sKept);
 	};
 }
 

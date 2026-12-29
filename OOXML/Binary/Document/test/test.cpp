@@ -6,6 +6,7 @@
 #include "gtest/gtest.h"
 
 #include "../BinWriter/KeptXml.h"
+#include "../BinWriter/KeptSettings.h"
 
 // Child elements that the binary format has no types for are sent to the editor as XML and come back unchanged.
 namespace
@@ -109,4 +110,110 @@ TEST(KeptXml, BrokenXmlIsIgnored)
 	BinDocxRW::KeptXml::Read(pr, L"");
 	BinDocxRW::KeptXml::Read(pr, L"<w:rPr><w:em");
 	EXPECT_TRUE(GetItems(pr).empty());
+}
+
+// Settings, their relationships and descriptions of fonts
+class KeptSettings : public ::testing::Test
+{
+protected:
+	std::wstring directory;
+
+	void SetUp() override
+	{
+		directory = NSDirectory::CreateDirectoryWithUniqueName(NSFile::CFileBinary::GetTempPath());
+		NSDirectory::CreateDirectory(directory + L"/_rels");
+	}
+	void TearDown() override
+	{
+		NSDirectory::DeleteDirectory(directory);
+	}
+	std::wstring GetPath() const
+	{
+		return directory + L"/settings.xml";
+	}
+	void Save(const std::wstring& name, const std::wstring& xml) const
+	{
+		NSFile::CFileBinary::SaveToFile(directory + L"/" + name, xml);
+	}
+	std::wstring Read(const std::wstring& name) const
+	{
+		std::wstring result;
+		NSFile::CFileBinary::ReadAllTextUtf8(directory + L"/" + name, result);
+		return result;
+	}
+	static std::wstring GetSettings(const std::wstring& content)
+	{
+		return L"<w:settings" + BinDocxRW::KeptSettings::GetNamespaces() + L">" + content + L"</w:settings>";
+	}
+	static std::wstring GetContent(const std::wstring& xml)
+	{
+		std::wstring result;
+		for (const auto& element : BinDocxRW::KeptSettings::GetChildren(xml))
+			result += element.second;
+		return result;
+	}
+};
+
+TEST_F(KeptSettings, MergedInOrder)
+{
+	Save(L"settings.xml", GetSettings(
+		L"<w:zoom w:percent=\"120\"/><w:removePersonalInformation/><w:defaultTabStop w:val=\"708\"/><w:updateFields w:val=\"true\"/>"
+		L"<w:docVars><w:docVar w:name=\"a &amp; b\" w:val=\"&lt;1&gt; &quot;x&quot;\"/></w:docVars><w:themeFontLang w:val=\"da-DK\"/>"
+		L"<w:decimalSymbol w:val=\",\"/><w14:docId w14:val=\"24062061\"/><w15:chartTrackingRefBased/>"));
+	const std::wstring kept = BinDocxRW::KeptSettings::Collect(GetPath());
+
+	EXPECT_EQ(GetContent(BinDocxRW::KeptSettings::MergeSettings(GetSettings(
+		L"<w:zoom w:percent=\"100\"/><w:displayBackgroundShape/><w:trackRevisions/><w:defaultTabStop w:val=\"500\"/>"
+		L"<w:characterSpacingControl w:val=\"doNotCompress\"/><w:themeFontLang w:val=\"en-US\" w:eastAsia=\"zh-CN\"/><w:decimalSymbol w:val=\".\"/>"), kept)),
+		L"<w:zoom w:percent=\"120\"/><w:removePersonalInformation/><w:displayBackgroundShape/><w:trackRevisions/><w:defaultTabStop w:val=\"500\"/>"
+		L"<w:updateFields w:val=\"true\"/><w:docVars><w:docVar w:name=\"a &amp; b\" w:val=\"&lt;1&gt; &quot;x&quot;\"/></w:docVars>"
+		L"<w:themeFontLang w:val=\"da-DK\"/><w:decimalSymbol w:val=\".\"/><w14:docId w14:val=\"24062061\"/><w15:chartTrackingRefBased/>");
+}
+
+TEST_F(KeptSettings, NewDocumentKeepsDefaults)
+{
+	const std::wstring settings = GetSettings(L"<w:zoom w:percent=\"100\"/>");
+	EXPECT_EQ(BinDocxRW::KeptSettings::MergeSettings(settings, L""), settings);
+	EXPECT_TRUE(BinDocxRW::KeptSettings::WriteRels(GetPath(), L"").empty());
+	EXPECT_TRUE(BinDocxRW::KeptSettings::GetFonts(L"").empty());
+}
+
+TEST_F(KeptSettings, Relationships)
+{
+	Save(L"settings.xml", GetSettings(
+		L"<w:attachedTemplate r:id=\"rId1\"/><w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:dataSource r:id=\"rId2\"/>"
+		L"<w:odso><w:recipientData r:id=\"rId3\"/></w:odso></w:mailMerge><w:saveThroughXslt r:id=\"rId9\"/>"));
+	const std::wstring type = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+	Save(L"_rels/settings.xml.rels", L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		L"<Relationship Id=\"rId1\" Type=\"" + type + L"attachedTemplate\" Target=\"https://example.com/a?b=1&amp;c=2\" TargetMode=\"External\"/>"
+		L"<Relationship Id=\"rId2\" Type=\"" + type + L"mailMergeSource\" Target=\"file:///C:\\data\\list.xlsx\" TargetMode=\"External\"/>"
+		L"<Relationship Id=\"rId3\" Type=\"" + type + L"recipientData\" Target=\"recipientData.xml\"/></Relationships>");
+	const std::wstring recipients = L"<w:recipients" + BinDocxRW::KeptSettings::GetNamespaces() + L"><w:recipientData><w:active w:val=\"0\"/></w:recipientData></w:recipients>";
+	Save(L"recipientData.xml", recipients);
+
+	const std::wstring kept = BinDocxRW::KeptSettings::Collect(GetPath());
+	const std::wstring content = GetContent(BinDocxRW::KeptSettings::MergeSettings(GetSettings(L""), kept));
+	EXPECT_NE(content.find(L"<w:attachedTemplate r:id=\"rId1\"/>"), std::wstring::npos);
+	EXPECT_NE(content.find(L"<w:recipientData r:id=\"rId3\"/>"), std::wstring::npos);
+	EXPECT_EQ(content.find(L"saveThroughXslt"), std::wstring::npos) << "Its relationship is missing";
+
+	NSDirectory::DeleteDirectory(directory + L"/_rels");
+	const std::vector<std::wstring> parts = BinDocxRW::KeptSettings::WriteRels(GetPath(), kept);
+	ASSERT_EQ(parts.size(), 1u);
+	EXPECT_EQ(Read(parts[0]), recipients);
+	const std::wstring rels = Read(L"_rels/settings.xml.rels");
+	EXPECT_NE(rels.find(L"Target=\"https://example.com/a?b=1&amp;c=2\" TargetMode=\"External\""), std::wstring::npos);
+	EXPECT_NE(rels.find(L"Target=\"file:///C:\\data\\list.xlsx\" TargetMode=\"External\""), std::wstring::npos);
+	EXPECT_NE(rels.find(L"Target=\"" + parts[0] + L"\"/>"), std::wstring::npos);
+}
+
+TEST_F(KeptSettings, Fonts)
+{
+	Save(L"settings.xml", GetSettings(L""));
+	Save(L"fontTable.xml", L"<w:fonts" + BinDocxRW::KeptSettings::GetNamespaces() + L"><w:font w:name=\"A &amp; B\"><w:altName w:val=\"C\"/>"
+		L"<w:pitch w:val=\"variable\"/><w:embedRegular r:id=\"rId1\" w:fontKey=\"{0}\"/></w:font></w:fonts>");
+	const auto fonts = BinDocxRW::KeptSettings::GetFonts(BinDocxRW::KeptSettings::Collect(GetPath()));
+	ASSERT_EQ(fonts.size(), 1u);
+	EXPECT_EQ(fonts[0].first, L"A & B");
+	EXPECT_EQ(fonts[0].second, L"<w:font w:name=\"A &amp; B\"><w:altName w:val=\"C\"/><w:pitch w:val=\"variable\"/></w:font>");
 }

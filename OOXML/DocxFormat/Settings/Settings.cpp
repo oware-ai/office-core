@@ -2496,6 +2496,8 @@ namespace Settings
 	}
 	void CSettings::read(const CPath& oFilePath)
 	{
+		m_sFilePath = oFilePath.GetPath();
+
 		XmlUtils::CXmlLiteReader oReader;
 
 		if ( !oReader.FromFile( oFilePath.GetPath() ) )
@@ -3014,7 +3016,7 @@ namespace Settings
 			sXml += L"<w:doNotAutoCompressPictures " + m_oDoNotAutoCompressPictures->ToString() + L"/>";
 
 		if ( m_oForceUpgrade.IsInit() )
-			sXml += L"<<w:forceUpgrade/>";
+			sXml += L"<w:forceUpgrade/>";
 
 		if ( m_oCaptions.IsInit() )
 			sXml += m_oCaptions->toXML();

@@ -45,11 +45,16 @@ namespace Writers
 	{
         std::wstring					m_sDir;
 		NSStringUtils::CStringBuilder	m_oSettingWriter;
+		std::wstring					m_sKept;
+
+		std::wstring GetPath(bool bGlossary) const;
 
 	public:
 		SettingWriter(std::wstring sDir);
 
 		void Write(bool bGlossary = false);
 		void AddSetting(std::wstring sSetting);
+		void SetKept(const std::wstring& sKept);
+		std::vector<std::wstring> WriteRels(bool bGlossary);
 	};
 }

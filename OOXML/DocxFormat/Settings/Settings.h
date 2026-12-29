@@ -942,6 +942,8 @@ namespace OOX
 		virtual const CPath DefaultFileName() const;
 		void SetDefaults();
 
+		std::wstring m_sFilePath; // Where it was read from
+
 		//------------------------------------------------------------------------------------------------------------------
 		nullable<OOX::Settings::CWritingStyle> m_oActiveWritingStyle;
         nullable<ComplexTypes::Word::COnOff2> m_oAlignBordersAndEdges;

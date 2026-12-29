@@ -39,6 +39,9 @@
  */
 
 #include "fontTableWriter.h"
+#include "../BinWriter/KeptSettings.h"
+
+#include <set>
 
 namespace Writers
 {
@@ -65,6 +68,14 @@ namespace Writers
 	{
 		m_oWriter.WriteString(g_string_ft_Start);
 
+		// The fonts of the file, as they were described there
+		std::set<std::wstring> keptFonts;
+		for (const auto& font : BinDocxRW::KeptSettings::GetFonts(m_sKept))
+		{
+			if (keptFonts.insert(font.first).second)
+				m_oWriter.WriteString(font.second);
+		}
+
 		//Those fonts that we always write in FontTable
 		bool bCalibri = false;
 		bool bTimes = false;
@@ -78,13 +89,14 @@ namespace Writers
 				bTimes = true;
 			else if(_T("Cambria") == sFontName)
 				bCambria = true;
-			WriteFont(sFontName);
+			if (!keptFonts.count(sFontName))
+				WriteFont(sFontName);
 		}
-		if(!bCalibri)
+		if(!bCalibri && keptFonts.empty())
 			WriteFont(_T("Calibri"));
-		if(!bTimes)
+		if(!bTimes && keptFonts.empty())
 			WriteFont(_T("Times New Roman"));
-		if(!bCambria)
+		if(!bCambria && keptFonts.empty())
 			WriteFont(_T("Cambria"));
 
 		m_oWriter.WriteString(g_string_ft_End);
@@ -96,6 +108,10 @@ namespace Writers
 
 		oFile.WriteStringUTF8(m_oWriter.GetData());
 		oFile.CloseFile();
+	}
+	void FontTableWriter::SetKept(const std::wstring& sKept)
+	{
+		m_sKept = sKept;
 	}
 	void FontTableWriter::WriteFont(std::wstring sFontName)
 		{

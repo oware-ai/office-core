@@ -42,6 +42,7 @@
 
 #include "../BinWriter/BinReaderWriterDefines.h"
 #include "../BinWriter/KeptXml.h"
+#include "../BinWriter/KeptSettings.h"
 #include "../../Sheets/Writer/BinaryReaderS.h"
 
 #include "../../../PPTXFormat/Logic/HeadingVariant.h"
@@ -3163,6 +3164,12 @@ int Binary_NumberingTableReader::ReadAbstractNum(BYTE type, long length, void* p
 		odocANum->m_oMultiLevelType->m_oVal.Init();
 		odocANum->m_oMultiLevelType->m_oVal->SetValueFromByte(m_oBufferedStream.GetUChar());
 	}
+	else if (c_oSerNumTypes::Tmpl == type)
+	{
+		odocANum->m_oTmpl.Init();
+		odocANum->m_oTmpl->m_oVal.Init();
+		odocANum->m_oTmpl->m_oVal->SetValue(m_oBufferedStream.GetULong());
+	}
 	else if (c_oSerNumTypes::Nsid == type)
 	{
 		odocANum->m_oNsid.Init();
@@ -3978,7 +3985,13 @@ int Binary_SettingsTableReader::ReadSettings(BYTE type, long length, void* poRes
 	OOX::CSettings *pSettings = static_cast<OOX::CSettings*>(poResult);
 
 	int res = c_oSerConstants::ReadOk;
-	if ( c_oSer_SettingsType::ClrSchemeMapping == type )
+	if (KeptXml::c_nType == type)
+	{
+		const std::wstring sKept = m_oBufferedStream.GetString3(length);
+		m_oSettingWriter.SetKept(sKept);
+		m_oFileWriter.get_font_table_writer().SetKept(sKept);
+	}
+	else if ( c_oSer_SettingsType::ClrSchemeMapping == type )
 	{
 		pSettings->m_oClrSchemeMapping.Init();
 		pSettings->m_oClrSchemeMapping->m_name = L"w:clrSchemeMapping";
@@ -10834,6 +10847,11 @@ int BinaryFileReader::ReadMainTable()
 //------------------------------------------------------------------------------------------------------------------------
 //settings
 		m_oFileWriter.get_settings_writer().AddSetting(oSettings.toXML());
+		for (const std::wstring& sPart : m_oFileWriter.get_settings_writer().WriteRels(m_oFileWriter.m_bGlossaryMode))
+		{
+			m_oFileWriter.m_pDrawingConverter->Registration(KeptSettings::c_sRecipientsContentType,
+				L"/word" + std::wstring(m_oFileWriter.m_bGlossaryMode ? L"/glossary" : L""), sPart);
+		}
 //------------------------------------------------------------------------------------------------------------------------
 
 		if (!oCommentsWriter.m_sComment.empty())
