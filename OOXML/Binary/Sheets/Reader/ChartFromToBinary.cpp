@@ -820,6 +820,7 @@ namespace BinXlsxRW
 	const BYTE c_oserct_chartstyleBODYPR = 6;
 	const BYTE c_oserct_chartstyleSPPR = 7;
 	const BYTE c_oserct_chartstyleLINEWIDTH = 8;
+	const BYTE c_oserct_chartstyleMODS = 200; // the editor doesn't use it, see CStyleEntry::getMods
 
 	const BYTE c_oserct_chartstyleMARKERSYMBOL = 0;
 	const BYTE c_oserct_chartstyleMARKERSIZE = 1;
@@ -6279,7 +6280,11 @@ namespace BinXlsxRW
 		}
 		else if (c_oserct_chartstyleLINEWIDTH == type)
 		{
-			poVal->m_lineWidthScale = m_oBufferedStream.GetULong();
+			poVal->m_lineWidthScale = m_oBufferedStream.GetDoubleReal();
+		}
+		else if (c_oserct_chartstyleMODS == type)
+		{
+			poVal->setMods(m_oBufferedStream.GetString4(length));
 		}
 		else
 			res = c_oSerConstants::ReadUnknown;
@@ -11808,6 +11813,13 @@ namespace BinXlsxRW
 		{
 			nCurPos = m_oBcw.WriteItemStart(c_oserct_chartstyleLINEWIDTH);
 			m_oBcw.m_oStream.WriteDoubleReal(*oVal.m_lineWidthScale);
+			m_oBcw.WriteItemEnd(nCurPos);
+		}
+		const std::wstring sMods = oVal.getMods();
+		if (!sMods.empty())
+		{
+			nCurPos = m_oBcw.WriteItemStart(c_oserct_chartstyleMODS);
+			m_oBcw.m_oStream.WriteStringW3(sMods);
 			m_oBcw.WriteItemEnd(nCurPos);
 		}
 	}

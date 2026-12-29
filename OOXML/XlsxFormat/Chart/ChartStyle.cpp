@@ -34,9 +34,11 @@
  */
 
 #include "ChartStyle.h"
+#include <algorithm>
 
 #include "../../DocxFormat/Drawing/DrawingExt.h"
 #include "../../Common/SimpleTypes_Spreadsheet.h"
+#include "../../Common/ReadPart.h"
 
 #include "../../PPTXFormat/Logic/RunProperties.h"
 #include "../../PPTXFormat/Logic/SpPr.h"
@@ -53,6 +55,7 @@ namespace OOX
 			void CStyleEntry::fromXML(XmlUtils::CXmlLiteReader& oReader)
 			{
 				m_name = XmlUtils::GetNameNoNS(oReader.GetName());
+				readMods(oReader, 0);
 				if (oReader.IsEmptyNode())
 					return;
 
@@ -78,34 +81,40 @@ namespace OOX
 					}
 					else if (L"lineWidthScale" == sName)
 					{
-						m_lineWidthScale = oReader.GetText();
+						m_lineWidthScale = oReader.GetText2();
 					}
 					else if (L"lnRef" == sName)
 					{
+						readMods(oReader, 1);
 						m_lnRef.fromXML(oReader);
 					}
 					else if (L"fillRef" == sName)
 					{
+						readMods(oReader, 2);
 						m_fillRef.fromXML(oReader);
 					}
 					else if (L"effectRef" == sName)
 					{
+						readMods(oReader, 3);
 						m_effectRef.fromXML(oReader);
 					}
 					else if (L"fontRef" == sName)
 					{
+						readMods(oReader, 4);
 						m_fontRef.fromXML(oReader);
 					}
 				}
 			}
 			void CStyleEntry::toXML(NSStringUtils::CStringBuilder& writer) const
 			{
-				writer.WriteString(L"<cs:" + m_name + L">");
+				writer.WriteString(addMods(L"<cs:" + m_name + L">", 0));
 
-				writer.WriteString(m_lnRef.toXML());
-				writer.WriteString(m_fillRef.toXML());
-				writer.WriteString(m_effectRef.toXML());
-				writer.WriteString(m_fontRef.toXML());
+				writer.WriteString(addMods(m_lnRef.toXML(), 1));
+				if (m_lineWidthScale.IsInit())
+					writer.WriteString(L"<cs:lineWidthScale>" + XmlUtils::ToString(*m_lineWidthScale, L"%.15g") + L"</cs:lineWidthScale>");
+				writer.WriteString(addMods(m_fillRef.toXML(), 2));
+				writer.WriteString(addMods(m_effectRef.toXML(), 3));
+				writer.WriteString(addMods(m_fontRef.toXML(), 4));
 
 				if (m_spPr.IsInit())
 				{
@@ -125,6 +134,38 @@ namespace OOX
 				writer.WriteString(L"</cs:" + m_name + L">");
 			}
 			std::wstring CStyleEntry::toXML() const { return L""; }
+			std::wstring CStyleEntry::getMods() const
+			{
+				std::wstring res;
+				bool empty = true;
+				for (size_t i = 0; i < m_mods.size(); ++i)
+				{
+					empty = empty && m_mods[i].empty();
+					res += (0 == i ? L"" : L"\n") + m_mods[i];
+				}
+				return empty ? L"" : res;
+			}
+			void CStyleEntry::setMods(const std::wstring& mods)
+			{
+				size_t start = 0;
+				for (std::wstring& item : m_mods)
+				{
+					const size_t end = std::min(mods.find(L'\n', start), mods.size());
+					item  = mods.substr(start, end - start);
+					start = std::min(end + 1, mods.size());
+				}
+			}
+			void CStyleEntry::readMods(XmlUtils::CXmlLiteReader& oReader, size_t index)
+			{
+				m_mods[index] = OOX::ReadAttribute(oReader, L"mods");
+			}
+			std::wstring CStyleEntry::addMods(const std::wstring& xml, size_t index) const
+			{
+				const size_t pos = xml.find_first_of(L" />", 1);
+				if (m_mods[index].empty() || std::wstring::npos == pos)
+					return xml;
+				return xml.substr(0, pos) + L" mods=\"" + XmlUtils::EncodeXmlString(m_mods[index]) + L"\"" + xml.substr(pos);
+			}
 			EElementType CStyleEntry::getType()
 			{
 				return et_cs_StyleEntry;

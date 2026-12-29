@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Generate chart_extensions.xlsx: a bar chart with what Excel 2013 and later store in extensions: labels with the text
 of cells in the shape of a callout with leader lines, the size of a label, a color for negative values, a hidden series
-and the ids of a series and a point.
+and the ids of a series and a point. The style of the chart says what may be changed, and has a line width and scRGB colors.
 
     python3 chart_extensions.py chart_extensions.xlsx
 """
@@ -56,12 +56,21 @@ parts = {
         '<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>18</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
         f'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" xmlns:r="{REL}" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>'),
     'xl/charts/chart1.xml': ('drawingml.chart', chart)}
-links = {'': [('officeDocument', 'xl/workbook.xml')], 'xl/workbook.xml': [('worksheet', 'worksheets/sheet1.xml')], 'xl/worksheets/sheet1.xml': [('drawing', '../drawings/drawing1.xml')], 'xl/drawings/drawing1.xml': [('chart', '../charts/chart1.xml')]}
+CS = 'http://schemas.microsoft.com/office/drawing/2012/chartStyle'
+ref = lambda name, mods='', color='': f'<cs:{name}Ref idx="0"{mods}>{color}</cs:{name}Ref>' if color else f'<cs:{name}Ref idx="0"{mods}/>'
+style = (f'<cs:chartStyle xmlns:cs="{CS}" xmlns:a="{A}" id="201">'
+         '<cs:axisTitle>' + ref('ln') + ref('fill') + ref('effect') + '<cs:fontRef idx="minor"/></cs:axisTitle>'
+         '<cs:chartArea mods="allowNoFillOverride allowNoLineOverride">' + ref('ln', ' mods="ignoreCSTransforms"') + '<cs:lineWidthScale>1.5</cs:lineWidthScale>'
+         + ref('fill', color='<a:scrgbClr r="50000" g="0" b="100000"/>') + ref('effect') + '<cs:fontRef idx="minor"/></cs:chartArea></cs:chartStyle>')
+links = {'': [('officeDocument', 'xl/workbook.xml')], 'xl/workbook.xml': [('worksheet', 'worksheets/sheet1.xml')], 'xl/worksheets/sheet1.xml': [('drawing', '../drawings/drawing1.xml')], 'xl/drawings/drawing1.xml': [('chart', '../charts/chart1.xml')],
+         'xl/charts/chart1.xml': [('chartStyle', 'style1.xml')]}
 f = {'[Content_Types].xml': HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-     + ''.join(f'<Override PartName="/{n}" ContentType="{CT}{t}+xml"/>' for n, (t, _) in parts.items()) + '</Types>'}
+     + ''.join(f'<Override PartName="/{n}" ContentType="{CT}{t}+xml"/>' for n, (t, _) in parts.items())
+     + '<Override PartName="/xl/charts/style1.xml" ContentType="application/vnd.ms-office.chartstyle+xml"/></Types>'}
 for part, items in links.items():
     folder, _, base = part.rpartition('/')
-    f[(folder + '/' if folder else '') + f'_rels/{base}.rels'] = rels(items)
+    f[(folder + '/' if folder else '') + f'_rels/{base}.rels'] = rels(items).replace(REL + '/chartStyle', 'http://schemas.microsoft.com/office/2011/relationships/chartStyle')
 f.update({n: HEAD + xml for n, (_, xml) in parts.items()})
+f['xl/charts/style1.xml'] = HEAD + style
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
     for n, d in f.items(): z.writestr(zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)), d, zipfile.ZIP_DEFLATED)

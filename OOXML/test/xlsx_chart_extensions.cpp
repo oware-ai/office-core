@@ -48,6 +48,13 @@ TEST(XlsxChartExtensions, AreSavedAgain)
 	EXPECT_EQ(Count(xml, "<c15:f>&apos;R &amp; D&apos;!$B$1:$B$3</c15:f>"), 1u) << xml;
 	EXPECT_EQ(Count(xml, "<c15:layout>"), 1u);
 	EXPECT_EQ(Count(xml, "type=\"CELLRANGE\""), 1u);
+
+	const std::string style = ReadFileBytes(dir + SEP + L"xl" + SEP + L"charts" + SEP + L"style1.xml");
+	EXPECT_EQ(Count(style, "<cs:chartArea mods=\"allowNoFillOverride allowNoLineOverride\">"), 1u) << style;
+	EXPECT_EQ(Count(style, "<cs:lnRef mods=\"ignoreCSTransforms\""), 1u) << style;
+	EXPECT_EQ(Count(style, " mods="), 2u) << style;
+	EXPECT_EQ(Count(style, "<cs:lineWidthScale>1.5</cs:lineWidthScale>"), 1u) << style;
+	EXPECT_EQ(Count(style, " val=\"BC00FF\"/>"), 1u) << "Half of the light is not half of the value. " << style;
 }
 
 TEST(XlsxChartExtensions, TakeTheValuesOfTheEditor)
