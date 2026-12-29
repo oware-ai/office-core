@@ -120,6 +120,8 @@ add_core_gtest(
             pptx2odp_gradient_fill.cpp
             xlsx2ods_page_margins.cpp
             chart_vary_colors.cpp
+            chart_label_position.cpp
+            chart_point_labels.cpp
             odt2docx_first_body_element.cpp
             odt2docx_master_page_break.cpp
             odt2docx_page_background_tile.cpp
@@ -236,6 +238,7 @@ add_core_gtest(
             xlsx2ods_number_format_sections.cpp
             track_changes_setting.cpp
             docx2odt_body_section_header_footer.cpp
+            odf2ooxml_chart_unstyled_points.cpp
             ${CORE_ROOT_DIR}/Common/OfficeFileFormatChecker2.cpp
     WORKING_DIRECTORY "${_test_odf_run_dir}"
 )
