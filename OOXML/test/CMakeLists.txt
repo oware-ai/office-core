@@ -85,6 +85,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_external_formulas.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_hex_colour_alpha.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_style_init.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/page_size_clamp.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_flat_missing_elements.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_picture_no_nvpr.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rtf_formfield.cpp
