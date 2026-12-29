@@ -368,7 +368,8 @@ namespace BinDocxRW
 		void WriteBookmarkStart(const OOX::Logic::CBookmarkStart& oBookmarkStart);
 		void WriteBookmarkEnd(const OOX::Logic::CBookmarkEnd& oBookmarkEnd);
 		void WriteHyperlink(OOX::Logic::CHyperlink* pHyperlink);
-		void WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink);
+		void WriteSubDocument(const OOX::Logic::CSubDoc& oSubDoc);
+	void WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink);
 		void WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink = false, bool bMathRun = false);
 		void WriteDirection(const std::vector<OOX::WritingElement*>& arrItems, wchar_t cStart, bool bHyperlink);
 		void WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink);

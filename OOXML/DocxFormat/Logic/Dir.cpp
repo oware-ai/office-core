@@ -168,8 +168,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 				else if ( _T("w:tbl") == sName )
 					AssignPtrXmlContent(pItem, CTbl, oReader)
 				else if ( _T("w:tc") == sName )

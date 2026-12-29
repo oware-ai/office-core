@@ -571,6 +571,26 @@ namespace OOX
 		};
 
 		//--------------------------------------------------------------------------------
+		// CSubDoc 17.17.2.1 (Part 1): the place of another document in a master document
+		//--------------------------------------------------------------------------------
+		class CSubDoc : public WritingElement
+		{
+		public:
+			WritingElement_AdditionMethods(CSubDoc)
+
+			CSubDoc(OOX::Document *pMain = nullptr);
+			virtual ~CSubDoc();
+
+			virtual void fromXML(XmlUtils::CXmlNode& oNode);
+			virtual void fromXML(XmlUtils::CXmlLiteReader& oReader);
+
+			virtual std::wstring toXML() const;
+			virtual EElementType getType() const;
+
+			nullable<std::wstring>	m_sId; // of the relationship
+		};
+
+		//--------------------------------------------------------------------------------
 		// CPermStart 17.13.7.2 (Part 1)
 		//--------------------------------------------------------------------------------
 		class CPermStart : public WritingElement

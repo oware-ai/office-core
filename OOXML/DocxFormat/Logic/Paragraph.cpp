@@ -211,8 +211,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CSdt, oItem)
 						else if (L"w:smartTag" == sName )
 							AssignPtrXmlContent(pItem, CSmartTag, oItem)
-						//else if (L"w:subDoc" == sName )
-						//	pItem = new CSubDoc( oItem );
+						else if ( L"w:subDoc" == sName )
+							AssignPtrXmlContent(pItem, CSubDoc, oItem)
 
 						if ( pItem )
 							m_arrItems.push_back( pItem );
@@ -357,8 +357,8 @@ namespace OOX
 					pItem = new CSdt( document );
 				else if (L"smartTag" == sName )
 					pItem = new CSmartTag( document );
-				//else if (L"subDoc" == sName )
-				//	pItem = new CSubDoc( document );
+				else if ( L"subDoc" == sName )
+					pItem = new CSubDoc( document );
 				else if (L"sdtContent" == sName)
 				{
 					int nDepthChild = oReader.GetDepth();

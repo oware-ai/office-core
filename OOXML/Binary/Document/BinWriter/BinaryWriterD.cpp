@@ -3824,6 +3824,14 @@ void BinaryDocumentTableWriter::WriteBackground (OOX::WritingElement* pElement)
 		int nCurPos = m_oBcw.WriteItemWithLengthStart();
 			WriteDrawing(&sXml, nullptr, nullptr);
 		m_oBcw.WriteItemEnd(nCurPos);
+
+		const std::wstring sKept = KeptXml::GetBackground(sXml);
+		if (!sKept.empty())
+		{
+			m_oBcw.m_oStream.WriteBYTE(KeptXml::c_nType);
+			m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+			m_oBcw.m_oStream.WriteStringW(sKept);
+		}
 	}
 }
 						
@@ -4070,6 +4078,9 @@ void BinaryDocumentTableWriter::WriteParagraphContent(const std::vector<OOX::Wri
 				OOX::Logic::CHyperlink* pHyperlink = static_cast<OOX::Logic::CHyperlink*>(item);
 				WriteHyperlink(pHyperlink);
 			}break;
+			case OOX::et_w_subDoc:
+				WriteSubDocument(*static_cast<OOX::Logic::CSubDoc*>(item));
+				break;
 			case OOX::et_w_pPr:
 				break;
 			case OOX::et_w_br:
@@ -4740,6 +4751,39 @@ void BinaryDocumentTableWriter::WriteHyperlink(OOX::Logic::CHyperlink* pHyperlin
 		WriteHyperlinkContent(sLink, pHyperlink);
 	m_oBcw.WriteItemWithLengthEnd(nCurPos);
 }
+// A link to the file, as Word shows it too when the subdocuments are collapsed
+void BinaryDocumentTableWriter::WriteSubDocument(const OOX::Logic::CSubDoc& oSubDoc)
+{
+	if (!oSubDoc.m_sId.IsInit() || !m_oParamsDocumentWriter.m_pRels)
+		return;
+
+	smart_ptr<OOX::File> pFile = m_oParamsDocumentWriter.m_pRels->Find(OOX::RId(*oSubDoc.m_sId));
+	smart_ptr<OOX::HyperLink> pLink = pFile.smart_dynamic_cast<OOX::HyperLink>();
+	if (!pLink.IsInit())
+		return;
+
+	const std::wstring sPath = pLink->Uri().GetPath();
+	XmlUtils::CXmlNode oNode;
+	if (!oNode.FromXmlString(L"<w:r xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:rPr><w:color w:val=\"0563C1\"/>\
+<w:u w:val=\"single\"/></w:rPr><w:t>" + XmlUtils::EncodeXmlString(sPath) + L"</w:t></w:r>"))
+		return;
+	OOX::Logic::CRun oRun;
+	oRun.fromXML(oNode);
+
+	const int nPos = m_oBcw.WriteItemStart(c_oSerParType::Hyperlink);
+		int nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::SubDocument);
+			m_oBcw.m_oStream.WriteBOOL(true);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::Link);
+			m_oBcw.m_oStream.WriteStringW3(sPath);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::Content);
+			WriteParagraphContent({&oRun}, true);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	m_oBcw.WriteItemWithLengthEnd(nPos);
+}
 void BinaryDocumentTableWriter::WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink)
 {
 	int nCurPos = 0;
@@ -4764,13 +4808,10 @@ void BinaryDocumentTableWriter::WriteHyperlinkContent(std::wstring& sLink, OOX::
 			m_oBcw.m_oStream.WriteStringW3(*pHyperlink->m_sTooltip);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
-//History
-	if (pHyperlink->m_oHistory.IsInit())
-	{
-		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::History);
-			m_oBcw.m_oStream.WriteBOOL(pHyperlink->m_oHistory->ToBool());
-		m_oBcw.WriteItemWithLengthEnd(nCurPos);
-	}
+//History, also when it is off: the editor turns it on for the links that it makes
+	nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::History);
+		m_oBcw.m_oStream.WriteBOOL(pHyperlink->m_oHistory.IsInit() && pHyperlink->m_oHistory->ToBool());
+	m_oBcw.WriteItemWithLengthEnd(nCurPos);
 //DocLocation
 	if (pHyperlink->m_sDocLocation.IsInit())
 	{
@@ -9037,6 +9078,11 @@ namespace
 			case OOX::et_w_nonBreakHyphen:
 			case OOX::et_w_annotationRef:
 			case OOX::et_w_lastRenderedPageBreak:
+			case OOX::et_w_ptab:
+			case OOX::et_w_delText:
+			case OOX::et_w_instrText:
+			case OOX::et_w_delInstrText:
+			case OOX::et_w_fldChar:
 				return true;
 			case OOX::et_w_drawing:
 				return IsPicture(*static_cast<const OOX::Logic::CDrawing*>(item));
@@ -9045,7 +9091,15 @@ namespace
 			}
 		});
 	}
-	bool CanKeepParagraphItem(const OOX::WritingElement* item)
+	bool CanKeepItem(const OOX::WritingElement* item);
+
+	template<class T> bool CanKeepItems(const OOX::WritingElement* item)
+	{
+		const std::vector<OOX::WritingElement*>& items = static_cast<const T*>(item)->m_arrItems;
+		return std::all_of(items.begin(), items.end(), CanKeepItem);
+	}
+	// In a paragraph or a table
+	bool CanKeepItem(const OOX::WritingElement* item)
 	{
 		if (nullptr == item)
 			return true;
@@ -9054,14 +9108,24 @@ namespace
 		{
 		case OOX::et_w_pPr:
 		case OOX::et_w_proofErr:
+		case OOX::et_w_tblPr:
+		case OOX::et_w_tblGrid:
+		case OOX::et_w_tblPrEx:
+		case OOX::et_w_trPr:
+		case OOX::et_w_tcPr:
+		case OOX::et_m_oMath:
+		case OOX::et_m_oMathPara:
 			return true;
 		case OOX::et_w_r:
 			return CanKeepRun(*static_cast<const OOX::Logic::CRun*>(item));
-		case OOX::et_w_hyperlink:
-		{
-			const std::vector<OOX::WritingElement*>& items = static_cast<const OOX::Logic::CHyperlink*>(item)->m_arrItems;
-			return std::all_of(items.begin(), items.end(), CanKeepParagraphItem);
-		}
+		case OOX::et_w_p:			return CanKeepItems<OOX::Logic::CParagraph>(item);
+		case OOX::et_w_hyperlink:	return CanKeepItems<OOX::Logic::CHyperlink>(item);
+		case OOX::et_w_fldSimple:	return CanKeepItems<OOX::Logic::CFldSimple>(item);
+		case OOX::et_w_ins:			return CanKeepItems<OOX::Logic::CIns>(item);
+		case OOX::et_w_del:			return CanKeepItems<OOX::Logic::CDel>(item);
+		case OOX::et_w_tbl:			return CanKeepItems<OOX::Logic::CTbl>(item);
+		case OOX::et_w_tr:			return CanKeepItems<OOX::Logic::CTr>(item);
+		case OOX::et_w_tc:			return CanKeepItems<OOX::Logic::CTc>(item);
 		default:
 			return false;
 		}
@@ -9070,11 +9134,7 @@ namespace
 	{
 		return !items.empty() && std::all_of(items.begin(), items.end(), [](const OOX::WritingElement* item)
 		{
-			if (nullptr == item || OOX::et_w_p != item->getType())
-				return false;
-
-			const OOX::Logic::CParagraph* paragraph = static_cast<const OOX::Logic::CParagraph*>(item);
-			return std::all_of(paragraph->m_arrItems.begin(), paragraph->m_arrItems.end(), CanKeepParagraphItem);
+			return nullptr != item && (OOX::et_w_p == item->getType() || OOX::et_w_tbl == item->getType()) && CanKeepItem(item);
 		});
 	}
 }

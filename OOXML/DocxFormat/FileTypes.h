@@ -105,6 +105,7 @@ namespace OOX
 		extern const FileType CustomXmlProps;
 
 		extern const FileType HyperLink;
+		extern const FileType SubDocument;
 
 		extern const FileType Image;
 

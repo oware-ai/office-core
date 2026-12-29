@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "ReaderClasses.h"
+#include "../BinWriter/KeptXml.h"
 
 namespace BinDocxRW {
 
@@ -169,7 +170,9 @@ namespace BinDocxRW {
 		}
 		sBackground += L">";
 
-		sBackground += sObject;
+		std::wstring sDrawing = sObject;
+		BinDocxRW::KeptXml::RestoreBackground(sDrawing, sKept);
+		sBackground += sDrawing;
 
 		sBackground += L"</w:background>";
 		return sBackground;
@@ -1319,6 +1322,11 @@ allowOverlap=\"1\">";
 	}
 	void CHyperlink::Write(NSStringUtils::CStringBuilder& wr)
 	{
+		if (bSubDocument && !rId.empty())
+		{
+			wr.WriteString(L"<w:subDoc r:id=\"" + rId + L"\"/>");
+			return;
+		}
 		wr.WriteString(L"<w:hyperlink");
 		if (!rId.empty())
 		{

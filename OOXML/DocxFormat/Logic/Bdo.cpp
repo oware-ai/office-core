@@ -165,8 +165,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CSdt, oItem)
 						else if ( _T("w:smartTag") == sName )
 							AssignPtrXmlContent(pItem, CSmartTag, oItem)
-						//else if ( _T("w:subDoc") == sName )
-						//	pItem = new CSubDoc( oItem );
+						else if ( _T("w:subDoc") == sName )
+							AssignPtrXmlContent(pItem, CSubDoc, oItem)
 
 						if ( pItem )
 							m_arrItems.push_back( pItem );
@@ -253,8 +253,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );

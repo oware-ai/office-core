@@ -114,6 +114,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/kept_objects.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_lists_and_styles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_drawing_ext.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_links.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_page_settings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp

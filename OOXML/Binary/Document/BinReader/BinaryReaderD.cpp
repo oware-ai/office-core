@@ -6003,6 +6003,8 @@ int Binary_DocumentTableReader::ReadHyperlink(BYTE type, long length, void* poRe
 		pHyperlink->sDocLocation = m_oBufferedStream.GetString3(length);
 	else if ( c_oSer_HyperlinkType::TgtFrame == type )
 		pHyperlink->sTgtFrame = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_HyperlinkType::SubDocument == type )
+		pHyperlink->bSubDocument = m_oBufferedStream.GetBool();
 	else if ( c_oSer_HyperlinkType::Content == type )
 	{
 		NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
@@ -6012,7 +6014,8 @@ int Binary_DocumentTableReader::ReadHyperlink(BYTE type, long length, void* poRe
 		{
 			unsigned int rId;
 			std::wstring sHref = XmlUtils::EncodeXmlString(pHyperlink->sLink);
-			m_oFileWriter.m_pDrawingConverter->WriteRels(std::wstring(_T("http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink")), sHref, std::wstring(L"External"), &rId);
+			const std::wstring sType = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+			m_oFileWriter.m_pDrawingConverter->WriteRels(sType + (pHyperlink->bSubDocument ? L"subDocument" : L"hyperlink"), sHref, std::wstring(L"External"), &rId);
 			pHyperlink->rId = L"rId" + std::to_wstring(rId);
 		}
 		m_pCurWriter = pPrevWriter;
@@ -9144,6 +9147,8 @@ int Binary_DocumentTableReader::Read_Background(BYTE type, long length, void* po
 			m_oBufferedStream.Seek(nCurPos);
 		}
     }
+    else if ( KeptXml::c_nType == type )
+        pBackground->sKept = m_oBufferedStream.GetString3(length);
     else
         res = c_oSerConstants::ReadUnknown;
     return res;

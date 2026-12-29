@@ -1137,7 +1137,8 @@ extern int g_nCurFormatVersion;
 		Tooltip = 3,
 		History = 4,
 		DocLocation = 5,
-		TgtFrame = 6
+		TgtFrame = 6,
+		SubDocument = 7
 	};}
 	namespace c_oSer_FldSimpleType{ enum c_oSer_FldSimpleType
 	{

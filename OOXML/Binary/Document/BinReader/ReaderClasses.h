@@ -88,6 +88,7 @@ public:
     CThemeColor ThemeColor;
 
     std::wstring     sObject;
+    std::wstring     sKept; // see KeptXml.h
 
     bool bColor;
     bool bThemeColor;
@@ -473,6 +474,7 @@ public:
 	NSStringUtils::CStringBuilder writer;
 
 	bool bHistory;
+	bool bSubDocument = false; // <w:subDoc>, the content is only there to show it
 
 public:
 	CHyperlink();

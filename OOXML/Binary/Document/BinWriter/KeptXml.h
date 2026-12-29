@@ -179,6 +179,55 @@ namespace KeptXml
 	}
 	template<typename TPr> void ReadSpecial(TPr&, const TPr&) {}
 
+	// The background of the pages is a drawing for the editor. These attributes have no place in it:
+	// <w:background><v:background o:bwmode="white"/><v:fill recolor="t"/></w:background>
+	inline std::wstring GetAttribute(const std::wstring& xml, const std::wstring& tag, const std::wstring& name)
+	{
+		const size_t start = xml.find(L"<" + tag + L" ");
+		if (std::wstring::npos == start)
+			return L"";
+		const std::wstring key = L" " + name + L"=\"";
+		const size_t pos = xml.find(key, start);
+		const size_t end = std::wstring::npos == pos ? pos : xml.find(L'"', pos + key.size());
+		return std::wstring::npos == end || xml.find(L'>', start) < pos ? L"" : xml.substr(pos, end + 1 - pos);
+	}
+	template<typename TFunc> void ForEachBackgroundAttribute(TFunc func)
+	{
+		func(L"v:background", L"o:bwmode");
+		func(L"v:background", L"o:bwpure");
+		func(L"v:background", L"o:bwnormal");
+		func(L"v:background", L"o:targetscreensize");
+		func(L"v:fill", L"o:title");
+		func(L"v:fill", L"recolor");
+	}
+	// Empty if there is nothing to keep
+	inline std::wstring GetBackground(const std::wstring& xml)
+	{
+		std::wstring background, fill;
+		ForEachBackgroundAttribute([&](const std::wstring& tag, const std::wstring& name)
+		{
+			(L"v:fill" == tag ? fill : background) += GetAttribute(xml, tag, name);
+		});
+		return background.empty() && fill.empty() ? L""
+			: L"<w:background><v:background" + background + L"/><v:fill" + fill + L"/></w:background>";
+	}
+	inline void RestoreBackground(std::wstring& xml, const std::wstring& kept)
+	{
+		ForEachBackgroundAttribute([&](const std::wstring& tag, const std::wstring& name)
+		{
+			const std::wstring value = GetAttribute(kept, tag, name);
+			const size_t start = xml.find(L"<" + tag + L" ");
+			if (value.empty() || std::wstring::npos == start)
+				return;
+
+			const std::wstring old = GetAttribute(xml, tag, name);
+			if (old.empty())
+				xml.insert(start + 1 + tag.size(), value);
+			else
+				xml.replace(xml.find(old, start), old.size(), value);
+		});
+	}
+
 	// The settings of a printer are a part that a section points to
 	const wchar_t* const c_sPrinterStart = L"<w:sectPr><printerSettings data=\"";
 	const wchar_t* const c_sPrinterEnd   = L"\"/></w:sectPr>";

@@ -74,7 +74,7 @@ namespace OOX
 		}
 		void CCommentRangeEnd::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 		}
 		void CCommentRangeEnd::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -88,7 +88,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:commentRangeEnd";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			sResult += L"/>";
@@ -102,7 +102,7 @@ namespace OOX
 		void CCommentRangeEnd::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			else if ( L"w:id" == wsName || L"aml:id" == wsName ) m_oId = oReader.GetText();
 			WritingElement_ReadAttributes_End( oReader )
 		}
@@ -115,7 +115,7 @@ namespace OOX
 		}
 		void CCommentRangeStart::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 		}
 		void CCommentRangeStart::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -129,7 +129,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:commentRangeStart ";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			sResult += L"/>";
@@ -143,7 +143,7 @@ namespace OOX
 		void CCommentRangeStart::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			else if ( L"w:id" == wsName || L"aml:id" == wsName ) m_oId = oReader.GetText();
 			WritingElement_ReadAttributes_End( oReader )
 		}
@@ -591,7 +591,7 @@ namespace OOX
 		}
 		void CMoveFromRangeEnd::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 		}
 		void CMoveFromRangeEnd::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -605,7 +605,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:moveFromRangeEnd";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			sResult += L"/>";
@@ -620,7 +620,7 @@ namespace OOX
 		{
 			// Reading the attributes
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_oId )
 			WritingElement_ReadAttributes_End( oReader )
 		}
@@ -637,7 +637,7 @@ namespace OOX
 			XmlMacroReadAttributeBase( oNode, L"w:colFirst",             m_oColFirst );
 			XmlMacroReadAttributeBase( oNode, L"w:colLast",              m_oColLast );
 			XmlMacroReadAttributeBase( oNode, L"w:date",                 m_oDate );
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 			XmlMacroReadAttributeBase( oNode, L"w:name",                 m_sName );
 			XmlMacroReadAttributeBase( oNode, L"oouserid",               m_sUserId );
@@ -663,7 +663,7 @@ namespace OOX
 			ComplexTypes_WriteAttribute_( L" w:colFirst=\"",             m_oColFirst );
 			ComplexTypes_WriteAttribute_( L" w:colLast=\"",              m_oColLast );
 			ComplexTypes_WriteAttribute_( L" w:date=\"",                 m_oDate );
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			if ( m_sName.IsInit() )
@@ -696,7 +696,7 @@ namespace OOX
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colFirst",             m_oColFirst )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colLast",              m_oColLast )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:date",                 m_oDate )
-			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_oId )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:name",                 m_sName )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"oouserid",              m_sUserId )
@@ -711,7 +711,7 @@ namespace OOX
 		}
 		void CMoveToRangeEnd::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 		}
 		void CMoveToRangeEnd::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -725,7 +725,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:moveToRangeEnd";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			sResult += L"/>";
@@ -739,7 +739,7 @@ namespace OOX
 		void CMoveToRangeEnd::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_oId )
 			WritingElement_ReadAttributes_End( oReader )
 		}
@@ -756,7 +756,7 @@ namespace OOX
 			XmlMacroReadAttributeBase( oNode, L"w:colFirst",             m_oColFirst );
 			XmlMacroReadAttributeBase( oNode, L"w:colLast",              m_oColLast );
 			XmlMacroReadAttributeBase( oNode, L"w:date",                 m_oDate );
-			XmlMacroReadAttributeBase( oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase( oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase( oNode, L"w:id",                   m_oId );
 			XmlMacroReadAttributeBase( oNode, L"w:name",                 m_sName );
 			XmlMacroReadAttributeBase( oNode, L"oouserid",               m_sUserId );
@@ -782,7 +782,7 @@ namespace OOX
 			ComplexTypes_WriteAttribute_( L" w:colFirst=\"",             m_oColFirst );
 			ComplexTypes_WriteAttribute_( L" w:colLast=\"",              m_oColLast );
 			ComplexTypes_WriteAttribute_( L" w:date=\"",                 m_oDate );
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			if ( m_sName.IsInit() )
@@ -814,7 +814,7 @@ namespace OOX
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colFirst",             m_oColFirst )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colLast",              m_oColLast )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:date",                 m_oDate )
-			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_oId )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:name",                 m_sName )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"oouserid",				m_sUserId )
@@ -910,8 +910,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );
@@ -1026,8 +1026,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );
@@ -1066,7 +1066,7 @@ namespace OOX
 		}
 		void CBookmarkEnd::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase(oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase(oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase(oNode, L"w:id",                   m_oId );
 		}
 		void CBookmarkEnd::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -1080,7 +1080,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:bookmarkEnd";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			sResult += L"/>";
@@ -1094,7 +1094,7 @@ namespace OOX
 		void CBookmarkEnd::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			else if ( L"w:id" == wsName || L"aml:id" == wsName ) m_oId = oReader.GetText();
 			WritingElement_ReadAttributes_End( oReader )
 		}
@@ -1117,7 +1117,7 @@ namespace OOX
 		{
 			XmlMacroReadAttributeBase(oNode, L"w:colFirst",             m_oColFirst );
 			XmlMacroReadAttributeBase(oNode, L"w:colLast",              m_oColLast );
-			XmlMacroReadAttributeBase(oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase(oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase(oNode, L"w:id",                   m_oId );
 			XmlMacroReadAttributeBase(oNode, L"w:name",                 m_sName );
 		}
@@ -1134,7 +1134,7 @@ namespace OOX
 
 			ComplexTypes_WriteAttribute_( L" w:colFirst=\"",             m_oColFirst );
 			ComplexTypes_WriteAttribute_( L" w:colLast=\"",              m_oColLast );
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute_( L" w:id=\"",                   m_oId );
 
 			if ( m_sName.IsInit() )
@@ -1155,7 +1155,7 @@ namespace OOX
 			WritingElement_ReadAttributes_Start( oReader )
 			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:colFirst",             m_oColFirst )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colLast",              m_oColLast )
-			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			else if ( L"w:id" == wsName || L"aml:id" == wsName ) m_oId = oReader.GetText();
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:name",                 m_sName )
 			WritingElement_ReadAttributes_End( oReader )
@@ -1169,7 +1169,7 @@ namespace OOX
 		}
 		void CPermEnd::fromXML(XmlUtils::CXmlNode& oNode)
 		{
-			XmlMacroReadAttributeBase(oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase(oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase(oNode, L"w:id",                   m_sId );
 		}
 		void CPermEnd::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -1183,7 +1183,7 @@ namespace OOX
 		{
 			std::wstring sResult = L"<w:permEnd";
 
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 
 			if ( m_sId.IsInit() )
 			{
@@ -1204,9 +1204,37 @@ namespace OOX
 		{
 			// Reading the attributes
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_sId )
 			WritingElement_ReadAttributes_End( oReader )
+		}
+
+		CSubDoc::CSubDoc(OOX::Document *pMain) : WritingElement(pMain)
+		{
+		}
+		CSubDoc::~CSubDoc()
+		{
+		}
+		void CSubDoc::fromXML(XmlUtils::CXmlNode& oNode)
+		{
+			XmlMacroReadAttributeBase(oNode, L"r:id", m_sId);
+		}
+		void CSubDoc::fromXML(XmlUtils::CXmlLiteReader& oReader)
+		{
+			WritingElement_ReadAttributes_Start( oReader )
+			WritingElement_ReadAttributes_Read_if( oReader, L"r:id", m_sId )
+			WritingElement_ReadAttributes_End( oReader )
+
+			if ( !oReader.IsEmptyNode() )
+				oReader.ReadTillEnd();
+		}
+		std::wstring CSubDoc::toXML() const
+		{
+			return m_sId.IsInit() ? L"<w:subDoc r:id=\"" + XmlUtils::EncodeXmlString(*m_sId) + L"\"/>" : L"";
+		}
+		EElementType CSubDoc::getType() const
+		{
+			return et_w_subDoc;
 		}
 
 		CPermStart::CPermStart(OOX::Document *pMain) : WritingElement(pMain)
@@ -1219,7 +1247,7 @@ namespace OOX
 		{
 			XmlMacroReadAttributeBase(oNode, L"w:colFirst",             m_oColFirst );
 			XmlMacroReadAttributeBase(oNode, L"w:colLast",              m_oColLast );
-			XmlMacroReadAttributeBase(oNode, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml );
+			XmlMacroReadAttributeBase(oNode, L"w:displacedByCustomXml", m_oDisplacedByCustomXml );
 			XmlMacroReadAttributeBase(oNode, L"w:ed",                   m_sEd );
 			XmlMacroReadAttributeBase(oNode, L"w:edGrp",                m_oEdGrp );
 			XmlMacroReadAttributeBase(oNode, L"w:id",                   m_sId );
@@ -1237,7 +1265,7 @@ namespace OOX
 
 			ComplexTypes_WriteAttribute_( L" w:colFirst=\"", m_oColFirst );
 			ComplexTypes_WriteAttribute_( L" w:colLast=\"", m_oColLast );
-			ComplexTypes_WriteAttribute_( L" w:displacedbyCustomXml=\"", m_oDisplacedByCustomXml );
+			ComplexTypes_WriteAttribute_( L" w:displacedByCustomXml=\"", m_oDisplacedByCustomXml );
 			ComplexTypes_WriteAttribute2_(L" w:ed=\"", m_sEd);
 			ComplexTypes_WriteAttribute_( L" w:edGrp=\"", m_oEdGrp );
 			ComplexTypes_WriteAttribute2_(L" w:id=\"", m_sId);
@@ -1255,7 +1283,7 @@ namespace OOX
 			WritingElement_ReadAttributes_Start( oReader )
 			WritingElement_ReadAttributes_Read_if     ( oReader, L"w:colFirst",             m_oColFirst )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:colLast",              m_oColLast )
-			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedbyCustomXml", m_oDisplacedByCustomXml )
+			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:displacedByCustomXml", m_oDisplacedByCustomXml )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:ed",                   m_sEd )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:edGrp",                m_oEdGrp )
 			WritingElement_ReadAttributes_Read_else_if( oReader, L"w:id",                   m_sId )
@@ -1399,8 +1427,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if (_T("w:p") == sName)
 					AssignPtrXmlContent(pItem, CParagraph, oReader)
-					//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );
@@ -1518,8 +1546,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );
