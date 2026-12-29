@@ -91,6 +91,8 @@ namespace PPTX
 		XmlMacroReadAttributeBase(oNodeRoot, L"showSpecialPlsOnTitleSld", attrShowSpecialPlsOnTitleSld);
 		XmlMacroReadAttributeBase(oNodeRoot, L"strictFirstAndLastChars", attrStrictFirstAndLastChars);
 
+		tags.Read(oNodeRoot);
+
 		//smartTags (Smart Tags)
 		//modifyVerifier (Modification Verifier)
 
@@ -272,6 +274,7 @@ namespace PPTX
 		}
 		CKeptParts oKept = kept;
 		oKept.Set(CKeptParts::c_sEmbeddedFonts, KeptFonts::Store(kept.Get(CKeptParts::c_sEmbeddedFonts), sFilePath, pWriter->m_pCommon->m_pMediaManager->m_strDstMedia));
+		oKept.Set(CKeptParts::c_sTags, tags.GetXml(this));
 		oKept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
@@ -486,7 +489,7 @@ namespace PPTX
 		}
 		kept.Write(pWriter, L"photoAlbum");
 
-		if (false == custDataLst.empty())
+		if (false == custDataLst.empty() || !tags.GetElement().empty())
 		{
 			pWriter->StartNode(L"p:custDataLst");
 			pWriter->EndAttributes();
@@ -500,6 +503,7 @@ namespace PPTX
 				pWriter->EndAttributes();
 				pWriter->EndNode(L"p:custData");
 			}
+			pWriter->WriteString(tags.GetElement());
 
 			pWriter->EndNode(L"p:custDataLst");
 		}

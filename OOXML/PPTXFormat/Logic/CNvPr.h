@@ -80,10 +80,13 @@ namespace PPTX
 			//std::vector<Ext>	extLst;
 			nullable_string		vmlSpid;
 			nullable_string		creationId;
+			std::vector<std::wstring> keptExt; // the ones that the editor doesn't use
 
 		protected:
 			virtual void FillParentPointersForChilds();
 			void Normalize();
+			void AddExtension(const Ext& ext, XmlUtils::CXmlNode& oNode);
+			std::wstring GetExtLst() const;
 		};
 	} // namespace Logic
 } // namespace PPTX

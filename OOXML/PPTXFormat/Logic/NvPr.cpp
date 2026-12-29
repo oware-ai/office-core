@@ -49,6 +49,7 @@ namespace PPTX
 			userDrawn	=	oSrc.userDrawn;
 			media		=	oSrc.media;
 			ph			=	oSrc.ph;
+			tags		=	oSrc.tags;
 
 			for (size_t i=0; i < oSrc.extLst.size(); i++)
 				extLst.push_back(oSrc.extLst[i]);
@@ -106,6 +107,7 @@ namespace PPTX
 
 			ph = node.ReadNodeNoNS(L"ph");
 			media.GetMediaFrom(node);
+			tags.Read(node);
 
 			XmlUtils::CXmlNode list = node.ReadNodeNoNS(L"extLst");
 			if (list.IsValid())
@@ -158,6 +160,7 @@ namespace PPTX
 
 			pWriter->Write(ph);
 			media.toXmlWriter(pWriter);
+			tags.toXmlWriter(pWriter);
 
 			std::wstring namespace_extLst = L"a";
 			if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_PPTX)	namespace_extLst = L"p";
@@ -176,6 +179,7 @@ namespace PPTX
 			pWriter->WriteRecord2(0, ph);
 			pWriter->WriteRecord1(1, media);
 			pWriter->WriteRecordArray(2, 0, extLst);
+			tags.toPPTY(pWriter, CKeptParts::GetContainer(*this, pWriter));
 		}
 		void NvPr::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -215,6 +219,11 @@ namespace PPTX
 					{
 						ph = new Ph();
 						ph->fromPPTY(pReader);
+						break;
+					}
+					case CKeptParts::c_nRecord:
+					{
+						tags.fromPPTY(pReader);
 						break;
 					}
 					default:

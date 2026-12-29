@@ -34,6 +34,7 @@
  */
 
 #include "CNvPr.h"
+#include "../KeptParts.h"
 
 namespace PPTX
 {
@@ -87,12 +88,12 @@ namespace PPTX
 					int nParentDepth1 = oReader.GetDepth();
 					while( oReader.ReadNextSiblingNode( nParentDepth1 ) )
 					{
-						Ext ext;
-						ext.fromXML(oReader);
-						if (ext.spid.IsInit())
+						XmlUtils::CXmlNode oNode;
+						if (oNode.FromXmlString(oReader.GetOuterXml()))
 						{
-							vmlSpid = ext.spid;
-							break;
+							Ext ext;
+							ext.fromXML(oNode);
+							AddExtension(ext, oNode);
 						}
 					}
 				}
@@ -126,19 +127,40 @@ namespace PPTX
 
 						Ext ext;
 						ext.fromXML(oNode);
-						if (ext.spid.IsInit())
-						{
-							vmlSpid = ext.spid;
-						}
-						else if (ext.creationId.IsInit())
-						{
-							creationId = ext.creationId;
-						}
+						AddExtension(ext, oNode);
 					}
 				}
 			}
 
 			Normalize();
+		}
+		void CNvPr::AddExtension(const Ext& ext, XmlUtils::CXmlNode& oNode)
+		{
+			if (ext.spid.IsInit())
+				vmlSpid = ext.spid;
+			else if (ext.creationId.IsInit())
+				creationId = ext.creationId;
+			else
+			{
+				const std::wstring sXml = CKeptParts::GetExtension(oNode);
+				if (!sXml.empty())
+					keptExt.push_back(sXml);
+			}
+		}
+		std::wstring CNvPr::GetExtLst() const
+		{
+			if (!creationId.IsInit() && keptExt.empty())
+				return L"";
+
+			std::wstring sXml = L"<a:extLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">";
+			if (creationId.IsInit())
+			{
+				sXml += L"<a:ext uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\">\
+<a16:creationId xmlns:a16=\"http://schemas.microsoft.com/office/drawing/2014/main\" id=\"" + *creationId + L"\"/></a:ext>";
+			}
+			for (const std::wstring& sExt : keptExt)
+				sXml += sExt;
+			return sXml + L"</a:extLst>";
 		}
 		std::wstring CNvPr::toXML2(std::wstring node_name) const
 		{
@@ -159,6 +181,7 @@ namespace PPTX
 			XmlUtils::CNodeValue oValue;
 			oValue.WriteNullable(hlinkClick);
 			oValue.WriteNullable(hlinkHover);
+			oValue.m_strValue += GetExtLst();
 
 			return XmlUtils::CreateNode(node_name.empty() ? (m_namespace + L":cNvPr") : node_name, oAttr, oValue);
 		}
@@ -218,14 +241,7 @@ namespace PPTX
 			pWriter->Write(hlinkClick);
 			pWriter->Write(hlinkHover);
 
-			if (creationId.IsInit())
-			{
-				pWriter->WriteString(L"<a:extLst>");
-				pWriter->WriteString(L"<a:ext uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\">\
-<a16:creationId xmlns:a16=\"http://schemas.microsoft.com/office/drawing/2014/main\" id=\"" + *creationId + L"\"/></a:ext>");
-				pWriter->WriteString(L"</a:extLst>");
-
-			}
+			pWriter->WriteString(GetExtLst());
 
 			pWriter->EndNode(strNS + L":cNvPr");
 		}
@@ -247,6 +263,12 @@ namespace PPTX
 			{
 				pWriter->StartRecord(2); 
 					pWriter->WriteString(*creationId);
+				pWriter->EndRecord();
+			}
+			for (const std::wstring& sXml : keptExt)
+			{
+				pWriter->StartRecord(CKeptParts::c_nRecord);
+					pWriter->WriteString(sXml);
 				pWriter->EndRecord();
 			}
 		}
@@ -313,6 +335,11 @@ namespace PPTX
 					{
 						_UINT32 sz = pReader->GetULong();
 						creationId = pReader->GetString2();
+					}break;
+					case CKeptParts::c_nRecord:
+					{
+						pReader->GetULong();
+						keptExt.push_back(pReader->GetString2());
 					}break;
 					default:
 					{

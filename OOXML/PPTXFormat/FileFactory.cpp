@@ -75,6 +75,7 @@
 #include "../DocxFormat/CustomXml.h"
 #include "../DocxFormat/App.h"
 #include "../DocxFormat/Core.h"
+#include "KeptTags.h"
 
 namespace PPTX
 {
@@ -175,6 +176,9 @@ namespace PPTX
 			return smart_ptr<OOX::File>(new OOX::ActiveX_xml(pMain, filename, filename));
 		else if (relation.Type() == OOX::FileTypes::ActiveX_bin)
 			return smart_ptr<OOX::File>(new OOX::ActiveX_bin(pMain, filename));
+
+		else if (relation.Type() == PPTX::CKeptTags::c_sRelationType && !relation.IsExternal())
+			return smart_ptr<OOX::File>(new PPTX::CKeptTags::CFile(pMain, filename));
 
 		return smart_ptr<OOX::File>(new OOX::UnknowTypeFile(pMain));
 	}

@@ -52,6 +52,7 @@ namespace PPTX
 			bg = node.ReadNode(L"p:bg");
 			spTree = node.ReadNodeNoNS(L"spTree");
 			controls = node.ReadNode(L"p:controls");
+			tags.Read(node);
 
 			std::vector<XmlUtils::CXmlNode> oNodes;
 			node.GetNodes(L"*", oNodes);
@@ -97,6 +98,7 @@ namespace PPTX
 
 			pWriter->Write(bg);
 			spTree.toXmlWriter(pWriter);
+			tags.toXmlWriter(pWriter);
 			pWriter->Write(controls);
 
 			if (creationId.IsInit())
@@ -134,6 +136,7 @@ namespace PPTX
 			pWriter->EndRecord();
 
 			pWriter->WriteRecord2(2, controls);
+			tags.toPPTY(pWriter, CKeptParts::GetContainer(*this, pWriter));
 			
 			if (creationId.IsInit())
 			{
@@ -186,6 +189,10 @@ namespace PPTX
 					{
 						_UINT32 sz = pReader->GetULong();
 						creationId = pReader->GetULong();
+					}break;
+					case CKeptParts::c_nRecord:
+					{
+						tags.fromPPTY(pReader);
 					}break;
 					default:
 					{

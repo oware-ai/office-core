@@ -7442,6 +7442,18 @@ void BinaryDocumentTableWriter::WriteDocPr(const PPTX::Logic::CNvPr& oDocPr)
 		m_oBcw.m_oStream.WriteRecord2(0, oDocPr.hlinkHover);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+	if (oDocPr.creationId.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerDocPr::CreationId);
+		m_oBcw.m_oStream.WriteString(oDocPr.creationId.get());
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
+	for (const std::wstring& sXml : oDocPr.keptExt)
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerDocPr::KeptExt);
+		m_oBcw.m_oStream.WriteString(sXml);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
 }
 void BinaryDocumentTableWriter::WriteEffectExtent(const OOX::Drawing::CEffectExtent& oEffectExtent)
 {

@@ -22,6 +22,7 @@ namespace PPTX
 		// Far away from the numbers that are given one after another
 		static const BYTE c_nRecord = 200;
 		static constexpr const wchar_t* c_sEmbeddedFonts = L"embeddedFontLst";
+		static constexpr const wchar_t* c_sTags = L"tags"; // a part of its own, see KeptTags.h
 
 		void Read(const std::wstring& sFile, const std::vector<std::wstring>& arNames)
 		{
@@ -171,6 +172,32 @@ namespace PPTX
 					sXml.insert(nPos, sDeclaration + oNamespace.second + L"\"");
 			}
 			return true;
+		}
+		// The part an element is in: files of presentations know it, for other files it is set while they are converted
+		template<class T> static const OOX::IFileContainer* GetContainer(const T& oElement, NSBinPptxRW::CBinaryFileWriter* pWriter)
+		{
+			if (oElement.template parentFileIs<OOX::IFileContainer>())
+				return &oElement.template parentFileAs<OOX::IFileContainer>();
+			return pWriter->GetRelsPtr();
+		}
+		// An extension of a drawing. Empty if it can't be written somewhere else
+		static std::wstring GetExtension(XmlUtils::CXmlNode& oNode)
+		{
+			std::wstring sXml = oNode.GetXml();
+			if (!Detach(sXml, {}))
+				return L"";
+
+			for (size_t nPos = sXml.find(L'<'); std::wstring::npos != nPos; nPos = sXml.find(L'<', nPos + 1))
+			{
+				const std::wstring sName = sXml.substr(nPos + 1, sXml.find_first_of(L" />", nPos + 2) - nPos - 1);
+				const size_t nColon = sName.find(L':');
+				if (std::wstring::npos == nColon || L'!' == sName[0] || L'?' == sName[0] || L'/' == sName[0])
+					continue;
+				const std::wstring sPrefix = sName.substr(0, nColon);
+				if (L"a" != sPrefix && !Contains(sXml, L"xmlns:" + sPrefix + L"=\""))
+					return L"";
+			}
+			return sXml;
 		}
 	private:
 		void ReadExtensions(XmlUtils::CXmlLiteReader& oReader, const std::wstring& sKeptName)

@@ -1089,6 +1089,7 @@ namespace NSBinPptxRW
 				m_oPresentation.kept.Set(PPTX::CKeptParts::c_sEmbeddedFonts, sFonts);
 				if (!sFonts.empty())
 					m_oImageManager.m_pContentTypes->AddDefault(L"fntdata");
+				m_oPresentation.tags.Restore(m_oPresentation.kept.Get(PPTX::CKeptParts::c_sTags), &m_oReader, L"tags/");
 
 				m_oReader.m_pRels->EndPresentationRels(m_oPresentation.m_pVbaProject.is_init(), m_oPresentation.m_pJsaProject.is_init());
 				m_oReader.m_pRels->CloseRels();

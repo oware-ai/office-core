@@ -9487,6 +9487,14 @@ int Binary_DocumentTableReader::ReadDocPr(BYTE type, long length, void* poResult
 		pNonVisualDrawingProps->hlinkHover.Init();
 		pNonVisualDrawingProps->hlinkHover->fromPPTY(&m_oBufferedStream);
 	}
+	else if (c_oSerDocPr::CreationId == type)
+	{
+		pNonVisualDrawingProps->creationId = m_oBufferedStream.GetString2();
+	}
+	else if (c_oSerDocPr::KeptExt == type)
+	{
+		pNonVisualDrawingProps->keptExt.push_back(m_oBufferedStream.GetString2());
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;

@@ -37,6 +37,7 @@
 #include "WrapperFile.h"
 #include "FileContainer.h"
 #include "KeptParts.h"
+#include "KeptTags.h"
 #include "FileTypes.h"
 
 #include "Presentation/PresentationChildElements.h"
@@ -106,6 +107,7 @@ namespace PPTX
 		std::vector<Logic::XmlId>					sldIdLst;
 		std::vector<Logic::XmlId>					sldMasterIdLst;
 		std::vector<OOX::RId>						custDataLst;
+		CKeptTags									tags;
 		nullable<nsPresentation::CustShowLst>		custShowLst;
 		nullable<nsPresentation::SldSz>				sldSz;
 		nullable<nsPresentation::SectionLst>		sectionLst;

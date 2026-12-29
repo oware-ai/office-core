@@ -68,7 +68,7 @@ namespace PPTX
 			nullable<Controls>		controls;
 
 			nullable_uint			creationId;
-			//custDataLst
+			CKeptTags				tags;
 			//controls
 
 		protected:

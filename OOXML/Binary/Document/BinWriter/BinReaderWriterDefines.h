@@ -1252,7 +1252,9 @@ extern int g_nCurFormatVersion;
 		Descr = 4,
 		Form = 5,
 		HlinkClick = 6,
-		HlinkHover = 7
+		HlinkHover = 7,
+		CreationId = 8,
+		KeptExt = 200
 
 	};}
 	namespace c_oSerEmbedded{enum c_oSerEmbedded

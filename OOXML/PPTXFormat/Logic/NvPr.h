@@ -39,6 +39,7 @@
 #include "Ph.h"
 #include "UniMedia.h"
 #include "ExtP.h"
+#include "../KeptTags.h"
 
 namespace PPTX
 {
@@ -72,7 +73,7 @@ namespace PPTX
 	//Childs
 			nullable<Ph>		ph;
 			UniMedia			media;
-	//custDataLst
+			CKeptTags			tags;
 			std::vector<Ext>	extLst;
 
 		protected:
