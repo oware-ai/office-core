@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "CFVO.h"
 
 namespace XLS
@@ -45,8 +50,37 @@ BiffStructurePtr CFVO::clone()
 }
 
 
+// The name of the sheet itself isn't written in front of its cells
+static std::wstring withoutOwnSheet(const std::wstring& formula, const GlobalWorkbookInfoPtr& info)
+{
+	if (!info || info->current_sheet < 1 || info->current_sheet > info->sheets_info.size()) return formula;
+
+	const std::wstring plain = info->sheets_info[info->current_sheet - 1].name + L"!";
+	std::wstring quoted = L"'";
+	for (size_t i = 0; i + 1 < plain.size(); ++i) quoted += plain[i] == L'\'' ? std::wstring(L"''") : std::wstring(1, plain[i]);
+	quoted += L"'!";
+
+	std::wstring result;
+	bool text = false, start = true;
+	for (size_t i = 0; i < formula.size(); )
+	{
+		if (!text && start)
+		{
+			if (formula.compare(i, plain.size(), plain) == 0)	{ i += plain.size();	continue; }
+			if (formula.compare(i, quoted.size(), quoted) == 0)	{ i += quoted.size();	continue; }
+		}
+		const wchar_t c = formula[i++];
+		if (c == L'"') text = !text;
+		start = std::wstring(L"=+-*/^&<>(),;:{} ").find(c) != std::wstring::npos;
+		result += c;
+	}
+	return result;
+}
+
 void CFVO::load(CFRecord& record)
 {
+	global_info = record.getGlobalWorkbookInfo();
+
 	record >> cfvoType;
 	fmla.load(record);
 		// The lowest and the highest value have no number
@@ -72,7 +106,7 @@ int CFVO::serialize(std::wostream & stream, bool atThreshold)
 				default: CP_XML_ATTR(L"type", L"num");			break;
 			}
 			if (fmla.getCCE())
-				CP_XML_ATTR(L"val", fmla.getAssembledFormula());
+				CP_XML_ATTR(L"val", withoutOwnSheet(fmla.getAssembledFormula(), global_info));
 			else if (cfvoType != 2 && cfvoType != 3)
 				CP_XML_ATTR(L"val", STR::double2short(numValue));
 

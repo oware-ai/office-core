@@ -233,8 +233,8 @@ static bool splitReference(const std::wstring& word, std::wstring& column, std::
 	}
 	return letters < 4 && (letters > 0 || !row.empty());
 }
-// A formula as a table keeps it: how it is some rows higher up, with the sheet of its cells named
-static std::wstring moveFormula(const std::wstring& formula, int rows_up, const std::wstring& sheet)
+// How a formula is some rows higher up
+static std::wstring moveFormula(const std::wstring& formula, int rows_up)
 {
 	std::wstring result;
 	for (size_t i = 0; i < formula.size(); )
@@ -275,7 +275,7 @@ static std::wstring moveFormula(const std::wstring& formula, int rows_up, const 
 					if (number < 1) return L"";
 					row = std::to_wstring(number);
 				}
-				if (before != L'!' && before != L':') result += sheet + L"!";
+
 				result += column + row;
 				i = end;
 				continue;
@@ -294,17 +294,6 @@ std::wstring FEAT11::columnFormula(const CellRangeRef& cells, int column) const
 	if (index_sheet < 1 || index_sheet > m_global_info->sheets_info.size()) return L"";
 
 	GlobalWorkbookInfo::_sheet_info& sheet = m_global_info->sheets_info[index_sheet - 1];
-
-	bool plain = !sheet.name.empty() && !(sheet.name[0] >= L'0' && sheet.name[0] <= L'9');
-	std::wstring name;
-	for (size_t i = 0; i < sheet.name.size(); ++i)
-	{
-		if (!isNameChar(sheet.name[i]) || sheet.name[i] == L'$' || sheet.name[i] == L'?' || sheet.name[i] == L'\\') plain = false;
-		name += sheet.name[i];
-		if (sheet.name[i] == L'\'') name += L'\'';
-	}
-	std::wstring letters, digits;
-	if (!plain || splitReference(name, letters, digits)) name = L"'" + name + L"'";
 
 	std::map<std::wstring, int> found;
 	for (auto it = sheet.mapRows.lower_bound(cells.getRowFirst()); it != sheet.mapRows.end() && it->first <= cells.getRowLast(); ++it)
@@ -327,7 +316,7 @@ std::wstring FEAT11::columnFormula(const CellRangeRef& cells, int column) const
 		{
 			text = own->formula.getAssembledFormula();
 		}
-		if (!text.empty()) text = moveFormula(text, it->first - cells.getRowFirst(), name);
+		if (!text.empty()) text = moveFormula(text, it->first - cells.getRowFirst());
 		if (!text.empty()) found[text] += count;
 	}
 	std::wstring result;
@@ -356,9 +345,13 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 	List12TableStyleClientInfo	*table_style = NULL;
 	List12DisplayName			*display_name = NULL;
 
-	for (size_t i = 0; i < m_arFEAT[index].m_arList12.size(); i++)
+	// with newer filters the style and the names come after those
+	std::vector<BaseObjectPtr> properties = m_arFEAT[index].m_arList12;
+	properties.insert(properties.end(), m_arFEAT[index].m_arList12_2.begin(), m_arFEAT[index].m_arList12_2.end());
+
+	for (size_t i = 0; i < properties.size(); i++)
 	{
-		List12* list_prop = dynamic_cast<List12*>(m_arFEAT[index].m_arList12[i].get());
+		List12* list_prop = dynamic_cast<List12*>(properties[i].get());
 		if (!list_prop) continue;
 
 		if (!block_level)	block_level		= dynamic_cast<List12BlockLevel*>			(list_prop->rgbList12.get());
@@ -453,6 +446,7 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 				}
 				if (sort)
 				{
+					sort->header_rows = (int)feature11->rgbFeat.crwHeader;
 					sort->serialize(CP_XML_STREAM());
 				}
 				cells = CellRangeRef(CellRef(cells.getRowFirst() + (int)feature11->rgbFeat.crwHeader, cells.getColumnFirst(), true, true), last);
@@ -481,6 +475,10 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 							{
 								CP_XML_ATTR(L"dataDxfId", field->dxfFmtInsertRow.dxfId_);  
 							}
+							if (m_global_info && field->istnInsertRow < m_global_info->styleNames.size())
+								CP_XML_ATTR(L"dataCellStyle", m_global_info->styleNames[field->istnInsertRow]);
+							if (m_global_info && field->istnAgg < m_global_info->styleNames.size())
+								CP_XML_ATTR(L"totalsRowCellStyle", m_global_info->styleNames[field->istnAgg]);
 							switch(field->ilta)
 							{
 							case 0x00000000: break;

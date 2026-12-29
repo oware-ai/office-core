@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffString.h"
@@ -66,7 +71,7 @@ public:
 	_UINT32	lfxidt = 0;
 	_UINT32	ilta = 0;
 	_UINT32	cbFmtAgg = 0;
-	_UINT32	istnAgg = 0;
+	_UINT32	istnAgg = 0xffffffff;
 
 	bool	fAutoFilter = false;
 	bool	fAutoFilterHidden = false;
@@ -79,7 +84,7 @@ public:
 	bool	fAutoCreateCalcCol = false;
 	
 	_UINT32	cbFmtInsertRow = 0;
-	_UINT32	istnInsertRow = 0;
+	_UINT32	istnInsertRow = 0xffffffff;
 
 	XLUnicodeString strFieldName;
 	XLUnicodeString strCaption;

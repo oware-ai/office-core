@@ -170,6 +170,7 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			{
 				if (proc.optional<Uncalced>())
 				{
+					proc.getGlobalWorkbookInfo()->bUncalced = true;
 					elements_.pop_back();
 				}
 			}break;

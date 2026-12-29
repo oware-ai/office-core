@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FullColorExt.h"
+#include "../../Auxiliary/HelpFunc.h"
 #include "../../../../Common/Utils/simple_xml_writer.h"
 
 namespace XLS
@@ -82,7 +88,7 @@ int FullColorExt::serialize(std::wostream & stream, const std::wstring &node_nam
 			}
 			if (nTintShade != 0)
 			{
-				CP_XML_ATTR(L"tint", nTintShade / 32767.0);
+				CP_XML_ATTR(L"tint", STR::double2short(nTintShade / 32767.0));
 			}
 		}
 	}

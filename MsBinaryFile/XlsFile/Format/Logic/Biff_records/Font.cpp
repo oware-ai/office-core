@@ -39,6 +39,7 @@
  */
 
 #include "Font.h"
+#include "../../Auxiliary/HelpFunc.h"
 #include "../Biff_structures/LongRGB.h"
 #include "../Biff_structures/BiffString.h"
 #include "../Biff_structures/BIFF12/XLWideString.h"
@@ -393,7 +394,7 @@ namespace XLS
 							CP_XML_ATTR(L"rgb", STR::toARGB(color_ext.xclrValue)); break;
 						case 3://theme color
 							CP_XML_ATTR(L"theme", color_ext.xclrValue + 1);
-							CP_XML_ATTR(L"tint", color_ext.nTintShade / 32767.0); break;
+							CP_XML_ATTR(L"tint", STR::double2short(color_ext.nTintShade / 32767.0)); break;
 						case 4://not set
 							break;
 						}

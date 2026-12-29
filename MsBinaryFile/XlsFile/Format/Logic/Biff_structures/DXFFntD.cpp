@@ -166,9 +166,12 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 			}
 			if (!extOnly)
 			{
-				CP_XML_NODE(L"charset")
+				if (stxp.bCharSet != 0)
 				{
-					CP_XML_ATTR(L"val", stxp.bCharSet);
+					CP_XML_NODE(L"charset")
+					{
+						CP_XML_ATTR(L"val", stxp.bCharSet);
+					}
 				}
 				//CP_XML_NODE(L"condense")
 				//{
@@ -178,9 +181,12 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 				//{
 				//	CP_XML_ATTR(L"val", stxp.fExtend);
 				//}
-				CP_XML_NODE(L"family")
+				if (stxp.bFamily != 0)
 				{
-					CP_XML_ATTR(L"val", stxp.bFamily);
+					CP_XML_NODE(L"family")
+					{
+						CP_XML_ATTR(L"val", stxp.bFamily);
+					}
 				}
 				if (tsNinch.ftsItalic == 0)
 				{

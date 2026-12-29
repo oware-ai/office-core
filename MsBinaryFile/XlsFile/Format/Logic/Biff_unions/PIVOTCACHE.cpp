@@ -112,8 +112,12 @@ const bool PIVOTCACHE::loadContent(BinProcessor& proc)
 	while(count--)
 	{
 		m_arDBB.push_back(elements_.front());	elements_.pop_front();
-		
-		DBB* dbb = dynamic_cast<DBB*>(m_arDBB.back().get());
+	}
+	split_rows();
+
+	for (const BaseObjectPtr& row : m_arDBB)
+	{
+		DBB* dbb = dynamic_cast<DBB*>(row.get());
 		
 		dbb->arPivotCacheFieldShortSize	= global_info->arPivotCacheFieldShortSize;
 		dbb->arPivotCacheFields			= global_info->arPivotCacheFields;
@@ -174,6 +178,28 @@ const bool PIVOTCACHE::loadContent(BinProcessor& proc)
 	}
 
 	return true;
+}
+// If no field has a list of its values, nothing in the file separates the rows
+void PIVOTCACHE::split_rows()
+{
+	SXDB*	db		= dynamic_cast<SXDB*>(m_SXDB.get());
+	DBB*	values	= m_arDBB.size() == 1 ? dynamic_cast<DBB*>(m_arDBB.front().get()) : NULL;
+
+	if (!db || !values || values->m_SXDBB || db->crdbdb < 2) return;
+
+	const size_t rows = db->crdbdb, size = values->m_arSXOPER.size();
+	if (size < rows || size % rows != 0) return;
+
+	const std::vector<BaseObjectPtr> all = values->m_arSXOPER;
+	const size_t width = size / rows;
+
+	m_arDBB.clear();
+	for (size_t pos = 0; pos < size; pos += width)
+	{
+		boost::shared_ptr<DBB> row(new DBB());
+		row->m_arSXOPER.assign(all.begin() + pos, all.begin() + pos + width);
+		m_arDBB.push_back(row);
+	}
 }
 const bool PIVOTCACHE::saveContent(BinProcessor& proc)
 {

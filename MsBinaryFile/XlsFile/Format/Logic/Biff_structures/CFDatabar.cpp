@@ -58,7 +58,7 @@ void CFDatabar::load(CFRecord& record)
 	record >> flags;
 
 	fRightToLeft	= GETBIT(flags, 0);
-	fShowValue		= GETBIT(flags, 1);
+	fShowValue		= !GETBIT(flags, 1); // Excel sets it when the value is hidden
 
 	record >> iPercentMin >> iPercentMax;
 
@@ -74,7 +74,7 @@ void CFDatabar::save(CFRecord& record)
 
     unsigned char flags = 0;
     SETBIT(flags, 0, fRightToLeft);
-    SETBIT(flags, 1, fShowValue);
+    SETBIT(flags, 1, !fShowValue);
     record << flags;
     record << iPercentMin << iPercentMax << color;
     cfvoDB1.save(record);

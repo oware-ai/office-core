@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -60,6 +65,9 @@ public:
 	std::vector<BaseObjectPtr>	m_arDBB;
 
 	std::vector<bool>			m_arAllAtoms;
+
+private:
+	void split_rows();
 
 };
 

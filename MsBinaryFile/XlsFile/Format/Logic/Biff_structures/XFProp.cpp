@@ -53,6 +53,8 @@ namespace XLS
 {
 
 
+std::wstring GetPatternType(unsigned char fls);
+
 BiffStructurePtr XFProp::clone()
 {
 	return BiffStructurePtr(new XFProp(*this));
@@ -532,7 +534,7 @@ static XFPropBorder* deserialize_border_prop(XmlUtils::CXmlLiteReader& oReader)
 				else if (value == L"right") *byte_ = 3;
 				else if (value == L"fill") *byte_ = 4;
 				else if (value == L"justify") *byte_ = 5;
-				else if (value == L"center-across-selection") *byte_ = 6;
+				else if (value == L"centerContinuous") *byte_ = 6;
 				else if (value == L"distributed") *byte_ = 7;
 				else *byte_ = 0xFF;
 			}
@@ -558,27 +560,7 @@ void XFProp::serialize_attr(CP_ATTR_NODE)
 			BIFF_BYTE* byte_ = dynamic_cast<BIFF_BYTE*>(xfPropDataBlob.get());
 			if (!byte_)	return;
 
-			switch(*byte_)
-			{		
-				case 2:		CP_XML_ATTR(L"patternType", L"pct50");					break; //50% gray
-				case 3:		CP_XML_ATTR(L"patternType", L"pct75");					break; //75% gray
-				case 4:		CP_XML_ATTR(L"patternType", L"pct25");					break; //25% gray
-				case 5:		CP_XML_ATTR(L"patternType", L"horzStripe");				break; //Horizontal stripe
-				case 6:		CP_XML_ATTR(L"patternType", L"vertStripe");				break; //Vertical stripe
-				case 7:		CP_XML_ATTR(L"patternType", L"reverseDiagStripe");		break; //Reverse diagonal stripe
-				case 8:		CP_XML_ATTR(L"patternType", L"diagStripe");				break; //Diagonal stripe
-				case 9:		CP_XML_ATTR(L"patternType", L"diagCross");				break; //Diagonal crosshatch
-				case 10:	CP_XML_ATTR(L"patternType", L"trellis");				break; //Thick Diagonal crosshatch
-				case 11:	CP_XML_ATTR(L"patternType", L"thinHorzStripe");			break; //Thin horizontal stripe
-				case 12:	CP_XML_ATTR(L"patternType", L"thinVertStripe");			break; //Thin vertical stripe
-				case 13:	CP_XML_ATTR(L"patternType", L"thinReverseDiagStripe");	break; //Thin reverse diagonal stripe
-				case 14:	CP_XML_ATTR(L"patternType", L"thinDiagStripe");			break; //Thin diagonal stripe
-				case 15:	CP_XML_ATTR(L"patternType", L"thinHorzCross");			break; //Thin horizontal crosshatch
-				case 16:	CP_XML_ATTR(L"patternType", L"thinDiagCross");			break; //Thin diagonal crosshatch
-				case 17:	CP_XML_ATTR(L"patternType", L"gray125");				break; //12.5% gray
-				case 18:	CP_XML_ATTR(L"patternType", L"gray0625");				break; //6.25% gray
-							//CP_XML_ATTR(L"patternType", L"solid");		
-			}
+			CP_XML_ATTR(L"patternType", GetPatternType((unsigned char)get_val_prop(xfPropDataBlob)));
 		}break;
 		case 0x0003:
 		{
@@ -587,8 +569,18 @@ void XFProp::serialize_attr(CP_ATTR_NODE)
  		}break;
 		case 0x000D:	serialize_val_attr(CP_GET_XML_NODE(), L"diagonalDown", xfPropDataBlob);		break;
 		case 0x000E:	serialize_val_attr(CP_GET_XML_NODE(), L"diagonalUp", xfPropDataBlob);		break;
-		case 0x000F:	serialize_val_attr(CP_GET_XML_NODE(), L"horizontal", xfPropDataBlob);		break;
-		case 0x0010:	serialize_val_attr(CP_GET_XML_NODE(), L"vertical", xfPropDataBlob);		break;
+		case 0x000F:
+		{
+			static const wchar_t* names[] = {L"general", L"left", L"center", L"right", L"fill", L"justify", L"centerContinuous", L"distributed"};
+			const long v = get_val_prop(xfPropDataBlob);
+			if (v >= 0 && v < 8) CP_XML_ATTR(L"horizontal", names[v]);
+		}break;
+		case 0x0010:
+		{
+			static const wchar_t* names[] = {L"top", L"center", L"bottom", L"justify", L"distributed"};
+			const long v = get_val_prop(xfPropDataBlob);
+			if (v >= 0 && v < 5) CP_XML_ATTR(L"vertical", names[v]);
+		}break;
 		case 0x0011:	serialize_val_attr(CP_GET_XML_NODE(), L"textRotation", xfPropDataBlob);		break;
 		case 0x0012:	serialize_val_attr(CP_GET_XML_NODE(), L"indent", xfPropDataBlob);		break;
 		case 0x0013: 	serialize_val_attr(CP_GET_XML_NODE(), L"readingOrder", xfPropDataBlob);		break;
@@ -610,28 +602,11 @@ void XFProp::deserialize_attr(XmlUtils::CXmlLiteReader& oReader)
 
 			auto value = oReader.GetText();
 
-			if (value == L"none") *byte_ = 0;
-			else if (value == L"solid") *byte_ = 1;
-			else if (value == L"pct50") *byte_ = 2;
-            else if (value == L"pct75" || value == L"darkGray")
-                *byte_ = 3;
-			else if (value == L"pct25") *byte_ = 4;
-			else if (value == L"horzStripe") *byte_ = 5;
-			else if (value == L"vertStripe") *byte_ = 6;
-			else if (value == L"reverseDiagStripe") *byte_ = 7;
-			else if (value == L"diagStripe") *byte_ = 8;
-			else if (value == L"diagCross") *byte_ = 9;
-			else if (value == L"trellis") *byte_ = 10;
-			else if (value == L"thinHorzStripe") *byte_ = 11;
-			else if (value == L"thinVertStripe") *byte_ = 12;
-			else if (value == L"thinReverseDiagStripe") *byte_ = 13;
-			else if (value == L"thinDiagStripe") *byte_ = 14;
-			else if (value == L"thinHorzCross") *byte_ = 15;
-			else if (value == L"thinDiagCross") *byte_ = 16;
-			else if (value == L"gray125") *byte_ = 17;
-			else if (value == L"gray0625") *byte_ = 18;
-            else *byte_ = 1;
-
+			*byte_ = 1;
+			for (unsigned char type = 0; type < 19; ++type)
+			{
+				if (value == GetPatternType(type)) *byte_ = type;
+			}
 			xfPropDataBlob.reset(byte_);
 		}break;
 
@@ -748,8 +723,27 @@ int XFProp::serialize(std::wostream & stream)
 			case 0x0015:	serialize_val_prop	(stream, L"justifyLastLine", xfPropDataBlob);		break;
 			case 0x0016:	serialize_val_prop	(stream, L"shrinkToFit",	xfPropDataBlob);		break;
 			case 0x0018:	serialize_val_prop	(stream, L"name",			xfPropDataBlob);		break;
-			case 0x0019:	serialize_val_prop	(stream, L"b",				xfPropDataBlob);		break;
-			case 0x001A:	serialize_val_prop	(stream, L"u",				xfPropDataBlob);		break;
+			case 0x0019:
+			{
+				CP_XML_NODE(L"b")
+				{
+					CP_XML_ATTR(L"val", get_val_prop(xfPropDataBlob) >= 600 ? 1 : 0); // the weight
+				}
+			}break;
+			case 0x001A:
+			{
+				CP_XML_NODE(L"u")
+				{
+					switch (get_val_prop(xfPropDataBlob))
+					{
+						case 0:		CP_XML_ATTR(L"val", L"none");				break;
+						case 2:		CP_XML_ATTR(L"val", L"double");				break;
+						case 33:	CP_XML_ATTR(L"val", L"singleAccounting");	break;
+						case 34:	CP_XML_ATTR(L"val", L"doubleAccounting");	break;
+						default:	CP_XML_ATTR(L"val", L"single");				break;
+					}
+				}
+			}break;
 			case 0x001B: 
 			{
 				int v = get_val_prop(xfPropDataBlob);
@@ -774,7 +768,13 @@ int XFProp::serialize(std::wostream & stream)
 			case 0x0021:	serialize_val_prop	(stream, L"extend",			xfPropDataBlob);		break;
 			case 0x0022:	serialize_val_prop	(stream, L"charset",		xfPropDataBlob);		break;
 			case 0x0023:	serialize_val_prop	(stream, L"family",			xfPropDataBlob);		break;
-			case 0x0024:	serialize_val_prop	(stream, L"sz",				xfPropDataBlob);		break;
+			case 0x0024:
+			{
+				CP_XML_NODE(L"sz")
+				{
+					CP_XML_ATTR(L"val", get_val_prop(xfPropDataBlob) / 20.);
+				}
+			}break;
 			case 0x0025:	
 			{
 				int v = get_val_prop(xfPropDataBlob);

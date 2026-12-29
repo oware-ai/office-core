@@ -118,7 +118,7 @@ void Window2::readFields(CFRecord& record)
         topLeftCell = static_cast<std::wstring >(CellRef(rwTop_2b, colLeft_2b, true, true));
         record.skipNunBytes(2); // reserved
 
-        if (10 > record.getDataSize())
+        if (record.getDataSize() >= 14)
         {
             record >> wScaleSLV >> wScaleNormal;
         }

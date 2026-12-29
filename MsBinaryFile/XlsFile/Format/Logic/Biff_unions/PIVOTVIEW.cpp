@@ -289,7 +289,7 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 				if (view_ex10->fNotViewCalculatedMembers)	CP_XML_ATTR(L"showCalcMbrs", 0);
 				if (view_ex10->fHideDDData)					CP_XML_ATTR(L"showDataDropDown", 0);
 			}
-			if (core->bOLAP && tag && tag->fHideTotAnnotation && !*tag->fHideTotAnnotation && !(view_ex10 && view_ex10->fNotVisualTotals))
+			if (tag && tag->fHideTotAnnotation && *tag->fHideTotAnnotation) // set by Excel when they are shown
 				CP_XML_ATTR(L"asteriskTotals", 1);
 
 			if (!view_ex10 || !view_ex10->fDisplayImmediateItems)	CP_XML_ATTR(L"showItems", 0);
@@ -451,6 +451,15 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 				}
 			}
 
+			if (pivot_ex && !pivot_ex->m_arPIVOTFORMAT.empty())
+			{
+				CP_XML_NODE(L"formats")
+				{
+					CP_XML_ATTR(L"count", pivot_ex->m_arPIVOTFORMAT.size());
+					for (const BaseObjectPtr& format : pivot_ex->m_arPIVOTFORMAT)
+						format->serialize(CP_XML_STREAM());
+				}
+			}
 			if (ex)
 				ex->serialize_table_view(CP_XML_STREAM());
 			
@@ -466,6 +475,8 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 				CP_XML_ATTR(L"showColStripes", table_style ? table_style->fColumnStrips : false);
 				CP_XML_ATTR(L"showLastColumn", table_style ? table_style->fLastColumn : true);
 			}
+			if (addls)
+				addls->serialize_filters(CP_XML_STREAM());
 		}
 	}
 

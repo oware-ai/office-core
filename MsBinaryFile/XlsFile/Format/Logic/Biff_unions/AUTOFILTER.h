@@ -32,9 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
+
+#include <set>
 
 namespace XLS
 {
@@ -65,6 +72,8 @@ public:
     virtual const bool saveContent(BinProcessor& proc);
 
 	int serialize(std::wostream & stream);
+
+	std::set<std::pair<int, int>> hidden_buttons; // row and column of the buttons that aren't shown
 
 	BaseObjectPtr								m_AutoFilterInfo;	
 	std::vector<BaseObjectPtr>					m_arFilters;

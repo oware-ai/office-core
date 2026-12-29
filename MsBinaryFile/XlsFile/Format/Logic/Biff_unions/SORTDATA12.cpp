@@ -33,10 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SORTDATA12.h"
 #include "../Biff_records/SortData.h"
 #include "../Biff_records/ContinueFrt12.h"
 #include "../Biff_structures/CFMultistate.h"
+#include "../Biff_structures/CellRangeRef.h"
 
 namespace XLS
 {
@@ -103,7 +109,10 @@ int SORTDATA12::serialize(std::wostream & stream)
 			if (info->fCol)				CP_XML_ATTR(L"columnSort",		1);
 			if (info->fCaseSensitive)	CP_XML_ATTR(L"caseSensitive",	1);
 			if (info->fAltMethod)		CP_XML_ATTR(L"sortMethod",		L"stroke");
-			CP_XML_ATTR(L"ref", info->rfx);
+			CellRangeRef cells(info->rfx);
+			if (header_rows > 0 && !info->fCol && cells.getRowFirst() + header_rows <= cells.getRowLast())
+				cells = CellRangeRef(CellRef(cells.getRowFirst() + header_rows, cells.getColumnFirst(), true, true), CellRef(cells.getRowLast(), cells.getColumnLast(), true, true));
+			CP_XML_ATTR(L"ref", cells.toString());
 
 			for (size_t i = 0 ; i < info->sortCond12Array.size(); i++)
 			{

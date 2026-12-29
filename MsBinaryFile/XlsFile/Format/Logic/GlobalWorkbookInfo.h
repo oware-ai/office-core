@@ -116,6 +116,7 @@ public:
 	bool									bDate1904 = false;
 
 	_UINT32									nCalcId = 0;
+	bool									bUncalced = false;	// saved with formulas that weren't calculated
 	bool									bFullPrecision = true;
 	bool									bConcurrentCalc = true;
 	_UINT32									nCalcThreads = 0; // set by the user
@@ -238,6 +239,7 @@ public:
 
 	std::map<std::wstring, _UINT16>	mapDefaultFormatCode;
 	std::map<_UINT16, std::wstring>	mapDefaultFormatCodeNum;
+	std::vector<std::wstring>		styleNames; // of the cell styles, in the order of the file
 
 	std::map<_UINT16, _UINT16>		mapUsedFormatCode; //original, used
 	std::map<_UINT16, BaseObjectPtr> m_mapNumFormats;

@@ -32,10 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
 #include "CFVOParsedFormula.h"
+#include "../GlobalWorkbookInfo.h"
 
 namespace XLS
 {
@@ -49,6 +55,8 @@ public:
 	static const ElementType	type = typeCFVO;
 	
 	virtual void load(CFRecord& record);
+
+	GlobalWorkbookInfoPtr global_info;
     virtual void save(CFRecord& record);
 
     unsigned char		cfvoType = 0;

@@ -518,7 +518,7 @@ int CF12::serialize(std::wostream & stream)
 	const std::wstring s2 = rgce2.getAssembledFormula();
 
 	CFExTemplateParams::Rule rule;
-	bool known = (ct == 2 || ct == 5) && rgbTemplateParms.getRule(icfTemplate, s1, rule);
+	bool known = (ct == 2 || (ct == 5 && !dynamic_cast<CFFilter*>(rgbCT.get()))) && rgbTemplateParms.getRule(icfTemplate, s1, rule);
 
 	if (!known)
 	{

@@ -51,7 +51,7 @@ BiffStructurePtr DXFN::clone()
 
 void DXFN::load(CFRecord& record)
 {
-	dxfnum.parent = dxffntd.parent = dxfalc.parent = dxfbdr.parent = dxfpat.parent = dxfprot.parent = this;
+	own_parts();
 //---------------------------------------------------
 	_UINT32 flags = 0;
 	record >> flags;
@@ -126,6 +126,7 @@ void DXFN::load(CFRecord& record)
 
 void DXFN::save(CFRecord& record)
 {
+	own_parts();
     _UINT32 flags = 0;
     SETBIT(flags, 0, alchNinch);
     SETBIT(flags, 1, alcvNinch);
@@ -198,8 +199,15 @@ void DXFN::save(CFRecord& record)
     }
 }
 
+// a copy has the parts of the original, which refer to the original
+void DXFN::own_parts()
+{
+	dxfnum.parent = dxffntd.parent = dxfalc.parent = dxfbdr.parent = dxfpat.parent = dxfprot.parent = this;
+}
+
 int DXFN::serialize(std::wostream & stream)
 {
+	own_parts();
 	CP_XML_WRITER(stream)    
 	{
 		CP_XML_NODE(L"dxf")

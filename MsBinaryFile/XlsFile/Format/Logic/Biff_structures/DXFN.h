@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -63,6 +68,7 @@ public:
     virtual void save(CFRecord& record);
 
 	int serialize(std::wostream & stream);
+	void own_parts();
 
 	bool alchNinch = true;
 	bool alcvNinch = true;

@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "GLOBALS.h"
 
 #include "../Biff_records/DefColWidth.h"
@@ -281,6 +286,7 @@ int GLOBALS::serialize_calcPr(std::wostream & stream)
 			if (count && count->cIter != 100)					CP_XML_ATTR(L"iterateCount", count->cIter);
 			if (delta && delta->numDelta.data.value != 0.001)	CP_XML_ATTR(L"iterateDelta", STR::double2short(delta->numDelta.data.value));
 			if (global_info_ && !global_info_->bFullPrecision)	CP_XML_ATTR(L"fullPrecision", 0);
+			if (global_info_ && global_info_->bUncalced)		CP_XML_ATTR(L"calcCompleted", 0);
 			if (on_save && !((bool)on_save->fSaveRecalc))	CP_XML_ATTR(L"calcOnSave", 0);
 			if (global_info_ && !global_info_->bConcurrentCalc)	CP_XML_ATTR(L"concurrentCalc", 0);
 			if (global_info_ && global_info_->nCalcThreads > 0)	CP_XML_ATTR(L"concurrentManualCount", global_info_->nCalcThreads);
@@ -331,14 +337,8 @@ int GLOBALS::serialize_formatPr(std::wostream & stream)
 				if (def_row)
 				{
 					CP_XML_ATTR(L"defaultRowHeight", def_row->miyRw / 20.);
-					if(!def_row->fDyZero)
-					{
-						CP_XML_ATTR(L"customHeight", true);
-					}
-					else 
-					{
-						CP_XML_ATTR(L"zeroHeight", true);
-					}
+					if (def_row->fUnsynced)	CP_XML_ATTR(L"customHeight", true);
+					if (def_row->fDyZero)	CP_XML_ATTR(L"zeroHeight", true);
 					if (def_row->fExAsc)	CP_XML_ATTR(L"thickTop", true);
 					if (def_row->fExDsc)	CP_XML_ATTR(L"thickBottom", true);
 				}

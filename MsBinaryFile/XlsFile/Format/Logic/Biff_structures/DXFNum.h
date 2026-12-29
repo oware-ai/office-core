@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -60,6 +65,7 @@ public:
 	
 	DXFNumIFmt		fmt_id;
 	DXFNumUsr		user_defined;
+	std::wstring	builtin_format;
 
 //------------------------------------------------
 	DXFN *parent;

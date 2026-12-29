@@ -924,11 +924,10 @@ void GlobalsSubstream::UpdateXti()
 					}
 					else if (static_cast<size_t>(xti->itabFirst) < global_info_->sheets_info.size())
 					{
-						strRange = XMLSTUFF::name2sheet_name(global_info_->sheets_info[xti->itabFirst].name, L"");
-						if (xti->itabFirst != xti->itabLast && global_info_->sheets_info.size() > static_cast<size_t>(xti->itabLast))
-						{
-							strRange += std::wstring(L":") + XMLSTUFF::name2sheet_name(global_info_->sheets_info[xti->itabLast].name, L"");
-						}
+						const bool several = xti->itabFirst != xti->itabLast && global_info_->sheets_info.size() > static_cast<size_t>(xti->itabLast);
+
+						strRange = XMLSTUFF::names2sheet_name(global_info_->sheets_info[xti->itabFirst].name,
+							several ? global_info_->sheets_info[xti->itabLast].name : std::wstring(), L"");
 					}
 					val_1.link = strRange;
 				}

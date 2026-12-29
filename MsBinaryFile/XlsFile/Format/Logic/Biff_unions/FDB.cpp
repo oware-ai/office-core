@@ -38,6 +38,9 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <iomanip>
+#include <sstream>
+
 #include "FDB.h"
 #include "../Biff_records/SXNum.h"
 #include "../../Auxiliary/HelpFunc.h"
@@ -168,7 +171,8 @@ const bool FDB::loadContent(BinProcessor& proc)
 		}
 	}
 	
-	int count = proc.repeated<SXOPER>(0, 0);
+	// without a list of its own the values that follow the last field are those of the rows
+	int count = (fdb->fAllAtoms || fdb->catm > 0) ? proc.repeated<SXOPER>(0, 0) : 0;
 	while(count--)
 	{
 		m_arSRCSXOPER.push_back(elements_.front());	elements_.pop_front();
@@ -198,6 +202,8 @@ void FDB::add_value(BaseObjectPtr item)
 	}
 	else if (value->bDate)
 	{
+		if (value->value.size() != 19 || value->value.substr(10) != L"T00:00:00") whole_days = false;
+
 		// year first, so that they sort as text
 		if (min_date.empty() || value->value < min_date) min_date = value->value;
 		if (max_date.empty() || value->value > max_date) max_date = value->value;
@@ -230,6 +236,24 @@ const bool FDB::saveContent(BinProcessor& proc)
 		if(i != nullptr)
 			proc.mandatory(*i);
 	return true;
+}
+
+// yyyy-mm-ddT00:00:00
+static std::wstring next_day(const std::wstring& last)
+{
+	int year = std::stoi(last.substr(0, 4)), month = std::stoi(last.substr(5, 2)), day = std::stoi(last.substr(8, 2));
+
+	static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+	const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+
+	if (++day > days[month - 1] + (month == 2 && leap ? 1 : 0))
+	{
+		day = 1;
+		if (++month > 12) { month = 1; ++year; }
+	}
+	std::wstringstream text;
+	text << std::setfill(L'0') << std::setw(4) << year << L"-" << std::setw(2) << month << L"-" << std::setw(2) << day << L"T00:00:00";
+	return text.str();
 }
 
 int FDB::serialize(std::wostream & strm, bool bSql, bool bDBB)
@@ -310,7 +334,7 @@ int FDB::serialize(std::wostream & strm, bool bSql, bool bDBB)
 					if (bDate)
 					{
 						CP_XML_ATTR(L"minDate", min_date);
-						CP_XML_ATTR(L"maxDate", max_date);
+						CP_XML_ATTR(L"maxDate", whole_days ? next_day(max_date) : max_date); // the end of a range of whole days isn't part of it
 					}
 					else if (numbers && min_number && max_number)
 					{

@@ -49,6 +49,9 @@
 #include "../Biff_structures/AF12CellIcon.h"
 #include "../Biff_structures/CFMultistate.h"
 #include "../Biff_structures/DXFN12List.h"
+#include "../Biff_structures/CellRangeRef.h"
+
+#include <algorithm>
 
 namespace XLS
 {
@@ -345,6 +348,7 @@ void FilterColumn::serialize(std::wostream & stream, int column) const
 				if (!filter->fTop)		CP_XML_ATTR(L"top", 0);
 				if (filter->fPercent)	CP_XML_ATTR(L"percent", 1);
 				CP_XML_ATTR(L"val", filter->wTopN);
+				if (filter->doper1.isSet())	CP_XML_ATTR(L"filterVal", filter->doper1.getValue(L""));
 			}
 		}
 	}
@@ -421,7 +425,9 @@ int AUTOFILTER::serialize(std::wostream & stream)
     {
 		CP_XML_NODE(L"autoFilter")
 		{	
+ 			ref.erase(std::remove(ref.begin(), ref.end(), L'$'), ref.end());
 			CP_XML_ATTR(L"ref", ref);
+			const CellRangeRef cells(ref);
 
 			std::map<int, FilterColumn> columns;
 			for (size_t i = 0 ; i < m_arFilters.size(); i++)
@@ -437,13 +443,22 @@ int AUTOFILTER::serialize(std::wostream & stream)
 					if (filter) columns[it->first].newer.push_back(filter);
 				}
 			}
+			for (const std::pair<int, int>& button : hidden_buttons)
+			{
+				if (button.first == cells.getRowFirst() && button.second >= cells.getColumnFirst() && button.second <= cells.getColumnLast())
+					columns[button.second - cells.getColumnFirst()].hidden = true;
+			}
 			for (auto it = columns.begin(); it != columns.end(); ++it)
 			{
 				it->second.serialize(CP_XML_STREAM(), it->first);
 			}
 			if (false == m_arSORTDATA12.empty())
 			{
-				m_arSORTDATA12[0]->serialize(CP_XML_STREAM());
+				if (SORTDATA12* sort = dynamic_cast<SORTDATA12*>(m_arSORTDATA12[0].get()))
+				{
+					sort->header_rows = 1;
+					sort->serialize(CP_XML_STREAM());
+				}
 			}
 		}
 	}

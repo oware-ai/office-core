@@ -72,6 +72,7 @@ void SxFilt::readFields(CFRecord& record)
 	iDim		= GETBITS(flags1, 6, 15);
 
 	isxvd		= GETBITS(flags2, 0, 9);
+	if (isxvd & 0x200) isxvd -= 0x400;
 	fSelected	= GETBIT(flags2, 10);
 }
 

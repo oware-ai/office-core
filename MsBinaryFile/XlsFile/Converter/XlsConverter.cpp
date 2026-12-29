@@ -65,6 +65,8 @@
 #include "../Format/Logic/Biff_unions/HLINK.h"
 #include "../Format/Logic/Biff_unions/LBL.h"
 #include "../Format/Logic/Biff_unions/OBJECTS.h"
+#include "../Format/Logic/Biff_unions/SORTANDFILTER.h"
+#include "../Format/Logic/Biff_unions/AUTOFILTER.h"
 #include "../Format/Logic/Biff_unions/MSODRAWINGGROUP.h"
 #include "../Format/Logic/Biff_unions/OBJ.h"
 #include "../Format/Logic/Biff_unions/IMDATAOBJECT.h"
@@ -115,6 +117,7 @@
 #include "../../../DesktopEditor/common/File.h"
 #include "../../../DesktopEditor/raster/BgraFrame.h"
 
+#include <set>
 #include <boost/make_shared.hpp>
 
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -467,6 +470,47 @@ void XlsConverter::convertDocument()
 	xlsx_context->end_document();
 }
 
+// Row and column of the buttons of filters that the file keeps as hidden drawings
+static std::set<std::pair<int, int>> getHiddenFilterButtons(XLS::OBJECTS* objects)
+{
+	std::set<std::pair<int, int>> result;
+	if (!objects || !objects->m_MsoDrawing) return result;
+
+	std::set<unsigned int> buttons;
+	for (const XLS::BaseObjectPtr& element : objects->elements_)
+	{
+		XLS::OBJ* OBJ = dynamic_cast<XLS::OBJ*>(element.get());
+		XLS::Obj* obj = OBJ ? dynamic_cast<XLS::Obj*>(OBJ->m_Obj.get()) : nullptr;
+		if (obj && obj->cmo.ot == 0x14 && obj->cmo.fUIObj) buttons.insert(obj->cmo.id);
+	}
+	ODRAW::OfficeArtSpgrContainer* shapes = dynamic_cast<ODRAW::OfficeArtSpgrContainer*>(objects->m_MsoDrawing->rgChildRec.m_OfficeArtSpgrContainer.get());
+	if (!shapes || buttons.empty()) return result;
+
+	for (const ODRAW::OfficeArtRecordPtr& child : shapes->child_records)
+	{
+		ODRAW::OfficeArtSpContainer* shape = dynamic_cast<ODRAW::OfficeArtSpContainer*>(child.get());
+		if (!shape) continue;
+
+		ODRAW::OfficeArtFSP* fsp = dynamic_cast<ODRAW::OfficeArtFSP*>(shape->m_OfficeArtFSP.get());
+		ODRAW::OfficeArtClientAnchorSheet* anchor = dynamic_cast<ODRAW::OfficeArtClientAnchorSheet*>(shape->m_OfficeArtAnchor.get());
+		if (!fsp || !anchor || fsp->shape_id != 201 || buttons.find(fsp->spid & 0x3ff) == buttons.end()) continue;
+
+		bool hidden = false;
+		for (const ODRAW::OfficeArtRecordPtr& record : shape->child_records)
+		{
+			ODRAW::OfficeArtFOPT* options = dynamic_cast<ODRAW::OfficeArtFOPT*>(record.get());
+			if (!options) continue;
+
+			for (const ODRAW::OfficeArtFOPTEPtr& option : options->fopt.GroupShape_props)
+			{
+				ODRAW::GroupShapeBooleanProperties* bools = dynamic_cast<ODRAW::GroupShapeBooleanProperties*>(option.get());
+				if (bools && bools->fHidden && bools->fUsefHidden) hidden = true;
+			}
+		}
+		if (hidden) result.insert(std::make_pair((int)anchor->rwT, (int)anchor->colL));
+	}
+	return result;
+}
 void XlsConverter::convert(XLS::BaseObject	*xls_unknown)
 {
 	if (xls_unknown == nullptr) return;
@@ -606,6 +650,10 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet, bool chart_sheet
 	}
 	if (sheet->m_SORTANDFILTER)
 	{
+		XLS::SORTANDFILTER* sort_filter = dynamic_cast<XLS::SORTANDFILTER*>(sheet->m_SORTANDFILTER.get());
+		if (XLS::AUTOFILTER* filter = sort_filter ? dynamic_cast<XLS::AUTOFILTER*>(sort_filter->m_AUTOFILTER.get()) : nullptr)
+			filter->hidden_buttons = getHiddenFilterButtons(dynamic_cast<XLS::OBJECTS*>(sheet->m_OBJECTS.get()));
+
 		sheet->m_SORTANDFILTER->serialize(xlsx_context->current_sheet().sheetSortAndFilters());
 	}	
 	if (sheet->m_PAGESETUP)

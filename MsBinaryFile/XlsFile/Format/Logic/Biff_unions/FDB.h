@@ -82,6 +82,7 @@ public:
 
 	_CP_OPT(double)	min_number, max_number;
 	std::wstring	min_date, max_date;
+	bool whole_days = true; // none of the dates has a time of day
 //-----------------------------------------------------------
 	int							index;
 	GlobalWorkbookInfoPtr		global_info;

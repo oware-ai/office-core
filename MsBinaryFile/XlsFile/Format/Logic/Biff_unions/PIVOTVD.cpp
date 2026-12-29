@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PIVOTVD.h"
 #include "../Biff_records/Sxvd.h"
 #include "../Biff_records/SXVI.h"
@@ -121,6 +126,14 @@ int PIVOTVD::serialize(std::wostream & strm)
 			else if (vd->sxaxis.bCol)	CP_XML_ATTR(L"axis", L"axisCol"); 
 			else if (vd->sxaxis.bPage)	CP_XML_ATTR(L"axis", L"axisPage"); 
 			
+			if (vd->sxaxis.bPage)
+			{// a page of which some items are left out shows several
+				for (const BaseObjectPtr& element : m_arSXVI)
+				{
+					SXVI* item = dynamic_cast<SXVI*>(element.get());
+					if (item && item->fHidden) { CP_XML_ATTR(L"multipleItemSelectionAllowed", 1); break; }
+				}
+			}
 			if (vd->sxaxis.bData)
 			{
 				CP_XML_ATTR(L"dataField", 1); 

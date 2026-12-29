@@ -383,7 +383,7 @@ BiffStructurePtr SXAddl::createSxcSXFilter12(CFRecord& record)
 		case 0x3A: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue1()); break;
 		case 0x3B: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue2()); break;
 		case 0x3C: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilter());		break;
-		case 0x3D: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDSXFilterValue1()); break;
+		case 0x3D: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilterValue1()); break;
 		case 0x3E: result = BiffStructurePtr(new SXAddl_SXCSXFilter12_SXDXlsFilterValue2()); break;
 		case 0xff: break;
 	}
@@ -1430,7 +1430,7 @@ BiffStructurePtr SXEZDoper::clone()
 
 void SXEZDoper::load(CFRecord& record)
 {
-	record >> vts >> grbitSign >> vtValue;
+	record >> vts >> grbitSign >> number;
 }
 //----------------------------------------------------------------------------
 BiffStructurePtr XlsFilter_Criteria::clone()

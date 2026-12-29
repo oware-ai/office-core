@@ -60,7 +60,7 @@ BaseObjectPtr SxRule::clone()
 void SxRule::readFields(CFRecord& record)
 {
 	unsigned short flags = 0, reserved = 0;
-	record >> iDim >> isxvd >> flags >> reserved >> csxFilt >> irwFirst >> irwLast >> icolFirst >> icolLast;
+	record >> iDim >> isxvd >> flags >> reserved >> csxFilt;
 
 	sxaxisRw		= GETBIT(flags, 0);
 	sxaxisCol		= GETBIT(flags, 1);
@@ -75,6 +75,9 @@ void SxRule::readFields(CFRecord& record)
 	fGrandRwSav		= GETBIT(flags, 13);
 	fCacheBased		= GETBIT(flags, 14);
 	fGrandColSav	= GETBIT(flags, 15);
+
+	if (fPart)
+		record >> irwFirst >> irwLast >> icolFirst >> icolLast;
 }
 
 void SxRule::writeFields(CFRecord& record)
