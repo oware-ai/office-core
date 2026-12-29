@@ -36,6 +36,8 @@
 
 #include "../CompositeObject.h"
 
+#include "../Biff_structures/EnhancedProtection.h"
+
 namespace XLS
 {
 
@@ -51,6 +53,7 @@ public:
 	virtual const bool loadContent(BinProcessor& proc);
     virtual const bool saveContent(BinProcessor& proc);
 	int serialize (std::wostream & _stream);
+	int serialize (std::wostream & _stream, const EnhancedProtection* allowed, bool chart_sheet);
 
 	static const ElementType type = typePROTECTION_COMMON;
 

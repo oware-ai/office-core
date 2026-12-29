@@ -63,6 +63,8 @@ public:
 	_UINT32			dwChecksum = 0;
 
 	std::string		xml_;
+	size_t			size_ = 0;			// of the whole stream; the rest of a long one is in the ContinueFrt12 records
+	bool			complete_ = true;
 
 
 };

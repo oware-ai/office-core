@@ -171,13 +171,17 @@ int WINDOW::serialize(std::wostream & stream)
 					if (scale != 100 && scale > 0)
 						CP_XML_ATTR(L"zoomScale", scale);
 				}
-				if ( (window2->fSLV || ((plv) && (plv->fPageLayoutView)) || !scl) &&  window2->wScaleNormal != (_UINT16)0)
+				if (window2->wScaleNormal != (_UINT16)0)
 				{
 					CP_XML_ATTR(L"zoomScaleNormal", window2->wScaleNormal);
 				}
-				if ( (!window2->fSLV || !scl) &&  window2->wScaleSLV != (_UINT16)0)
+				if (window2->wScaleSLV != (_UINT16)0)
 				{
 					CP_XML_ATTR(L"zoomScaleSheetLayoutView", window2->wScaleSLV);
+				}
+				if (plv && plv->wScalePLV != (_UINT16)0)
+				{
+					CP_XML_ATTR(L"zoomScalePageLayoutView", plv->wScalePLV);
 				}
 				CP_XML_ATTR(L"workbookViewId", 0);
 				if (pane)

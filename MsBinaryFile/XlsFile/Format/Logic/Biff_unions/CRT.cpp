@@ -43,6 +43,7 @@
 #include "DROPBAR.h"
 #include "SS.h"
 #include "SHAPEPROPS.h"
+#include "CRTMLFRT.h"
 #include "DFTTEXT.h"
 
 #include "../Biff_records/ChartFormat.h"
@@ -280,8 +281,14 @@ const bool CRT::loadContent(BinProcessor& proc)
 		m_arSHAPEPROPS.push_back(elements_.front());
 		elements_.pop_front(); count--;
 	}
-	if (proc.optional<CrtMlFrt>()) // 
+	for (const BaseObjectPtr& line : m_arCrtLine)
 	{
+		if (CrtLine* crt_line = dynamic_cast<CrtLine*>(line.get()))
+			crt_line->m_arShapeProps = m_arSHAPEPROPS;
+	}
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
+	{
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
 		elements_.pop_back();
 	}
 	
@@ -373,19 +380,19 @@ std::wstring CRT::getOoxChartType()
 	{
 		if (m_bIs3D) { return  L"c:line3DChart"; }
 
-		DROPBAR* Dr1 = dynamic_cast<DROPBAR*>(m_DROPBAR[0].get());
-		DROPBAR* Dr2 = dynamic_cast<DROPBAR*>(m_DROPBAR[1].get());
-		if (Dr1 || Dr2)
+		// A stock chart is a line chart with high-low lines and three series, or with bars from the first to the last of four
+		bool high_low = false;
+		for (const BaseObjectPtr& item : m_arCrtLine)
 		{
-			DropBar  *dropBar = NULL;
-			if		(Dr1) { dropBar = dynamic_cast<DropBar*>(Dr1->m_DropBar.get()); }
-			else if (Dr2) { dropBar = dynamic_cast<DropBar*>(Dr2->m_DropBar.get()); }
+			CrtLine* line = dynamic_cast<CrtLine*>(item.get());
+			if (line && line->id == 1) high_low = true;
+		}
+		const bool bars = m_DROPBAR[0] || m_DROPBAR[1];
 
-			if ((dropBar) && (dropBar->pcGap != (short)1)) 
-			{
-				m_iChartType = CHART_TYPE_Stock;
-				return L"c:stockChart";
-			}
+		if ((bars && m_countSeries == 4) || (high_low && !bars && m_countSeries == 3))
+		{
+			m_iChartType = CHART_TYPE_Stock;
+			return L"c:stockChart";
 		}
 		return L"c:lineChart";
 	}
@@ -405,8 +412,10 @@ std::wstring CRT::getOoxChartType()
 		ChartFormat *format	= dynamic_cast<ChartFormat*>(m_ChartFormat.get());
 		format->fVaried = true;
 		
-		Surf* surf = dynamic_cast<Surf *>(m_ChartType.get());
-		return ((m_bIs3D && surf->f3DPhongShade == true) ? L"c:surface3DChart"	: L"c:surfaceChart");
+		Chart3d* view = dynamic_cast<Chart3d*>(m_Chart3d.get());
+		const bool contour = !view || (view->anElev == 90 && view->pcDist == 0); // seen from above
+
+		return contour ? L"c:surfaceChart" : L"c:surface3DChart";
 	}break;
 	case typeScatter:
 	{

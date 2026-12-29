@@ -54,6 +54,14 @@ public:
 	virtual void load(CFRecord& record);
 	virtual void save(CFRecord& record);
 
+	// nothing but selecting cells is allowed
+	bool is_default() const
+	{
+		return !iprotFormatCells && !iprotFormatColumns && !iprotFormatRows && !iprotInsertColumns && !iprotInsertRows &&
+			!iprotInsertHyperlinks && !iprotDeleteColumns && !iprotDeleteRows && !iprotSort && !iprotAutoFilter &&
+			!iprotPivotTables && iprotSelLockedCells && iprotSelUnlockedCells;
+	}
+
 	bool iprotObjects = false;
 	bool iprotScenarios = false;
 	bool iprotFormatCells = false;

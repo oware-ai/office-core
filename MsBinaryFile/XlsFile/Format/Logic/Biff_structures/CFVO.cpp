@@ -49,12 +49,39 @@ void CFVO::load(CFRecord& record)
 {
 	record >> cfvoType;
 	fmla.load(record);
-	if(!fmla.getCCE())
+		// The lowest and the highest value have no number
+	if (!fmla.getCCE() && cfvoType != 2 && cfvoType != 3)
 	{
 		record >> numValue;
 	}
 }
 
+int CFVO::serialize(std::wostream & stream, bool atThreshold)
+{
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(L"cfvo")
+		{
+			switch (cfvoType)
+			{
+				case 2:	CP_XML_ATTR(L"type", L"min");			break;
+				case 3:	CP_XML_ATTR(L"type", L"max");			break;
+				case 4:	CP_XML_ATTR(L"type", L"percent");		break;
+				case 5:	CP_XML_ATTR(L"type", L"percentile");	break;
+				case 7:	CP_XML_ATTR(L"type", L"formula");		break;
+				default: CP_XML_ATTR(L"type", L"num");			break;
+			}
+			if (fmla.getCCE())
+				CP_XML_ATTR(L"val", fmla.getAssembledFormula());
+			else if (cfvoType != 2 && cfvoType != 3)
+				CP_XML_ATTR(L"val", STR::double2short(numValue));
+
+			if (!atThreshold)
+				CP_XML_ATTR(L"gte", 0);
+		}
+	}
+	return 0;
+}
 void CFVO::save(CFRecord& record)
 {
     record << cfvoType;

@@ -62,6 +62,8 @@ public:
 	ODRAW::OfficeArtFOPT			OPT1;
 	ODRAW::OfficeArtTertiaryFOPT	OPT2;
 
+	std::vector<std::string>		raw_;	// the records as they were read
+
 };
 
 } // namespace XLS

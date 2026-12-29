@@ -356,13 +356,13 @@ struct KPISets14 // in biff12
 struct CFFlag
 {
 	KPISets iIconSet;
-	long iIcon;
+	_INT32 iIcon = 0;
 };
 
 struct CFFlag14 // in biff12
 {
     KPISets14 iIconSet;
-    long iIcon;
+    _INT32 iIcon = 0;
 };
 
 struct FrtFlags

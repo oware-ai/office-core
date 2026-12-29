@@ -61,12 +61,15 @@ void GelFrame::readFields(CFRecord& record)
 		record.appendRawData(recs.front());
 		recs.pop_front();
 	}
+	raw_.push_back(std::string(record.getData(), record.getDataSize()));
 	record >> OPT1 >> OPT2;
 }
 
 void GelFrame::concatinate(GelFrame * addit)
 {
 	if (addit == NULL) return;
+
+	raw_.insert(raw_.end(), addit->raw_.begin(), addit->raw_.end());
 
 	if (addit->OPT1.fopt.options_count > 0)
 	{

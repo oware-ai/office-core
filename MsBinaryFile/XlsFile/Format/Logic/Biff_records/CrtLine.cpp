@@ -34,6 +34,7 @@
  */
 
 #include "CrtLine.h"
+#include "../Biff_unions/ChartStreams.h"
 
 namespace XLS
 {
@@ -81,6 +82,7 @@ int CrtLine::serialize(std::wostream & _stream)
 	{
 		CP_XML_NODE(sNode)
 		{
+			if (!ChartStreams::WriteShape(CP_XML_STREAM(), m_arShapeProps, id == 2 ? 3 : (id == 3 ? 2 : id), ChartStreams::LineData(m_LineFormat)))
 			CP_XML_NODE(L"c:spPr")
 			{
 				if (m_LineFormat)
@@ -106,10 +108,7 @@ int CrtLine::serialize(std::wostream & _stream)
 			}
 		}
 
-		if (m_iChartType == /*CHART_TYPE_Line*/2)
-		{
-			CP_XML_NODE(L"c:marker") {	CP_XML_ATTR (L"val" , L"1"); }	
-		}
+
 	}	
 	return 0;
 

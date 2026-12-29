@@ -58,7 +58,6 @@ public:
 	BaseObjectPtr m_SerAuxTrend;
 	BaseObjectPtr m_SerAuxErrBar;
 //-----------------------------
-	void recalc(size_t current_index, std::vector<BaseObjectPtr> & arSERIESFORMAT);
 };
 
 } // namespace XLS

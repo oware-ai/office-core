@@ -93,6 +93,19 @@ const bool GELFRAME::loadContent(BinProcessor& proc)
 	return true;
 }
 
+bool GELFRAME::is_pattern() const
+{
+	GelFrame* frame = dynamic_cast<GelFrame*>(m_GelFrame.get());
+	if (!frame) return false;
+
+	for (const ODRAW::OfficeArtFOPTEPtr& property : frame->OPT1.fopt.FillStyle_props)
+	{
+		if (property && property->opid == ODRAW::fillType)
+			return property->op == 1;
+	}
+	return false;
+}
+
 int GELFRAME::serialize(std::wostream & _stream)
 {
 	GelFrame * frame = dynamic_cast<GelFrame*>(m_GelFrame.get());

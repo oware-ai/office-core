@@ -65,7 +65,31 @@ const bool TEXTPROPS::loadContent(BinProcessor& proc)
 	{
 		return false;
 	}
+	m_Stream = elements_.back();
+	elements_.pop_back();
+
+	size_t nSize = 0;
+	if (RichTextStream* pRich = dynamic_cast<RichTextStream*>(m_Stream.get()))
+	{
+		m_sXml	= pRich->rgb;
+		nSize	= pRich->cb;
+	}
+	else if (TextPropsStream* pText = dynamic_cast<TextPropsStream*>(m_Stream.get()))
+	{
+		m_sXml	= pText->xml_;
+		nSize	= pText->size_;
+	}
+
 	proc.repeated<ContinueFrt12>(0, 0);
+	for (const BaseObjectPtr& pItem : elements_)
+	{
+		if (ContinueFrt12* pRest = dynamic_cast<ContinueFrt12*>(pItem.get()))
+			m_sXml.append(pRest->rgb.begin(), pRest->rgb.end());
+	}
+	if (m_sXml.size() > nSize)
+		m_sXml.resize(nSize);
+	m_bComplete = m_sXml.size() == nSize;
+	elements_.clear();
 
 	return true;
 }

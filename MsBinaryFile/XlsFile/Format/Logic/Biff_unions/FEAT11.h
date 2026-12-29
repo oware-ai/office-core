@@ -59,6 +59,8 @@ public:
 	using CompositeObject::serialize;
 	int serialize(std::wostream & stream, size_t index);
 
+	std::wstring columnFormula(const CellRangeRef& cells, int column) const;
+
 	static const ElementType	type = typeFEAT11;
 
 	struct _data
@@ -67,6 +69,7 @@ public:
 		std::vector<BaseObjectPtr>		m_arList12;
 		
 		BaseObjectPtr					m_AutoFilter12;
+		std::vector<BaseObjectPtr>		m_arAutoFilter12;	// one for each column
 		std::vector<BaseObjectPtr>		m_arList12_2;
 		
 		BaseObjectPtr					m_SORTDATA12;
@@ -74,6 +77,7 @@ public:
 
 	BaseObjectPtr			m_FeatHdr11;
 	std::vector<_data>		m_arFEAT;
+	GlobalWorkbookInfoPtr	m_global_info;
 };
 
 } // namespace XLS

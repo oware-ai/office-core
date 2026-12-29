@@ -143,8 +143,10 @@ const bool PIVOTADDL::loadContent(BinProcessor& proc)
  				case 0x02: m_SXAddl_SXCView_SXDVer10Info		= addl->content;    break;
 				case 0x19: m_SXAddl_SXCView_SXDVer12Info		= addl->content;    break;
 				case 0x1E: m_SXAddl_SXCView_SXDTableStyleClient = addl->content;	break;
+				case 0x21: m_SXAddl_SXCView_SXDCompactRwHdr		= addl->content;	break;
+				case 0x22: m_SXAddl_SXCView_SXDCompactColHdr	= addl->content;	break;
 			}
-			if (addl->sxd == 0x00 || addl->sxd == 0x02 || addl->sxd == 0x19 || addl->sxd == 0x1e)
+			if (addl->sxd == 0x00 || addl->sxd == 0x02 || addl->sxd == 0x19 || addl->sxd == 0x1e || addl->sxd == 0x21 || addl->sxd == 0x22)
 			{
 				elements_.pop_back();
 				continue;

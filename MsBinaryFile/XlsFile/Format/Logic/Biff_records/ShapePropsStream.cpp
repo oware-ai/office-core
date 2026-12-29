@@ -40,6 +40,8 @@
 
 #include "ShapePropsStream.h"
 
+#include <algorithm>
+
 namespace XLS
 {
 
@@ -70,11 +72,14 @@ void ShapePropsStream::readFields(CFRecord& record)
 	_UINT32	cb=0;
 	record >> cb;
 
-	if (cb > 0 && cb + record.getRdPtr() <= record.getDataSize())
+	size_ = cb;
+	const size_t nHere = (std::min)((size_t)cb, record.getDataSize() - record.getRdPtr());
+	if (nHere > 0)
 	{
-		xml_ = std::string( record.getCurData<char>(), cb);
-		record.skipNunBytes(cb);
+		xml_ = std::string(record.getCurData<char>(), nHere);
+		record.skipNunBytes(nHere);
 	}
+	complete_ = xml_.size() == size_;
 }
 
 void ShapePropsStream::writeFields(CFRecord& record)

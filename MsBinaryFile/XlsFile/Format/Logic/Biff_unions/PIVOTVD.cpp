@@ -37,6 +37,7 @@
 #include "../Biff_records/Sxvd.h"
 #include "../Biff_records/SXVI.h"
 #include "../Biff_records/SXVDEx.h"
+#include "../Biff_records/SXAddl.h"
 
 namespace XLS
 {
@@ -108,6 +109,10 @@ int PIVOTVD::serialize(std::wostream & strm)
 
 	if (!vd || !vd_ex) return 0;
 
+	SXAddl_SXCField_SXDVer10Info*	info10		= dynamic_cast<SXAddl_SXCField_SXDVer10Info*>(m_info10.get());
+	SXAddl_SXCField12_SXDVer12Info*	info12		= dynamic_cast<SXAddl_SXCField12_SXDVer12Info*>(m_info12.get());
+	SXAddl_SXCField12_SXDAutoshow*	autoshow12	= dynamic_cast<SXAddl_SXCField12_SXDAutoshow*>(m_autoshow12.get());
+
 	CP_XML_WRITER(strm)
 	{
 		CP_XML_NODE(L"pivotField")
@@ -121,7 +126,11 @@ int PIVOTVD::serialize(std::wostream & strm)
 				CP_XML_ATTR(L"dataField", 1); 
 			}
 			
-			CP_XML_ATTR(L"compact",	0); 
+			if (!info12 || !info12->fCompact)			CP_XML_ATTR(L"compact",	0);
+			if (info12 && info12->fHiddenLvl)			CP_XML_ATTR(L"hiddenLevel", 1);
+			if (info12 && info12->fUseMemPropCaption)	CP_XML_ATTR(L"showPropAsCaption", 1);
+			if (info12 && info12->fNotAutoSortDft)		CP_XML_ATTR(L"nonAutoSortDefault", 1);
+			if (info10 && info10->fHideDD)				CP_XML_ATTR(L"showDropDowns", 0);
 			
 			if (vd_ex->ifmt > 0)	
 			{
@@ -138,8 +147,8 @@ int PIVOTVD::serialize(std::wostream & strm)
 			if (vd->fMax)		CP_XML_ATTR(L"maxSubtotal",		1);
 			if (vd->fMin)		CP_XML_ATTR(L"minSubtotal",		1);
 			if (vd->fProduct)	CP_XML_ATTR(L"productSubtotal", 1);
-			if (vd->fStdev)		CP_XML_ATTR(L"stdSubtotal",		1);
-			if (vd->fStdevp)	CP_XML_ATTR(L"stdDevSubtotal",	1);
+			if (vd->fStdev)		CP_XML_ATTR(L"stdDevSubtotal",		1);
+			if (vd->fStdevp)	CP_XML_ATTR(L"stdDevPSubtotal",	1);
 			if (vd->fVariance)	CP_XML_ATTR(L"varSubtotal",		1);
 			if (vd->fVariancep)	CP_XML_ATTR(L"varPSubtotal",	1);
 
@@ -156,19 +165,29 @@ int PIVOTVD::serialize(std::wostream & strm)
 			if (vd_ex->fInsertBlankRow)		CP_XML_ATTR(L"insertBlankRow",	1);
 			if (vd_ex->fPageBreaksBetweenItems)	CP_XML_ATTR(L"insertPageBreak", 1);
 			if (!vd_ex->fTopAutoShow)		CP_XML_ATTR(L"topAutoShow",		0);
-			//if (!vd_ex->fDragToHide)		CP_XML_ATTR(L"dragOff",	0);	//??
+			if (!vd_ex->fDragToHide)		CP_XML_ATTR(L"dragOff",	0);
 			if (vd_ex->fServerBased)		CP_XML_ATTR(L"serverField",		1);
 			
 			//CP_XML_ATTR(L"",				vd_ex->fCalculatedField);
-			CP_XML_ATTR(L"includeNewItemsInFilter", 1); 
+			if (!info12 || !info12->fFilterInclusive)
+				CP_XML_ATTR(L"includeNewItemsInFilter", 1);
+			if (!vd_ex->stSubName.value().empty())
+				CP_XML_ATTR(L"subtotalCaption", vd_ex->stSubName.value());
 
 			//CP_XML_ATTR(L"nonAutoSortDefault", !vd_ex->fAutoSort);
 			if (vd_ex->fAutoSort)
 			{
 			//	vd_ex->isxdiAutoSort
 			
-				if (vd_ex->fAscendSort)	CP_XML_ATTR(L"sortType", L"ascending"); 
+				CP_XML_ATTR(L"sortType", vd_ex->fAscendSort ? L"ascending" : L"descending");
 			}
+			if (vd_ex->fAutoShow)
+				CP_XML_ATTR(L"autoShow", 1);
+
+			const int show_items = autoshow12 ? (int)autoshow12->citmAutoShow : (int)vd_ex->citmAutoShow;
+			if (show_items > 0 && show_items != 10)
+				CP_XML_ATTR(L"itemPageCount", show_items);
+
 			if (vd_ex->isxdiAutoShow >= 0)
 			{
 				CP_XML_ATTR(L"rankBy", vd_ex->isxdiAutoShow);
@@ -182,6 +201,33 @@ int PIVOTVD::serialize(std::wostream & strm)
 					for (size_t i = 0; i < m_arSXVI.size(); i++)
 					{
 						m_arSXVI[i]->serialize(CP_XML_STREAM());
+					}
+				}
+			}
+			if (vd_ex->fAutoSort && vd_ex->isxdiAutoSort >= 0)
+			{
+				// sorted by the values of a data field
+				CP_XML_NODE(L"autoSortScope")
+				{
+					CP_XML_NODE(L"pivotArea")
+					{
+						CP_XML_ATTR(L"dataOnly", 0);
+						CP_XML_ATTR(L"outline", 0);
+						CP_XML_ATTR(L"fieldPosition", 0);
+						CP_XML_NODE(L"references")
+						{
+							CP_XML_ATTR(L"count", 1);
+							CP_XML_NODE(L"reference")
+							{
+								CP_XML_ATTR(L"field", L"4294967294");
+								CP_XML_ATTR(L"count", 1);
+								CP_XML_ATTR(L"selected", 0);
+								CP_XML_NODE(L"x")
+								{
+									CP_XML_ATTR(L"v", vd_ex->isxdiAutoSort);
+								}
+							}
+						}
 					}
 				}
 			}

@@ -40,6 +40,8 @@
 
 #include "CrtMlFrt.h"
 
+#include <algorithm>
+
 //0x0001 chainRecords = [XmlTkMaxFrt] [XmlTkMinFrt] [XmlTkLogBaseFrt]
 //
 //0x0002 chainRecords = [XmlTkStyle] [XmlTkThemeOverride] [XmlTkColorMappingOverride]
@@ -78,17 +80,9 @@ void CrtMlFrt::readFields(CFRecord& record)
 {
 	record >> frtHeader >> cbXmltkChain;
 
-	//xmltkChain.cb = cbXmltkChain;
-	//record >> xmltkChain;
-
-	unsigned char recordVersion = 0, unused = 0;
-	unsigned short xmltkParent = 0;
-
-	record >> recordVersion >> unused >> xmltkParent;
-	
-	record.skipNunBytes(cbXmltkChain - 4);
-
-	record.skipNunBytes(4);
+	const size_t nHere = (std::min)((size_t)cbXmltkChain, record.getDataSize() - record.getRdPtr());
+	chain_ = std::string(record.getCurData<char>(), nHere);
+	record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 }
 
 } // namespace XLS

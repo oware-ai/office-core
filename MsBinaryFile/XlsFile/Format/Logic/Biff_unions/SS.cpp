@@ -42,6 +42,7 @@
 #include "GELFRAME.h"
 #include "SHAPEPROPS.h"
 #include "CRTMLFRT.h"
+#include "ChartStreams.h"
 
 #include"../Biff_records/DataFormat.h"
 #include"../Biff_records/Begin.h"
@@ -222,7 +223,11 @@ const bool SS::loadContent(BinProcessor& proc)
 				}break;
 				case rt_CrtMlFrt:
 				{
-					proc.optional<CRTMLFRT>();
+					if (proc.optional<CRTMLFRT>())
+					{
+						m_arCRTMLFRT.push_back(elements_.back());
+						elements_.pop_back();
+					}
 				}break;
 				case rt_StartBlock:
 				case rt_EndBlock:
@@ -342,23 +347,19 @@ int SS::serialize_default(std::wostream & _stream, int series_type, int ind )
 		//	//generation (series_data_format->iss)
 		//	//TODO
 		//}
-		if (m_PieFormat && (series_type == CHART_TYPE_Doughnut	|| 
+		if (m_isExploded && m_PieFormat && (series_type == CHART_TYPE_Doughnut	|| 
 							series_type == CHART_TYPE_BopPop	|| 
 							series_type == CHART_TYPE_Pie))
 		{
 			m_PieFormat->serialize(_stream);
 		}
-		if (m_Chart3DBarShape && series_type == CHART_TYPE_Bar && m_is3D)
-		{
-			m_Chart3DBarShape->serialize(_stream);
-		}
 		
 		// else in serialize2
-		if (m_isAutoLine && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Scatter))
+		if (m_isAutoLine && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Stock || series_type == CHART_TYPE_Scatter))
 		{
 			CP_XML_NODE(L"c:smooth")
 			{
-				CP_XML_ATTR(L"val", series_format && series_format->fSmoothedLine);
+				CP_XML_ATTR(L"val", series_format && series_format->fSmoothedLine && !m_is3D);
 			}
 		}
 		if (series_format)
@@ -376,7 +377,6 @@ int SS::serialize(std::wostream & _stream, int series_type, int indPt)
 {
 	DataFormat		*series_data_format = dynamic_cast<DataFormat*>		(m_DataFormat.get());
 	SerFmt			*series_format		= dynamic_cast<SerFmt*>			(m_SerFmt.get());
-	MarkerFormat	*marker_format		= dynamic_cast<MarkerFormat*>	(m_MarkerFormat.get());
 
 	int ind = series_data_format->iss;
 
@@ -395,13 +395,19 @@ int SS::serialize(std::wostream & _stream, int series_type, int indPt)
 	{
 		if (series_data_format == NULL) continue;
 
-		if ((bLine || bArea ) || (indPt < 0))
+		if (ChartStreams::WriteShape(_stream, m_arSHAPEPROPS, 0, ChartStreams::LineData(m_LineFormat) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME)))
+		{
+			m_isAutoFill = m_isAutoLine = false;
+			bMarkerEx = m_is3D == false && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Scatter || series_type == CHART_TYPE_Stock);
+		}
+		else if ((bLine || bArea ) || (indPt < 0))
 		{
 			CP_XML_NODE(L"c:spPr")
 			{
 				if (m_is3D == true || (	series_type != CHART_TYPE_Line		&& 
 										series_type != CHART_TYPE_Scatter	&& 
-										series_type != CHART_TYPE_Stock)) 
+										series_type != CHART_TYPE_Stock	&&
+										series_type != CHART_TYPE_Radar))
 				{		
 					if (m_GELFRAME && bArea)			
 					{
@@ -428,7 +434,7 @@ int SS::serialize(std::wostream & _stream, int series_type, int indPt)
 						}
 					}
 				}
-				else 
+				else if (series_type != CHART_TYPE_Radar)
 					bMarkerEx = true;
 				
 				if (m_LineFormat/* && bLine*/)
@@ -469,34 +475,108 @@ int SS::serialize(std::wostream & _stream, int series_type, int indPt)
 						}
 					}
 				}
+				// the shadow of a series with markers is that of the markers
+				if (series_format && series_format->fArShadow && series_type != CHART_TYPE_Line && series_type != CHART_TYPE_Scatter &&
+					series_type != CHART_TYPE_Stock && series_type != CHART_TYPE_Radar)
+					ChartStreams::WriteShadow(CP_XML_STREAM());
 			}
 		}
-		if (m_PieFormat && (series_type == CHART_TYPE_Doughnut	|| 
+		if (m_isExploded && m_PieFormat && (series_type == CHART_TYPE_Doughnut	|| 
 							series_type == CHART_TYPE_BopPop	|| 
 							series_type == CHART_TYPE_Pie))
 		{
 			m_PieFormat->serialize(_stream);
 		}
 
-		if (marker_format &&	series_type != CHART_TYPE_Bubble	&& 
-								series_type != CHART_TYPE_Bar		&&	
-								series_type != CHART_TYPE_BopPop )
+		if (series_type == CHART_TYPE_Bar || series_type == CHART_TYPE_Bubble)
 		{
-			marker_format->serialize(_stream, ind, bMarkerEx ? m_GELFRAME : BaseObjectPtr());
+			CP_XML_NODE(L"c:invertIfNegative") { CP_XML_ATTR(L"val", area && area->fInvertNeg ? 1 : 0); }
 		}
-		else if (/*series_type == CHART_TYPE_Line ||*/ series_type == CHART_TYPE_Scatter)
+		if (indPt >= 0)
 		{
-			CP_XML_NODE(L"c:marker")
-			{
-				CP_XML_NODE(L"c:symbol")
-				{
-					CP_XML_ATTR(L"val", L"none");
-				}
-			}
+			CP_XML_NODE(L"c:bubble3D") { CP_XML_ATTR(L"val", series_type == CHART_TYPE_Bubble && series_format && series_format->f3DBubbles ? 1 : 0); }
 		}
-		
+		serialize_marker(_stream, series_type, ind, bMarkerEx);
 	}
 	return 0;
+}
+
+void SS::serialize_marker(std::wostream & _stream, int series_type, int index, bool bFill)
+{
+	if (m_is3D || (series_type != CHART_TYPE_Line && series_type != CHART_TYPE_Scatter && series_type != CHART_TYPE_Stock && series_type != CHART_TYPE_Radar))
+		return;
+
+	MarkerFormat* marker = dynamic_cast<MarkerFormat*>(m_MarkerFormat.get());
+
+	std::wstringstream shape;
+	const bool bShape = ChartStreams::WriteShape(shape, m_arSHAPEPROPS, 1, ChartStreams::MarkerData(m_MarkerFormat, m_AreaFormat, m_GELFRAME));
+
+	CP_XML_WRITER(_stream)
+	{
+		if (!bShape)
+		{
+			if (marker)
+			{
+				SerFmt* series_format = dynamic_cast<SerFmt*>(m_SerFmt.get());
+				marker->m_bShadow = series_format && series_format->fArShadow;
+				marker->serialize(_stream, index, bFill ? m_GELFRAME : BaseObjectPtr());
+			}
+			else if (series_type == CHART_TYPE_Scatter)
+			{
+				CP_XML_NODE(L"c:marker")
+				{
+					CP_XML_NODE(L"c:symbol") { CP_XML_ATTR(L"val", L"none"); }
+				}
+			}
+			break;
+		}
+		static const wchar_t* symbols[] = { L"none", L"diamond", L"square", L"triangle", L"x", L"star", L"dot", L"dash", L"circle", L"plus" };
+		const int nFirst = 0x23;
+
+		double	dSymbol		= 0;
+		int		nSymbol		= CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMarker, dSymbol) ? (int)dSymbol - nFirst : -1;
+		if (nSymbol < 0 && marker && marker->imk == 0)
+			nSymbol = 0;
+
+		const bool bSymbol = nSymbol >= 0 && nSymbol < 10;
+		if (!bSymbol && shape.str().empty()) break; // automatic
+
+		CP_XML_NODE(L"c:marker")
+		{
+			if (bSymbol)
+			{
+				CP_XML_NODE(L"c:symbol") { CP_XML_ATTR(L"val", symbols[nSymbol]); }
+			}
+			if (nSymbol != 0)
+			{
+				if (marker && marker->miSize >= 40 && marker->miSize <= 1440)
+				{
+					CP_XML_NODE(L"c:size") { CP_XML_ATTR(L"val", marker->miSize / 20); }
+				}
+				CP_XML_STREAM() << shape.str();
+			}
+		}
+	}
+}
+
+bool SS::has_drawing_ml()
+{
+	std::wstringstream shape;
+	return ChartStreams::WriteShape(shape, m_arSHAPEPROPS, 0, ChartStreams::LineData(m_LineFormat) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME));
+}
+
+void SS::serialize_line(std::wostream & _stream)
+{
+	if (ChartStreams::WriteShape(_stream, m_arSHAPEPROPS, 0, ChartStreams::LineData(m_LineFormat) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME)) || !m_LineFormat)
+		return;
+
+	CP_XML_WRITER(_stream)
+	{
+		CP_XML_NODE(L"c:spPr")
+		{
+			m_LineFormat->serialize(CP_XML_STREAM());
+		}
+	}
 }
 
 int SS::serialize2(std::wostream & _stream, int series_type)
@@ -508,26 +588,19 @@ int SS::serialize2(std::wostream & _stream, int series_type)
 
 	CP_XML_WRITER(_stream)    
 	{
-		if (m_Chart3DBarShape && series_type == CHART_TYPE_Bar && m_is3D)
-		{
-			m_Chart3DBarShape->serialize(_stream);
-		}
 
 		if (series_type == CHART_TYPE_Bubble)
 		{
-			if ((series_format) && (series_format->f3DBubbles == true))
-			{
-				CP_XML_NODE(L"c:bubble3D"){	CP_XML_ATTR (L"val" , 1);}
-			}
+			CP_XML_NODE(L"c:bubble3D") { CP_XML_ATTR (L"val", series_format && series_format->f3DBubbles ? 1 : 0); }
 		}
 		
-		if (m_isAutoLine == false && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Scatter))
+		if (m_isAutoLine == false && (series_type == CHART_TYPE_Line || series_type == CHART_TYPE_Stock || series_type == CHART_TYPE_Scatter))
 		{
 			if (series_format)
 			{
 				CP_XML_NODE(L"c:smooth")
 				{
-					CP_XML_ATTR(L"val", series_format->fSmoothedLine);
+					CP_XML_ATTR(L"val", series_format->fSmoothedLine && !m_is3D);
 				}
 			}
 			else

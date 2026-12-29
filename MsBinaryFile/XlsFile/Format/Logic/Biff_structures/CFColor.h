@@ -56,6 +56,8 @@ public:
 	virtual void load(CFRecord& record);
     virtual void save(CFRecord& record);
 
+    int serialize(std::wostream & stream);
+
 	XColorType	xclrType;
     ColorICV	icv = 0;
 	LongRGBA	rgb;

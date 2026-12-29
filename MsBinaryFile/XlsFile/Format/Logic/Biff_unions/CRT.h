@@ -68,12 +68,14 @@ public:
 
 	std::vector<BaseObjectPtr>	m_arDFTTEXT;
 	std::vector<BaseObjectPtr>	m_arSHAPEPROPS;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 
 //-----------------------------------------------------------------------
 	std::wstring	getOoxChartType();
 	bool			m_bIs3D;
 	int				m_iChartType;
 	int				m_indexCrt;
+	size_t			m_countSeries = 0;
 
 	int				m_indAXISPARENT;
 };

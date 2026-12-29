@@ -105,7 +105,11 @@ const bool LD::loadContent(BinProcessor& proc)
 		m_TEXTPROPS = elements_.back();
 		elements_.pop_back();
 	}
-	proc.optional<CRTMLFRT>();
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
+	{
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
+		elements_.pop_back();
+	}
 	if(proc.mandatory<End>())
 		elements_.pop_back();
 	return true;
@@ -141,6 +145,9 @@ int LD::serialize (std::wostream & _stream, const std::wstring & entries)
 	{
 		legend->m_CrtLayout12 = m_CrtLayout12;
 
+		double overlay = 0;
+		legend->m_bOverlay = CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingOverlay, overlay) && overlay != 0;
+
 		legend->serialize(_stream, m_countSeries);
 	}else if (m_CrtLayout12)
 		m_CrtLayout12->serialize(_stream);
@@ -153,7 +160,7 @@ int LD::serialize (std::wostream & _stream, const std::wstring & entries)
 		m_FRAME->serialize(_stream);
 
 	if (att)
-		att->serialize_txPr(_stream);
+		att->serialize_txPr(_stream, m_TEXTPROPS);
 
 	return 0;
 }

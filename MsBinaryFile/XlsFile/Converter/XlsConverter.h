@@ -122,7 +122,7 @@ public:
 
 	void convert(XLS::BaseObject *xls_unknown);
 
-	void convert_common(XLS::CommonSubstream* strm);
+	void convert_common(XLS::CommonSubstream* strm, bool chart_sheet = false);
 
 	void convert(XLS::WorkbookStreamObject		* woorkbook);
 	void convert(XLS::WorksheetSubstream		* sheet);

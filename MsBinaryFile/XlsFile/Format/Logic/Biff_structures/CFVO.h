@@ -54,6 +54,8 @@ public:
     unsigned char		cfvoType = 0;
 	CFVOParsedFormula	fmla;
     double				numValue = 0;
+
+	int serialize(std::wostream & stream, bool atThreshold = true);
 };
 
 typedef boost::shared_ptr<CFVO> CFVOPtr;

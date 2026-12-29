@@ -106,6 +106,8 @@ int PIVOTPI::serialize(std::wostream & strm)
 			CP_XML_NODE(L"pageField")
 			{
 				CP_XML_ATTR(L"fld",	page_items->m_arItems[i].isxvd); 
+				if (page_items->m_arItems[i].isxvi >= 0 && page_items->m_arItems[i].isxvi != 0x7FFD)
+					CP_XML_ATTR(L"item", page_items->m_arItems[i].isxvi);
 				CP_XML_ATTR(L"hier",0); 
 			}
 		}

@@ -56,6 +56,8 @@ public:
     void writeFields(CFRecord& record);
 
 	static const ElementType	type = typeGridSet;
+
+	bool fGridSet = true;
 };
 
 } // namespace XLS

@@ -56,6 +56,8 @@ public:
     unsigned char cStates = 0;
     unsigned char iIconSet = 0;
 
+	static std::wstring getSetName(_UINT32 set);
+
 	bool fIconOnly = false;
 	bool fReverse = false;
 

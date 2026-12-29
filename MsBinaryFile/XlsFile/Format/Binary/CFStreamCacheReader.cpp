@@ -148,6 +148,37 @@ void CFStreamCacheReader::skipNunBytes(const size_t n)
 		stream_->seekFromCurForward(n);
 	}
 }
+// Excel wraps the records of chart elements that Excel 97 does not know, so that Excel 97 skips them
+CFRecordPtr CFStreamCacheReader::readRecord()
+{
+	CFRecordPtr record(new CFRecord(stream_, global_info_));
+
+	const auto number = [&record](size_t pos)
+	{
+		const unsigned char* data = reinterpret_cast<const unsigned char*>(record->getData());
+		return static_cast<unsigned short>(data[pos] | (data[pos + 1] << 8));
+	};
+	const size_t header_size = 4;
+
+	if (record->getTypeId() == rt_StartObject && record->getDataSize() >= header_size + 2)
+	{
+		const unsigned short kind = number(header_size);
+		unwrap_ = (kind == 0x0010 || kind == 0x0012); // the labels of display units and extended data labels
+	}
+	else if (record->getTypeId() == rt_EndObject)
+	{
+		unwrap_ = false;
+	}
+	else if (unwrap_ && record->getTypeId() == rt_FrtWrapper && record->getDataSize() >= header_size + 4)
+	{
+		const size_t size = (std::min)((size_t)number(header_size + 2), (size_t)record->getDataSize() - header_size - 4);
+
+		CFRecordPtr wrapped(new CFRecord(number(header_size), global_info_));
+		wrapped->appendRawData(record->getData() + header_size + 4, size);
+		return wrapped;
+	}
+	return record;
+}
 // Reads the next CFRecord from the CFStream and if its type is not the desired one, caches it for the next call
 CFRecordPtr CFStreamCacheReader::getNextRecord(const CFRecordType::TypeId desirable_type, const bool gen_except)
 {
@@ -175,7 +206,7 @@ CFRecordPtr CFStreamCacheReader::getNextRecord(const CFRecordType::TypeId desira
 						records_cache.erase(it);
 						if(!stream_->isEOF())
 						{
-							records_cache.push_back(CFRecordPtr(new CFRecord(stream_, global_info_)));
+							records_cache.push_back(readRecord());
 						}
 						it = good;
 						++it;
@@ -232,7 +263,7 @@ const size_t CFStreamCacheReader::readFromStream(const size_t num_of_records_min
 
 	while(records_cache.size() < num_of_records_min_necessary && ((stream_) && (!stream_->isEOF())))
 	{
-		records_cache.push_back(CFRecordPtr(new CFRecord(stream_, global_info_)));
+		records_cache.push_back(readRecord());
 	}
 
 	checkAndAppendContinueData();
@@ -256,7 +287,7 @@ void CFStreamCacheReader::checkAndAppendContinueData()
 			records_cache.erase(it); // now 'it' is invalid
 			if(!stream_->isEOF())
 			{
-				records_cache.push_back(CFRecordPtr(new CFRecord(stream_, global_info_)));
+				records_cache.push_back(readRecord());
 			}
 			it = good;
 			++it; // Now it may became end(), checked in 'for'

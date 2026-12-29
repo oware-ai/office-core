@@ -103,6 +103,7 @@ public:
 	const int		RegistrDxfn			(const std::wstring& dx_style);
 	_UINT16			RegisterNumFormat	(_UINT16 ifmt, const std::wstring & format_code);
 	void			RegisterNumFormat	(BaseObjectPtr element);
+	std::wstring	GetNumFormat		(_UINT16 ifmt) const; // the format code; "General" if the file does not have it
 	void			RegisterPaletteColor(int id, const std::wstring & argb);
     
 	void			GetDigitFontSizePixels();
@@ -112,6 +113,13 @@ public:
 	bool									bVbaProjectExist;
 	bool									bMacrosExist;
 	bool									bWorkbookProtectExist;
+	bool									bDate1904 = false;
+
+	_UINT32									nCalcId = 0;
+	bool									bFullPrecision = true;
+	bool									bConcurrentCalc = true;
+	_UINT32									nCalcThreads = 0; // set by the user
+	bool									bForceFullCalc = false;
 
 	std::string								sTheme;
 
@@ -236,6 +244,9 @@ public:
 
 	std::map<std::wstring, int>		mapUserDxfs;
 	std::vector<std::wstring>		arrUserDxfs;
+
+	std::string						xfsData;		// the cell formats as they were read, for their checksum
+	std::wstring					richTextFont;	// <rPr> of text in the font of the workbook
 
 	std::wstringstream				connections_stream;
 	

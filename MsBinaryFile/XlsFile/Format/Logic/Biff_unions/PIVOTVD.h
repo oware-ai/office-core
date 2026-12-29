@@ -58,6 +58,11 @@ public:
 	BaseObjectPtr				m_Sxvd;
 	std::vector<BaseObjectPtr>	m_arSXVI;
 	BaseObjectPtr				m_SXVDEx;
+
+	// what newer programs added, found by the name of the field
+	BiffStructurePtr			m_info10;
+	BiffStructurePtr			m_info12;
+	BiffStructurePtr			m_autoshow12;
 };
 
 } // namespace XLS

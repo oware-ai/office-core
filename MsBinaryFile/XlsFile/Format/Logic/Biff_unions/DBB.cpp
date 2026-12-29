@@ -115,7 +115,7 @@ int DBB::serialize(std::wostream & strm)
 				{
 					m_arSXOPER[indexOPER++]->serialize(CP_XML_STREAM());
 				}
-				else if (posBlob < dbb->size)
+				else if (dbb && posBlob < dbb->size)
 				{
 					if (arPivotCacheFieldShortSize[i])//fShortIitms
 					{

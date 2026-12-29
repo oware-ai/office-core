@@ -59,6 +59,7 @@ public:
 	BaseObjectPtr				m_AxesUsed;
 	BaseObjectPtr				m_ShtProps;
 	BaseObjectPtr				m_TEXTPROPS;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 	BaseObjectPtr				m_DAT;
 	BaseObjectPtr				m_CrtLayout12A;
 

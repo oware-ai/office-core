@@ -48,6 +48,7 @@
 #include "../../../OOXML/PPTXFormat/Logic/SpTreeElem.h"
 #include "../../../OOXML/PPTXFormat/Logic/Shape.h"
 #include "../../../OOXML/PPTXFormat/Logic/SpTree.h"
+#include "../../../OOXML/PPTXFormat/Logic/CxnSp.h"
 
 #include "../../Common/Vml/PPTShape/PptShape.h"
 #include "../../Common/Vml/PPTShape/Ppt2PptxShapeConverter.h"
@@ -543,6 +544,32 @@ void xlsx_drawing_context::set_shape_id(int id)
 
 	current_drawing_states->back()->shape_id = (MSOSPT)id;
 }
+void xlsx_drawing_context::set_connector()
+{
+	if (current_drawing_states == nullptr) return;
+	if (current_drawing_states->empty()) return;
+
+	_drawing_state_ptr & state = current_drawing_states->back();
+	state->bConnector = true;
+
+	std::map<int, _connection>::const_iterator found = connections_.find(state->id);
+	if (found == connections_.end()) return;
+
+	for (int i = 0; i < 2; ++i)
+	{
+		state->connectedId[i]	= found->second.id[i];
+		state->connectedSite[i]	= found->second.site[i];
+	}
+}
+void xlsx_drawing_context::add_connection(int id, int id_start, int site_start, int id_end, int site_end)
+{
+	_connection connection = { { id_start, id_end }, { site_start, site_end } };
+	connections_[id] = connection;
+}
+void xlsx_drawing_context::clear_connections()
+{
+	connections_.clear();
+}
 void xlsx_drawing_context::set_alternative_drawing(const std::wstring & xml_data)
 {
 	if (xml_data.empty()) return;
@@ -616,7 +643,12 @@ void xlsx_drawing_context::reset_alternative_drawing()
 			{
 				bool bWordArt = shape->txBody->bodyPr->prstTxWarp.IsInit();
 
-				if (bWordArt || ((!shape->txBody->Paragrs.empty()) && (!shape->txBody->Paragrs[0].RunElems.empty())))
+				bool bText = bWordArt;
+				for (size_t i = 0; !bText && i < shape->txBody->Paragrs.size(); ++i)
+				{
+					bText = !shape->txBody->Paragrs[i].RunElems.empty();
+				}
+				current_drawing_states->back()->bEmptyTextAlternative = !bText;
 				{
 					shape->txBody->toXmlWriter(&writer);
 					current_drawing_states->back()->xmlTxBodyAlternative = writer.GetXmlString();
@@ -634,6 +666,42 @@ void xlsx_drawing_context::reset_alternative_drawing()
 			{
 				shape->spPr.EffectList.toXmlWriter(&writer);
 
+				current_drawing_states->back()->xmlEffectAlternative = writer.GetXmlString();
+				writer.ClearNoAttack();
+			}
+		}
+		auto keep_line = [&](PPTX::Logic::SpPr& spPr)
+		{
+			current_drawing_states->back()->bAlternative = true;
+			if (spPr.ln.IsInit())
+			{
+				spPr.ln->toXmlWriter(&writer);
+				current_drawing_states->back()->xmlLineAlternative = writer.GetXmlString();
+				writer.ClearNoAttack();
+			}
+		};
+		if (shape.IsInit())
+			keep_line(shape->spPr);
+
+		smart_ptr<PPTX::Logic::CxnSp> connector = oElement->GetElem().smart_dynamic_cast<PPTX::Logic::CxnSp>();
+		if (connector.IsInit())
+		{
+			set_connector();
+			keep_line(connector->spPr);
+
+			connector->spPr.Geometry.toXmlWriter(&writer);
+			current_drawing_states->back()->xmlGeomAlternative = writer.GetXmlString();
+			writer.ClearNoAttack();
+
+			if (connector->style.IsInit())
+			{
+				connector->style->toXmlWriter(&writer);
+				current_drawing_states->back()->xmlStyleAlternative = writer.GetXmlString();
+				writer.ClearNoAttack();
+			}
+			if (connector->spPr.EffectList.is_init())
+			{
+				connector->spPr.EffectList.toXmlWriter(&writer);
 				current_drawing_states->back()->xmlEffectAlternative = writer.GetXmlString();
 				writer.ClearNoAttack();
 			}
@@ -1170,7 +1238,7 @@ void xlsx_drawing_context::serialize_vml_shape(_drawing_state_ptr & drawing_stat
 			CP_XML_NODE(L"v:fill")
 			{
 				CP_XML_ATTR(L"color", std::wstring(L"#") + drawing_state->fill.color.sRGB);
-				if (drawing_state->fill.color.opacity > 0.00001)
+				if (drawing_state->fill.color.opacity >= 0)
 				{
 					CP_XML_ATTR(L"opacity", drawing_state->fill.color.opacity * 65536);
 				}			
@@ -1193,7 +1261,7 @@ void xlsx_drawing_context::serialize_vml_shape(_drawing_state_ptr & drawing_stat
 				else if (drawing_state->fill.type == fillGradient || drawing_state->fill.type == fillGradientOne)
 				{
 					CP_XML_ATTR(L"color2", std::wstring(L"#") + drawing_state->fill.color2.sRGB);
-					if (drawing_state->fill.color2.opacity > 0.00001)
+					if (drawing_state->fill.color2.opacity >= 0)
 					{
 						CP_XML_ATTR(L"opacity2", drawing_state->fill.color2.opacity * 65536);
 					}
@@ -1624,6 +1692,23 @@ void xlsx_drawing_context::serialize_control(_drawing_state_ptr & drawing_state)
 
 	serialize_vml_shape(drawing_state);
 }
+static std::wstring connector_type(MSOSPT type)
+{
+	switch (type)
+	{
+	case msosptLine:				return L"line";
+	case msosptStraightConnector1:	return L"straightConnector1";
+	case msosptBentConnector2:		return L"bentConnector2";
+	case msosptBentConnector3:		return L"bentConnector3";
+	case msosptBentConnector4:		return L"bentConnector4";
+	case msosptBentConnector5:		return L"bentConnector5";
+	case msosptCurvedConnector2:	return L"curvedConnector2";
+	case msosptCurvedConnector3:	return L"curvedConnector3";
+	case msosptCurvedConnector4:	return L"curvedConnector4";
+	case msosptCurvedConnector5:	return L"curvedConnector5";
+	default:						return L"";
+	}
+}
 void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 {
 	if (drawing_state->vml_HF_mode_) 
@@ -1655,13 +1740,22 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 		if (drawing_state->shape_id == msosptTextBox)	drawing_state->bTextBox = true;
 	}
 	
+	const bool connector = drawing_state->bConnector && drawing_state->type == external_items::typeShape && !drawing_state->bTextBox;
+	if (connector && drawing_state->xmlGeomAlternative.empty())
+	{
+		const std::wstring preset = connector_type(drawing_state->shape_id);
+		if (!preset.empty()) prstGeom = preset;
+	}
+
 	CP_XML_WRITER(strm)    
 	{
-		CP_XML_NODE(L"xdr:sp")
+		CP_XML_NODE(connector ? L"xdr:cxnSp" : L"xdr:sp")
 		{ 
 			CP_XML_ATTR(L"macro", drawing_state->object.macro);
+			if (!connector)
+				CP_XML_ATTR(L"textlink", drawing_state->textLink);
 
-			CP_XML_NODE(L"xdr:nvSpPr")
+			CP_XML_NODE(connector ? L"xdr:nvCxnSpPr" : L"xdr:nvSpPr")
 			{
 				CP_XML_NODE(L"xdr:cNvPr")
 				{
@@ -1714,9 +1808,20 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 					//	}
 					//}
 				}
-				CP_XML_NODE(L"xdr:cNvSpPr")
+				CP_XML_NODE(connector ? L"xdr:cNvCxnSpPr" : L"xdr:cNvSpPr")
 				{
 					if (drawing_state->bTextBox)CP_XML_ATTR(L"txBox", 1);
+
+					for (int i = 0; connector && i < 2; ++i)
+					{
+						if (drawing_state->connectedId[i] <= 0) continue;
+
+						CP_XML_NODE(i == 0 ? L"a:stCxn" : L"a:endCxn")
+						{
+							CP_XML_ATTR(L"id", drawing_state->connectedId[i]);
+							CP_XML_ATTR(L"idx", drawing_state->connectedSite[i]);
+						}
+					}
 					//CP_XML_NODE(L"a:spLocks")
 					//{
 					//	CP_XML_ATTR(L"noGrp", 1); 
@@ -1744,6 +1849,16 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 							{
 								CP_XML_NODE(L"a:avLst")
 								{
+									for (size_t i = 0; connector && i < drawing_state->custom_adjustValues.size(); i++)
+									{
+										if (!drawing_state->custom_adjustValues[i]) continue;
+
+										CP_XML_NODE(L"a:gd")
+										{
+											CP_XML_ATTR(L"name", L"adj" + std::to_wstring(i + 1));
+											CP_XML_ATTR(L"fmla", L"val " + std::to_wstring((int)(*drawing_state->custom_adjustValues[i] * 100000. / 21600.)));
+										}
+									}
 									// need recalculation
 									//for (size_t i = 0; i < drawing_state->custom_adjustValues.size(); i++)
 									//{
@@ -1775,7 +1890,7 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 						}
 					}
 				}
-				if (!is_lined_shape(drawing_state))
+				if (!connector && !is_lined_shape(drawing_state))
 				{
 					if (!drawing_state->xmlFillAlternative.empty() && 
 						std::wstring::npos == drawing_state->xmlFillAlternative.find(L"r:emb")) //Family budget (monthly)1.xls
@@ -1787,7 +1902,18 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 						serialize_fill(CP_XML_STREAM(), drawing_state);
 					}
 				}
-				serialize_line(CP_XML_STREAM(), drawing_state);	
+				if (drawing_state->bAlternative && std::wstring::npos == drawing_state->xmlLineAlternative.find(L"r:emb"))
+				{
+					// without a line of its own the style has it
+					if (drawing_state->xmlLineAlternative.empty() && drawing_state->xmlStyleAlternative.empty())
+						serialize_line(CP_XML_STREAM(), drawing_state);
+					else
+						CP_XML_STREAM() << drawing_state->xmlLineAlternative;
+				}
+				else
+				{
+					serialize_line(CP_XML_STREAM(), drawing_state);
+				}
 				
 				if (!drawing_state->xmlEffectAlternative.empty())
 				{
@@ -1831,7 +1957,8 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 			{
 				CP_XML_STREAM() << drawing_state->xmlStyleAlternative;
 			}
-			serialize_text(CP_XML_STREAM(), drawing_state);
+			if (!connector)
+				serialize_text(CP_XML_STREAM(), drawing_state);
 		}
 	}
 
@@ -2129,59 +2256,94 @@ void xlsx_drawing_context::serialize_gradient_fill(std::wostream & stream, _draw
 
 			CP_XML_NODE(L"a:gsLst")
 			{
-				if (fill.colorsPosition.empty() && fill.focus != 0)
-				{
-					if (fill.focus > 0)
-					{
-						fill.colorsPosition.push_back(std::pair<double, _color>(0., fill.color));
-						fill.colorsPosition.push_back(std::pair<double, _color>(fill.focus/100., fill.color2));
-						fill.colorsPosition.push_back(std::pair<double, _color>(1., fill.color));
-					}
-					else if (fill.focus < 0)
-					{
-						fill.colorsPosition.push_back(std::pair<double, _color>(0., fill.color2));
-						fill.colorsPosition.push_back(std::pair<double, _color>(-fill.focus/100., fill.color));
-						fill.colorsPosition.push_back(std::pair<double, _color>(1., fill.color2));
-					}
-				}
-
-				if ( !fill.colorsPosition.empty() )
-				{
-					for (size_t i = 0; i < fill.colorsPosition.size(); i++)
-					{
-						CP_XML_NODE(L"a:gs")
-						{
-							CP_XML_ATTR(L"pos",  (int)(fill.colorsPosition[i].first * 100000));
-							serialize_color(CP_XML_STREAM(), fill.colorsPosition[i].second, fill.colorsPosition[i].second.opacity);
-							//check that if there are indexes here, they are taken from software ones and not from user ones (see below)
-						}
-					}
-				}
-				else
+				for (const std::pair<double, _color>& stop : get_gradient_stops(fill))
 				{
 					CP_XML_NODE(L"a:gs")
 					{
-						fill.color.bScheme = false; // by general indices
-						CP_XML_ATTR(L"pos", 0);
-						serialize_color(CP_XML_STREAM(), fill.color, fill.color.opacity);
-					}
-					CP_XML_NODE(L"a:gs")
-					{
-						fill.color2.bScheme = false; // by general indices
-						CP_XML_ATTR(L"pos", 100000);
-						serialize_color(CP_XML_STREAM(), fill.color2, fill.color2.opacity);
+						CP_XML_ATTR(L"pos", (int)(stop.first * 100000));
+						serialize_color(CP_XML_STREAM(), stop.second, stop.second.opacity);
 					}
 				}
 			}
-			CP_XML_NODE(L"a:lin")
+			if (fill.path)
 			{
-				int val = 90 - fill.angle;
-				if (val < 0) val = 0;
-				CP_XML_ATTR(L"ang", val * 60000);
-				CP_XML_ATTR(L"scaled", 1);
+				CP_XML_NODE(L"a:path")
+				{
+					CP_XML_ATTR(L"path", L"rect");
+					CP_XML_NODE(L"a:fillToRect")
+					{
+						CP_XML_ATTR(L"l", (int)(fill.path_rect[0] * 100000));
+						CP_XML_ATTR(L"t", (int)(fill.path_rect[1] * 100000));
+						CP_XML_ATTR(L"r", (int)((1 - fill.path_rect[2]) * 100000));
+						CP_XML_ATTR(L"b", (int)((1 - fill.path_rect[3]) * 100000));
+					}
+				}
+			}
+			else
+			{
+				CP_XML_NODE(L"a:lin")
+				{
+					double angle = fmod(90 - fill.angle, 360.);
+					if (angle < 0) angle += 360;
+
+					CP_XML_ATTR(L"ang", (int)(angle * 60000));
+					CP_XML_ATTR(L"scaled", in_chart_ ? 0 : 1);
+				}
 			}
 		}
 	}
+}
+
+// The colors from the start to the end of the gradient. The focus is where its last color is: at the end (100), at the
+// start (0) or in between, with the first color on both sides. Below 0 the order of the colors is the other way round.
+std::vector<std::pair<double, _color>> xlsx_drawing_context::get_gradient_stops(const _drawing_state::_fill & fill)
+{
+	std::vector<std::pair<double, _color>> colors = fill.colorsPosition, result;
+
+	if (colors.empty())
+	{
+		colors.push_back(std::make_pair(0., fill.color));
+		colors.push_back(std::make_pair(1., fill.color2));
+
+		for (std::pair<double, _color>& stop : colors)
+			stop.second.bScheme = false; // by general indices
+	}
+	else if (fill.color.opacity >= 0 || fill.color2.opacity >= 0)
+	{
+		// the colors in between have no opacity of their own
+		const double last	= fill.color.opacity >= 0 ? fill.color.opacity : 1.;
+		const double first	= fill.color2.opacity >= 0 ? fill.color2.opacity : 1.;
+
+		for (std::pair<double, _color>& stop : colors)
+			stop.second.opacity = first + (last - first) * stop.first;
+	}
+
+	double focus = fill.focus / 100.;
+	if (focus < 0)
+	{
+		focus += 1;
+		for (std::pair<double, _color>& stop : colors)
+			stop.first = 1 - stop.first;
+		std::reverse(colors.begin(), colors.end());
+	}
+	if (focus > 1) focus = 1;
+	if (focus < 0) focus = 0;
+
+	if (focus > 0)
+	{
+		for (const std::pair<double, _color>& stop : colors)
+			result.push_back(std::make_pair(stop.first * focus, stop.second));
+	}
+	if (focus < 1)
+	{
+		for (size_t i = colors.size(); i > 0; --i)
+		{
+			if (focus > 0 && i == colors.size() && colors[i - 1].first >= 1)
+				continue; // is there already
+			result.push_back(std::make_pair(1 - colors[i - 1].first * (1 - focus), colors[i - 1].second));
+		}
+	}
+	return result;
 }
 
 void xlsx_drawing_context::serialize_anchor (std::wostream & stream, _drawing_state_ptr & drawing_state, std::wstring ns)
@@ -2284,7 +2446,7 @@ void xlsx_drawing_context::serialize_color	(std::wostream & stream, const _color
 			CP_XML_NODE(L"a:srgbClr")
 			{
 				CP_XML_ATTR(L"val", color.sRGB);		
-				if (opacity > 0.00001)
+				if (opacity >= 0 && opacity < 1)
 				{
 					CP_XML_NODE(L"a:alpha")
 					{
@@ -2298,7 +2460,7 @@ void xlsx_drawing_context::serialize_color	(std::wostream & stream, const _color
 			CP_XML_NODE(L"a:schemeClr")
 			{
 				CP_XML_ATTR(L"val",  shemeColor[color.index]);		
-				if (opacity > 0.00001)
+				if (opacity >= 0 && opacity < 1)
 				{
 					CP_XML_NODE(L"a:alpha")
 					{
@@ -2312,7 +2474,7 @@ void xlsx_drawing_context::serialize_color	(std::wostream & stream, const _color
 			CP_XML_NODE(L"a:srgbClr")
 			{
 				CP_XML_ATTR(L"val", standart_color[color.index - 8]);		
-				if (opacity > 0.00001)
+				if (opacity >= 0 && opacity < 1)
 				{
 					CP_XML_NODE(L"a:alpha")
 					{
@@ -2334,7 +2496,12 @@ void xlsx_drawing_context::serialize_color	(std::wostream & stream, const _color
 void xlsx_drawing_context::serialize_text(std::wostream & stream, _drawing_state_ptr & drawing_state)
 {
 	if (!drawing_state) return;
-	if (drawing_state->text.content.empty() && drawing_state->wordart.text.empty()) return;
+	const bool no_text = drawing_state->text.content.empty() && drawing_state->wordart.text.empty();
+	if (no_text != drawing_state->bEmptyTextAlternative)
+	{
+		if (no_text) return;
+		drawing_state->xmlTxBodyAlternative.clear();
+	}
 	
 	if (!drawing_state->xmlTxBodyAlternative.empty())
 	{
@@ -2581,7 +2748,7 @@ void xlsx_drawing_context::serialize_bitmap_fill(std::wostream & stream, _drawin
 						CP_XML_ATTR(L"thresh", *fill.biLevel * 1000);
 					}
 				}
-				if (fill.color.opacity > 0.00001)
+				if (fill.color.opacity >= 0)
 				{
 					CP_XML_NODE(L"a:alphaModFix")
 					{
@@ -2631,7 +2798,8 @@ void xlsx_drawing_context::serialize(std::wostream & stream, _drawing_state_ptr 
 	{
 		CP_XML_NODE(sNodeAnchor)
 		{ 
-			//if (drawing_state->anchor.type == 1) CP_XML_ATTR(L"editAs", L"oneCell");
+			if (drawing_state->type_anchor == 1 && drawing_state->keep_place > 0)
+				CP_XML_ATTR(L"editAs", drawing_state->keep_place == 1 ? L"oneCell" : L"absolute");
 
 			serialize_anchor(CP_XML_STREAM(), drawing_state);
 
@@ -3215,6 +3383,20 @@ void xlsx_drawing_context::set_fill_angle (double val)
 
 	current_drawing_states->back()->fill.angle = val;
 }
+void xlsx_drawing_context::set_fill_path (bool val)
+{
+	if (current_drawing_states == nullptr) return;
+	if (current_drawing_states->empty()) return;
+
+	current_drawing_states->back()->fill.path = val;
+}
+void xlsx_drawing_context::set_fill_path_rect (int side, double val)
+{
+	if (current_drawing_states == nullptr) return;
+	if (current_drawing_states->empty() || side < 0 || side > 3) return;
+
+	current_drawing_states->back()->fill.path_rect[side] = val;
+}
 void xlsx_drawing_context::set_fill_focus (int val)
 {
 	if (current_drawing_states == nullptr) return;	
@@ -3658,6 +3840,20 @@ void xlsx_drawing_context::set_wordart_spacing	(double val)
 	if (current_drawing_states->empty()) return;
 
 	current_drawing_states->back()->wordart.spacing = val;
+}
+void xlsx_drawing_context::set_text_link (const std::wstring & formula)
+{
+	if (current_drawing_states == nullptr) return;
+	if (current_drawing_states->empty()) return;
+
+	current_drawing_states->back()->textLink = formula;
+}
+void xlsx_drawing_context::set_keep_place (bool place, bool size)
+{
+	if (current_drawing_states == nullptr) return;
+	if (current_drawing_states->empty()) return;
+
+	current_drawing_states->back()->keep_place = size ? (place ? 2 : 1) : 0;
 }
 void xlsx_drawing_context::set_text (const std::wstring & text)
 {

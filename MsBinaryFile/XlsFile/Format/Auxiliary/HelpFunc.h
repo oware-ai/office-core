@@ -77,6 +77,8 @@ namespace STR
 
 	const std::wstring	wchar_t2hex_str		(const wchar_t val);
 	const std::wstring	escape_ST_Xstring	(const std::wstring& str);
+	// the shortest text that is read back as the same number
+	const std::wstring	double2short(const double val);
 	const std::wstring	unescape_ST_Xstring	(const std::wstring& str);
 
 	const std::wstring	toARGB		(const _UINT32 rgba);

@@ -56,7 +56,9 @@ BaseObjectPtr GridSet::clone()
 
 void GridSet::readFields(CFRecord& record)
 {
-	record.skipNunBytes(2); // reserved
+	unsigned short value = 1;
+	record >> value;
+	fGridSet = (value != 0);
 }
 
 void GridSet::writeFields(CFRecord& record)

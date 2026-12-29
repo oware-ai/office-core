@@ -55,7 +55,12 @@ BaseObjectPtr ContinueFrt12::clone()
 
 
 void ContinueFrt12::readFields(CFRecord& record)
-{		
+{
+	const size_t nHeader = 12;
+	if (record.getDataSize() <= nHeader) return;
+
+	rgb.assign(record.getData() + nHeader, record.getData() + record.getDataSize());
+	record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 }
 
 void ContinueFrt12::writeFields(CFRecord& record)

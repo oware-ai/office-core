@@ -79,14 +79,8 @@ int	Pie::serialize(std::wostream & _stream)
 {
 	CP_XML_WRITER(_stream)    
 	{
-		if (anStart > 0)
-		{
-			CP_XML_NODE(L"c:firstSliceAng")
-			{
-				CP_XML_ATTR (L"val" , anStart);
-			}
-		}
-		if (pcDonut > 0 && pcDonut != 10)
+		CP_XML_NODE(L"c:firstSliceAng") { CP_XML_ATTR (L"val" , anStart); }
+		if (pcDonut > 0)
 		{
 			CP_XML_NODE(L"c:holeSize")
 			{

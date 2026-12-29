@@ -67,10 +67,11 @@ public:
 	BaseObjectPtr	m_AxcExt;
 	BaseObjectPtr	m_CatLab;
 
-	BaseObjectPtr	m_CRTMLFRT;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 
 //---------------------------------
-	bool m_bSecondary;
+	bool			m_bSecondary = false;
+	std::wstring	m_sPosition = L"b";	// the side of the plot area
 	bool bDataAxis;
 };
 

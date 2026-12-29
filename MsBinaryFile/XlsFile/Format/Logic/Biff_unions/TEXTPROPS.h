@@ -53,6 +53,10 @@ public:
 	virtual const bool loadContent(BinProcessor& proc);
 
 	static const ElementType	type = typeTEXTPROPS;
+
+	BaseObjectPtr	m_Stream;				// RichTextStream or TextPropsStream
+	std::string		m_sXml;					// with what follows in the ContinueFrt12 records
+	bool			m_bComplete = false;
 	
 };
 

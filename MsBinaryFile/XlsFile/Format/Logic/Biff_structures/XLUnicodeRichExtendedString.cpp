@@ -160,6 +160,11 @@ int XLUnicodeRichExtendedString::serialize_rPr	(std::wostream & _stream, int iFm
 {
 	if (!pGlobalWorkbookInfoPtr) return 0;
 
+	if (iFmt == 0 && !pGlobalWorkbookInfoPtr->richTextFont.empty())
+	{
+		_stream << pGlobalWorkbookInfoPtr->richTextFont;
+		return 0;
+	}
 	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->GetFont(iFmt).get());
 	if (!font) return 0;
 

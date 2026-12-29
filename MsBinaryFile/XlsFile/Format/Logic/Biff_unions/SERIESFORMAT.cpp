@@ -292,193 +292,29 @@ const bool SERIESFORMAT::saveContent(BinProcessor& proc)
 
 int SERIESFORMAT::serialize_legend(std::wostream & _stream, int idx)
 {
-	if (m_SeriesEx.empty()) return 0;
-
-	ATTACHEDLABEL	*att				= dynamic_cast<ATTACHEDLABEL*>	(m_SeriesEx[0].attachedLABEL.get());
-	LegendException *legendException	= dynamic_cast<LegendException*>(m_SeriesEx[0].legendException.get());
-	TEXTPROPS		*text_props			= dynamic_cast<TEXTPROPS*>		(m_SeriesEx[0].textPROPS.get());
-
-	CP_XML_WRITER(_stream)    
+	for (const _series_ex& entry : m_SeriesEx)
 	{
-		CP_XML_NODE(L"c:legendEntry")//legendException->fLabel ????? 
+		ATTACHEDLABEL	*att				= dynamic_cast<ATTACHEDLABEL*>	(entry.attachedLABEL.get());
+		LegendException *legendException	= dynamic_cast<LegendException*>(entry.legendException.get());
+
+		if (!legendException) continue;
+
+		CP_XML_WRITER(_stream)
 		{
-			CP_XML_NODE(L"c:idx")
+			CP_XML_NODE(L"c:legendEntry")
 			{
-				CP_XML_ATTR(L"val", idx); //legendException->iss = oxffff legend for series
-			}
-			if (att)
-			{
-				att->serialize_txPr(CP_XML_STREAM());
-			}
-			legendException->serialize(CP_XML_STREAM());
-		}
-	}
-
-	return 0;
-}
-
-int SERIESFORMAT::serialize_parent(std::wostream & _stream, CHARTFORMATS* chart_formats, bool ext)
-{
-	if (m_SerParent == NULL)
-	{
-		for (size_t i = 0; i < m_arSERIESFORMAT_ext.size(); i++) // association
-		{
-			SERIESFORMAT * series_ext = dynamic_cast<SERIESFORMAT *>(m_arSERIESFORMAT_ext[i].get());
-			if ((series_ext) && (series_ext->m_SerParent))
-			{
-				SerParent *parent = dynamic_cast<SerParent*>(series_ext->m_SerParent.get());
-				parent->recalc(i, m_arSERIESFORMAT_ext);
-			}
-		}
-		for (size_t i = 0; i < m_arSERIESFORMAT_ext.size(); i++)
-		{
-			SERIESFORMAT * series_ext = dynamic_cast<SERIESFORMAT *>(m_arSERIESFORMAT_ext[i].get());
-			if (series_ext)
-				series_ext->serialize_parent(_stream, chart_formats, true/*, series_id, crt*/);
-		}
-		return 0;
-	}
-	SerParent *ser_parent = dynamic_cast<SerParent*>(m_SerParent.get());
-	if (ser_parent == NULL) return 0;
-
-	int id = ser_parent->series;
-
-	SS				*series_ss	= dynamic_cast<SS *>(m_SS.get());	
-
-	AttachedLabel	*att_label	= dynamic_cast<AttachedLabel*>(series_ss->m_AttachedLabel.get());
-	ATTACHEDLABEL	*AT_LABEL	= dynamic_cast<ATTACHEDLABEL*>(chart_formats->find_label(4, id).get());
-
-	CP_XML_WRITER(_stream)    
-	{
-		SerAuxTrend		* trendline = dynamic_cast<SerAuxTrend *>(ser_parent->m_SerAuxTrend.get());
-		SerAuxErrBar	* err_bars	= dynamic_cast<SerAuxErrBar*>(ser_parent->m_SerAuxErrBar.get());
-		
-		if (trendline)
-		{
-			CP_XML_NODE(L"c:trendline")
-			{
-				if (series_ss)
+				CP_XML_NODE(L"c:idx")
 				{
-					series_ss->serialize(CP_XML_STREAM(), CHART_TYPE_Bar, -1);
-					//here markers don't need to be drawn .. but fill is possible - it is simply discarded - according to the "correct" method, need to select a separate type of pure lines
+					// 0xffff is the entry of the series, others are of its points
+					CP_XML_ATTR(L"val", legendException->iss == 0xffff ? idx : (int)legendException->iss);
 				}
-				//CP_XML_NODE(L"c:spPr")
-				//{
-				//<a:ln w="25400"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:prstDash val="solid"/></a:ln>
-				//}
-
-				CP_XML_NODE(L"c:trendlineType")
-				{
-					switch(trendline->regt)
-					{
-						case 1:		CP_XML_ATTR (L"val", L"exp");		break;
-						case 2:		CP_XML_ATTR (L"val", L"log");		break;
-						case 3:		CP_XML_ATTR (L"val", L"power");		break;
-						case 4:		CP_XML_ATTR (L"val", L"movingAvg"); break;
-						case 0:
-						default:			
-							{
-								if (trendline->ordUser >1)	CP_XML_ATTR (L"val", L"poly");	
-								else	CP_XML_ATTR (L"val", L"linear");	
-							}break;
-					}
-				}
-				if (trendline->ordUser >1)
-				{
-					CP_XML_NODE(L"c:order")
-					{
-						CP_XML_ATTR (L"val" , trendline->ordUser);	
-					}	
-				}
-				CP_XML_NODE(L"c:dispRSqr")
-				{
-					CP_XML_ATTR (L"val" , (bool)(0 != trendline->fRSquared));	
-				}
-				CP_XML_NODE(L"c:dispEq")
-				{
-					CP_XML_ATTR (L"val" , (bool)(0 != trendline->fEquation));	
-				}
-
-				if ((AT_LABEL) && ((AT_LABEL->m_FRAME) || (AT_LABEL->m_FontX)))
-				{
-					CP_XML_NODE(L"c:trendlineLbl")
-					{
-						//CP_XML_NODE(L"c:layout")
-						//{
-						//}
-						//CP_XML_NODE(L"c:numFmt")
-						//{
-						//}
-						if (AT_LABEL->m_FRAME)
-							AT_LABEL->m_FRAME->serialize(CP_XML_STREAM());
-		
-						if (AT_LABEL->m_FontX)
-							AT_LABEL->serialize_txPr(CP_XML_STREAM());
-
-					}
-				}
-			}
-		}
-		
-		if (err_bars)
-		{
-			CP_XML_NODE(L"c:errBars")
-			{
-				CP_XML_NODE(L"c:errDir")
-				{
-					if (err_bars->sertm == 1 || err_bars->sertm == 2 || err_bars->sertm == 5)
-						 CP_XML_ATTR (L"val", L"x"); 
-					else CP_XML_ATTR (L"val", L"y"); 
-				}
-				CP_XML_NODE(L"c:errBarType")
-				{
-					if (err_bars->sertm == 1 || err_bars->sertm == 3)
-						 CP_XML_ATTR (L"val", L"plus"); 
-					else if (err_bars->sertm == 2 || err_bars->sertm == 4)
-						CP_XML_ATTR (L"val", L"minus"); 
-					else if (err_bars->sertm == 5 || err_bars->sertm == 6)
-						CP_XML_ATTR (L"val", L"both"); 
-				}
-				CP_XML_NODE(L"c:errValType")
-				{
-					switch(err_bars->ebsrc)
-					{
-						case 1:		CP_XML_ATTR (L"val", L"percentage");break;
-						case 2:		CP_XML_ATTR (L"val", L"fixedVal");	break;
-						case 3:		CP_XML_ATTR (L"val", L"stdDev");	break;
-						case 5:		CP_XML_ATTR (L"val", L"stdErr");	break;
-						case 4:	
-						default:
-									CP_XML_ATTR (L"val", L"cust");		break;
-					}
-				}
-				CP_XML_NODE(L"c:noEndCap")
-				{
-					CP_XML_ATTR (L"val", (bool)(0 == err_bars->fTeeTop));
-				}
-				if (err_bars->ebsrc != 4 && err_bars->ebsrc != 5)
-				{
-					CP_XML_NODE(L"c:val")
-					{
-						CP_XML_ATTR (L"val", err_bars->numValue.data.value);
-					}
-				}
-				if (err_bars->ebsrc == 4)
-				{
-					//err_bars->cnum
-				}
-				if (AT_LABEL)
-				{
-					if (AT_LABEL->m_FRAME)
-						AT_LABEL->m_FRAME->serialize(CP_XML_STREAM());
-
-					if (AT_LABEL->m_FontX)
-						AT_LABEL->serialize_txPr(CP_XML_STREAM());
-				}
+				if (legendException->fDelete)
+					legendException->serialize(CP_XML_STREAM());
+				else if (att)
+					att->serialize_txPr(CP_XML_STREAM(), entry.textPROPS);
 			}
 		}
 	}
-
 	return 0;
 }
 

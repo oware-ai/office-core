@@ -67,7 +67,7 @@ void SXEx::readFields(CFRecord& record)
 	record >> crwPage >> ccolPage >> flags;
 
 	fAcrossPageLay				= GETBIT(flags, 0);
-	cWrapPage					= GETBITS(flags, 1, 9);
+	cWrapPage					= GETBITS(flags, 1, 8);
 	fEnableWizard				= GETBIT(flags, 16);
 	fEnableDrilldown			= GETBIT(flags, 17);
 	fEnableFieldDialog			= GETBIT(flags, 18);
@@ -102,12 +102,12 @@ void SXEx::readFields(CFRecord& record)
 	if (cchTableStyle > 0 && cchTableStyle != 0xffff)
 	{
 		stTableStyle.setSize(cchTableStyle);
-		record >> cchTableStyle;
+		record >> stTableStyle;
 	}
 	if (cchVacateStyle > 0 && cchVacateStyle != 0xffff)
 	{
 		stVacateStyle.setSize(cchVacateStyle);	
-		record >> cchVacateStyle;
+		record >> stVacateStyle;
 	}
 	
 	int skip = record.getDataSize() - record.getRdPtr();

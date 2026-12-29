@@ -40,6 +40,9 @@
 
 #include "FEAT11.h"
 #include "SORTDATA12.h"
+#include "AUTOFILTER.h"
+#include "CELL.h"
+#include "FORMULA.h"
 
 #include "../Biff_records/FeatHdr11.h"
 #include "../Biff_records/Feature12.h"
@@ -49,6 +52,8 @@
 #include "../Biff_records/ContinueFrt12.h"
 #include "../Biff_records/List12.h"
 #include "../Biff_records/SortData.h"
+#include "../Biff_records/Formula.h"
+#include "../Biff_records/ShrFmla.h"
 
 #include "../Biff_structures/List12BlockLevel.h"
 #include "../Biff_structures/List12TableStyleClientInfo.h"
@@ -118,6 +123,7 @@ const bool FEAT11::loadContent(BinProcessor& proc)
 		return false;
 	}
 	m_FeatHdr11 = elements_.back();
+	m_global_info = proc.getGlobalWorkbookInfo();
 	elements_.pop_back();
 	
 	int count = proc.repeated<Parenthesis_FEAT11_1>(0, 0);
@@ -148,6 +154,7 @@ const bool FEAT11::loadContent(BinProcessor& proc)
 			case typeAutoFilter12:
 			{
 				m_arFEAT.back().m_AutoFilter12 = elements_.front();
+				m_arFEAT.back().m_arAutoFilter12.push_back(elements_.front());
 			}break;
 			case typeSORTDATA12:
 			{
@@ -203,13 +210,141 @@ const bool FEAT11::saveContent(BinProcessor& proc)
 	return true;
 }
 
+static bool isNameChar(wchar_t c)
+{
+	return c > 127 || (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'_' || c == L'.' || c == L'$' || c == L'\\' || c == L'?';
+}
+// Splits a reference to a cell, a column or a row; a part it doesn't have stays empty
+static bool splitReference(const std::wstring& word, std::wstring& column, std::wstring& row)
+{
+	size_t i = 0;
+	if (i < word.size() && word[i] == L'$') ++i;
+	while (i < word.size() && word[i] >= L'A' && word[i] <= L'Z') ++i;
+
+	const size_t letters = i - (word[0] == L'$' ? 1 : 0);
+	column	= letters > 0 ? word.substr(0, i) : L"";
+	row		= letters > 0 ? word.substr(i) : word;
+
+	size_t digit = !row.empty() && row[0] == L'$' ? 1 : 0;
+	if (!row.empty() && (digit == row.size() || row.size() - digit > 7)) return false;
+	for (; digit < row.size(); ++digit)
+	{
+		if (row[digit] < L'0' || row[digit] > L'9') return false;
+	}
+	return letters < 4 && (letters > 0 || !row.empty());
+}
+// A formula as a table keeps it: how it is some rows higher up, with the sheet of its cells named
+static std::wstring moveFormula(const std::wstring& formula, int rows_up, const std::wstring& sheet)
+{
+	std::wstring result;
+	for (size_t i = 0; i < formula.size(); )
+	{
+		const wchar_t c = formula[i];
+		size_t end = i + 1;
+
+		if (c == L'"' || c == L'\'')
+		{// quoted, where a doubled mark simply starts the next piece
+			end = formula.find(c, end);
+			end = end == std::wstring::npos ? formula.size() : end + 1;
+		}
+		else if (c == L'[')
+		{
+			for (int depth = 1; end < formula.size() && depth > 0; ++end)
+			{
+				if (formula[end] == L'\'')		++end;
+				else if (formula[end] == L'[')	++depth;
+				else if (formula[end] == L']')	--depth;
+			}
+			if (end > formula.size()) end = formula.size();
+		}
+		else if (isNameChar(c))
+		{
+			while (end < formula.size() && isNameChar(formula[end])) ++end;
+
+			const std::wstring	word	= formula.substr(i, end - i);
+			const wchar_t		before	= i > 0 ? formula[i - 1] : 0;
+			const wchar_t		after	= end < formula.size() ? formula[end] : 0;
+			std::wstring column, row;
+
+			if (after != L'(' && after != L'!' && after != L'[' && splitReference(word, column, row) &&
+				((!column.empty() && !row.empty()) || before == L':' || after == L':'))
+			{
+				if (!row.empty() && row[0] != L'$')
+				{
+					const int number = std::stoi(row) - rows_up;
+					if (number < 1) return L"";
+					row = std::to_wstring(number);
+				}
+				if (before != L'!' && before != L':') result += sheet + L"!";
+				result += column + row;
+				i = end;
+				continue;
+			}
+		}
+		result += formula.substr(i, end - i);
+		i = end;
+	}
+	return result;
+}
+// The formula that a calculated column is filled with. The file says only that there is one,
+// so it is the one that most of the column's cells have.
+std::wstring FEAT11::columnFormula(const CellRangeRef& cells, int column) const
+{
+	const size_t index_sheet = m_global_info ? m_global_info->current_sheet : 0;
+	if (index_sheet < 1 || index_sheet > m_global_info->sheets_info.size()) return L"";
+
+	GlobalWorkbookInfo::_sheet_info& sheet = m_global_info->sheets_info[index_sheet - 1];
+
+	bool plain = !sheet.name.empty() && !(sheet.name[0] >= L'0' && sheet.name[0] <= L'9');
+	std::wstring name;
+	for (size_t i = 0; i < sheet.name.size(); ++i)
+	{
+		if (!isNameChar(sheet.name[i]) || sheet.name[i] == L'$' || sheet.name[i] == L'?' || sheet.name[i] == L'\\') plain = false;
+		name += sheet.name[i];
+		if (sheet.name[i] == L'\'') name += L'\'';
+	}
+	std::wstring letters, digits;
+	if (!plain || splitReference(name, letters, digits)) name = L"'" + name + L"'";
+
+	std::map<std::wstring, int> found;
+	for (auto it = sheet.mapRows.lower_bound(cells.getRowFirst()); it != sheet.mapRows.end() && it->first <= cells.getRowLast(); ++it)
+	{
+		auto cell = it->second.mapCells.find(cells.getColumnFirst() + column);
+		if (cell == it->second.mapCells.end()) continue;
+
+		CELL* content = dynamic_cast<CELL*>(cell->second.get());
+		FORMULA* formula = content && !content->elements_.empty() ? dynamic_cast<FORMULA*>(content->elements_.front().get()) : nullptr;
+		if (!formula || formula->m_ArrayFormula || formula->m_TableFormula) continue;
+
+		std::wstring text;
+		int count = 1;
+		if (ShrFmla* shared = dynamic_cast<ShrFmla*>(formula->m_SharedFormula.get()))
+		{
+			text	= shared->formula.getAssembledFormula();
+			count	= shared->ref_.getRowLast() - shared->ref_.getRowFirst() + 1;
+		}
+		else if (Formula* own = dynamic_cast<Formula*>(formula->m_Formula.get()))
+		{
+			text = own->formula.getAssembledFormula();
+		}
+		if (!text.empty()) text = moveFormula(text, it->first - cells.getRowFirst(), name);
+		if (!text.empty()) found[text] += count;
+	}
+	std::wstring result;
+	int most = 0;
+	for (auto it = found.begin(); it != found.end(); ++it)
+	{
+		if (it->second > most) { most = it->second; result = it->first; }
+	}
+	return result;
+}
 int FEAT11::serialize(std::wostream & strm, size_t index)
 {
 	FeatHdr11 * feature = dynamic_cast<FeatHdr11*>(m_FeatHdr11.get());
 
 	Feature11		*feature11	= dynamic_cast<Feature11*>(m_arFEAT[index].m_Feature.get());
 	Feature12		*feature12	= dynamic_cast<Feature12*>(m_arFEAT[index].m_Feature.get());
-	AutoFilter12	*filter		= dynamic_cast<AutoFilter12*>(m_arFEAT[index].m_AutoFilter12.get());
+
 	SORTDATA12		*sort		= dynamic_cast<SORTDATA12*>(m_arFEAT[index].m_SORTDATA12.get());
 
 	if (feature12 && !feature11)
@@ -256,94 +391,71 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 				{//ZXC_5693030.xls marker_mc.xls
 					CP_XML_ATTR(L"headerRowCount",	0); 
 				}
-				if (!feature11->rgbFeat.fShownTotalRow)
+				if (feature11->rgbFeat.crwTotals > 0)
+				{
+					CP_XML_ATTR(L"totalsRowCount",	feature11->rgbFeat.crwTotals);
+				}
+				else if (!feature11->rgbFeat.fShownTotalRow)
 				{
 					CP_XML_ATTR(L"totalsRowShown",	0);
 				}
-				//CP_XML_ATTR(L"totalsRowCount",	feature11->rgbFeat.crwTotals);
+				if (feature11->rgbFeat.fShowInsertRow)		CP_XML_ATTR(L"insertRow", 1);
+				if (feature11->rgbFeat.fInsertRowInsCells)	CP_XML_ATTR(L"insertRowShift", 1);
+				if (feature11->rgbFeat.fPublished)			CP_XML_ATTR(L"published", 1);
 				
 				if (!comment.empty()) 
 					CP_XML_ATTR(L"comment", comment);
 
 				if (block_level)
 				{
-					if (!block_level->stData.value().empty())
-						CP_XML_ATTR(L"dataCellStyle", block_level->stData.value());	
+					if (!block_level->stHeader.value().empty())	CP_XML_ATTR(L"headerRowCellStyle", block_level->stHeader.value());
+					if (!block_level->stData.value().empty())	CP_XML_ATTR(L"dataCellStyle", block_level->stData.value());
+					if (!block_level->stAgg.value().empty())	CP_XML_ATTR(L"totalsRowCellStyle", block_level->stAgg.value());
+
+					if (block_level->dxfHeader.dxfId_ >= 0)			CP_XML_ATTR(L"headerRowDxfId", block_level->dxfHeader.dxfId_);
+					if (block_level->dxfData.dxfId_ >= 0)			CP_XML_ATTR(L"dataDxfId", block_level->dxfData.dxfId_);
+					if (block_level->dxfAgg.dxfId_ >= 0)			CP_XML_ATTR(L"totalsRowDxfId", block_level->dxfAgg.dxfId_);
+					if (block_level->dxfBorder.dxfId_ >= 0)			CP_XML_ATTR(L"tableBorderDxfId", block_level->dxfBorder.dxfId_);
+					if (block_level->dxfHeaderBorder.dxfId_ >= 0)	CP_XML_ATTR(L"headerRowBorderDxfId", block_level->dxfHeaderBorder.dxfId_);
+					if (block_level->dxfAggBorder.dxfId_ >= 0)		CP_XML_ATTR(L"totalsRowBorderDxfId", block_level->dxfAggBorder.dxfId_);	
 				}
+				// The cells with data, without the names and the totals
+				CellRangeRef cells(feature11->sqref);
+				CellRef last(cells.getRowLast() - (int)feature11->rgbFeat.crwTotals, cells.getColumnLast(), true, true);
+
 				if (feature11->rgbFeat.fAutoFilter)
 				{
-					if(sort)
+					CP_XML_NODE(L"autoFilter")
 					{
-						SortData *sort_data = dynamic_cast<SortData*>(sort->m_SortData.get());
+						CP_XML_ATTR(L"ref", CellRangeRef(cells.getTopLeftCell(), last).toString());
 
-						CP_XML_NODE(L"autoFilter")
+						std::map<int, FilterColumn> columns;
+						for (size_t i = 0; i < feature11->rgbFeat.arFieldData.size(); i++)
 						{
-							CP_XML_ATTR(L"ref", sort_data->rfx);
+							Feat11FieldDataItem* field = dynamic_cast<Feat11FieldDataItem*>(feature11->rgbFeat.arFieldData[i].get());
+							if (!field) continue;
+
+							if (field->AutoFilter.cbAutoFilter > 0 && field->AutoFilter.cbAutoFilter < 2080)
+								columns[(int)i].filter = &field->AutoFilter.recAutoFilter;
+							if (field->fAutoFilterHidden)
+								columns[(int)i].hidden = true;
 						}
-						CP_XML_NODE(L"sortState")
+						for (size_t i = 0; i < m_arFEAT[index].m_arAutoFilter12.size(); i++)
 						{
-							CP_XML_ATTR(L"ref", sort_data->rfx);
-							for (size_t s = 0; s < sort_data->sortCond12Array.size(); s++)
-							{
-								SortCond12 *sort_cond = dynamic_cast<SortCond12*>(sort_data->sortCond12Array[s].get());
-								CP_XML_NODE(L"sortCondition")
-								{
-									CP_XML_ATTR(L"descending", sort_cond->fSortDes);
-									CP_XML_ATTR(L"ref", sort_cond->rfx.toString());
-								}
-							}
+							AutoFilter12* filter = dynamic_cast<AutoFilter12*>(m_arFEAT[index].m_arAutoFilter12[i].get());
+							if (filter) columns[filter->iEntry].newer.push_back(filter);
 						}
-					}
-					else
-					{
-						CP_XML_NODE(L"autoFilter")
+						for (auto it = columns.begin(); it != columns.end(); ++it)
 						{
-							CP_XML_ATTR(L"ref", feature11->sqref);
-
-							if (filter)
-							{
-								CP_XML_NODE(L"customFilters")
-								{
-									for (size_t k = 0 ; k < (std::min)((size_t)1, filter->arAF12Criteries.size()); k++)
-									{
-										AF12Criteria * af12Criteria = dynamic_cast<AF12Criteria *>(filter->arAF12Criteries[k].get());
-										if (af12Criteria == NULL) continue;
-
-										af12Criteria->doper.serialize(CP_XML_STREAM(), L"customFilter", af12Criteria->_str);
-									}
-								}
-							}
-							else
-							{
-								for (size_t i = 0; i < feature11->rgbFeat.arFieldData.size(); i++)
-								{
-									Feat11FieldDataItem* field = dynamic_cast<Feat11FieldDataItem*>(feature11->rgbFeat.arFieldData[i].get());
-									if(!field) continue;
-
-									if (field->AutoFilter.cbAutoFilter > 0 && field->AutoFilter.cbAutoFilter < 2080)
-									{
-										CP_XML_NODE(L"filterColumn")
-										{
-											CP_XML_ATTR(L"colId", field->idField - 1);
-
-											if (field->AutoFilter.recAutoFilter.fTopN != 1)
-											{
-												CP_XML_NODE(L"customFilters")
-												{
-													if (field->AutoFilter.recAutoFilter.wJoin == 0) CP_XML_ATTR(L"and", 1); //and
-													if (field->AutoFilter.recAutoFilter.wJoin == 1) CP_XML_ATTR(L"and", 0); //or
-
-													field->AutoFilter.recAutoFilter.doper1.serialize(CP_XML_STREAM(), L"customFilter", L"");
-													field->AutoFilter.recAutoFilter.doper2.serialize(CP_XML_STREAM(), L"customFilter", L"");
-												}
-											}
-										}
-									}
-								}
-							}
+							it->second.serialize(CP_XML_STREAM(), it->first);
 						}
 					}
 				}
+				if (sort)
+				{
+					sort->serialize(CP_XML_STREAM());
+				}
+				cells = CellRangeRef(CellRef(cells.getRowFirst() + (int)feature11->rgbFeat.crwHeader, cells.getColumnFirst(), true, true), last);
 
 				CP_XML_NODE(L"tableColumns")
 				{
@@ -363,11 +475,11 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 							
 							if (field->dxfFmtAgg.bExist && field->dxfFmtAgg.dxfId_ >= 0)
 							{
-								CP_XML_ATTR(L"dataDxfId", field->dxfFmtAgg.dxfId_); 
+								CP_XML_ATTR(L"totalsRowDxfId", field->dxfFmtAgg.dxfId_);  
 							}
 							if (field->dxfFmtInsertRow.bExist && field->dxfFmtInsertRow.dxfId_ >= 0)
 							{
-								CP_XML_ATTR(L"totalsRowDxfId", field->dxfFmtInsertRow.dxfId_); 
+								CP_XML_ATTR(L"dataDxfId", field->dxfFmtInsertRow.dxfId_);  
 							}
 							switch(field->ilta)
 							{
@@ -382,11 +494,13 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 							case 0x00000008: CP_XML_ATTR(L"totalsRowFunction", L"var");		break;
 							case 0x00000009: CP_XML_ATTR(L"totalsRowFunction", L"custom");	break;
 							}
-							if (field->fmla.bFmlaExist)
+							const std::wstring calculated = field->fmla.bFmlaExist ? field->fmla.fmla.getAssembledFormula() :
+								(field->fAutoCreateCalcCol ? columnFormula(cells, (int)i) : L"");
+							if (!calculated.empty())
 							{
 								CP_XML_NODE(L"calculatedColumnFormula")
 								{
-									CP_XML_STREAM() << field->fmla.fmla.getAssembledFormula();
+									CP_XML_STREAM() << XmlUtils::EncodeXmlString(calculated);
 								}
 							}
 							if (field->fLoadTotalFmla)
@@ -394,9 +508,12 @@ int FEAT11::serialize(std::wostream & strm, size_t index)
 								CP_XML_NODE(L"totalsRowFormula")
 								{
 									if (field->fLoadTotalArray)
-										CP_XML_STREAM() << field->totalArrayFmla.getAssembledFormula();
+									{
+										CP_XML_ATTR(L"array", 1);
+										CP_XML_STREAM() << XmlUtils::EncodeXmlString(field->totalArrayFmla.getAssembledFormula());
+									}
 									else 
-										CP_XML_STREAM() << field->totalFmla.getAssembledFormula();
+										CP_XML_STREAM() << XmlUtils::EncodeXmlString(field->totalFmla.getAssembledFormula());
 								}
 							}
 						}

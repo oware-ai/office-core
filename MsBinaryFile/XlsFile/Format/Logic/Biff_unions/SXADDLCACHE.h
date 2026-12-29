@@ -40,6 +40,7 @@ namespace XLS
 {
 class SXADDLCACHE: public CompositeObject
 {
+public:
     struct _sxAddl
     {
         _sxAddl(std::vector<_sxAddl> *p, int l) : prev(p), level (l) {}

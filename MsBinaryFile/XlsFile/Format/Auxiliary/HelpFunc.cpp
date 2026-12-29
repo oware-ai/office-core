@@ -37,6 +37,9 @@
  * SPDX-FileCopyrightText: Euro-Office contributors
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include "HelpFunc.h"
 
 #include "../../../../UnicodeConverter/UnicodeConverter.h"
@@ -380,6 +383,23 @@ const std::wstring wchar_t2hex_str(const wchar_t val)
 	return code_string;
 }
 
+
+const std::wstring double2short(const double val)
+{
+	for (int precision = 15; ; ++precision)
+	{
+		std::wstringstream stream;
+		stream.imbue(std::locale::classic());
+		stream << std::setprecision(precision) << val;
+
+		double read = 0;
+		std::wstringstream check(stream.str());
+		check.imbue(std::locale::classic());
+		check >> read;
+
+		if (precision >= 17 || read == val) return stream.str();
+	}
+}
 
 const std::wstring escape_ST_Xstring(const std::wstring& wstr)
 {

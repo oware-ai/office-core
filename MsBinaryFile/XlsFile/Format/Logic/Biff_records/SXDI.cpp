@@ -87,8 +87,24 @@ int SXDI::serialize(std::wostream & strm)
 				CP_XML_ATTR(L"name", stName.value()); 
 			
 			CP_XML_ATTR(L"fld",			isxvdData); 
-			CP_XML_ATTR(L"baseField",	df); 
-			CP_XML_ATTR(L"baseItem",	isxvi); 
+			switch(df)
+			{
+			case 0x0001: CP_XML_ATTR(L"showDataAs", L"difference");		break;
+			case 0x0002: CP_XML_ATTR(L"showDataAs", L"percent");		break;
+			case 0x0003: CP_XML_ATTR(L"showDataAs", L"percentDiff");	break;
+			case 0x0004: CP_XML_ATTR(L"showDataAs", L"runTotal");		break;
+			case 0x0005: CP_XML_ATTR(L"showDataAs", L"percentOfRow");	break;
+			case 0x0006: CP_XML_ATTR(L"showDataAs", L"percentOfCol");	break;
+			case 0x0007: CP_XML_ATTR(L"showDataAs", L"percentOfTotal");	break;
+			case 0x0008: CP_XML_ATTR(L"showDataAs", L"index");			break;
+			}
+			CP_XML_ATTR(L"baseField",	isxvd);
+			switch(isxvi)
+			{
+			case 0x7FFB:	CP_XML_ATTR(L"baseItem", 1048828);	break;	// the previous one
+			case 0x7FFC:	CP_XML_ATTR(L"baseItem", 1048829);	break;	// the next one
+			default:		CP_XML_ATTR(L"baseItem", isxvi);	break;
+			}
 			CP_XML_ATTR(L"numFmtId",	ifmt);
 			switch(iiftab)
 			{

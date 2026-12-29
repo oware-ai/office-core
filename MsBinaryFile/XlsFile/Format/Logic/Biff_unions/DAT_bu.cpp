@@ -34,6 +34,7 @@
  */
 
 #include "DAT.h"
+#include "ATTACHEDLABEL.h"
 #include "LD.h"
 #include "../Biff_records/Dat.h"
 #include "../Biff_records/Begin.h"
@@ -89,14 +90,27 @@ const bool DAT::saveContent(BinProcessor& proc)
 
 int DAT::serialize (std::wostream & _stream)
 {
-	Dat * dat = dynamic_cast<Dat*>(m_Dat.get());
+	Dat		*dat	= dynamic_cast<Dat*>(m_Dat.get());
+	LD		*ld		= dynamic_cast<LD *>(m_LD.get());
+	if (!dat) return 0;
 
-	LD *ld = dynamic_cast<LD *>(m_LD.get());
+	CP_XML_WRITER(_stream)
+	{
+		CP_XML_NODE(L"c:dTable")
+		{
+			CP_XML_NODE(L"c:showHorzBorder")	{ CP_XML_ATTR(L"val", dat->fHasBordHorz ? 1 : 0); }
+			CP_XML_NODE(L"c:showVertBorder")	{ CP_XML_ATTR(L"val", dat->fHasBordVert ? 1 : 0); }
+			CP_XML_NODE(L"c:showOutline")		{ CP_XML_ATTR(L"val", dat->fHasBordOutline ? 1 : 0); }
+			CP_XML_NODE(L"c:showKeys")			{ CP_XML_ATTR(L"val", dat->fShowSeriesKey ? 1 : 0); }
 
+			if (ld && ld->m_FRAME)
+				ld->m_FRAME->serialize(CP_XML_STREAM());
 
+			if (ATTACHEDLABEL* label = ld ? dynamic_cast<ATTACHEDLABEL*>(ld->m_ATTACHEDLABEL.get()) : NULL)
+				label->serialize_txPr(CP_XML_STREAM(), ld->m_TEXTPROPS);
+		}
+	}
 	return 0;
-	
 }
-
 } // namespace XLS
 

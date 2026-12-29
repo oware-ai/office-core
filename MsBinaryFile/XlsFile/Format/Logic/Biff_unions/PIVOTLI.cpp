@@ -144,6 +144,9 @@ int PIVOTLI::serialize(std::wostream & strm)
 					CP_XML_ATTR(L"r", line_items->m_arItems[i].cSic);
 				}
 
+				if (line_items->m_arItems[i].iData > 0)
+					CP_XML_ATTR(L"i", (int)line_items->m_arItems[i].iData);
+
  				for (size_t j = line_items->m_arItems[i].cSic; j < line_items->m_arItems[i].rgisxvi.size(); j++)
 				{
 					CP_XML_NODE(L"x")

@@ -39,6 +39,19 @@
 namespace XLS
 {
 
+class AutoFilter;
+class AutoFilter12;
+
+// The filter of one column, of a sheet or of a table
+struct FilterColumn
+{
+	AutoFilter*					filter = nullptr;
+	std::vector<AutoFilter12*>	newer;			// what only newer programs know
+	bool						hidden = false;	// without its button
+
+	void serialize(std::wostream & stream, int column) const;
+};
+
 class AUTOFILTER: public CompositeObject
 {
 	BASE_OBJECT_DEFINE_CLASS_NAME(AUTOFILTER)

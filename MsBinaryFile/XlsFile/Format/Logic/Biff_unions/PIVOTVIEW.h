@@ -52,6 +52,7 @@ public:
     virtual const bool saveContent(BinProcessor& proc);
 
 	int serialize(std::wostream & strm);
+	void add_field_info(class PIVOTCORE* core, class PIVOTADDL* added);
 
 	static const ElementType type = typePIVOTVIEW;
 

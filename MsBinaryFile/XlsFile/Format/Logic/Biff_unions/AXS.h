@@ -54,6 +54,10 @@ public:
 	virtual const bool saveContent(BinProcessor& proc);
 
 	int serialize		(std::wostream & _stream);
+	int serialize_wall	(std::wostream & _stream);	// the wall or floor of a 3-D chart that belongs to the axis; 1 if it is from DrawingML
+	bool is_deleted		() const;
+	bool has_line		() const;
+	void serialize_line	(std::wostream & _stream, BaseObjectPtr line);
 	int serialize_rPr	(std::wostream & _stream, int iFmt, _CP_OPT(unsigned int) color, bool rtl, bool defRPr);
 
 	GlobalWorkbookInfoPtr	pGlobalWorkbookInfoPtr;
@@ -71,6 +75,14 @@ public:
 
 	BaseObjectPtr	m_AreaFormat;
 	BaseObjectPtr	m_GELFRAME;
+
+	std::vector<BaseObjectPtr>	m_arSHAPEPROPS;
+	BaseObjectPtr				m_TEXTPROPS;
+
+	bool			m_bCategories = false;	// the axis has categories, and no values or series
+	bool			m_bRadar = false;
+	bool			m_bRadarLabels = true;	// the names of the categories are shown
+	_UINT16			m_nDataFormat = 0;		// the number format of the data, which counts if the axis has none
 
 };
 

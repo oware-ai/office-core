@@ -55,13 +55,8 @@ public:
 	static const ElementType	type = typeCrtMlFrt;
 
 	FrtHeader	frtHeader;
-	_UINT32		cbXmltkChain;
-
-	//XmlTkChain	xmltkChain;
-
-//-----------------------------
-
-	_UINT32	cb;
+	_UINT32		cbXmltkChain = 0;
+	std::string	chain_;					// XmlTkChain; the rest of a long one is in the CrtMlFrtContinue records
 
 };
 

@@ -213,144 +213,147 @@ const bool PAGESETUP::saveContent(BinProcessor& proc)
 
 int PAGESETUP::serialize(std::wostream & stream)
 {
+	return serialize(stream, L"", chart_sheet);
+}
+
+int PAGESETUP::serialize(std::wostream & stream, const std::wstring & prefix, bool chart)
+{
 	if (elements_.empty() && !m_Setup && !m_Header && !m_Footer) return 0;
 	
 	Setup * setup = dynamic_cast<Setup*>(m_Setup.get());
 
-	bool header = false;
-	bool footer = false;
-	bool b = false, t = false, l = false, r = false ;
+	double top = 1, bottom = 1, left = 0.75, right = 0.75; // when the file does not say otherwise
+	for (const BaseObjectPtr& margin : elements_)
+	{
+		if (TopMargin* value = dynamic_cast<TopMargin*>(margin.get()))			top		= value->num.data.value;
+		if (BottomMargin* value = dynamic_cast<BottomMargin*>(margin.get()))	bottom	= value->num.data.value;
+		if (LeftMargin* value = dynamic_cast<LeftMargin*>(margin.get()))		left	= value->num.data.value;
+		if (RightMargin* value = dynamic_cast<RightMargin*>(margin.get()))		right	= value->num.data.value;
+	}
 
 	CP_XML_WRITER(stream)    
-    {
-		CP_XML_NODE(L"pageMargins")
+	{
+		CP_XML_NODE(prefix + L"pageMargins")
 		{
-			if (setup)
-			{
-				{
-					CP_XML_ATTR(L"header", std::to_wstring(setup->numHdr.data.value));
-					header = true;
-				}
-
-				{
-					CP_XML_ATTR(L"footer", std::to_wstring(setup->numFtr.data.value));
-					footer = true;
-				}
-			}
-			for (std::list<XLS::BaseObjectPtr>::iterator it = elements_.begin(); it != elements_.end(); ++it)
-			{
-				switch((*it)->get_type())
-				{
-				case typeTopMargin:
-					if (!t)
-					{
-						TopMargin* top = dynamic_cast<TopMargin*>(it->get());
-						CP_XML_ATTR(L"top", std::to_wstring(top->num.data.value));
-						t = true;
-					}break;
-				case typeBottomMargin:
-					if (!b)
-					{
-						BottomMargin* bottom = dynamic_cast<BottomMargin*>(it->get());
-						CP_XML_ATTR(L"bottom", std::to_wstring(bottom->num.data.value));
-						b= true;
-					}break;
-				case typeLeftMargin:
-					{
-						LeftMargin* left = dynamic_cast<LeftMargin*>(it->get());
-						CP_XML_ATTR(L"left", std::to_wstring(left->num.data.value));
-						l= true;
-					}break;				
-				case typeRightMargin:
-					{
-						RightMargin* right = dynamic_cast<RightMargin*>(it->get());
-						CP_XML_ATTR(L"right", std::to_wstring(right->num.data.value));
-						r= true;
-					}break;		
-				default:
-					break;
-				}
-			}
-			if (!header)	CP_XML_ATTR(L"header"	, 0.5);
-			if (!footer)	CP_XML_ATTR(L"footer"	, 0.5);
-			if (!t)			CP_XML_ATTR(L"top"		, 1);
-			if (!b)			CP_XML_ATTR(L"bottom"	, 1);
-			if (!l)			CP_XML_ATTR(L"left"		, 0.75);
-			if (!r)			CP_XML_ATTR(L"right"	, 0.75);
+			CP_XML_ATTR(prefix.empty() ? L"left" : L"l",	STR::double2short(left));
+			CP_XML_ATTR(prefix.empty() ? L"right" : L"r",	STR::double2short(right));
+			CP_XML_ATTR(prefix.empty() ? L"top" : L"t",	STR::double2short(top));
+			CP_XML_ATTR(prefix.empty() ? L"bottom" : L"b",	STR::double2short(bottom));
+			CP_XML_ATTR(L"header",	STR::double2short(setup ? setup->numHdr.data.value : 0.5));
+			CP_XML_ATTR(L"footer",	STR::double2short(setup ? setup->numFtr.data.value : 0.5));
 		}
-
 		if (setup)
-		{
-			if (setup->iFitHeight > 0 && setup->iFitWidth == 1 && setup->iScale == 100)
-			{
-				setup->iScale = 90;
-			}
+			serialize_setup(stream, prefix, chart);
 
-			if (false == setup->fNoPls)
-			{	
-				CP_XML_NODE(L"pageSetup")// - for chartsheet more careful
-				{
-					CP_XML_ATTR(L"paperSize", setup->iPaperSize);
-					CP_XML_ATTR(L"firstPageNumber", setup->iPageStart);
-					
-					CP_XML_ATTR(L"scale", setup->iScale);
-					
-					if (setup->iFitWidth > 0 && setup->iFitWidth < 32767)
-						CP_XML_ATTR(L"fitToWidth", setup->iFitWidth);
-
-					if (setup->iFitHeight > 0 && setup->iFitHeight < 32767)
-						CP_XML_ATTR(L"fitToHeight", setup->iFitHeight);					
-
-					if (setup->fLeftToRight && !chart_sheet)
-						CP_XML_ATTR(L"pageOrder", L"overThenDown");
-
-					CP_XML_ATTR(L"orientation", setup->fPortrait ? L"portrait" : L"landscape");
-
-					if (setup->fUsePage)
-						CP_XML_ATTR(L"useFirstPageNumber", true);
-					
-					CP_XML_ATTR(L"horizontalDpi", setup->iRes);
-					CP_XML_ATTR(L"verticalDpi", setup->iVRes);					
-				}
-			}
-			else if (setup->fLeftToRight && !chart_sheet)
-			{
-				// without printer settings the page order still counts (it does not depend on fNoPls)
-				CP_XML_NODE(L"pageSetup")
-				{
-					CP_XML_ATTR(L"pageOrder", L"overThenDown");
-				}
-			}
-		}
-		if (m_Header || m_Footer)
-		{
-			CP_XML_NODE(L"headerFooter")
-			{
-				CP_XML_ATTR(L"differentFirst"	, false);
-				CP_XML_ATTR(L"differentOddEven"	, false);
-
-				if (m_Header)
-				{
-					CP_XML_NODE(L"oddHeader")
-					{
-						Header * h = dynamic_cast<Header*>(m_Header.get());
-						CP_XML_CONTENT(STR::escape_ST_Xstring(h->ast.value()));
-					}
-				}
-				if (m_Footer)
-				{
-					CP_XML_NODE(L"oddFooter")
-					{
-						Footer * f = dynamic_cast<Footer*>(m_Footer.get());
-						CP_XML_CONTENT(STR::escape_ST_Xstring(f->ast.value()));
-					}
-				}
-			}
-
-		}
+		serialize_header_footer(stream, prefix);
 	}
 	return 0;
 }
 
+void PAGESETUP::serialize_setup(std::wostream & stream, const std::wstring & prefix, bool chart)
+{
+	Setup * setup = dynamic_cast<Setup*>(m_Setup.get());
+	if (!setup) return;
+
+	const bool fit = !chart && ((setup->iFitWidth != 1 && setup->iFitWidth < 32768) || (setup->iFitHeight != 1 && setup->iFitHeight < 32768));
+	const bool cells = !chart && (setup->fLeftToRight || setup->fNotes || setup->iErrors != 0);
+
+	if (setup->fNoPls && !fit && !cells && setup->iPageStart == 1 && !setup->fUsePage && !setup->fNoColor && !setup->fDraft)
+		return;
+
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(prefix + L"pageSetup")
+		{
+			if (false == setup->fNoPls) // these are not set as long as the sheet has no printer
+			{
+				CP_XML_ATTR(L"paperSize", setup->iPaperSize);
+				if (!chart && setup->iScale >= 10 && setup->iScale <= 400)
+					CP_XML_ATTR(L"scale", setup->iScale);
+				if (!setup->fNoOrient)
+					CP_XML_ATTR(L"orientation", setup->fPortrait ? L"portrait" : L"landscape");
+
+				if (setup->iRes != 600)
+					CP_XML_ATTR(L"horizontalDpi", setup->iRes);
+				if (setup->iVRes != 600)
+					CP_XML_ATTR(L"verticalDpi", setup->iVRes);
+
+				if (setup->iCopies > 1)
+					CP_XML_ATTR(L"copies", setup->iCopies);
+			}
+			if (setup->iPageStart != 1)
+				CP_XML_ATTR(L"firstPageNumber", setup->iPageStart);
+			if (setup->fUsePage)
+				CP_XML_ATTR(L"useFirstPageNumber", true);
+			if (setup->fNoColor)
+				CP_XML_ATTR(L"blackAndWhite", true);
+			if (setup->fDraft)
+				CP_XML_ATTR(L"draft", true);
+
+			if (!chart)
+			{
+				// 0 is as many pages as needed
+				if (setup->iFitWidth != 1 && setup->iFitWidth < 32768)
+					CP_XML_ATTR(L"fitToWidth", setup->iFitWidth);
+				if (setup->iFitHeight != 1 && setup->iFitHeight < 32768)
+					CP_XML_ATTR(L"fitToHeight", setup->iFitHeight);
+				if (setup->fLeftToRight)
+					CP_XML_ATTR(L"pageOrder", L"overThenDown");
+				if (setup->fNotes)
+					CP_XML_ATTR(L"cellComments", setup->fEndNotes ? L"atEnd" : L"asDisplayed");
+
+				switch (setup->iErrors)
+				{
+				case 1:	CP_XML_ATTR(L"errors", L"blank");	break;
+				case 2:	CP_XML_ATTR(L"errors", L"dash");	break;
+				case 3:	CP_XML_ATTR(L"errors", L"NA");		break;
+				}
+			}
+		}
+	}
+}
+
+void PAGESETUP::serialize_header_footer(std::wostream & stream, const std::wstring & prefix)
+{
+	Header			*header		= dynamic_cast<Header*>(m_Header.get());
+	Footer			*footer		= dynamic_cast<Footer*>(m_Footer.get());
+	HeaderFooter	*settings	= dynamic_cast<HeaderFooter*>(m_HeaderFooter.get());
+
+	const std::pair<std::wstring, std::wstring> texts[] =
+	{
+		{ L"oddHeader",		header		? header->ast.value()				: std::wstring() },
+		{ L"oddFooter",		footer		? footer->ast.value()				: std::wstring() },
+		{ L"evenHeader",	settings	? settings->strHeaderEven.value()	: std::wstring() },
+		{ L"evenFooter",	settings	? settings->strFooterEven.value()	: std::wstring() },
+		{ L"firstHeader",	settings	? settings->strHeaderFirst.value()	: std::wstring() },
+		{ L"firstFooter",	settings	? settings->strFooterFirst.value()	: std::wstring() }
+	};
+	bool empty = !settings || (!settings->fHFDiffOddEven && !settings->fHFDiffFirst && settings->fHFScaleWithDoc && settings->fHFAlignMargins);
+	for (const auto& text : texts)
+		empty = empty && text.second.empty();
+
+	if (empty) return;
+
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(prefix + L"headerFooter")
+		{
+			if (settings && settings->fHFDiffOddEven)	CP_XML_ATTR(L"differentOddEven", 1);
+			if (settings && settings->fHFDiffFirst)		CP_XML_ATTR(L"differentFirst", 1);
+			if (settings && !settings->fHFScaleWithDoc)	CP_XML_ATTR(L"scaleWithDoc", 0);
+			if (settings && !settings->fHFAlignMargins)	CP_XML_ATTR(L"alignWithMargins", 0);
+
+			for (const auto& text : texts)
+			{
+				if (text.second.empty()) continue;
+
+				CP_XML_NODE(prefix + text.first)
+				{
+					CP_XML_CONTENT(STR::escape_ST_Xstring(text.second));
+				}
+			}
+		}
+	}
+}
 } // namespace XLS
 

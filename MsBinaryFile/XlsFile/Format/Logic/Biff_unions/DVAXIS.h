@@ -63,12 +63,13 @@ public:
 	BaseObjectPtr	m_Axis;
 	BaseObjectPtr	m_AXS;
 
-	BaseObjectPtr	m_CRTMLFRT;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 
 	BaseObjectPtr	m_ValueRange;
 	BaseObjectPtr	m_AXM;
 //-----------------------------------------------
-	bool m_bSecondary;
+	bool			m_bSecondary = false;
+	std::wstring	m_sPosition = L"b";	// the side of the plot area
 };
 
 } // namespace XLS

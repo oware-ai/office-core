@@ -54,6 +54,8 @@ public:
 	
 	void readFields(CFRecord& record);
 
+	std::string	chain_;
+
 	static const ElementType	type = typeCrtMlFrtContinue;
 
 };

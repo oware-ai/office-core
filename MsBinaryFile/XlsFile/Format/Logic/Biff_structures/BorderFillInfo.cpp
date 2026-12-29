@@ -74,6 +74,7 @@ namespace XLS
 			boost::hash_combine(seed, val.icvBack);
 		
 		boost::hash_combine(seed, val.fls);
+		boost::hash_combine(seed, val.ext);
 		
 		return seed;
 	}
@@ -168,11 +169,11 @@ bool FontInfo::operator != (const FontInfo & rVal) const
 	return !(this->operator ==(rVal));
 }
 
-int FontInfo::serialize(std::wostream & stream)
+int FontInfo::serialize(std::wostream & stream, bool rich_text)
 {
 	CP_XML_WRITER(stream)    
     {
-        CP_XML_NODE(L"font")
+        CP_XML_NODE(rich_text ? L"rPr" : L"font")
         {
 		   if ( bls== 700)
 			{
@@ -255,7 +256,7 @@ int FontInfo::serialize(std::wostream & stream)
 
 			if (!name.empty())
 			{
-				CP_XML_NODE(L"name")
+				CP_XML_NODE(rich_text ? L"rFont" : L"name")
 				{
 					CP_XML_ATTR(L"val", name.substr(0,31));
 				}
@@ -347,7 +348,7 @@ bool FillInfo::operator == (const FillInfo & rVal) const
 
 	const bool res_fore_ex = (foreFillInfo_ == rVal.foreFillInfo_);
 
-    return res && res_back_ex && res_fore_ex;
+    return res && res_back_ex && res_fore_ex && ext == rVal.ext;
 }
 
 bool FillInfo::operator != (const FillInfo & rVal) const

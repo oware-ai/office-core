@@ -74,16 +74,6 @@ public:
 	std::vector<OfficeArtContainerPtr> m_OfficeArtSpgrContainerFileBlock;
 };
 
-class OfficeArtSolverContainer : public OfficeArtRecord
-{
-	BASE_STRUCTURE_DEFINE_CLASS_NAME(OfficeArtSolverContainer)
-public:
-	OfficeArtSolverContainer() : OfficeArtRecord(0x0F, SolverContainer) {}
-	XLS::BiffStructurePtr clone() { return XLS::BiffStructurePtr(new OfficeArtSolverContainer(*this)); }
-
-	void loadFields(XLS::CFRecord& record);
-};
-
 class OfficeArtSpContainer : public OfficeArtContainer
 {
 	BASE_STRUCTURE_DEFINE_CLASS_NAME(OfficeArtSpContainer)
@@ -136,6 +126,18 @@ public:
 	_UINT32 cptiB;
 };
 
+class OfficeArtSolverContainer : public OfficeArtRecord
+{
+	BASE_STRUCTURE_DEFINE_CLASS_NAME(OfficeArtSolverContainer)
+public:
+	OfficeArtSolverContainer() : OfficeArtRecord(0x0F, SolverContainer) {}
+	XLS::BiffStructurePtr clone() { return XLS::BiffStructurePtr(new OfficeArtSolverContainer(*this)); }
+
+	void loadFields(XLS::CFRecord& record);
+
+	std::vector<OfficeArtFConnectorRule> connectors;
+};
+
 class OfficeArtFCalloutRule : public OfficeArtRecord
 {
 	BASE_STRUCTURE_DEFINE_CLASS_NAME(OfficeArtFCalloutRule)
@@ -182,6 +184,5 @@ typedef boost::shared_ptr<OfficeArtSpgrContainer> OfficeArtSpgrContainerPtr;
 typedef boost::shared_ptr<OfficeArtSpContainer> OfficeArtSpContainerPtr;
 typedef boost::shared_ptr<OfficeArtClientData> OfficeArtClientDataPtr;
 typedef boost::shared_ptr<OfficeArtClientTextbox> OfficeArtClientTextboxPtr;
-
 
 } // namespace XLS

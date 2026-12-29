@@ -55,8 +55,8 @@ public:
 	static const ElementType type = typeRichTextStream;
 
 	FrtHeader	frtHeader;
-	_UINT32		dwCheckSum;
-	_UINT32		cb;
+	_UINT32		dwCheckSum = 0;
+	_UINT32		cb = 0;				// of the whole stream; the rest of a long one is in the ContinueFrt12 records
 	std::string	rgb;
 };
 

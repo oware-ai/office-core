@@ -108,7 +108,7 @@ int BopPop::serialize(std::wostream & _stream)
 					if (split == 0)
 						CP_XML_ATTR (L"val", iSplitPos);
 					else if (split == 1)
-						CP_XML_ATTR (L"val", numSplitValue.data.value);
+						CP_XML_ATTR (L"val", STR::double2short(numSplitValue.data.value));
 					else if (split == 2)
 						CP_XML_ATTR (L"val", pcSplitPercent);
 				}

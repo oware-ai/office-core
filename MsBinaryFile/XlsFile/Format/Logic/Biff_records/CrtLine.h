@@ -61,6 +61,7 @@ public:
 
 	_UINT16		id = 0;
 	BaseObjectPtr	m_LineFormat;
+	std::vector<BaseObjectPtr>	m_arShapeProps;	// of the chart group
 
 //-----------------------------
 

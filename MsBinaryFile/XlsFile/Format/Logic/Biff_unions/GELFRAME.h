@@ -53,6 +53,7 @@ public:
 	static const ElementType type = typeGELFRAME;
 
 	int serialize(std::wostream & stream_);
+	bool is_pattern() const; // which is written as a picture
 
 	GlobalWorkbookInfoPtr global_info;
 

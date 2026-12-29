@@ -90,7 +90,7 @@ int SIIndex::serialize(std::wostream & _stream, int idx, const CellRef & in_ref)
 					CP_XML_NODE(L"c:pt")
 					{
 						CP_XML_ATTR(L"idx", idx++);
-						CP_XML_NODE(L"c:v") { CP_XML_STREAM() << XmlUtils::ToString(number->num.data.value); }
+						CP_XML_NODE(L"c:v") { CP_XML_STREAM() << STR::double2short(number->num.data.value); }
 					}
 					res = 1;
 				}
@@ -131,7 +131,7 @@ int SIIndex::serialize(std::wostream & _stream, ChartParsedFormula & in_ref)
 					CP_XML_NODE(L"c:pt")
 					{
 						CP_XML_ATTR(L"idx", idx++);
-						CP_XML_NODE(L"c:v") { CP_XML_STREAM() << std::to_wstring(number->num.data.value); }
+						CP_XML_NODE(L"c:v") { CP_XML_STREAM() << STR::double2short(number->num.data.value); }
 					}
 				}
 			}

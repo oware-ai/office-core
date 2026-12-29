@@ -161,7 +161,7 @@ struct FontInfo
 
 	friend std::size_t hash_value(FontInfo const & val);
 
-	int serialize(std::wostream & stream);
+	int serialize(std::wostream & stream, bool rich_text = false);
 };
 
 

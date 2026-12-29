@@ -103,7 +103,9 @@ public:
 	virtual bool isEOF();
 private:
 	virtual const size_t readFromStream(const size_t num_of_records_min_necessary);
+	CFRecordPtr readRecord();
 	CFStreamPtr stream_;
+	bool unwrap_ = false;
 };
 
 class FileStreamCacheReader : public StreamCacheReader

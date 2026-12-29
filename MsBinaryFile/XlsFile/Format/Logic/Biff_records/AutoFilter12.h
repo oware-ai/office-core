@@ -71,6 +71,13 @@ public:
 	BiffStructurePtr		rgb;
 	
 	BiffStructurePtrVector arAF12Criteries;
+
+	struct DateGrouping		// a year, or a month of it, down to a second
+	{
+		int parts[6] = { 0, 0, 0, 0, 0, 0 };
+		int depth = 0;
+	};
+	std::vector<DateGrouping> arDateGroupings;
 };
 
 } // namespace XLS

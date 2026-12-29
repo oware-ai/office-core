@@ -60,6 +60,7 @@ public:
 	LongRGB rgbBack;
 	
 	_UINT16 imk = 0;
+	bool			m_bShadow = false;
 	bool fAuto = false;
 	bool fNotShowInt = false;
 	bool fNotShowBrd = false;

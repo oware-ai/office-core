@@ -63,8 +63,10 @@ public:
 	BaseObjectPtr	m_Axis;
 	BaseObjectPtr	m_AXS;
 	BaseObjectPtr	m_CatSerRange;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 //---------------------------------------------
-	bool m_bSecondary;
+	bool			m_bSecondary = false;
+	std::wstring	m_sPosition = L"b";	// the side of the plot area
 
 };
 

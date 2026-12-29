@@ -53,6 +53,7 @@ public:
 
 	void setNilType(const unsigned short type);
 	const bool isNil();
+	double getValue() const { return data.xnum; }
 
 private:
 	union

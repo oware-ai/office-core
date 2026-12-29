@@ -57,7 +57,6 @@ public:
 	static const ElementType	type = typeSERIESFORMAT;
 
 	int serialize_legend(std::wostream & _stream, int idx);
-	int serialize_parent(std::wostream & _stream, CHARTFORMATS* chart_formats, bool ext = false);
 
 	BaseObjectPtr				m_SS;
 	std::vector<BaseObjectPtr>	m_arPtSS;

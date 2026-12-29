@@ -112,67 +112,62 @@ void CF::writeFields(CFRecord& record)
 
 int CF::serialize(std::wostream & stream)
 {
-	if (ct != 1 && ct != 2 && ct !=6) 
+	if (ct != 1 && ct != 2) 
 		return 0;
 	
 	CFEx * cfEx = dynamic_cast<CFEx *>(m_CFEx.get());
+	if (cfEx && cfEx->fIsCF12) cfEx = nullptr;
+
+	const std::wstring s1 = rgce1.getAssembledFormula();
+	const std::wstring s2 = rgce2.getAssembledFormula();
+
+	CFExTemplateParams::Rule rule;
+	const bool known = cfEx && ct == 2 && cfEx->content.rgbTemplateParms.getRule(cfEx->content.icfTemplate, s1, rule);
+	if (!known)
+		rule.type = ct == 1 ? L"cellIs" : L"expression";
 
 	CP_XML_WRITER(stream)    
     {
 		CP_XML_NODE(L"cfRule")
 		{
-			switch(ct)
+			CP_XML_ATTR(L"type", rule.type);
+			if (ct == 1)
 			{
-				case 1:	CP_XML_ATTR(L"type", L"cellIs");		break;
-				case 2:	CP_XML_ATTR(L"type", L"expression");	break;
-				case 6:	CP_XML_ATTR(L"type", L"iconSet");		break;
+				static const wchar_t* operators[] = { L"", L"between", L"notBetween", L"equal", L"notEqual", L"greaterThan",
+					L"lessThan", L"greaterThanOrEqual", L"lessThanOrEqual" };
+				if (cp > 0 && cp < 9)	CP_XML_ATTR(L"operator", operators[cp]);
 			}
-
-			if (ct == (unsigned char)1)
+			for (size_t i = 0; i < rule.attributes.size(); ++i)
 			{
-				switch(cp)
-				{
-					case 1:	CP_XML_ATTR(L"operator", L"between");			break;
-					case 2:	CP_XML_ATTR(L"operator", L"notBetween");		break;
-					case 3:	CP_XML_ATTR(L"operator", L"equal");				break;
-					case 4:	CP_XML_ATTR(L"operator", L"notEqual");			break;
-					case 5:	CP_XML_ATTR(L"operator", L"greaterThan");		break;
-					case 6:	CP_XML_ATTR(L"operator", L"lessThan");			break;
-					case 7:	CP_XML_ATTR(L"operator", L"greaterThanOrEqual");break;
-					case 8:	CP_XML_ATTR(L"operator", L"lessThanOrEqual");	break;
-				}
+				CP_XML_ATTR(rule.attributes[i].first.c_str(), rule.attributes[i].second);
 			}
 
 			CP_XML_ATTR(L"priority", cfEx ? cfEx->content.ipriority_ : ipriority_);
-			
-			CP_XML_ATTR(L"stopIfTrue", 1);
 
-			if ((cfEx) && (cfEx->content.fHasDXF))
-			{
-				//cfEx->content.dxf.serialize(CP_XML_STREAM()); - nested format not allowed?
-				
-				if (cfEx->dxfId_ >= 0 )
-					dxfId_ = cfEx->dxfId_;
-			}
+			// Programs that don't know the setting stop at the first rule that is met
+			if (!cfEx || cfEx->content.fStopIfTrue)
+				CP_XML_ATTR(L"stopIfTrue", 1);
 
+			if (cfEx && cfEx->content.fHasDXF && cfEx->dxfId_ >= 0)
+				dxfId_ = cfEx->dxfId_;
 			if (dxfId_ >= 0)
 				CP_XML_ATTR(L"dxfId", dxfId_);	
 
-			std::wstring s1 = rgce1.getAssembledFormula();
-			std::wstring s2 = rgce2.getAssembledFormula();
-			
-			if (!s1.empty()) 
+			if (!known || rule.withFormula)
 			{
-				CP_XML_NODE(L"formula")
+				if (!s1.empty())
 				{
-					CP_XML_STREAM() << XmlUtils::EncodeXmlString(s1);
+					CP_XML_NODE(L"formula")
+					{
+						CP_XML_STREAM() << XmlUtils::EncodeXmlString(s1);
+					}
 				}
-			}
-			if(!s2.empty()) 
-			{
-				CP_XML_NODE(L"formula")
+				if (!s2.empty())
 				{
-					CP_XML_STREAM() << XmlUtils::EncodeXmlString(s2);
+					CP_XML_NODE(L"formula")
+					{
+						CP_XML_STREAM() << XmlUtils::EncodeXmlString(s2);
+					}
 				}
 			}
 		}

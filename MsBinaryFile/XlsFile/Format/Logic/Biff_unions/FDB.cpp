@@ -39,6 +39,8 @@
  */
 
 #include "FDB.h"
+#include "../Biff_records/SXNum.h"
+#include "../../Auxiliary/HelpFunc.h"
 
 #include "SXFMLA_bu.h"
 #include "SXOPER.h"
@@ -171,17 +173,35 @@ const bool FDB::loadContent(BinProcessor& proc)
 	{
 		m_arSRCSXOPER.push_back(elements_.front());	elements_.pop_front();
 		
-		SXOPER* operatr	= dynamic_cast<SXOPER*>	(m_arSRCSXOPER.back().get());
-		
-		bString	|= operatr->bString;
-		bDate	|= operatr->bDate;
-		bNumber	|= operatr->bNumber;
-		bEmpty	|= operatr->bEmpty;
-		bInteger|= operatr->bInteger;
-		bBool	|= operatr->bBool;
+		add_value(m_arSRCSXOPER.back());
 	}	
 
 	return true;
+}
+void FDB::add_value(BaseObjectPtr item)
+{
+	SXOPER* value = dynamic_cast<SXOPER*>(item.get());
+	if (!value) return;
+
+	bString	|= value->bString;
+	bDate	|= value->bDate;
+	bNumber	|= value->bNumber;
+	bEmpty	|= value->bEmpty;
+	bInteger|= value->bInteger;
+	bBool	|= value->bBool;
+
+	if (SXNum* num = dynamic_cast<SXNum*>(value->m_element.get()))
+	{
+		const double number = num->num.data.value;
+		if (!min_number || number < *min_number) min_number = number;
+		if (!max_number || number > *max_number) max_number = number;
+	}
+	else if (value->bDate)
+	{
+		// year first, so that they sort as text
+		if (min_date.empty() || value->value < min_date) min_date = value->value;
+		if (max_date.empty() || value->value > max_date) max_date = value->value;
+	}
 }
 const bool FDB::saveContent(BinProcessor& proc)
 {
@@ -267,96 +287,45 @@ int FDB::serialize(std::wostream & strm, bool bSql, bool bDBB)
 					Formula->serialize_attr(CP_GET_XML_NODE());
 			}
 
-			if (!m_arSRCSXOPER.empty() && (bDBB || (!bDBB && bSql) || !m_arGRPSXOPER.empty()) )
+			const bool items = !m_arSRCSXOPER.empty() && (bDBB || (!bDBB && bSql) || !m_arGRPSXOPER.empty());
+			const bool numbers = bNumber || bInteger;
+
+			if (items || bString || bDate || numbers || bEmpty || bBool)
 			{
 				CP_XML_NODE(L"sharedItems")
 				{
-					//use presence fields from xls below - they are often written incorrectly!!
-					//if (!fdb->fNonDates)	CP_XML_ATTR(L"containsNonDate", fdb->fNonDates);	
-					//if (fdb->fDateInField)	CP_XML_ATTR(L"containsDate",	fdb->fDateInField);
-					//if (fdb->fNumField)		CP_XML_ATTR(L"containsNumber",	fdb->fNumField);
-					////CP_XML_ATTR(L"containsBlank",	fdb->fTextEtcField);
+					// from the values themselves, the flags of the record are often wrong
+					const bool text = bString || bBool;
 
-					//if (m_arSRCSXOPER.empty())
-					//{
-					//	if (!fdb->fTextEtcField)
-					//	{
-					//		CP_XML_ATTR(L"containsString", 0);
-					//	}
-					//	else if (fdb->fNumField || fdb->fDateInField)
-					//	{
-					//		CP_XML_ATTR(L"containsBlank",	1);
-					//		CP_XML_ATTR(L"containsString",	0);
-					//	}
-					//}
+					if (!text && !bEmpty)			CP_XML_ATTR(L"containsSemiMixedTypes", 0);
+					if (!text && !numbers)			CP_XML_ATTR(L"containsNonDate", 0);
+					if (bDate)						CP_XML_ATTR(L"containsDate", 1);
+					if (!text)						CP_XML_ATTR(L"containsString", 0);
+					if (bEmpty)						CP_XML_ATTR(L"containsBlank", 1);
+					if ((text && (bDate || numbers)) || (bDate && numbers))
+													CP_XML_ATTR(L"containsMixedTypes", 1);
+					if (numbers)					CP_XML_ATTR(L"containsNumber", 1);
+					if (bInteger && !bNumber)		CP_XML_ATTR(L"containsInteger", 1);
 
-					if ((bDate & bNumber)/* || (bNumber & bString & !bEmpty & !bInteger)*/)
+					if (bDate)
 					{
-						CP_XML_ATTR(L"containsSemiMixedTypes", 1);
+						CP_XML_ATTR(L"minDate", min_date);
+						CP_XML_ATTR(L"maxDate", max_date);
 					}
-					else if ((bString && bDate) ||
-							 (bString && (bNumber || bInteger)) || 
-							 (!bString && bDate && bEmpty && (bNumber || bInteger)))
+					else if (numbers && min_number && max_number)
 					{
-						CP_XML_ATTR(L"containsMixedTypes", 1);
-
-						if (bString && !bNumber && bInteger)		bNumber = true;
-						else if (bString && bNumber && bInteger)	bInteger = false;
+						CP_XML_ATTR(L"minValue", STR::double2short(*min_number));
+						CP_XML_ATTR(L"maxValue", STR::double2short(*max_number));
 					}
-					else if (!bEmpty && !bString && !bBool)
+					if (items)
 					{
-						CP_XML_ATTR(L"containsSemiMixedTypes", 0);
-						if (bDate && (bNumber || bInteger))
+						CP_XML_ATTR(L"count", m_arSRCSXOPER.size());
+
+						for (size_t i = 0; i < m_arSRCSXOPER.size(); i++)
 						{
-							CP_XML_ATTR(L"containsMixedTypes", 1);
+							if (m_arSRCSXOPER[i])
+								m_arSRCSXOPER[i]->serialize(CP_XML_STREAM());
 						}
-					}
-					if (bDate && ! (bNumber || bInteger || bString || bEmpty ))
-					{
-						CP_XML_ATTR(L"containsNonDate",	0);
-					}
-					if (bDate)		CP_XML_ATTR(L"containsDate",	1);
-					if (!bString && (bInteger || bDate || bNumber || bEmpty))
-					{
-						CP_XML_ATTR(L"containsString",	0);
-					}
-					if (bEmpty)		CP_XML_ATTR(L"containsBlank",	1);
-
-					if (bNumber)	CP_XML_ATTR(L"containsNumber",	1);
-					
-					if (bInteger && !bDate)
-					{
-						if (bString)	
-						{
-							CP_XML_ATTR(L"containsInteger",	1);
-						}
-						else if (!bNumber)
-						{
-							CP_XML_ATTR(L"containsNumber",	1);
-							CP_XML_ATTR(L"containsInteger",	1);
-						}
-					}
-
-
-					if (fdb->fnumMinMaxValid)
-					{
-						//if (fdb->fDateInField)
-						//{
-						//	CP_XML_ATTR(L"minDate", 0);				 // "2007-11-18T00:00:00" 
-						//	CP_XML_ATTR(L"maxDate", 0);				 // "2007-12-25T00:00:00" 
-						//}
-						//else if (fdb->fNumField)
-						//{
-						//	CP_XML_ATTR(L"minValue", 0);
-						//	CP_XML_ATTR(L"maxValue", 0);
-						//}
-					}
-					CP_XML_ATTR(L"count", m_arSRCSXOPER.size());	
-
-					for (size_t i = 0; i < m_arSRCSXOPER.size(); i++)
-					{
-						if (m_arSRCSXOPER[i])
-							m_arSRCSXOPER[i]->serialize(CP_XML_STREAM());
 					}
 				}
 			}

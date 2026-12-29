@@ -82,8 +82,8 @@ int	Line::serialize(std::wostream & _stream)
 	{
 		CP_XML_NODE(L"c:grouping")
 		{
-			if (fStacked)	CP_XML_ATTR (L"val" , L"stacked");
-			else if (f100)	CP_XML_ATTR (L"val" , L"percentStacked");
+			if (f100)			CP_XML_ATTR (L"val" , L"percentStacked");
+			else if (fStacked)	CP_XML_ATTR (L"val" , L"stacked");
 			else			CP_XML_ATTR (L"val" , L"standard");
 		}
 	}

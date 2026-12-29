@@ -79,6 +79,9 @@ public:
 	int serialize			(std::wostream & _stream, int series_type, int indPt);
 	int serialize_default	(std::wostream & _stream, int series_type, int ind);
 	int serialize2			(std::wostream & _stream, int series_type);
+	void serialize_marker	(std::wostream & _stream, int series_type, int index, bool bFill);
+	void serialize_line		(std::wostream & _stream); // of a trendline or error bar
+	bool has_drawing_ml		(); // the shape is from DrawingML, also if it is automatic
 	
 	BaseObjectPtr	m_DataFormat;
 	
@@ -93,12 +96,14 @@ public:
 	BaseObjectPtr	m_AttachedLabel;
 	
 	std::vector<BaseObjectPtr >	m_arSHAPEPROPS;
+	std::vector<BaseObjectPtr >	m_arCRTMLFRT;
 
 //---------------------------------------------------
 
 	bool			m_is3D;
 	_CP_OPT(bool)	m_isVaried;
 
+	bool			m_isExploded = true;	// can have parts that are pulled out
 	bool			m_isAutoFill;
 	bool			m_isAutoLine;	
 };

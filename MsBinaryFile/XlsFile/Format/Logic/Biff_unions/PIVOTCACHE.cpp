@@ -117,6 +117,17 @@ const bool PIVOTCACHE::loadContent(BinProcessor& proc)
 		
 		dbb->arPivotCacheFieldShortSize	= global_info->arPivotCacheFieldShortSize;
 		dbb->arPivotCacheFields			= global_info->arPivotCacheFields;
+
+		// the values of the fields without a list of them
+		size_t value = 0;
+		for (size_t field = 0; field < dbb->arPivotCacheFields.size() && field < m_arFDB.size() && value < dbb->m_arSXOPER.size(); ++field)
+		{
+			if (dbb->arPivotCacheFields[field]) continue;
+
+			FDB* owner = dynamic_cast<FDB*>(m_arFDB[field].get());
+			if (owner) owner->add_value(dbb->m_arSXOPER[value]);
+			++value;
+		}
 	}
 	if (proc.optional<EOF_T>())
 	{

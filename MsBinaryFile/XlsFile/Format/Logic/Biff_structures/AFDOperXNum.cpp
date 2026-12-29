@@ -51,10 +51,7 @@ BiffStructurePtr AFDOperXNum::clone()
 
 void AFDOperXNum::load(CFRecord& record)
 {
-	_UINT32 v1 = 0, v2 = 0;
-	record >> v1 >> v2;
-
-	val = 0;
+	record >> val;
 }
 
 void AFDOperXNum::save(CFRecord& record)

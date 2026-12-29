@@ -53,6 +53,8 @@
 #include "../Format/Logic/BinProcessor.h"
 #include "../../Common/SummaryInformation/PropertySetStream.h"
 
+#include "../Format/Logic/Biff_records/FeatHdr.h"
+#include "../Format/Logic/Biff_unions/PROTECTION_COMMON.h"
 #include "../Format/Logic/Biff_unions/FORMATTING.h"
 #include "../Format/Logic/Biff_unions/THEME.h"
 #include "../Format/Logic/Biff_unions/GLOBALS.h"
@@ -549,7 +551,7 @@ void XlsConverter::convert(XLS::WorkbookStreamObject* woorkbook)
 	xlsx_context->add_connections(xls_global_info->connections_stream.str());
 }
 
-void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
+void XlsConverter::convert_common (XLS::CommonSubstream* sheet, bool chart_sheet)
 {
 	if (sheet == nullptr) return;
 	
@@ -563,6 +565,8 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 		
 		if (xlsx_context->workbook_calcpr().rdbuf()->in_avail() == 0)
 			globals->serialize_calcPr(xlsx_context->workbook_calcpr());
+
+		globals->serialize_print(xlsx_context->current_sheet().pageProperties(), sheet->m_PAGESETUP);
 	}
 	
 	if (!sheet->m_arWINDOW.empty())
@@ -572,9 +576,25 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 	
 	sheet->serialize_format(xlsx_context->current_sheet().sheetProperties());
 
-	if (sheet->m_PROTECTION)
+	const XLS::EnhancedProtection* allowed = NULL;
+	for (const XLS::BaseObjectPtr& element : sheet->m_arFEAT)
 	{
-		sheet->m_PROTECTION->serialize(xlsx_context->current_sheet().protection());
+		XLS::FEAT* feature = dynamic_cast<XLS::FEAT*>(element.get());
+		XLS::FeatHdr* header = feature ? dynamic_cast<XLS::FeatHdr*>(feature->m_FeatHdr.get()) : NULL;
+
+		if (header && header->isf == 0x0002 && header->cbHdrData)
+			allowed = &header->protection;
+	}
+	XLS::PROTECTION_COMMON* protection = dynamic_cast<XLS::PROTECTION_COMMON*>(sheet->m_PROTECTION.get());
+	XLS::PROTECTION_COMMON settings_only; // which apply as soon as the sheet gets protected
+
+	if (!protection && allowed && !allowed->is_default())
+		protection = &settings_only;
+
+	if (protection)
+	{
+		protection->serialize(xlsx_context->current_sheet().protection(), allowed,
+			chart_sheet);
 	}
 	if (sheet->m_COLUMNS)
 	{
@@ -602,17 +622,6 @@ void XlsConverter::convert_common (XLS::CommonSubstream* sheet)
 		{
 			globals->m_VerticalPageBreaks->serialize(xlsx_context->current_sheet().pageProperties());
 		}
-		//if (globals->m_CalcMode)
-		//{
-		//	CP_XML_WRITER(xlsx_context->current_sheet().sheetCalcPr())
-		//	{
-		//		CP_XML_NODE(L"sheetCalcPr")
-		//		{
-		//			XLS::CalcMode *calcMode = dynamic_cast<XLS::CalcMode *>(globals->m_CalcMode.get());
-		//			CP_XML_ATTR(L"fullCalcOnLoad", calcMode->nAutoRecalc > 0 ? 1 : 0);					
-		//		}
-		//	}
-		//}
 	}
 
 	if (sheet->m_arCUSTOMVIEW.size() > 0)
@@ -862,7 +871,7 @@ void XlsConverter::convert_chart_sheet(XLS::ChartSheetSubstream* chartsheet)
 	if (XLS::PAGESETUP* page_setup = dynamic_cast<XLS::PAGESETUP*>(chartsheet->m_PAGESETUP.get()))
 		page_setup->chart_sheet = true;
 
-	convert_common(dynamic_cast<XLS::CommonSubstream*>(chartsheet));
+	convert_common(dynamic_cast<XLS::CommonSubstream*>(chartsheet), true);
 
 	if (xlsx_context->get_drawing_context().start_drawing(0x0005))		
 	{
@@ -1335,6 +1344,17 @@ void XlsConverter::convert(XLS::OBJECTS* objects, XLS::WorksheetSubstream * shee
 	if (xls_global_info->Version < 0x0600)
 		return convert_old(objects, sheet);
 
+	xlsx_context->get_drawing_context().clear_connections();
+
+	for (const ODRAW::OfficeArtRecordPtr& child : objects->m_MsoDrawing->rgChildRec.child_records)
+	{
+		ODRAW::OfficeArtSolverContainer* solver = dynamic_cast<ODRAW::OfficeArtSolverContainer*>(child.get());
+		if (!solver) continue;
+
+		for (const ODRAW::OfficeArtFConnectorRule& rule : solver->connectors)
+			xlsx_context->get_drawing_context().add_connection(rule.spidC, rule.spidA, rule.cptiA, rule.spidB, rule.cptiB);
+	}
+
 	std::vector<group_object> group_objects;
 
 	group_object gr;		
@@ -1553,6 +1573,7 @@ void XlsConverter::convert(ODRAW::OfficeArtRecord * art)
 			}
 			xlsx_context->get_drawing_context().set_sheet_anchor(ch->colL, ch->_dxL, ch->rwT, ch->_dyT, ch->colR, ch->_dxR, ch->rwB, ch->_dyB,
 				ch->_x, ch->_y, ch->_cx, ch->_cy);
+			xlsx_context->get_drawing_context().set_keep_place(ch->fMove, ch->fSize);
 		}break;
 	case XLS::typeOfficeArtBStoreContainer:
 		{
@@ -1602,6 +1623,8 @@ void XlsConverter::convert(ODRAW::OfficeArtFSP * fsp)
 
 	xlsx_context->get_drawing_context().set_id(fsp->spid);
 	xlsx_context->get_drawing_context().set_shape_id(fsp->shape_id);
+
+	if (fsp->fConnector) xlsx_context->get_drawing_context().set_connector();
 }
 void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & props)
 {
@@ -1634,12 +1657,14 @@ void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & pr
 					case 5://fillShadeShape:
 					{
 						xlsx_context->get_drawing_context().set_fill_type(oox::fillGradientOne);
+						xlsx_context->get_drawing_context().set_fill_path(props[i]->op == 5);
 					}break;//
 					case 6://fillShadeTitle://2 colors and more
 					case 7://fillShade : 
 					case 8://fillShadeScale: 
 					{
 						xlsx_context->get_drawing_context().set_fill_type(oox::fillGradient);
+						xlsx_context->get_drawing_context().set_fill_path(props[i]->op == 6);
 					}break;
 					case 9://fillBackground:
 					{
@@ -1723,6 +1748,13 @@ void XlsConverter::convert_fill_style(std::vector<ODRAW::OfficeArtFOPTEPtr> & pr
 			case ODRAW::fillFocus:
 			{
 				xlsx_context->get_drawing_context().set_fill_focus(props[i]->op);
+			}break;
+			case 0x018d: // left, top, right and bottom of the rectangle in the middle of a gradient
+			case 0x018e:
+			case 0x018f:
+			case 0x0190:
+			{
+				xlsx_context->get_drawing_context().set_fill_path_rect(props[i]->opid - 0x018d, (int)props[i]->op / 65536.);
 			}break;
 			case ODRAW::fillShadeType:
 			case ODRAW::fillShadePreset:
@@ -2512,9 +2544,12 @@ void XlsConverter::convert(XLS::TxO * text_obj)
 	xlsx_context->get_drawing_context().set_text_align		(text_obj->hAlignment);
 	xlsx_context->get_drawing_context().set_text_vert_align	(text_obj->vAlignment);
 	
+	if (text_obj->fmla.bFmlaExist)
+		xlsx_context->get_drawing_context().set_text_link(text_obj->fmla.fmla.getAssembledFormula());
+
 	std::wstringstream strm, strm_vml;
 
-	text_obj->serialize(strm);	
+	text_obj->serialize(strm);		
 	xlsx_context->get_drawing_context().set_text(strm.str());
 
 	text_obj->serialize_vml(strm_vml);	

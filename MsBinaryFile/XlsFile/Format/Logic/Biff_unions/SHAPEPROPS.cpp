@@ -73,7 +73,20 @@ const bool SHAPEPROPS::loadContent(BinProcessor& proc)
 	m_ShapePropsStream = elements_.back();
 	elements_.pop_back();
 
+	ShapePropsStream* pStream = dynamic_cast<ShapePropsStream*>(m_ShapePropsStream.get());
+
 	proc.repeated<ContinueFrt12>(0, 0);
+	for (const BaseObjectPtr& pItem : elements_)
+	{
+		ContinueFrt12* pRest = dynamic_cast<ContinueFrt12*>(pItem.get());
+		if (pRest && pStream)
+			pStream->xml_.append(pRest->rgb.begin(), pRest->rgb.end());
+	}
+	if (pStream && pStream->xml_.size() > pStream->size_)
+		pStream->xml_.resize(pStream->size_);
+	if (pStream)
+		pStream->complete_ = pStream->xml_.size() == pStream->size_;
+	elements_.clear();
 
 	return true;
 }

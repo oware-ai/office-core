@@ -40,9 +40,11 @@
 
 #include "ATTACHEDLABEL.h"
 #include "AI.h"
+#include "../Biff_records/BRAI.h"
 #include "FRAME.h"
 #include "TEXTPROPS.h"
 #include "CRTMLFRT.h"
+#include "ChartStreams.h"
 
 #include "../Biff_records/Text.h"
 #include "../Biff_records/Begin.h"
@@ -162,7 +164,11 @@ const bool ATTACHEDLABEL::loadContent(BinProcessor& proc)
 		elements_.pop_back();
 	}
 	
-	proc.optional<CRTMLFRT>();
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
+	{
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
+		elements_.pop_back();
+	}
 
 	if(proc.mandatory<End>())
 		elements_.pop_back();
@@ -196,8 +202,25 @@ const bool ATTACHEDLABEL::saveContent(BinProcessor& proc)
 	return true;
 }
 
+BaseObjectPtr ATTACHEDLABEL::get_font()
+{
+	FontX *font = dynamic_cast<FontX*>(m_FontX.get());
+	return pGlobalWorkbookInfoPtr ? pGlobalWorkbookInfoPtr->GetFont(font ? (_UINT16)font->iFont : 0) : BaseObjectPtr();
+}
+
+int ATTACHEDLABEL::serialize_txPr(std::wostream & _stream, const BaseObjectPtr & text_props)
+{
+	if (ChartStreams::WriteText(_stream, text_props, ChartStreams::TextData(m_TextProperties, get_font(), false)))
+		return 0;
+
+	return serialize_txPr(_stream);
+}
+
 int ATTACHEDLABEL::serialize_txPr(std::wostream & _stream)
 {
+	if (!ChartStreams::HasRichText(m_TEXTPROPS) &&
+		ChartStreams::WriteText(_stream, m_TEXTPROPS, ChartStreams::TextData(m_TextProperties, get_font(), true)))
+		return 0;
 	FontX *font			= dynamic_cast<FontX*>(m_FontX.get());
 	Text * textProps	= dynamic_cast<Text*>(m_TextProperties.get());
 
@@ -232,6 +255,10 @@ int ATTACHEDLABEL::serialize_txPr(std::wostream & _stream)
 			{
 				CP_XML_NODE(L"a:pPr")
 				{
+					if (rtl)
+					{
+						CP_XML_ATTR(L"rtl", 1);
+					}
 					serialize_rPr(CP_XML_STREAM(),font->iFont, rtl, true);
 				}
 				CP_XML_NODE(L"a:endParaRPr");
@@ -246,6 +273,16 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream)
 	return serialize(_stream, true);
 }
 
+void ATTACHEDLABEL::serialize_layout(std::wostream & _stream)
+{
+	std::wstringstream layout;
+	if (m_CrtLayout12)	m_CrtLayout12->serialize(layout);
+	else if (m_Pos)		m_Pos->serialize(layout);
+
+	if (layout.str().find(L"manualLayout") != std::wstring::npos)
+		_stream << layout.str();
+}
+
 int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 {
 	AI *ai	= dynamic_cast<AI *>( m_AI.get());
@@ -258,6 +295,9 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 
 	Text * textProps = dynamic_cast<Text*> (m_TextProperties.get());
 	
+	if (m_iLinkObject == 4 && textProps && textProps->fAutoText)
+		seriesText = NULL; // made by Excel from the data
+
 	bool rtl = false;
 	if((textProps) && (textProps->iReadingOrder == (unsigned char)2)) rtl = true;
 
@@ -284,10 +324,49 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 
 	CP_XML_WRITER(_stream)    
 	{
-		if (seriesText)
+		BRAI* source = dynamic_cast<BRAI*>(ai->m_BRAI.get());
+		const std::wstring formula = source ? source->formula.getAssembledFormula() : std::wstring();
+
+		if (!formula.empty()) // the text is that of a cell
 		{
 			CP_XML_NODE(L"c:tx")
 			{
+				CP_XML_NODE(L"c:strRef")
+				{
+					CP_XML_NODE(L"c:f") { CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula); }
+
+					if (seriesText)
+					{
+						CP_XML_NODE(L"c:strCache")
+						{
+							CP_XML_NODE(L"c:ptCount") { CP_XML_ATTR(L"val", 1); }
+							CP_XML_NODE(L"c:pt")
+							{
+								CP_XML_ATTR(L"idx", 0);
+								CP_XML_NODE(L"c:v") { CP_XML_STREAM() << XmlUtils::EncodeXmlString(seriesText->stText.value()); }
+							}
+						}
+					}
+				}
+			}
+			if (isPosition) serialize_layout(_stream);
+			if (m_FRAME) m_FRAME->serialize(_stream);
+
+			serialize_txPr(_stream);
+		}
+		else if (seriesText)
+		{
+			std::vector<ChartStreams::Run> arRuns;
+			for (int i = 0; i < count_runs; i++)
+			{
+				if (FormatRun* run = dynamic_cast<FormatRun*>(allRuns->rgRuns[i].get()))
+					arRuns.push_back({ run->ich, pGlobalWorkbookInfoPtr ? pGlobalWorkbookInfoPtr->GetFont(run->ifnt) : BaseObjectPtr() });
+			}
+			const std::string rich_data = ChartStreams::RichTextData(m_TextProperties, get_font(), seriesText->stText.value(), arRuns, m_iLinkObject == 1);
+
+			CP_XML_NODE(L"c:tx")
+			{
+				if (!ChartStreams::WriteRichText(CP_XML_STREAM(), m_TEXTPROPS, rich_data, seriesText->stText.value()))
 				CP_XML_NODE(L"c:rich")
 				{
 					CP_XML_NODE(L"a:bodyPr")
@@ -313,6 +392,10 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 						CP_XML_NODE(L"a:pPr")
 						{
 							FontX * font = dynamic_cast<FontX*>(m_FontX.get());
+							if (rtl)
+							{
+								CP_XML_ATTR(L"rtl", 1);
+							}
 							if (font)
 							{
 								serialize_rPr (CP_XML_STREAM(),font->iFont, rtl, true);
@@ -338,7 +421,7 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 								for (int i = 0 ; i < count_runs; i++)
 								{
 									FormatRun *run = dynamic_cast<FormatRun*>(allRuns->rgRuns[i].get());
-									if (run == NULL) continue;
+									if (run == NULL || (i > 0 && run->ich >= str_.length())) continue;
 
 									int end_string = str_size;
 
@@ -374,8 +457,7 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 			}
 			if (isPosition)
 			{
-				if (m_CrtLayout12)	m_CrtLayout12->serialize(_stream);
-				else if (m_Pos)		m_Pos->serialize(_stream);
+				serialize_layout(_stream);
 			}
 			if (m_FRAME) m_FRAME->serialize(_stream);
 		}
@@ -383,19 +465,21 @@ int ATTACHEDLABEL::serialize(std::wostream & _stream, bool isPosition)
 		{
 			if (isPosition)
 			{
-				if (m_CrtLayout12)	m_CrtLayout12->serialize(_stream);
-				else if (m_Pos)		m_Pos->serialize(_stream);
+				serialize_layout(_stream);
 			}
 
 			if (m_FRAME)			m_FRAME->serialize(_stream);
 			
 			serialize_txPr(_stream);
 		}	
-		if (Pos_ && (Pos_->m_iLinkObject == 1 || Pos_->m_iLinkObject == 2 || Pos_->m_iLinkObject == 3))
+		if (m_iLinkObject == 1 || m_iLinkObject == 2 || m_iLinkObject == 3 || m_iLinkObject == 7)
 		{
+			double overlay = 0;
+			CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingOverlay, overlay);
+
 			CP_XML_NODE(L"c:overlay")
 			{
-				CP_XML_ATTR(L"val", 0);
+				CP_XML_ATTR(L"val", overlay != 0 ? 1 : 0);
 			}
 		}
 	}
@@ -418,7 +502,8 @@ int ATTACHEDLABEL::serialize_rPr (std::wostream & _stream, int iFnt, bool rtl, b
 		color		= font->icv;
 		color_ext	= font->color_ext;	
 		
-		if (text_props)
+		// a run has its own color, unless that is the automatic one
+		if (text_props && (defRPr || (font->icv >= 0x7fff && !font->color_ext.enabled)))
 		{
 			if (text_props->fAutoColor)
 			{

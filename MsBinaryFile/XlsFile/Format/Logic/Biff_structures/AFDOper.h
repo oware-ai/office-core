@@ -76,6 +76,11 @@ public:
 
 	using BiffStructure::serialize;
 	int serialize(std::wostream & strm, const std::wstring &node_name, const std::wstring &val);
+
+	bool			isSet() const		{ return vt != 0 && vt != 0xff; }
+	bool			isBlanks() const	{ return vt == 0x0C; }
+	bool			isEqual() const		{ return vt == 0x0C || (vt != 0x0E && grbitSign == 0x02); }
+	std::wstring	getValue(const std::wstring &str) const;	// str: the text, which is kept outside of this structure
 };
 
 } // namespace XLS
