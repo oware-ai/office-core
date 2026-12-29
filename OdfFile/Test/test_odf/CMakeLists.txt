@@ -62,6 +62,7 @@ add_core_gtest(
             xlsx2ods_inline_strings.cpp
             xlsx2ods_print_area.cpp
             xlsx2ods_shared_formulas.cpp
+            xlsx2ods_formula_error_constants.cpp
             docx2odt_outline_level.cpp
             docx2odt_numid_zero.cpp
             xlsx2ods_autofilter.cpp
