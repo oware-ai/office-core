@@ -117,6 +117,17 @@ void PPT::CElement::SetProperiesToDublicate(CElementPtr pDublicate)
     pDublicate->m_lPlaceholderSizePreset	= m_lPlaceholderSizePreset;
     pDublicate->m_lPlaceholderUserStr		= m_lPlaceholderUserStr;
     pDublicate->m_nFormatDate				= m_nFormatDate;
+    pDublicate->m_arTextFields				= m_arTextFields;
+    pDublicate->m_pRoundTripPlaceholder		= m_pRoundTripPlaceholder;
+
+    pDublicate->m_sLocks					= m_sLocks;
+    pDublicate->m_sBlackWhiteMode			= m_sBlackWhiteMode;
+    pDublicate->m_bConnector				= m_bConnector;
+    pDublicate->m_lStartID					= m_lStartID;
+    pDublicate->m_lStartSite				= m_lStartSite;
+    pDublicate->m_lEndID					= m_lEndID;
+    pDublicate->m_lEndSite					= m_lEndSite;
+    pDublicate->m_arTextRect				= m_arTextRect;
 
     pDublicate->m_dRotate					= m_dRotate;
     pDublicate->m_bFlipH					= m_bFlipH;

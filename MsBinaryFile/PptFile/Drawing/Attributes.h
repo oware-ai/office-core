@@ -1094,8 +1094,8 @@ namespace ODRAW
             Type = -1;
 
             ScaleXToX = 1.;
-            ScaleXToY = 1.;
-            ScaleYToX = 1.;
+            ScaleXToY = 0.;
+            ScaleYToX = 0.;
             ScaleYToY = 1.;
 
             PerspectiveX = 0;

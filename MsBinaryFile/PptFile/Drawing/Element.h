@@ -39,6 +39,7 @@
  */
 #pragma once
 #include "TextAttributesEx.h"
+#include "../Reader/RoundTripPart.h"
 #include "Interactive.h"
 #include "Animations.h"
 
@@ -102,6 +103,31 @@ public:
     int					m_lPlaceholderSizePreset;
     int					m_lPlaceholderUserStr;
     int					m_nFormatDate;
+    // the dates, numbers, headers and footers PowerPoint fills in, each stands for a '*' of the text
+    struct CTextField
+    {
+        int type = 0;		// PT_MasterDate, PT_MasterSlideNumber, PT_MasterHeader or PT_MasterFooter
+        int index = 0;		// which '*' of the text it is
+        int format = -1;	// of a date, -1 if the headers and footers of the slide give it
+    };
+    std::vector<CTextField>	m_arTextFields;
+    bool				m_bOnMaster = false; // on a master or a layout
+    // the placeholder of the layout as a newer PowerPoint stored it
+    boost::shared_ptr<RoundTripPlaceholder> m_pRoundTripPlaceholder;
+    bool                m_bRoundTripAsMaster = false; // in a layout: the same as in the master
+
+    // what can't be done with the shape, the attributes of a:spLocks; not initialized if not given
+    boost::optional<std::wstring> m_sLocks;
+    // in black and white; empty if not given
+    std::wstring        m_sBlackWhiteMode;
+    // a connector and the ids and sites of the shapes it is glued to, the id is negative without one
+    bool                m_bConnector = false;
+    int                 m_lStartID = -1;
+    int                 m_lStartSite = 0;
+    int                 m_lEndID = -1;
+    int                 m_lEndSite = 0;
+    // left, top, right, bottom of the text of a freeform, in the coordinates of its path
+    std::vector<int>    m_arTextRect;
 
     double				m_dRotate;			// rotation angle in degrees
     bool				m_bFlipH;			// symmetrical reflection about the horizontal axis

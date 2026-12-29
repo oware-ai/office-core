@@ -49,6 +49,8 @@
 
 #include "TableWriter.h"
 #include "../Reader/PPTDocumentInfo.h"
+#include "../Records/DocInfoListContainer.h"
+#include "../Records/Comment10Container.h"
 
 #include "ShapeWriter.h"
 #include "StylesWriter.h"
@@ -60,33 +62,16 @@
 
 #include "../../Common/Utils/simple_xml_writer.h"
 
-#include "../Reader/RoundTripExtractor.h"
 #include "../../../DesktopEditor/common/Directory.h"
 #include "../../../DesktopEditor/common/SystemUtils.h"
 
-#include <boost/uuid/detail/md5.hpp>
-#include <boost/algorithm/hex.hpp>
-#include <boost/regex.hpp>
+#include <algorithm>
+#include <cwchar>
+#include <set>
 
-typedef boost::uuids::detail::md5 MD5;
 
 namespace PPT
 {
-    static std::string md5(const BYTE* pData, const ULONG dataLen)
-    {
-        std::string strHash;
-        boost::uuids::detail::md5 hash;
-        boost::uuids::detail::md5::digest_type digest;
-
-        hash.process_bytes(pData, dataLen);
-        hash.get_digest(digest);
-
-        const auto charDigest = reinterpret_cast<const char*>(&digest);
-        boost::algorithm::hex(charDigest, charDigest + sizeof(boost::uuids::detail::md5::digest_type),
-            std::back_inserter(strHash));
-
-        return strHash;
-    }
     namespace NSPPTXWriterConst
     {
         static std::wstring g_string_rels_presentation = L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
@@ -157,6 +142,8 @@ namespace PPT
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"docProps" + FILE_SEPARATOR_STR + L"app.xml");
         WriteApp(oFile);
         oFile.CloseFile();
+
+        LoadComments();
 
         // content types
         WriteContentTypes();
@@ -302,6 +289,14 @@ namespace PPT
         {
             strContentTypes += L"<Override PartName=\"/ppt/notesSlides/notesSlide" + std::to_wstring(nS + 1)
                 + L".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml\"/>";
+        }
+
+        if (!m_arCommentAuthors.empty())
+            strContentTypes += L"<Override PartName=\"/ppt/commentAuthors.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml\"/>";
+        for (const auto& comments : m_mapComments)
+        {
+            strContentTypes += L"<Override PartName=\"/ppt/comments/comment" + std::to_wstring(comments.first + 1)
+                + L".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.comments+xml\"/>";
         }
         strContentTypes += L"</Types>";
 
@@ -457,6 +452,37 @@ namespace PPT
         oFile.WriteStringUTF8(m_xmlApp);
     }
 
+    template<typename T>
+    T* CPPTXWriter::GetDocumentTags(const std::wstring& sVersion) const
+    {
+        if (!m_pUserInfo) return nullptr;
+
+        std::vector<CRecordDocInfoListContainer*> arDocInfo;
+        m_pUserInfo->m_oDocument.GetRecordsByType(&arDocInfo, false, true);
+        for (CRecordDocInfoListContainer* pDocInfo : arDocInfo)
+        {
+            if (auto* pTags = dynamic_cast<T*>(pDocInfo->getDocBinaryTagExtension(sVersion)))
+                return pTags;
+        }
+        return nullptr;
+    }
+
+    std::wstring CPPTXWriter::GetTableStyles() const
+    {
+        if (m_pUserInfo)
+        {
+            std::vector<RoundTripCustomTableStyles12Atom*> arStyles;
+            m_pUserInfo->m_oDocument.GetRecordsByType(&arStyles, false, true);
+
+            RoundTripPart styles;
+            if (!arStyles.empty() && (styles.Load(arStyles[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath, {L"ppt", L"tableStyles.xml"}) ||
+                                      styles.Load(arStyles[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath, {L"tableStyles.xml"})) &&
+                styles.images.empty())
+                return styles.xml;
+        }
+        return L"<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>";
+    }
+
     void CPPTXWriter::WritePresInfo()
     {
         NSFile::CFileBinary oFile;
@@ -464,15 +490,15 @@ namespace PPT
         // tableStyles.xml
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"tableStyles.xml");
 
-        oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\
-                          <a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>");
+        oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + GetTableStyles());
         oFile.CloseFile();
 
         // presProps.xml
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"presProps.xml");
         oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\
-                          <p:presentationPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
-            <p:extLst><p:ext uri=\"{E76CE94A-603C-4142-B9EB-6D1370010A27}\">\
+                          <p:presentationPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">" +
+            (m_pUserInfo ? m_pUserInfo->m_oSettings.GetShowProperties() : L"") +
+            L"<p:extLst><p:ext uri=\"{E76CE94A-603C-4142-B9EB-6D1370010A27}\">\
             <p14:discardImageEditData xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" val=\"0\" /></p:ext>\
             <p:ext uri=\"{D31A062A-798A-4329-ABDD-BBA856620510}\">\
             <p14:defaultImageDpi xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" val=\"220\" />\
@@ -481,12 +507,14 @@ namespace PPT
 
         // viewProps.xml
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"viewProps.xml");
-        oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
-                          <p:viewPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
-            <p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:slideViewPr><p:cSldViewPr><p:cViewPr varScale=\"1\">\
-            <p:scale><a:sx n=\"104\" d=\"100\"/><a:sy n=\"104\" d=\"100\"/></p:scale><p:origin x=\"-1236\" y=\"-90\"/></p:cViewPr><p:guideLst>\
-            <p:guide orient=\"horz\" pos=\"2160\"/><p:guide pos=\"2880\"/></p:guideLst></p:cSldViewPr></p:slideViewPr><p:notesTextViewPr><p:cViewPr><p:scale>\
-            <a:sx n=\"1\" d=\"1\"/><a:sy n=\"1\" d=\"1\"/></p:scale><p:origin x=\"0\" y=\"0\"/></p:cViewPr></p:notesTextViewPr><p:gridSpacing cx=\"72008\" cy=\"72008\"/></p:viewPr>");
+        long nGridX = 0, nGridY = 0;
+        if (const CRecordPP10DocBinaryTagExtension* pTags = GetDocumentTags<CRecordPP10DocBinaryTagExtension>(___PPT10))
+        {
+            nGridX = (long)(pTags->m_nGridSpacingX * 914400. / (576 * 1024));
+            nGridY = (long)(pTags->m_nGridSpacingY * 914400. / (576 * 1024));
+        }
+        const PresentationSettings oSettings = m_pUserInfo ? m_pUserInfo->m_oSettings : PresentationSettings();
+        oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + oSettings.GetViewProperties(nGridX, nGridY));
         oFile.CloseFile();
 
         // presentation.xml + _rels/presentation.xml.rels
@@ -529,11 +557,15 @@ namespace PPT
             strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels) + L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/handoutMaster\" Target=\"handoutMasters/handoutMaster1.xml\"/>";
             ++nCurrentRels;
         }
+        std::map<unsigned int, int> mapSlideRels; // id of the slide in the old file -> relation
         for (size_t nIndexSlide = 0; nIndexSlide < m_pDocument->m_arSlides.size(); ++nIndexSlide, ++nCurrentRels)
         {
             strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels) +
                 L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide" +
                 std::to_wstring(nIndexSlide + 1) + L".xml\" />";
+
+            if (m_pUserInfo && nIndexSlide < m_pUserInfo->m_arrSlidesOrder.size())
+                mapSlideRels[m_pUserInfo->m_arrSlidesOrder[nIndexSlide]] = nCurrentRels;
 
             strPresSlides += L"<p:sldId id=\"" + std::to_wstring(256 + nIndexSlide) + L"\" r:id=\"rId" + std::to_wstring(nCurrentRels) + L"\"/>";
         }
@@ -541,6 +573,9 @@ namespace PPT
         strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels++) + L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps\" Target=\"presProps.xml\"/>";
         strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels++) + L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles\" Target=\"tableStyles.xml\"/>";
         strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels++) + L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps\" Target=\"viewProps.xml\"/>";
+
+        if (!m_arCommentAuthors.empty())
+            strPresRels += L"<Relationship Id=\"rId" + std::to_wstring(nCurrentRels++) + L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors\" Target=\"commentAuthors.xml\"/>";
 
         if (m_pDocument->m_bMacroEnabled)
         {
@@ -563,7 +598,7 @@ namespace PPT
 
         std::wstring strSizePres = L"<p:sldSz cx=\"" + std::to_wstring(m_pDocument->m_lSlideWidth) +
             L"\" cy=\"" + std::to_wstring(m_pDocument->m_lSlideHeight) +
-            L"\" type=\"screen4x3\" /><p:notesSz cx=\"" + std::to_wstring(m_pDocument->m_lNotesWidth) +
+            L"\"" + (oSettings.slideSizeType.empty() ? L"" : L" type=\"" + oSettings.slideSizeType + L"\"") + L"/><p:notesSz cx=\"" + std::to_wstring(m_pDocument->m_lNotesWidth) +
             L"\" cy=\"" + std::to_wstring(m_pDocument->m_lNotesHeight) + L"\"/>";
 
         std::wstring strDefaultTextStyle = L"<p:defaultTextStyle>";
@@ -581,13 +616,43 @@ namespace PPT
         {
             strPres += L" rtl=\"1\"";
         }
+        if (oSettings.firstSlideNumber != 1)
+            strPres += L" firstSlideNum=\"" + std::to_wstring(oSettings.firstSlideNumber) + L"\"";
+        if (oSettings.hideTitlePlaceholders)
+            strPres += L" showSpecialPlsOnTitleSld=\"0\"";
+        const auto* pTags12 = GetDocumentTags<CRecordPP12DocBinaryTagExtension>(L"___PPT12");
+        if (pTags12 && !pTags12->m_bCompressPictures)
+            strPres += L" autoCompressPictures=\"0\"";
         strPres += L">";
         strPres += L"<p:sldMasterIdLst>" + strPresMasters + L"</p:sldMasterIdLst>";
         strPres += strNotesIDs;
         strPres += strHandoutIDs;
         strPres += L"<p:sldIdLst>" + strPresSlides + L"</p:sldIdLst>";
         strPres += strSizePres;
+        if (!oSettings.namedShows.empty())
+        {
+            CStringWriter oShows;
+            oShows.WriteString(std::wstring(L"<p:custShowLst>"));
+            for (size_t i = 0; i < oSettings.namedShows.size(); ++i)
+            {
+                oShows.WriteString(std::wstring(L"<p:custShow name=\""));
+                oShows.WriteStringXML(oSettings.namedShows[i].name);
+                oShows.WriteString(L"\" id=\"" + std::to_wstring(i) + L"\"><p:sldLst>");
+                for (unsigned int nSlide : oSettings.namedShows[i].slides)
+                {
+                    const auto rel = mapSlideRels.find(nSlide);
+                    if (rel != mapSlideRels.end())
+                        oShows.WriteString(L"<p:sld r:id=\"rId" + std::to_wstring(rel->second) + L"\"/>");
+                }
+                oShows.WriteString(std::wstring(L"</p:sldLst></p:custShow>"));
+            }
+            oShows.WriteString(std::wstring(L"</p:custShowLst>"));
+            strPres += oShows.GetData();
+        }
         strPres += strDefaultTextStyle;
+        const std::wstring strGuides = oSettings.GetGuideExtension();
+        if (!strGuides.empty())
+            strPres += L"<p:extLst>" + strGuides + L"</p:extLst>";
         strPres += L"</p:presentation>";
 
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"presentation.xml");
@@ -626,6 +691,7 @@ namespace PPT
 
         WriteSlides();
         WriteNotes();
+        WriteComments();
         m_pShapeWriter->SetRelsGenerator(nullptr);
     }
 
@@ -634,426 +700,20 @@ namespace PPT
     {
         int nStartLayout = 0, nIndexTheme = 0;
 
-        if (HasRoundTrips() && m_pDocument->m_arThemes.size())
+        for (size_t i = 0; i < m_pDocument->m_arThemes.size(); i++)
         {
-            std::unordered_set<std::string> writedFilesHash;
-            for (const auto& oIterSlide : m_pUserInfo->m_mapMasters)
-            {
-                WriteRoundTripTheme(oIterSlide.second, writedFilesHash, nIndexTheme, nStartLayout);
-            }
-
-            writedFilesHash.clear();
-            for (const auto& oIterSlide : m_pUserInfo->m_mapNotesMasters)
-                WriteRoundTripTheme(oIterSlide.second, writedFilesHash, nIndexTheme, nStartLayout);
-            writedFilesHash.clear();
-            for (const auto& oIterSlide : m_pUserInfo->m_mapHandoutMasters)
-                WriteRoundTripTheme(oIterSlide.second, writedFilesHash, nIndexTheme, nStartLayout);
+            m_pShapeWriter->m_pTheme = m_pDocument->m_arThemes[i].get();
+            WriteTheme(m_pDocument->m_arThemes[i], nIndexTheme, nStartLayout);
+            m_pShapeWriter->m_pTheme = nullptr;
         }
-        else
-        {
-            for (size_t i = 0; i < m_pDocument->m_arThemes.size(); i++)
-            {
-                m_pShapeWriter->m_pTheme = m_pDocument->m_arThemes[i].get();
-                WriteTheme(m_pDocument->m_arThemes[i], nIndexTheme, nStartLayout);
-                m_pShapeWriter->m_pTheme = nullptr;
-            }
 
-            WriteTheme(m_pDocument->m_pNotesMaster, nIndexTheme, nStartLayout);
-            WriteTheme(m_pDocument->m_pHandoutMaster, nIndexTheme, nStartLayout);
-        }
+        WriteTheme(m_pDocument->m_pNotesMaster, nIndexTheme, nStartLayout);
+        WriteTheme(m_pDocument->m_pHandoutMaster, nIndexTheme, nStartLayout);
     }
 
-    bool CPPTXWriter::HasRoundTrips() const
+    // the parts that the old records don't have are the defaults
+    void CPPTXWriter::WriteGeneratedTheme(CThemePtr pTheme, const std::wstring& strThemeFile)
     {
-        if (m_pUserInfo == nullptr || m_pUserInfo->m_mapMasters.empty() || m_pUserInfo->m_mapMasters.begin()->second == nullptr)
-            return false;
-
-        std::vector<RoundTripTheme12Atom*> arrRTTheme;
-        std::vector<RoundTripContentMasterInfo12Atom*> arrRTLayouts;
-        std::vector<RoundTripNotesMasterTextStyles12Atom*> arrRTNotes;
-        auto pSlide = m_pUserInfo->m_mapMasters.begin()->second;
-        pSlide->GetRecordsByType(&arrRTLayouts, false, false);
-        pSlide->GetRecordsByType(&arrRTTheme, false, true);
-        pSlide->GetRecordsByType(&arrRTNotes, false, true);
-
-        if (m_pDocument->m_pNotesMaster && arrRTNotes.empty())
-            return false;
-
-        if (m_pDocument->m_pHandoutMaster)
-        {
-            for (const auto& oIterSlide : m_pUserInfo->m_mapHandoutMasters)
-            {
-                std::vector<RoundTripTheme12Atom*> arrRTTheme;
-                oIterSlide.second->GetRecordsByType(&arrRTTheme, false, true);
-                if (arrRTTheme.empty())
-                    return false;
-            }
-        }
-
-
-        return arrRTTheme.size() && arrRTLayouts.size();
-    }
-
-    bool CPPTXWriter::WriteRoundTripTheme(const CRecordSlide* pSlide, std::unordered_set<std::string>& writedFilesHash, int& nIndexTheme, int& nStartLayout)
-    {
-        if (!pSlide)
-            return false;
-
-        // Write Theme
-        CRelsGenerator themeRels(&m_oManager);
-        std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
-        std::wstring strThemeDirectory = strPptDirectory + FILE_SEPARATOR + L"theme";
-        if (nIndexTheme == 0)
-            NSDirectory::CreateDirectory(strThemeDirectory);
-
-        std::vector<RoundTripTheme12Atom*> arrRTTheme;
-        std::vector<RoundTripColorMapping12Atom*> arrRTColor;
-        std::vector<RoundTripContentMasterInfo12Atom*> arrRTLayouts;
-        std::vector<RoundTripOArtTextStyles12Atom*> arrRTMaster;
-        std::vector<RoundTripNotesMasterTextStyles12Atom*> arrRTNotes;
-        pSlide->GetRecordsByType(&arrRTLayouts, false, false);
-        pSlide->GetRecordsByType(&arrRTTheme, false, true);
-        pSlide->GetRecordsByType(&arrRTColor, false, true);
-        pSlide->GetRecordsByType(&arrRTMaster, false, true);
-        pSlide->GetRecordsByType(&arrRTNotes, false, true);
-
-        const int oldThemeSize = m_pDocument->m_arThemes.size();
-        const unsigned oldThemeIndex = nIndexTheme < oldThemeSize ? nIndexTheme : oldThemeSize - 1;
-        if (arrRTLayouts.size())
-            m_pShapeWriter->m_pTheme = m_pDocument->m_arThemes[oldThemeIndex].get();
-        else if (arrRTNotes.size())
-            m_pShapeWriter->m_pTheme = m_pDocument->m_pNotesMaster.get();
-        else if (m_pDocument->m_pHandoutMaster.get())
-            m_pShapeWriter->m_pTheme = m_pDocument->m_pHandoutMaster.get();
-        if (m_pShapeWriter->m_pTheme == nullptr)
-            return false;
-
-        auto themeType = m_pShapeWriter->m_pTheme->m_eType;
-
-        if (arrRTTheme.empty())
-            return false;
-
-        RoundTripExtractor extractor(arrRTTheme[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath);
-
-        std::wstring oneThemePathS = std::wstring(L"theme") + FILE_SEPARATOR_STR;
-        std::wstring twoThemePathS = oneThemePathS + std::wstring(L"theme") + FILE_SEPARATOR_STR;
-        auto strThemePath = extractor.getOneFile(twoThemePathS + L"theme1.xml");
-        if (strThemePath.empty())
-            return false;
-
-        auto themeRelsPath = extractor.getOneFile(twoThemePathS + L"_rels" + FILE_SEPARATOR_STR + L"theme1.xml.rels");
-        auto arrImagesPaths = extractor.find(L".*image[0-9]+.*");
-
-        BYTE* utf8Data = nullptr;
-        ULONG utf8DataSize = 0;
-        bool wasThemeWrite = false;
-        bool needRels = false;
-
-        // read file bytes
-        NSFile::CFileBinary::ReadAllBytes(strThemePath, &utf8Data, utf8DataSize);
-        // compare hash
-        char* pointerToThemeElems = strstr((char*)utf8Data, "<a:themeElements>");
-        UINT hashShift = pointerToThemeElems ? pointerToThemeElems - (char*)utf8Data : 0;
-
-        auto strHash = md5(utf8Data + hashShift, utf8DataSize - hashShift);
-
-        needRels = (int)std::string(utf8Data, utf8Data + utf8DataSize).find("rId") != -1;
-
-        // cp file with new name or write bytes
-        if (writedFilesHash.find(strHash) == writedFilesHash.end())
-        {
-            std::wstring strThemeFile = L"theme" + std::to_wstring(++nIndexTheme) + L".xml";
-            std::wstring outputThemePath = strThemeDirectory + FILE_SEPARATOR_STR + strThemeFile;
-            NSFile::CFileBinary file;
-            file.CreateFileW(outputThemePath);
-            file.WriteFile(utf8Data, utf8DataSize);
-            file.CloseFile();
-
-            // clear bytes
-            RELEASEOBJECT(utf8Data);
-            utf8DataSize = 0;
-
-            writedFilesHash.insert(strHash);
-            wasThemeWrite = true;
-
-            for (auto& strImagePath : arrImagesPaths)
-            {
-                themeRels.WriteImage(strImagePath);
-            }
-        }
-
-        //    if (wasThemeWrite == false)
-        //        return;
-
-        // write theme _rels
-        if (!themeRelsPath.empty() && needRels)
-        {
-            std::wstring relsFolder = strPptDirectory + L"theme" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR;
-            std::wstring relsName = L"theme" + std::to_wstring(nIndexTheme) + L".xml.rels";
-            NSDirectory::CreateDirectory(relsFolder);
-
-            NSFile::CFileBinary::ReadAllBytes(themeRelsPath, &utf8Data, utf8DataSize);
-            NSFile::CFileBinary oFile;
-            oFile.CreateFileW(relsFolder + relsName);
-            oFile.WriteFile(utf8Data, utf8DataSize);
-
-            oFile.CloseFile();
-            RELEASEOBJECT(utf8Data);
-        }
-
-        // get slide master ID
-        std::vector<RoundTripOriginalMainMasterId12Atom*> arrMasterID;
-        pSlide->GetRecordsByType(&arrMasterID, false, true);
-
-        // Write layouts
-        if (themeType == _typeMaster::typeMaster)
-        {
-            std::wstring strOutputLayoutsPath = strPptDirectory + FILE_SEPARATOR_STR + L"slideLayouts" + FILE_SEPARATOR_STR;
-            std::wstring strOutputRelsLayoutsPath = strOutputLayoutsPath + L"_rels" + FILE_SEPARATOR_STR;
-
-            if (nIndexTheme == 1)
-            {
-                NSDirectory::CreateDirectory(strOutputLayoutsPath);
-                NSDirectory::CreateDirectory(strOutputRelsLayoutsPath);
-            }
-        }
-
-        // Write Masters
-        if (wasThemeWrite)
-        {
-            CStringWriter oWriter;
-            CRelsGenerator oRels(&m_oManager);
-            int nCountLayouts = m_pShapeWriter->m_pTheme->m_arLayouts.size();
-            oRels.StartMaster(nIndexTheme - 1, nStartLayout, nCountLayouts);
-            auto* pTheme = m_pShapeWriter->m_pTheme;
-            oWriter.WriteString(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>");
-
-            if (pTheme->m_eType == typeMaster)
-            {
-                oWriter.WriteString(L"<p:sldMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-            }
-            else if (pTheme->m_eType == typeNotesMaster)
-            {
-                oWriter.WriteString(L"<p:notesMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-            }
-            else if (pTheme->m_eType == typeHandoutMaster)
-            {
-                oWriter.WriteString(L"<p:handoutMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-            }
-            oWriter.WriteString(L"<p:cSld>");
-
-            if (pTheme->m_bIsBackground)
-            {
-                WriteBackground(oWriter, oRels, pTheme->m_oBackground);
-            }
-            oWriter.WriteString(L"<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>\
-                            <a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>");
-
-            CGroupElement* pGroupElement = !pTheme->m_arElements.empty() ? dynamic_cast<CGroupElement*>(pTheme->m_arElements[0].get()) : nullptr;
-
-            size_t start_index = 0;
-            if (pGroupElement)
-            {
-                for (size_t i = 0; i < pGroupElement->m_pChildElements.size(); ++i)
-                {
-                    if (isBodyPlaceholder(pGroupElement->m_pChildElements[i]->m_lPlaceholderType))
-                        pGroupElement->m_pChildElements[i]->m_lPlaceholderType = 100; //body type to register !!
-
-                    //if (pGroupElement->m_pChildElements[i]->m_bAnchorEnabled == false &&
-                    //	pGroupElement->m_pChildElements[i]->m_bChildAnchorEnabled == false)
-                    //	continue;
-
-                    //if (pTheme->m_eType == typeNotesMaster)
-                    //{
-                    //	pGroupElement->m_pChildElements[i]->m_lPlaceholderID = -1;
-                    //}
-                    //else if (pTheme->m_eType == typeHandoutMaster)
-                    //{
-                    //	pGroupElement->m_pChildElements[i]->m_lPlaceholderID = -1;
-                    //	pGroupElement->m_pChildElements[i]->m_lPlaceholderSizePreset = -1;
-                    //}
-                    WriteElement(oWriter, oRels, pGroupElement->m_pChildElements[i]);
-                }
-
-                start_index = 1;
-            }
-
-            for (size_t i = start_index; i < pTheme->m_arElements.size(); ++i)
-            {
-                if (isBodyPlaceholder(pTheme->m_arElements[i]->m_lPlaceholderType))
-                    pTheme->m_arElements[i]->m_lPlaceholderType = 100; //body type to register !!
-
-                //if (pTheme->m_arElements[i]->m_bAnchorEnabled == false &&
-                //	pTheme->m_arElements[i]->m_bChildAnchorEnabled == false)
-                //	continue;
-
-                //if (pTheme->m_eType == typeNotesMaster)
-                //{
-                //	pTheme->m_arElements[i]->m_lPlaceholderID = -1;
-                //}
-                //else if (pTheme->m_eType == typeHandoutMaster)
-                //{
-                //	pTheme->m_arElements[i]->m_lPlaceholderID = -1;
-                //	pTheme->m_arElements[i]->m_lPlaceholderSizePreset = -1;
-                //}
-
-                WriteElement(oWriter, oRels, pTheme->m_arElements[i]);
-            }
-
-            oWriter.WriteString(std::wstring(L"</p:spTree></p:cSld>"));
-
-            //    std::wstring strOverrideColorScheme = L"<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
-            oWriter.WriteString(arrRTColor[0]->getPClrMap());
-
-            if (pTheme->m_eType == typeMaster)
-            {
-                oWriter.WriteString(std::wstring(L"<p:sldLayoutIdLst>"));
-
-                for (int nIndexLayout = 0; nIndexLayout < nCountLayouts; ++nIndexLayout)
-                {
-                    const unsigned sldLayoutId = 0x80000000 + nIndexTheme + nStartLayout + nIndexLayout;
-                    oWriter.WriteString(L"<p:sldLayoutId id=\"" + std::to_wstring(sldLayoutId) + L"\" r:id=\"rId" + std::to_wstring(nIndexLayout + 1) + L"\"/>");
-
-                    WriteLayout(pTheme->m_arLayouts[nIndexLayout], nIndexLayout, nStartLayout, nIndexTheme - 1);
-                }
-
-                oWriter.WriteString(std::wstring(L"</p:sldLayoutIdLst>"));
-            }
-
-            if (pTheme->m_bHasDate || pTheme->m_bHasFooter || pTheme->m_bHasSlideNumber)
-            {
-                oWriter.WriteString(std::wstring(L"<p:hf"));
-                if (!pTheme->m_bHasDate)		oWriter.WriteString(std::wstring(L" dt=\"0\""));
-                if (!pTheme->m_bHasSlideNumber) oWriter.WriteString(std::wstring(L" sldNum=\"0\""));
-                oWriter.WriteString(std::wstring(L" hdr=\"0\""));
-                if (!pTheme->m_bHasFooter)		oWriter.WriteString(std::wstring(L" ftr=\"0\""));
-                oWriter.WriteString(std::wstring(L"/>"));
-            }
-            CStylesWriter styleWriter;
-            styleWriter.m_pTheme = pTheme;
-
-
-            // inserted roundtrip master
-            // add media here rId
-            if (pTheme->m_eType == typeMaster && arrRTMaster.size())
-            {
-
-                RoundTripExtractor extractorMaster(arrRTMaster[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath);
-
-                auto masterPath = extractorMaster.getOneFile(std::wstring(L"drs") + FILE_SEPARATOR_STR + L"slideMasters" + FILE_SEPARATOR_STR + L"slideMaster1.xml");
-                auto mediaPathes = extractorMaster.find(L".*image[0-9]+.*");
-                int rIdShift = oRels.getRId() - 1;
-                for (auto& strMediaPath : mediaPathes)
-                {
-                    oRels.WriteImage(strMediaPath);
-                }
-
-                std::wstring utf8strMaster;
-                NSFile::CFileBinary::ReadAllTextUtf8(masterPath, utf8strMaster);
-                auto txStylesIter = utf8strMaster.find(L"<p:txStyles");
-                if (txStylesIter != (UINT)-1)
-                {
-                    auto strTxStyles = utf8strMaster.substr(txStylesIter);
-
-                    UINT processed = 0;
-                    UINT rIdIter = 0;
-                    UINT rIdIterEnd = 0;
-                    const std::wstring searchStrEmbed = L"<a:blip r:embed=\"rId";
-                    while (true)
-                    {
-                        rIdIter = strTxStyles.find(searchStrEmbed, processed);
-                        if (rIdIter == (UINT)-1) break;
-                        processed = rIdIter + searchStrEmbed.size();
-                        rIdIterEnd = strTxStyles.find(L"\"", processed);
-
-                        auto strId = strTxStyles.substr(processed, rIdIterEnd - processed);
-                        unsigned numId = std::stoi(strId) + rIdShift;
-                        strId = std::to_wstring(numId);
-
-                        strTxStyles.erase(processed, rIdIterEnd - processed);
-                        strTxStyles.insert(processed, strId);
-                    }
-                    oWriter.WriteString(strTxStyles);
-                }
-            }
-            else if (pTheme->m_eType == typeNotesMaster)
-            {
-                oWriter.WriteString(std::wstring(L"<p:notesStyle>"));
-
-                RoundTripExtractor extractorNotes(arrRTNotes[0], m_pUserInfo->m_pDocumentInfo->m_pCommonInfo->tempPath);
-
-                auto masterPath = extractorNotes.getOneFile(std::wstring(L"drs") + FILE_SEPARATOR_STR + L"slideMasters" + FILE_SEPARATOR_STR + L"slideMaster1.xml");
-                std::wstring utf8strNotes;
-                NSFile::CFileBinary::ReadAllTextUtf8(masterPath, utf8strNotes);
-                auto lvl1pPrIter = utf8strNotes.find(L"<a:lvl1pPr");
-                auto bodyStyleIter = utf8strNotes.find(L"</p:bodyStyle>");
-                if (lvl1pPrIter != (UINT)-1 && bodyStyleIter != (UINT)-1)
-                    oWriter.WriteString(utf8strNotes.substr(lvl1pPrIter, bodyStyleIter - lvl1pPrIter));
-
-                oWriter.WriteString(std::wstring(L"</p:notesStyle>"));
-            }
-
-            std::wstring strSlideMasterFile;
-            std::wstring strSlideMasterRelsFile;
-            if (pTheme->m_eType == typeMaster)
-            {
-                oWriter.WriteString(std::wstring(L"</p:sldMaster>"));
-
-                strSlideMasterFile = L"slideMaster" + std::to_wstring(nIndexTheme) + L".xml";
-                strSlideMasterFile = strPptDirectory + L"slideMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-                strSlideMasterRelsFile = L"slideMaster" + std::to_wstring(nIndexTheme) + L".xml.rels";
-                strSlideMasterRelsFile = strPptDirectory + L"slideMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-            }
-            else if (pTheme->m_eType == typeNotesMaster)
-            {
-                oWriter.WriteString(std::wstring(L"</p:notesMaster>"));
-
-                strSlideMasterFile = L"notesMaster1.xml";
-                strSlideMasterFile = strPptDirectory + L"notesMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-                strSlideMasterRelsFile = L"notesMaster1.xml.rels";
-                strSlideMasterRelsFile = strPptDirectory + L"notesMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-            }
-            else if (pTheme->m_eType == typeHandoutMaster)
-            {
-                oWriter.WriteString(std::wstring(L"</p:handoutMaster>"));
-
-                strSlideMasterFile = L"handoutMaster1.xml";
-                strSlideMasterFile = strPptDirectory + L"handoutMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-                strSlideMasterRelsFile = L"handoutMaster1.xml.rels";
-                strSlideMasterRelsFile = strPptDirectory + L"handoutMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-            }
-            NSFile::CFileBinary oFile;
-            oFile.CreateFileW(strSlideMasterFile);
-            std::wstring strMaster = oWriter.GetData();
-            oFile.WriteStringUTF8(strMaster);
-            oFile.CloseFile();
-
-            oRels.CloseRels();
-            oRels.SaveRels(strSlideMasterRelsFile);
-
-            nStartLayout += nCountLayouts;
-        }
-
-        m_pShapeWriter->m_pTheme = nullptr;
-
-        return true;
-    }
-
-    void CPPTXWriter::WriteTheme(CThemePtr pTheme, int& nIndexTheme, int& nStartLayout)
-    {
-        if (!pTheme) return;
-
-        std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
-
-        std::wstring strThemeFile = L"theme" + std::to_wstring(nIndexTheme + 1) + L".xml";
-        strThemeFile = strPptDirectory + L"theme" + FILE_SEPARATOR_STR + strThemeFile;
-
-        NSFile::CFileBinary oFile;
-        oFile.CreateFileW(strThemeFile);
-
         CStringWriter oStringWriter;
 
         oStringWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\""));
@@ -1123,8 +783,42 @@ namespace PPT
 
         oStringWriter.WriteString(std::wstring(L"</a:theme>"));
 
+        NSFile::CFileBinary oFile;
+        oFile.CreateFileW(strThemeFile);
         oFile.WriteStringUTF8(oStringWriter.GetData());
         oFile.CloseFile();
+    }
+
+    void CPPTXWriter::WriteTheme(CThemePtr pTheme, int& nIndexTheme, int& nStartLayout)
+    {
+        if (!pTheme) return;
+
+        std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
+
+        std::wstring strThemeFile = L"theme" + std::to_wstring(nIndexTheme + 1) + L".xml";
+        strThemeFile = strPptDirectory + L"theme" + FILE_SEPARATOR_STR + strThemeFile;
+
+        NSFile::CFileBinary oFile;
+        if (pTheme->m_oRoundTripTheme.empty())
+            WriteGeneratedTheme(pTheme, strThemeFile);
+        else
+        {
+            CRelsGenerator oThemeRels(&m_oManager);
+            oThemeRels.StartTheme();
+            const std::wstring strTheme = pTheme->m_oRoundTripTheme.GetXml([&oThemeRels](const std::wstring& image) { return oThemeRels.WriteImage(image); });
+            oThemeRels.CloseRels();
+
+            oFile.CreateFileW(strThemeFile);
+            oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + strTheme);
+            oFile.CloseFile();
+
+            if (!pTheme->m_oRoundTripTheme.images.empty())
+            {
+                const std::wstring strRelsDirectory = strPptDirectory + L"theme" + FILE_SEPARATOR_STR + L"_rels";
+                NSDirectory::CreateDirectory(strRelsDirectory);
+                oThemeRels.SaveRels(strRelsDirectory + FILE_SEPARATOR_STR + L"theme" + std::to_wstring(nIndexTheme + 1) + L".xml.rels");
+            }
+        }
 
         CRelsGenerator oRels(&m_oManager);
         int nCountLayouts = (int)pTheme->m_arLayouts.size();
@@ -1208,7 +902,7 @@ namespace PPT
         oWriter.WriteString(std::wstring(L"</p:spTree></p:cSld>"));
 
         std::wstring strOverrideColorScheme = L"<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>";
-        oWriter.WriteString(strOverrideColorScheme);
+        oWriter.WriteString(pTheme->m_sRoundTripClrMap.empty() ? strOverrideColorScheme : pTheme->m_sRoundTripClrMap);
 
         if (pTheme->m_eType == typeMaster)
         {
@@ -1236,7 +930,21 @@ namespace PPT
         CStylesWriter styleWriter;
         styleWriter.m_pTheme = pTheme.get();
 
-        if (pTheme->m_eType == typeMaster)
+        if (!pTheme->m_oRoundTripStyles.empty() && pTheme->m_eType == typeMaster)
+        {
+            oWriter.WriteString(pTheme->m_oRoundTripStyles.GetXml([&oRels](const std::wstring& image) { return oRels.WriteImage(image); }));
+        }
+        else if (!pTheme->m_oRoundTripStyles.empty() && pTheme->m_eType == typeNotesMaster)
+        {
+            // the notes only have a style for the body
+            const std::wstring strStyles = pTheme->m_oRoundTripStyles.GetXml([&oRels](const std::wstring& image) { return oRels.WriteImage(image); });
+            const std::wstring strStart = L"<p:bodyStyle>";
+            const size_t nStart = strStyles.find(strStart);
+            const size_t nEnd = strStyles.find(L"</p:bodyStyle>");
+            if (nStart != std::wstring::npos && nEnd != std::wstring::npos && nStart < nEnd)
+                oWriter.WriteString(L"<p:notesStyle>" + strStyles.substr(nStart + strStart.length(), nEnd - nStart - strStart.length()) + L"</p:notesStyle>");
+        }
+        else if (pTheme->m_eType == typeMaster)
         {
             oWriter.WriteString(std::wstring(L"<p:txStyles>"));
 
@@ -1472,6 +1180,13 @@ namespace PPT
         CRelsGenerator oRels(&m_oManager);
         oRels.StartLayout(nIndexTheme);
 
+        if (!pLayout->m_oRoundTripLayout.empty())
+        {
+            WriteRoundTripLayout(oWriter, oRels, pLayout, m_pDocument->m_arThemes[nIndexTheme]);
+            SaveLayout(oWriter, oRels, nIndexLayout + nStartLayout + 1);
+            return;
+        }
+
         oWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"));
 
         oWriter.WriteString(std::wstring(L"<p:sldLayout xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""));
@@ -1518,20 +1233,97 @@ namespace PPT
         oWriter.WriteString(std::wstring(L"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"));
         oWriter.WriteString(std::wstring(L"</p:sldLayout>"));
 
+        SaveLayout(oWriter, oRels, nIndexLayout + nStartLayout + 1);
+    }
+
+    void CPPTXWriter::SaveLayout(CStringWriter& oWriter, CRelsGenerator& oRels, int nNumber)
+    {
         oRels.CloseRels();
 
-        std::wstring strXml = oWriter.GetData();
-        std::wstring strFile = L"slideLayout" + std::to_wstring(nIndexLayout + nStartLayout + 1) + L".xml";
+        const std::wstring strFile = L"slideLayout" + std::to_wstring(nNumber) + L".xml";
+        const std::wstring strFileLayoutPath = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"slideLayouts" + FILE_SEPARATOR_STR;
 
         NSFile::CFileBinary oFile;
-        std::wstring strFileLayoutPath = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"slideLayouts" + FILE_SEPARATOR_STR;
         oFile.CreateFileW(strFileLayoutPath + strFile);
-        oFile.WriteStringUTF8(strXml);
+        oFile.WriteStringUTF8(oWriter.GetData());
         oFile.CloseFile();
 
-        strFile = L"slideLayout" + std::to_wstring(nIndexLayout + nStartLayout + 1) + L".xml.rels";
-        oRels.SaveRels(strFileLayoutPath + L"_rels" + FILE_SEPARATOR_STR + strFile);
+        oRels.SaveRels(strFileLayoutPath + L"_rels" + FILE_SEPARATOR_STR + strFile + L".rels");
     }
+
+    // The stored layout with the shapes that are only in the old records
+    void CPPTXWriter::WriteRoundTripLayout(CStringWriter& oWriter, CRelsGenerator& oRels, CLayoutPtr pLayout, CThemePtr pTheme)
+    {
+        std::wstring strLayout = pLayout->m_oRoundTripLayout.GetXml([&oRels](const std::wstring& image) { return oRels.WriteImage(image); });
+
+        std::vector<std::wstring> arNames = RoundTrip::GetShapeNames(strLayout);
+        const std::set<std::wstring> names(arNames.begin(), arNames.end());
+
+        unsigned int nNextId = 2;
+        for (size_t pos = 0; (pos = strLayout.find(L"<p:cNvPr id=\"", pos)) != std::wstring::npos; pos += 13)
+            nNextId = (std::max)(nNextId, (unsigned int)std::wcstoul(strLayout.c_str() + pos + 13, nullptr, 10) + 1);
+
+        std::vector<CElementPtr> arElements = GetRootElements(pLayout->m_arElements);
+        const std::vector<CElementPtr> arMasterElements = GetRootElements(pTheme->m_arElements);
+
+        CStringWriter oShapes;
+        for (CElementPtr& pElement : arElements)
+        {
+            if (!pElement || pElement->m_bIsBackground) continue;
+
+            if (pElement->m_lPlaceholderType >= 0)
+            {
+                // the other placeholders are in the layout, a placeholder without a position wasn't in the file
+                if (!pElement->m_pRoundTripPlaceholder) continue;
+
+                bool bAsMaster = false;
+                for (const CElementPtr& pMasterElement : arMasterElements)
+                {
+                    if (!pMasterElement || pMasterElement->m_lPlaceholderType != pElement->m_lPlaceholderType) continue;
+                    bAsMaster = pMasterElement->m_dRotate == pElement->m_dRotate && pMasterElement->m_bFlipH == pElement->m_bFlipH &&
+                                pMasterElement->m_bFlipV == pElement->m_bFlipV && pElement->m_bRoundTripAsMaster;
+                    break;
+                }
+                if (bAsMaster)
+                {
+                    oShapes.WriteString(m_pShapeWriter->ConvertMasterPlaceholder(pElement, nNextId++));
+                    continue;
+                }
+            }
+            else if (names.find(pElement->m_sName) != names.end())
+                continue;
+
+            pElement->m_lID = nNextId++;
+            WriteElement(oShapes, oRels, pElement);
+        }
+
+        const size_t nTreeEnd = strLayout.rfind(L"</p:spTree>");
+        if (nTreeEnd != std::wstring::npos)
+            strLayout.insert(nTreeEnd, oShapes.GetData());
+
+        if (pLayout->m_bRoundTripBackground && strLayout.find(L"<p:bg>") == std::wstring::npos)
+        {
+            CStringWriter oBackground;
+            WriteBackground(oBackground, oRels, pLayout->m_oBackground);
+            const size_t nCommon = strLayout.find(L"<p:cSld");
+            const size_t nCommonEnd = nCommon != std::wstring::npos ? strLayout.find(L'>', nCommon) : std::wstring::npos;
+            if (nCommonEnd != std::wstring::npos)
+                strLayout.insert(nCommonEnd + 1, oBackground.GetData());
+        }
+        oWriter.WriteString(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + strLayout);
+    }
+
+    std::vector<CElementPtr> CPPTXWriter::GetRootElements(const std::vector<CElementPtr>& arElements)
+    {
+        const CGroupElement* pGroupElement = !arElements.empty() ? dynamic_cast<const CGroupElement*>(arElements[0].get()) : nullptr;
+        if (!pGroupElement)
+            return arElements;
+
+        std::vector<CElementPtr> arResult = pGroupElement->m_pChildElements;
+        arResult.insert(arResult.end(), arElements.begin() + 1, arElements.end());
+        return arResult;
+    }
+
     void CPPTXWriter::WriteSlide(int nIndexSlide)
     {
         CStringWriter oWriter;
@@ -1567,6 +1359,8 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
             oWriter.WriteString(std::wstring(L" showMasterSp=\"0\""));
         if (pSlide->m_bHidden)
             oWriter.WriteString(std::wstring(L" show=\"0\""));
+        if (!pSlide->m_bShowMasterAnimation)
+            oWriter.WriteString(std::wstring(L" showMasterPhAnim=\"0\""));
         oWriter.WriteString(std::wstring(L">"));
 
         oWriter.WriteString(std::wstring(L"<p:cSld"));
@@ -1607,13 +1401,18 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
 
         oWriter.WriteString(std::wstring(L"</p:spTree></p:cSld>"));
 
-        oWriter.WriteString(std::wstring(L"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"));
+        if (pSlide->m_sRoundTripClrMap.empty())
+            oWriter.WriteString(std::wstring(L"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"));
+        else
+            oWriter.WriteString(L"<p:clrMapOvr>" + pSlide->m_sRoundTripClrMap + L"</p:clrMapOvr>");
 
         WriteTransition(oWriter, pSlide->m_oSlideShow);
 
         // TODO write new method and class for timing
         WriteTiming(oWriter, oRels, nIndexSlide);
 
+        if (m_mapComments.find(nIndexSlide) != m_mapComments.end())
+            oRels.WriteComments(nIndexSlide);
 
         oWriter.WriteString(std::wstring(L"</p:sld>"));
 
@@ -1635,11 +1434,144 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
         oRels.SaveRels(strFileSlidePath + L"_rels" + FILE_SEPARATOR_STR + strFile);
     }
 
+    // The old comments are in the tags of the slides, their authors in the tags of the document
+    void CPPTXWriter::LoadComments()
+    {
+        m_arCommentAuthors.clear();
+        m_mapComments.clear();
+        if (!m_pUserInfo) return;
+
+        if (const CRecordPP10DocBinaryTagExtension* pTags = GetDocumentTags<CRecordPP10DocBinaryTagExtension>(___PPT10))
+        {
+            for (const auto& author : pTags->m_arCommentAuthors)
+            {
+                CommentAuthor newAuthor;
+                newAuthor.name = author.name;
+                newAuthor.lastIndex = author.lastIndex;
+                newAuthor.colorIndex = author.colorIndex;
+                m_arCommentAuthors.push_back(newAuthor);
+            }
+        }
+        const size_t nIndexAuthors = m_arCommentAuthors.size();
+        std::vector<bool> arHasInitials(nIndexAuthors, false);
+
+        for (size_t nSlide = 0; nSlide < m_pDocument->m_arSlides.size() && nSlide < m_pUserInfo->m_arrSlidesOrder.size(); ++nSlide)
+        {
+            const auto itSlide = m_pUserInfo->m_mapSlides.find(m_pUserInfo->m_arrSlidesOrder[nSlide]);
+            if (itSlide == m_pUserInfo->m_mapSlides.end() || !itSlide->second || !itSlide->second->m_pSlideProgTagsContainer) continue;
+
+            const auto* pTags = itSlide->second->m_pSlideProgTagsContainer->getPP10SlideBinaryTagExtension();
+            if (!pTags) continue;
+
+            CStringWriter oWriter;
+            for (const CRecordComment10Container* pComment : pTags->m_arrRgComment10Container)
+            {
+                if (!pComment) continue;
+
+                const std::wstring name = pComment->m_pCommentAuthorAtom ? pComment->m_pCommentAuthorAtom->m_sCommentAuthor : L"";
+                const std::wstring initials = pComment->m_pCommentAuthorInitialsAtom ? pComment->m_pCommentAuthorInitialsAtom->m_sCommentAuthorInitials : L"";
+                const CRecordComment10Atom& atom = pComment->m_oCommentAtom;
+
+                size_t nAuthor = 0;
+                for (; nAuthor < m_arCommentAuthors.size(); ++nAuthor)
+                {
+                    CommentAuthor& author = m_arCommentAuthors[nAuthor];
+                    if (author.name != name) continue;
+                    if (nAuthor < nIndexAuthors && !arHasInitials[nAuthor])
+                    {
+                        author.initials = initials;
+                        arHasInitials[nAuthor] = true;
+                    }
+                    if (author.initials == initials) break;
+                }
+                if (nAuthor == m_arCommentAuthors.size())
+                {
+                    CommentAuthor author;
+                    author.name = name;
+                    author.initials = initials;
+                    author.colorIndex = (int)nAuthor;
+                    m_arCommentAuthors.push_back(author);
+                }
+                const int nIndex = (std::max)(0, (int)atom.m_nIndex);
+                m_arCommentAuthors[nAuthor].lastIndex = (std::max)(m_arCommentAuthors[nAuthor].lastIndex, nIndex);
+
+                oWriter.WriteString(L"<p:cm authorId=\"" + std::to_wstring(nAuthor + 1) + L"\"");
+
+                const DateTimeStruct& date = atom.m_oDatetime;
+                if (date.m_wYear > 0 && date.m_wMonth >= 1 && date.m_wMonth <= 12 && date.m_wDay >= 1 && date.m_wDay <= 31 &&
+                    date.m_wHour < 24 && date.m_wMinute < 60 && date.m_wSecond < 60)
+                {
+                    wchar_t buffer[64] = {};
+                    swprintf(buffer, 64, L"%04d-%02d-%02dT%02d:%02d:%02d", (int)date.m_wYear, (int)date.m_wMonth, (int)date.m_wDay,
+                             (int)date.m_wHour, (int)date.m_wMinute, (int)date.m_wSecond);
+                    std::wstring value(buffer);
+                    if (date.m_wMilliseconds > 0 && date.m_wMilliseconds < 1000)
+                    {
+                        swprintf(buffer, 64, L".%03d", (int)date.m_wMilliseconds);
+                        value += buffer;
+                    }
+                    oWriter.WriteString(L" dt=\"" + value + L"\"");
+                }
+                oWriter.WriteString(L" idx=\"" + std::to_wstring(nIndex) + L"\"><p:pos x=\"" + std::to_wstring((int)atom.m_oAnchor.m_x) +
+                                    L"\" y=\"" + std::to_wstring((int)atom.m_oAnchor.m_y) + L"\"/><p:text>");
+
+                std::wstring text = pComment->m_pCommentTextAtom ? pComment->m_pCommentTextAtom->m_sCommentText : L"";
+                std::replace(text.begin(), text.end(), L'\r', L'\n');
+                std::replace(text.begin(), text.end(), L'\v', L'\n');
+                oWriter.WriteStringXML(text);
+                oWriter.WriteString(std::wstring(L"</p:text></p:cm>"));
+            }
+            const std::wstring comments = oWriter.GetData();
+            if (!comments.empty())
+                m_mapComments[nSlide] = comments;
+        }
+    }
+
+    void CPPTXWriter::WriteComments()
+    {
+        if (m_arCommentAuthors.empty()) return;
+
+        const std::wstring strStart = L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+        const std::wstring strNamespaces = L" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">";
+        const std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
+
+        CStringWriter oWriter;
+        oWriter.WriteString(strStart + L"<p:cmAuthorLst" + strNamespaces);
+        for (size_t i = 0; i < m_arCommentAuthors.size(); ++i)
+        {
+            const CommentAuthor& author = m_arCommentAuthors[i];
+            oWriter.WriteString(L"<p:cmAuthor id=\"" + std::to_wstring(i + 1) + L"\" name=\"");
+            oWriter.WriteStringXML(author.name);
+            oWriter.WriteString(std::wstring(L"\" initials=\""));
+            oWriter.WriteStringXML(author.initials);
+            oWriter.WriteString(L"\" lastIdx=\"" + std::to_wstring((std::max)(0, author.lastIndex)) + L"\" clrIdx=\"" +
+                                std::to_wstring((std::max)(0, author.colorIndex)) + L"\"/>");
+        }
+        oWriter.WriteString(std::wstring(L"</p:cmAuthorLst>"));
+
+        NSFile::CFileBinary oFile;
+        oFile.CreateFileW(strPptDirectory + L"commentAuthors.xml");
+        oFile.WriteStringUTF8(oWriter.GetData());
+        oFile.CloseFile();
+
+        if (m_mapComments.empty()) return;
+
+        NSDirectory::CreateDirectory(strPptDirectory + L"comments");
+        for (const auto& comments : m_mapComments)
+        {
+            oFile.CreateFileW(strPptDirectory + L"comments" + FILE_SEPARATOR_STR + L"comment" + std::to_wstring(comments.first + 1) + L".xml");
+            oFile.WriteStringUTF8(strStart + L"<p:cmLst" + strNamespaces + comments.second + L"</p:cmLst>");
+            oFile.CloseFile();
+        }
+    }
+
     void CPPTXWriter::WriteTransition(CStringWriter& oWriter, CSlideShowInfo& oSSInfo)
     {
         Converter::Transition transitionConverter(oSSInfo, m_pShapeWriter->m_pRels);
         auto transition = transitionConverter.Convert();
-        oWriter.WriteString(transition.toXML());
+        // nothing to write for a slide that changes on a click without an effect
+        if (transition.base.is_init() || transition.sndAc.IsInit() || transition.advClick.IsInit() || transition.advTm.IsInit() || transition.spd.IsInit())
+            oWriter.WriteString(transition.toXML());
     }
 
     void CPPTXWriter::WriteNotes(int nIndexNotes)
@@ -1724,191 +1656,6 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
         }
     }
 
-    void CPPTXWriter::WriteLayoutAfterTheme(CThemePtr pTheme, const int nIndexTheme, int& nStartLayout)
-    {//nIndexTheme is already here +1
-        CRelsGenerator oRels(&m_oManager);
-        int nCountLayouts = (int)pTheme->m_arLayouts.size();
-        oRels.StartMaster(nIndexTheme - 1, nStartLayout, nCountLayouts);
-
-        CStringWriter oWriter;
-        oWriter.WriteString(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>");
-
-        if (pTheme->m_eType == typeMaster)
-        {
-            oWriter.WriteString(L"<p:sldMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-        }
-        else if (pTheme->m_eType == typeNotesMaster)
-        {
-            oWriter.WriteString(L"<p:notesMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-        }
-        else if (pTheme->m_eType == typeHandoutMaster)
-        {
-            oWriter.WriteString(L"<p:handoutMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">");
-        }
-        oWriter.WriteString(L"<p:cSld>");
-
-        if (pTheme->m_bIsBackground)
-        {
-            WriteBackground(oWriter, oRels, pTheme->m_oBackground);
-        }
-        oWriter.WriteString(L"<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>\
-                        <a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>");
-
-        CGroupElement* pGroupElement = !pTheme->m_arElements.empty() ? dynamic_cast<CGroupElement*>(pTheme->m_arElements[0].get()) : nullptr;
-
-        size_t start_index = 0;
-        if (pGroupElement)
-        {
-            for (size_t i = 0; i < pGroupElement->m_pChildElements.size(); ++i)
-            {
-                if (isBodyPlaceholder(pGroupElement->m_pChildElements[i]->m_lPlaceholderType))
-                    pGroupElement->m_pChildElements[i]->m_lPlaceholderType = 100; //body type to register !!
-
-                //if (pGroupElement->m_pChildElements[i]->m_bAnchorEnabled == false &&
-                //	pGroupElement->m_pChildElements[i]->m_bChildAnchorEnabled == false)
-                //	continue;
-
-                //if (pTheme->m_eType == typeNotesMaster)
-                //{
-                //	pGroupElement->m_pChildElements[i]->m_lPlaceholderID = -1;
-                //}
-                //else if (pTheme->m_eType == typeHandoutMaster)
-                //{
-                //	pGroupElement->m_pChildElements[i]->m_lPlaceholderID = -1;
-                //	pGroupElement->m_pChildElements[i]->m_lPlaceholderSizePreset = -1;
-                //}
-                WriteElement(oWriter, oRels, pGroupElement->m_pChildElements[i]);
-            }
-
-            start_index = 1;
-        }
-
-        for (size_t i = start_index; i < pTheme->m_arElements.size(); ++i)
-        {
-            if (isBodyPlaceholder(pTheme->m_arElements[i]->m_lPlaceholderType))
-                pTheme->m_arElements[i]->m_lPlaceholderType = 100; //body type to register !!
-
-            //if (pTheme->m_arElements[i]->m_bAnchorEnabled == false &&
-            //	pTheme->m_arElements[i]->m_bChildAnchorEnabled == false)
-            //	continue;
-
-            //if (pTheme->m_eType == typeNotesMaster)
-            //{
-            //	pTheme->m_arElements[i]->m_lPlaceholderID = -1;
-            //}
-            //else if (pTheme->m_eType == typeHandoutMaster)
-            //{
-            //	pTheme->m_arElements[i]->m_lPlaceholderID = -1;
-            //	pTheme->m_arElements[i]->m_lPlaceholderSizePreset = -1;
-            //}
-
-            WriteElement(oWriter, oRels, pTheme->m_arElements[i]);
-        }
-
-        oWriter.WriteString(std::wstring(L"</p:spTree></p:cSld>"));
-
-        std::wstring strOverrideColorScheme = L"<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>";
-        oWriter.WriteString(strOverrideColorScheme);
-
-        if (pTheme->m_eType == typeMaster)
-        {
-            oWriter.WriteString(std::wstring(L"<p:sldLayoutIdLst>"));
-
-            for (int nIndexLayout = 0; nIndexLayout < nCountLayouts; ++nIndexLayout)
-            {
-                oWriter.WriteString(L"<p:sldLayoutId id=\"" + std::to_wstring(0x80000000 + nIndexTheme + 1 + nStartLayout + nIndexLayout) + L"\" r:id=\"rId" + std::to_wstring(nIndexLayout + 1) + L"\"/>");
-
-                WriteLayout(pTheme->m_arLayouts[nIndexLayout], nIndexLayout, nStartLayout, nIndexTheme - 1);
-            }
-
-            oWriter.WriteString(std::wstring(L"</p:sldLayoutIdLst>"));
-        }
-
-        if (pTheme->m_bHasDate || pTheme->m_bHasFooter || pTheme->m_bHasSlideNumber)
-        {
-            oWriter.WriteString(std::wstring(L"<p:hf"));
-            if (!pTheme->m_bHasDate)		oWriter.WriteString(std::wstring(L" dt=\"0\""));
-            if (!pTheme->m_bHasSlideNumber) oWriter.WriteString(std::wstring(L" sldNum=\"0\""));
-            oWriter.WriteString(std::wstring(L" hdr=\"0\""));
-            if (!pTheme->m_bHasFooter)		oWriter.WriteString(std::wstring(L" ftr=\"0\""));
-            oWriter.WriteString(std::wstring(L"/>"));
-        }
-        CStylesWriter styleWriter;
-        styleWriter.m_pTheme = pTheme.get();
-
-        if (pTheme->m_eType == typeMaster)
-        {
-            oWriter.WriteString(std::wstring(L"<p:txStyles>"));
-
-            oWriter.WriteString(std::wstring(L"<p:titleStyle>"));
-            styleWriter.ConvertStyles(pTheme->m_pStyles[1], oWriter, 9);
-            oWriter.WriteString(std::wstring(L"</p:titleStyle>"));
-
-            oWriter.WriteString(std::wstring(L"<p:bodyStyle>"));
-            styleWriter.ConvertStyles(pTheme->m_pStyles[2], oWriter, 9);
-            oWriter.WriteString(std::wstring(L"</p:bodyStyle>"));
-
-            oWriter.WriteString(std::wstring(L"<p:otherStyle>"));
-            styleWriter.ConvertStyles(pTheme->m_pStyles[3], oWriter, 9);
-            oWriter.WriteString(std::wstring(L"</p:otherStyle>"));
-
-            oWriter.WriteString(std::wstring(L"</p:txStyles>"));
-        }
-        else if (pTheme->m_eType == typeNotesMaster)
-        {
-            oWriter.WriteString(std::wstring(L"<p:notesStyle>"));
-            styleWriter.ConvertStyles(pTheme->m_pStyles[1], oWriter, 9);
-            oWriter.WriteString(std::wstring(L"</p:notesStyle>"));
-        }
-
-        std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
-
-        std::wstring strSlideMasterFile;
-        std::wstring strSlideMasterRelsFile;
-        if (pTheme->m_eType == typeMaster)
-        {
-            oWriter.WriteString(std::wstring(L"</p:sldMaster>"));
-
-            strSlideMasterFile = L"slideMaster" + std::to_wstring(nIndexTheme) + L".xml";
-            strSlideMasterFile = strPptDirectory + L"slideMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-            strSlideMasterRelsFile = L"slideMaster" + std::to_wstring(nIndexTheme) + L".xml.rels";
-            strSlideMasterRelsFile = strPptDirectory + L"slideMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-        }
-        else if (pTheme->m_eType == typeNotesMaster)
-        {
-            oWriter.WriteString(std::wstring(L"</p:notesMaster>"));
-
-            strSlideMasterFile = L"notesMaster1.xml";
-            strSlideMasterFile = strPptDirectory + L"notesMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-            strSlideMasterRelsFile = L"notesMaster1.xml.rels";
-            strSlideMasterRelsFile = strPptDirectory + L"notesMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-        }
-        else if (pTheme->m_eType == typeHandoutMaster)
-        {
-            oWriter.WriteString(std::wstring(L"</p:handoutMaster>"));
-
-            strSlideMasterFile = L"handoutMaster1.xml";
-            strSlideMasterFile = strPptDirectory + L"handoutMasters" + FILE_SEPARATOR_STR + strSlideMasterFile;
-
-            strSlideMasterRelsFile = L"handoutMaster1.xml.rels";
-            strSlideMasterRelsFile = strPptDirectory + L"handoutMasters" + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + strSlideMasterRelsFile;
-        }
-
-        NSFile::CFileBinary oFile;
-        oFile.CreateFileW(strSlideMasterFile);
-        std::wstring strMaster = oWriter.GetData();
-        oFile.WriteStringUTF8(strMaster);
-        oFile.CloseFile();
-
-        oRels.CloseRels();
-        oRels.SaveRels(strSlideMasterRelsFile);
-
-        nStartLayout += nCountLayouts;
-    }
-
-
     void CPPTXWriter::WriteTiming(CStringWriter& oWriter, CRelsGenerator& oRels, int nIndexSlide)
     {
         auto slide_iter = m_pUserInfo->m_mapSlides.find(m_pUserInfo->m_arrSlidesOrder[nIndexSlide]);
@@ -1920,23 +1667,5 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
             Convert(&(m_pUserInfo->m_oExMedia), &oRels);
         if (timing.tnLst.IsInit() || timing.bldLst.IsInit())
             oWriter.WriteString(timing.toXML());
-    }
-
-    std::vector<std::wstring> CPPTXWriter::GrepPaths(const std::vector<std::wstring>& paths, const std::wstring& strRegEx)
-    {
-        std::vector<std::wstring> filtredPaths;
-        try
-        {
-            boost::wregex regEx(strRegEx);
-            boost::wsmatch wSmath;
-            for (const auto& path : paths)
-            {
-                if (boost::regex_match(path, wSmath, regEx))
-                    filtredPaths.push_back(path);
-            }
-        }
-        catch (...) { (void)0; }
-
-        return filtredPaths;
     }
 }

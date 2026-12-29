@@ -38,6 +38,8 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <boost/make_shared.hpp>
+#include <algorithm>
 #include "ShapeContainer.h"
 
 #include "../../Drawing/Document.h"
@@ -318,6 +320,25 @@ void CPPTElement::SetUpProperty(CElementPtr pElement, CTheme* pTheme, CSlideInfo
 {
     switch (pProperty->m_ePID)
     {
+    case ODRAW::protectionBooleanProperties:
+    {
+        const wchar_t* arLocks[] = {L"noGrp", L"noAdjustHandles", L"noTextEdit", L"noEditPoints", L"noCrop", L"noSelect", L"noMove", L"noChangeAspect", L"noRot"};
+        const bool bImage = nullptr != dynamic_cast<CImageElement*>(pElement.get());
+        std::wstring sLocks;
+        for (int i = 0; i < 9; ++i)
+        {
+            // cropping is only for pictures
+            if ((i != 4 || bImage) && GETBIT(pProperty->m_lValue, i) && GETBIT(pProperty->m_lValue, 16 + i))
+                sLocks += std::wstring(L" ") + arLocks[i] + L"=\"1\"";
+        }
+        pElement->m_sLocks = sLocks;
+    }break;
+    case ODRAW::bWMode:
+    {
+        const wchar_t* arModes[] = {L"clr", L"auto", L"gray", L"ltGray", L"invGray", L"grayWhite", L"blackGray", L"blackWhite", L"black", L"white", L"hidden"};
+        if (pProperty->m_lValue < 11)
+            pElement->m_sBlackWhiteMode = arModes[pProperty->m_lValue];
+    }break;
     case wzName:
     {
         pElement->m_sName = NSFile::CUtf8Converter::GetWStringFromUTF16((unsigned short*)pProperty->m_pOptions, pProperty->m_lValue /2 - 1);
@@ -739,6 +760,9 @@ void CPPTElement::SetUpProperty(CElementPtr pElement, CTheme* pTheme, CSlideInfo
     }break;
     case shapeBoolean:
     {
+        // the type of the shape can't be changed
+        if (GETBIT(pProperty->m_lValue, 3) && GETBIT(pProperty->m_lValue, 19))
+            pElement->m_sLocks = (pElement->m_sLocks ? *pElement->m_sLocks : std::wstring()) + L" noChangeShapeType=\"1\"";
 
     }break;
     case groupShapeBooleanProperties:
@@ -937,6 +961,22 @@ void CPPTElement::SetUpPropertyShape(CElementPtr pElement, CTheme* pTheme, CSlid
         if (pProperty->m_bComplex)
         {
             pShape->m_oCustomVML.LoadInscribe(pProperty);
+
+            // only the first rectangle, and only if it doesn't depend on formulas
+            const size_t nSize = pProperty->m_bIsTruncated ? 2 : 4;
+            if (pProperty->m_pOptions && pProperty->m_lValue >= 4 * nSize)
+            {
+                std::vector<int> arRect;
+                for (size_t i = 0; i < 4; ++i)
+                {
+                    const unsigned char* p = (const unsigned char*)pProperty->m_pOptions + i * nSize;
+                    const int nValue = nSize == 2 ? (short)(p[0] | (p[1] << 8)) : (int)((_UINT32)p[0] | ((_UINT32)p[1] << 8) | ((_UINT32)p[2] << 16) | ((_UINT32)p[3] << 24));
+                    if (nValue < -0x7FFFFF00)
+                        break;
+                    arRect.push_back(nValue);
+                }
+                pElement->m_arTextRect = arRect.size() == 4 ? arRect : std::vector<int>();
+            }
         }
     }break;
     case ODRAW::pAdjustHandles:
@@ -1442,6 +1482,19 @@ void CRecordShapeContainer::ReadFromStream(SRecordHeader &oHeader, POLE::Stream 
     CRecordsContainer::ReadFromStream(oHeader, pStream);
 }
 
+static CElementPtr FindRoundTripPlaceholder(const std::vector<CElementPtr>& arElements, int type)
+{
+    for (const CElementPtr& pElement : arElements)
+    {
+        if (!pElement) continue;
+        if (pElement->m_lPlaceholderType == type && pElement->m_pRoundTripPlaceholder) return pElement;
+
+        const CElementPtr pChild = FindRoundTripPlaceholder(pElement->m_pChildElements, type);
+        if (pChild) return pChild;
+    }
+    return CElementPtr();
+}
+
 CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMapIDs,
                                                CTheme* pTheme, CLayout* pLayout,
                                                CSlideInfo* pThemeWrapper, CSlideInfo* pSlideWrapper, CSlide* pSlide)
@@ -1642,6 +1695,7 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
         return pElement;
 
     pElement->m_lID			= oArrayShape[0]->m_nID;
+    pElement->m_bConnector	= oArrayShape[0]->m_bConnector;
     pElement->m_lLayoutID	= lMasterID;
 
     //---------external links
@@ -1697,6 +1751,38 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
                 pElement->m_lPlaceholderID = (it->second)->m_lPlaceholderID;
             }
         }
+        else if (pSlide && pTheme)
+        {// in notes
+            std::multimap<int, CElementPtr>::iterator it = pTheme->m_mapPlaceholders.find(pElement->m_lPlaceholderType);
+            if (it != pTheme->m_mapPlaceholders.end())
+            {
+                pElement->m_lPlaceholderID = (it->second)->m_lPlaceholderID;
+                pElement->m_lPlaceholderSizePreset = (it->second)->m_lPlaceholderSizePreset;
+            }
+        }
+    }
+    if (pSlide && pLayout && !pLayout->m_oRoundTripLayout.empty())
+    {
+        // A newer PowerPoint tells the placeholder of its layout, or the kind of a date, a footer or a number
+        boost::shared_ptr<RoundTripPlaceholder> pPlaceholder;
+
+        std::vector<RoundTripShapeId12Atom*> oArrayShapeId;
+        GetRecordsByType(&oArrayShapeId, true, true);
+        if (!oArrayShapeId.empty())
+        {
+            const auto placeholder = pLayout->m_mapRoundTripPlaceholders.find(oArrayShapeId[0]->m_dwID);
+            if (placeholder != pLayout->m_mapRoundTripPlaceholders.end())
+                pPlaceholder = boost::make_shared<RoundTripPlaceholder>(placeholder->second);
+        }
+        if (!pPlaceholder && !oArrayHFPlaceholder.empty())
+        {
+            const CElementPtr pLayoutElement = FindRoundTripPlaceholder(pLayout->m_arElements, pElement->m_lPlaceholderType);
+            if (pLayoutElement)
+                pPlaceholder = boost::make_shared<RoundTripPlaceholder>(*pLayoutElement->m_pRoundTripPlaceholder);
+        }
+        if (pPlaceholder)
+            pPlaceholder->isOnSlide = true;
+        pElement->m_pRoundTripPlaceholder = pPlaceholder;
     }
     //meta placeholders
     std::vector<CRecordFooterMetaAtom*> oArrayFooterMeta;
@@ -1855,6 +1941,7 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
         {
             strShapeText = oArrayTextChars[0]->m_strText;
         }
+        LoadTextFields(pElement, strShapeText);
 
         if (pElement->m_lPlaceholderType == PT_MasterSlideNumber && strShapeText.length() > 5)
         {
@@ -2098,6 +2185,30 @@ std::wstring CRecordShapeContainer::getTableXmlStr() const
     return xmlStr;
 }
 
+void CRecordShapeContainer::LoadTextFields(CElementPtr pElement, const std::wstring& text)
+{
+    std::vector<CRecordMetaCharacterAtom*> arMeta;
+    GetRecordsByType(&arMeta, true);
+
+    for (CRecordMetaCharacterAtom* pMeta : arMeta)
+    {
+        CElement::CTextField field;
+        if (dynamic_cast<CRecordSlideNumberMetaAtom*>(pMeta))		field.type = PT_MasterSlideNumber;
+        else if (dynamic_cast<CRecordHeaderMetaAtom*>(pMeta))		field.type = PT_MasterHeader;
+        else if (dynamic_cast<CRecordFooterMetaAtom*>(pMeta))		field.type = PT_MasterFooter;
+        else if (dynamic_cast<CRecordGenericDateMetaAtom*>(pMeta))	field.type = PT_MasterDate;
+        else continue;
+
+        if (const auto* pDate = dynamic_cast<CRecordDateTimeMetaAtom*>(pMeta))	field.format = (int)pDate->m_FormatID;
+        else if (dynamic_cast<CRecordRTFDateTimeMetaAtom*>(pMeta))				field.format = 13; // an own format, there is nothing like it in OOXML
+
+        if (pMeta->m_nPosition >= text.size() || text[pMeta->m_nPosition] != L'*') continue;
+
+        field.index = (int)std::count(text.begin(), text.begin() + pMeta->m_nPosition, L'*');
+        pElement->m_arTextFields.push_back(field);
+    }
+}
+
 void CRecordShapeContainer::ApplyThemeStyle(CElementPtr pElem, CTheme* pTheme, CRecordMasterTextPropAtom* master_levels)
 {
     CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElem.get());
@@ -2225,6 +2336,7 @@ void CRecordShapeContainer::SetUpTextStyle(std::wstring& strText, CTheme* pTheme
         {
             CRecordStyleTextPropAtom* pStyle = new CRecordStyleTextPropAtom();
             pStyle->m_lCount = strText.length();
+            pStyle->m_bEmptyText = strText.empty();
 
             pStyle->ReadFromStream(oHeader, oElemInfo.m_pStream);
 
@@ -2419,7 +2531,7 @@ void CRecordShapeContainer::SetUpTextStyle(std::wstring& strText, CTheme* pTheme
 
         CTextPFRunRecord elm;
 
-        elm.m_lCount = strText.length();
+        elm.m_lCount = strText.length() + 1;
         elm.m_lLevel = 0;
 
         oArrayPF.push_back(elm);
@@ -2559,6 +2671,18 @@ void CRecordShapeContainer::ApplyHyperlink(CShapeElement* pShape, CColor& oColor
             if (iterRange == arrRanges.end())
             {
                 return;
+            }
+
+            if (iterSpan->m_bBreak)
+            {
+                // a line break is a character of the text
+                posOrigText++;
+                while (iterRange != arrRanges.end() && iterRange->m_lEnd <= (int)posOrigText)
+                {
+                    iterRange++;
+                    if (iterInteractive != arrSplitedInteractive.end()) iterInteractive++;
+                }
+                continue;
             }
 
             const bool isHyperlink = iterRange->inRange(posOrigText);

@@ -183,6 +183,9 @@ namespace PPT
             std::wstring	ConvertTable	();
 			std::wstring	ConvertGroup	();
 			std::wstring	ConvertShape	();
+			// a placeholder that has everything from the one of the master
+			std::wstring	ConvertMasterPlaceholder(CElementPtr pElement, unsigned int nId);
+			static bool		HasLayoutPosition(const CElementPtr& pElement);
             std::wstring	ConvertImage	();
             std::wstring	ConvertLine		(CPen		& pen);
             std::wstring	ConvertShadow	(CShadow	& shadow);
@@ -464,6 +467,7 @@ namespace PPT
         std::wstring ConvertTableRow();
         std::wstring ConvertTableCell();
 		void WriteShapeInfo();
+		bool IsConnector() const;
 		void WriteImageInfo();
 		void WriteOleObjectInfo(const std::wstring& strRid, const std::wstring& xfrm);
 		void WriteTextInfo(CTextCFRun *pLastCF = nullptr);

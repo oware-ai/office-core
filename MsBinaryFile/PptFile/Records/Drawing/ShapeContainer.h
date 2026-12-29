@@ -120,6 +120,7 @@ protected:
     static std::vector<std::vector<CInteractiveInfo> > splitInteractive(const std::vector<CInteractiveInfo>& arrInteractive);
     static void ConvertInteractiveInfo(CInteractiveInfo& interactiveInfo, const CRecordMouseInteractiveInfoContainer* interactiveCont, CExMedia* pMapIDs);
     void ConvertStyleTextProp9(CTextAttributesEx *pText);
+    void LoadTextFields(CElementPtr pElement, const std::wstring& text);
 };
 
 }

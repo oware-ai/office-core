@@ -57,16 +57,17 @@ void CRecordStyleTextPropAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Stre
     m_oHeader = oHeader;
     StreamUtils::StreamPosition(m_lOffsetInStream, pStream);
 
+    LONG lPosition = m_lOffsetInStream;
     _UINT32 lMemCount = 0;
     _UINT32 lCountItems = 0;
 
-    if (0 == m_lCount)
+    if (0 == m_lCount && !m_bEmptyText)
     {
         StreamUtils::StreamSeek(m_lOffsetInStream + m_oHeader.RecLen, pStream);
         return;
     }
 
-    while (lMemCount < m_lCount + 1)
+    while (lMemCount < m_lCount + 1 && lPosition < m_lOffsetInStream + (LONG)m_oHeader.RecLen)
     {
         CTextPFRunRecord elm;
         m_arrPFs.push_back(elm);
@@ -74,11 +75,12 @@ void CRecordStyleTextPropAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Stre
         lMemCount += m_arrPFs[lCountItems].m_lCount;
 
         ++lCountItems;
+        StreamUtils::StreamPosition(lPosition, pStream);
     }
 
     lMemCount = 0;
     lCountItems = 0;
-    while (lMemCount < m_lCount + 1)
+    while (lMemCount < m_lCount + 1 && lPosition < m_lOffsetInStream + (LONG)m_oHeader.RecLen)
     {
         CTextCFRunRecord elm;
         m_arrCFs.push_back(elm);
@@ -87,6 +89,7 @@ void CRecordStyleTextPropAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Stre
         lMemCount += m_arrCFs[lCountItems].m_lCount;
 
         ++lCountItems;
+        StreamUtils::StreamPosition(lPosition, pStream);
     }
 
     // just in case...

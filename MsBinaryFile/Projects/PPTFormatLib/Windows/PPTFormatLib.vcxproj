@@ -284,6 +284,8 @@
     <ClInclude Include="..\..\..\PptFile\Reader\ReadStructures.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\Records.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\RoundTripExtractor.h" />
+    <ClInclude Include="..\..\..\PptFile\Reader\RoundTripPart.h" />
+    <ClInclude Include="..\..\..\PptFile\Reader\PresentationSettings.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\SlideInfo.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\SlidePersist.h" />
     <ClInclude Include="..\..\..\PptFile\Records\Animations\AnimationInfoAtom.h" />
@@ -522,6 +524,8 @@
     <ClCompile Include="..\..\..\PptFile\Reader\ReadStructures.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\Records.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\RoundTripExtractor.cpp" />
+    <ClCompile Include="..\..\..\PptFile\Reader\RoundTripPart.cpp" />
+    <ClCompile Include="..\..\..\PptFile\Reader\PresentationSettings.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\SlideInfo.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\SlidePersist.cpp" />
     <ClCompile Include="..\..\..\PptFile\Records\Animations\AnimationInfoAtom.cpp" />

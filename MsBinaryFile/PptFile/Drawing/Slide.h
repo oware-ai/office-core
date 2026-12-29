@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include "SlideShow.h"
 #include "Theme.h"
@@ -64,11 +69,15 @@ public:
     std::vector<CColor>		m_arColorScheme;
     bool					m_bUseLayoutColorScheme;
     bool					m_bShowMasterShapes;
+    bool					m_bShowMasterAnimation = true;
     bool					m_bHidden;
 
     vector_string			m_PlaceholdersReplaceString[3];
+    int						m_nFormatDate = 1; // 1 - current, 2 - user
+    int						m_nDateFormat = 0; // of a current date
     std::wstring			m_strComment;
     std::wstring			m_sName;
+    std::wstring			m_sRoundTripClrMap; // the own mapping of the colors of the theme
 
     CSlide();
     ~CSlide();

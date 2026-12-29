@@ -82,6 +82,8 @@ HEADERS += \
 	../../../PptFile/Reader/ReadStructures.h \
 	../../../PptFile/Reader/Records.h \
 	../../../PptFile/Reader/RoundTripExtractor.h \
+	../../../PptFile/Reader/RoundTripPart.h \
+	../../../PptFile/Reader/PresentationSettings.h \
 	../../../PptFile/Reader/SlideInfo.h \
 	../../../PptFile/Reader/SlidePersist.h \
 	../../../PptFile/Records/Animations/AnimationInfoAtom.h \
@@ -316,6 +318,8 @@ SOURCES += \
 	../../../PptFile/Enums/RecordType.cpp \
 	../../../PptFile/Reader/ReadStructures.cpp \
 	../../../PptFile/Reader/RoundTripExtractor.cpp \
+	../../../PptFile/Reader/RoundTripPart.cpp \
+	../../../PptFile/Reader/PresentationSettings.cpp \
 	../../../PptFile/Reader/PPTDocumentInfoOneUser.cpp \
 	../../../PptFile/Reader/Records.cpp \
 	../../../PptFile/Reader/PPTFileReader.cpp \
