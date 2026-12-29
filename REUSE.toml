@@ -2186,6 +2186,9 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 [[annotations]]
 path = [
+    "OOXML/test/ExampleFiles/pptx2bin/kept_parts.pptx",
+    "OOXML/test/ExampleFiles/pptx2bin/modern_comments.pptx",
+    "OOXML/test/ExampleFiles/xlsx2bin/picture_in_cell.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/rules_for_all.xlsx",
 ]
 SPDX-FileCopyrightText = "2026 Euro-Office contributors"
