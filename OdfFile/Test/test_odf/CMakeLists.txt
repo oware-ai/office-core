@@ -239,6 +239,7 @@ add_core_gtest(
             track_changes_setting.cpp
             docx2odt_body_section_header_footer.cpp
             odf2ooxml_chart_unstyled_points.cpp
+            ods2xlsx_external_table_cache.cpp
             ${CORE_ROOT_DIR}/Common/OfficeFileFormatChecker2.cpp
     WORKING_DIRECTORY "${_test_odf_run_dir}"
 )
