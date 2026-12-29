@@ -78,6 +78,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_data_bar_extension.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_colour_default.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_builtin_format.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_boolean.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_fill_relationship_id.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_workbook_protection.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_dde_links.cpp
