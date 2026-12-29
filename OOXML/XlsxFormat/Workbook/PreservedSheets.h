@@ -43,10 +43,18 @@ namespace Spreadsheet
 		std::vector<CPreservedDefinedName> arDefinedNames;
 	};
 
+	// A picture that is shown in a cell. The cell points to it by the position among those with the same bWeb
+	struct CCellPicture
+	{
+		std::wstring sFile; // empty if there is no such picture
+		bool bWeb = false;  // of the function IMAGE
+	};
+
 	bool IsPreservedSheetRelType(const std::wstring& sRelType);
 	// Parts of the workbook that belong to rich values and that the editor doesn't know, like the pictures in cells. They
 	// travel with the preserved sheets, as a CPreservedSheet that has no sheet.
 	bool IsPreservedPartRelType(const std::wstring& sRelType);
+	// The pictures among them are listed in workbook.m_arCellPictures for the editor.
 	void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir);
 
 	// xlsx -> Editor.bin: moves sheets the editor cannot represent out of the workbook

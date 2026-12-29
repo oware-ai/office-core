@@ -49,6 +49,7 @@
 #include "CalcPr.h"
 #include "DefinedNames.h"
 #include "PreservedSheets.h"
+#include "../KeptItems.h"
 #include "Sheets.h"
 #include "WorkbookPr.h"
 #include "ExternalReferences.h"
@@ -212,6 +213,12 @@ namespace OOX
 
 			// sheets the editor cannot show (Excel 4.0 macro sheets, Excel 5.0 dialog sheets), carried through Editor.bin
 			std::vector<CPreservedSheet>					m_arPreservedSheets;
+			std::vector<CCellPicture>						m_arCellPictures;
+			CKeptItems										m_oKeptItems;
+		private:
+			std::wstring GetCustomViewsXml() const;
+			std::wstring GetExtensionsXml() const;
+		public:
 		};
 
 	} //Spreadsheet

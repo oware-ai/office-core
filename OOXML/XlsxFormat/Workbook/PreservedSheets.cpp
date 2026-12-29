@@ -298,6 +298,7 @@ namespace
 
 	struct CRelationship
 	{
+		std::string sId;
 		std::string sTarget; // decoded
 		bool bExternal = false;
 	};
@@ -317,6 +318,7 @@ namespace
 			if (!GetAttr(sTag, "Target", oRel.sTarget))
 				continue;
 			oRel.sTarget = DecodeXml(oRel.sTarget);
+			GetAttr(sTag, "Id", oRel.sId);
 			oRel.bExternal = GetAttr(sTag, "TargetMode", sMode) && sMode == "External";
 			arRels.push_back(oRel);
 		}
@@ -778,6 +780,46 @@ namespace
 			return false;
 		return sName == JoinParts(SplitPath(sName));
 	}
+	// oList: richValueRel.xml or rdRichValueWebImage.xml with its parts. There is one element for each picture, in the
+	// first <rel r:id=""/>, in the second <webImageSrd><address r:id=""/><blip r:id=""/></webImageSrd>
+	void CollectCellPictures(const CPreservedSheet& oList, const std::wstring& sPackageRoot, std::vector<CCellPicture>& arPictures)
+	{
+		const std::wstring sType = oList.sRelType.substr(oList.sRelType.rfind(L'/') + 1);
+		const bool bWeb = sType == L"rdRichValueWebImage";
+		if ((!bWeb && sType != L"richValueRel") || oList.arParts.empty())
+			return;
+
+		const CPreservedPart& oRoot = oList.arParts[0];
+		std::map<std::string, std::wstring> mapFiles;
+		for (const CPreservedPart& oPart : oList.arParts)
+		{
+			if (oPart.sName != RelsPartName(oRoot.sName))
+				continue;
+			for (const CRelationship& oRel : ParseRelationships(oPart.sData))
+			{
+				if (!oRel.bExternal)
+					mapFiles[oRel.sId] = sPackageRoot + L"/" + ResolvePart(DirName(oRoot.sName), Utf8ToW(oRel.sTarget));
+			}
+		}
+
+		CTag oTag;
+		for (size_t nPos = 0; NextStartTag(oRoot.sData, nPos, oTag); nPos = oTag.nEnd)
+		{
+			const std::string& sName = oTag.sName;
+			if (sName == (bWeb ? "webImageSrd" : "rel"))
+			{
+				arPictures.emplace_back();
+				arPictures.back().bWeb = bWeb;
+			}
+			if (sName != (bWeb ? "blip" : "rel") || arPictures.empty())
+				continue;
+			std::string sId;
+			GetAttr(oRoot.sData.substr(oTag.nStart, oTag.nEnd - oTag.nStart), "r:id", sId);
+			const auto itFile = mapFiles.find(sId);
+			if (itFile != mapFiles.end())
+				arPictures.back().sFile = itFile->second;
+		}
+	}
 	// The folder of the unpacked file and the folder of the workbook part in it. False if there is nothing to preserve.
 	bool FindWorkbook(CWorkbook& workbook, const std::wstring& sPackageDir, std::wstring& sPackageRoot, std::wstring& sWorkbookDir)
 	{
@@ -839,7 +881,10 @@ void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir)
 		CPreservedSheet oPart;
 		oPart.sRelType = pRel->Type();
 		if (CollectParts(sPackageRoot, ResolvePart(sWorkbookDir, pRel->Target().GetPath()), CContentTypeMap(sPackageRoot), oPart.arParts))
+		{
+			CollectCellPictures(oPart, sPackageRoot, workbook.m_arCellPictures);
 			arParts.push_back(oPart);
+		}
 	}
 	workbook.m_arPreservedSheets.insert(workbook.m_arPreservedSheets.end(), arParts.begin(), arParts.end());
 }

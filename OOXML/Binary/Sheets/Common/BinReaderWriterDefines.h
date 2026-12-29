@@ -266,8 +266,11 @@ namespace BinXlsxRW
 		SourceFileType = 100,
 		// Euro-Office extension, next to SourceFileType: sheets the editor cannot show (Excel 4.0
 		// macro sheets, Excel 5.0 dialog sheets), carried through unchanged; only core parses the payload. The next
-		// Euro-Office record takes 102, here and in sdkjs (cell/model/Serialize.js).
-		PreservedSheets = 101
+		// Euro-Office record takes 103, here and in sdkjs (cell/model/Serialize.js).
+		PreservedSheets = 101,
+		// The files of the pictures in cells, for the editor to show them. Not used on saving
+		CellPictures = 102, // 0: picture of the file, 1: picture of the function IMAGE
+		KeptItems = 200 // see OOX::Spreadsheet::CKeptItems
 	};}
 	namespace c_oSerPreservedSheetTypes{enum c_oSerPreservedSheetTypes
 	{
@@ -533,7 +536,8 @@ namespace BinXlsxRW
 		TimelinesList = 48,
 		Timelines = 49,
 		Timeline = 50,
-		TableSingleCells = 51
+		TableSingleCells = 51,
+		KeptItems = 200 // see OOX::Spreadsheet::CKeptItems
 	};}
 	namespace c_oSerWorksheetProtection {enum c_oSerWorksheetPropTypes
 	{

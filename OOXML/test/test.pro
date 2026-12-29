@@ -60,6 +60,7 @@ SOURCES += main.cpp\
            richvalue.cpp\
            xlsx_picture_in_cell.cpp\
            xlsx_rules_for_all.cpp\
+           xlsx_kept_items.cpp\
            xlsb_cfvo_formula.cpp\
            conversion.cpp\
            xlsb_password_data_length.cpp\

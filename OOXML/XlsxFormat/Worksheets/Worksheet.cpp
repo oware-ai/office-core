@@ -743,11 +743,23 @@ namespace OOX
 				return;
 
 			int nDocumentDepth = oReader.GetDepth();
+			if (0 == nDocumentDepth)
+				m_oKeptItems.ReadNamespaces(oReader);
 			std::wstring sName;
 
 			while ( oReader.ReadNextSiblingNode( nDocumentDepth ) )
 			{
 				sName = XmlUtils::GetNameNoNS(oReader.GetName());
+
+				if (CKeptItems::IsWorksheetItem(sName))
+				{
+					// Moves to the end of the element
+					const std::wstring sXml = m_oKeptItems.Read(sName, oReader, m_oReadPath);
+					XmlUtils::CXmlLiteReader oItemReader;
+					if (L"dataConsolidate" == sName && oItemReader.FromString(sXml) && oItemReader.ReadNextNode())
+						m_oDataConsolidate = oItemReader; // for XLSB
+					continue;
+				}
 
 				if (L"cols" == sName)
 					m_oCols = oReader;

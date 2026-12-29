@@ -2416,6 +2416,10 @@ int BinaryWorkbookTableReader::ReadWorkbookTableContent(BYTE type, long length, 
 			m_oBufferedStream.SkipRecord();
 		}
     }
+	else if (c_oSerWorkbookTypes::KeptItems == type)
+	{
+		READ1_DEF(length, res, this->ReadKeptItems, &m_oWorkbook.m_oKeptItems);
+	}
 	else if (c_oSerWorkbookTypes::PreservedSheets == type)
 	{
 		// macro and dialog sheets are macro content: keep the workbook macro-enabled even without VBA
@@ -3223,6 +3227,14 @@ int BinaryWorkbookTableReader::ReadDefinedNames(BYTE type, long length, void*  /
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryWorkbookTableReader::ReadKeptItems(BYTE type, long length, void* poResult)
+{
+	if (0 != type)
+		return c_oSerConstants::ReadUnknown;
+
+	static_cast<OOX::Spreadsheet::CKeptItems*>(poResult)->Add(m_oBufferedStream.GetString4(length));
+	return c_oSerConstants::ReadOk;
 }
 int BinaryWorkbookTableReader::ReadPreservedSheets(BYTE type, long length, void* poResult)
 {
@@ -4669,6 +4681,14 @@ int BinaryWorksheetsTableReader::ReadWorksheetSeekPositions(BYTE type, long leng
 	}
 	return c_oSerConstants::ReadUnknown;
 }
+int BinaryWorksheetsTableReader::ReadKeptItems(BYTE type, long length, void* poResult)
+{
+	if (0 != type)
+		return c_oSerConstants::ReadUnknown;
+
+	static_cast<OOX::Spreadsheet::CKeptItems*>(poResult)->Add(m_oBufferedStream.GetString4(length));
+	return c_oSerConstants::ReadOk;
+}
 int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::vector<unsigned int>>& mapPos, NSFile::CStreamWriter& oStreamWriter, void* poResult)
 {
 	m_pCurWorksheet->toXMLStart(oStreamWriter);
@@ -4678,6 +4698,10 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	boost::unordered_map<BYTE, std::vector<unsigned int>>::iterator pFind;
 	LONG nPos;
 	LONG length;
+	OOX::Spreadsheet::CKeptItems oKeptItems;
+	SEEK_TO_POS_START(c_oSerWorksheetsTypes::KeptItems);
+		READ1_DEF(length, res, this->ReadKeptItems, &oKeptItems);
+	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::SheetPr);
 		OOX::Spreadsheet::CSheetPr oSheetPr;
@@ -4734,6 +4758,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oSheetData.toXMLEnd(oStreamWriter);
 	SEEK_TO_POS_ELSE_END()
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"sheetCalcPr"));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Protection);
 	OOX::Spreadsheet::CSheetProtection oProtection;
 	READ2_DEF_SPREADSHEET(length, res, this->ReadProtection, &oProtection);
@@ -4744,6 +4769,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	READ1_DEF(length, res, this->ReadProtectedRanges, &oProtectedRanges);
 	SEEK_TO_POS_END(oProtectedRanges);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"scenarios"));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Autofilter);
 		OOX::Spreadsheet::CAutofilter oAutofilter;
 		BinaryTableReader oBinaryTableReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());
@@ -4756,6 +4782,8 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		READ1_DEF(length, res, oBinaryTableReader.ReadSortState, &oSortState);
 	SEEK_TO_POS_END(oSortState);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"dataConsolidate"));
+	oStreamWriter.WriteString(oKeptItems.Get(L"customSheetViews"));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::MergeCells);
 		OOX::Spreadsheet::CMergeCells oMergeCells;
 		READ1_DEF(length, res, this->ReadMergeCells, &oMergeCells);
@@ -4763,6 +4791,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oMergeCells.m_oCount->SetValue((unsigned int)oMergeCells.m_arrItems.size());
 	SEEK_TO_POS_END(oMergeCells);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"phoneticPr"));
 	OOX::Drawing::COfficeArtExtension* pOfficeArtExtensionCF = new OOX::Drawing::COfficeArtExtension();
 
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::ConditionalFormatting);
@@ -4880,12 +4909,14 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oColBreaks.toXML2(oStreamWriter, L"colBreaks");
 	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(OOX::Spreadsheet::KeptProperties::Restore(oKeptItems.Get(L"customProperties"), *m_pCurWorksheet, m_pCurWorksheet->OOX::File::m_pMainDocument));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::CellWatches);
 	OOX::Spreadsheet::CCellWatches oCellWatches;
 	READ1_DEF(length, res, this->ReadCellWatches, &oCellWatches);
 	oCellWatches.toXML(oStreamWriter);
 	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"ignoredErrors"));
 	//important before Drawings
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Comments);
 		BinaryCommentReader oBinaryCommentReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());
@@ -4990,6 +5021,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	}
 
 	oControls.toXML(oStreamWriter);
+	oStreamWriter.WriteString(oKeptItems.Get(L"webPublishItems"));
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::TableParts);
 		BinaryTableReader oBinaryTableReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());

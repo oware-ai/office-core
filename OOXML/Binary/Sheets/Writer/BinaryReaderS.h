@@ -231,6 +231,7 @@ namespace BinXlsxRW
 		int ReadExternalReference(BYTE type, long length, void* poResult);
 		int ReadDefinedNames(BYTE type, long length, void* poResult);
 		int ReadDefinedName(BYTE type, long length, void* poResult);
+		int ReadKeptItems(BYTE type, long length, void* poResult);
 		int ReadPreservedSheets(BYTE type, long length, void* poResult);
 		int ReadPreservedSheet(BYTE type, long length, void* poResult);
 		int ReadPreservedPart(BYTE type, long length, void* poResult);
@@ -400,6 +401,7 @@ namespace BinXlsxRW
 		int ReadRowColBreaks(BYTE type, long length, void* poResult);
 		int ReadBreak(BYTE type, long length, void* poResult);
 		int ReadCellWatches(BYTE type, long length, void* poResult);
+		int ReadKeptItems(BYTE type, long length, void* poResult);
 		int ReadCellWatch(BYTE type, long length, void* poResult);
 		int ReadPrintOptions(BYTE type, long length, void* poResult);
 		int ReadHyperlinks(BYTE type, long length, void* poResult);

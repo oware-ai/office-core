@@ -7,6 +7,8 @@
 
 #include "common.h"
 
+#include "../../DesktopEditor/common/Directory.h"
+
 #include <gtest/gtest.h>
 
 #include <string>
@@ -46,6 +48,32 @@ namespace
 			EXPECT_FALSE(picture.empty());
 			EXPECT_EQ(picture, Part(source, L"media" + SEP + L"image" + std::wstring(id.begin(), id.end()) + L".png"));
 		}
+	}
+}
+
+// The editor finds the pictures by their names in the media folder next to Editor.bin
+TEST(XlsxPictureInCell, IsListedForTheEditor)
+{
+	std::string error;
+	const std::wstring source = L"ExampleFiles" + SEP + L"xlsx2bin" + SEP + L"picture_in_cell.xlsx";
+	const std::wstring dir = GetWorkDir() + SEP + L"listed";
+	const std::wstring bin = GetWorkDir() + SEP + L"listed_bin";
+	ASSERT_TRUE(Unpack(source, dir, error)) << error;
+	NSDirectory::CreateDirectory(bin);
+	ASSERT_TRUE(ConvertTo(source, bin + SEP + L"Editor.bin", GetWorkDir(), error)) << error;
+
+	const std::string data = ReadFileBytes(bin + SEP + L"Editor.bin");
+	for (const std::string name : {"image1.png", "image2.png"})
+	{
+		const std::wstring file(name.begin(), name.end());
+		EXPECT_EQ(ReadFileBytes(bin + SEP + L"media" + SEP + file), Part(dir, L"media" + SEP + file));
+		std::string utf16;
+		for (char c : name)
+		{
+			utf16 += c;
+			utf16 += '\0';
+		}
+		EXPECT_TRUE(Has(data, utf16)) << name;
 	}
 }
 

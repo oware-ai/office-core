@@ -2325,6 +2325,20 @@ void BinaryWorkbookTableWriter::WriteWorkbook(OOX::Spreadsheet::CWorkbook& workb
 
         m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+//What the editor does not use
+	if (!workbook.m_oKeptItems.GetItems().empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerWorkbookTypes::KeptItems);
+		for (const auto& oItem : workbook.m_oKeptItems.GetItems())
+		{
+			const int nItemPos = m_oBcw.WriteItemStart(0);
+			m_oBcw.m_oStream.WriteStringW3(oItem.second);
+			m_oBcw.WriteItemEnd(nItemPos);
+		}
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
+//Pictures in cells
+	WriteCellPictures(workbook.m_arCellPictures);
 //Write PreservedSheets
 	if (!workbook.m_arPreservedSheets.empty())
 	{
@@ -3938,6 +3952,28 @@ void BinaryWorkbookTableWriter::WriteDefinedName(const OOX::Spreadsheet::CDefine
 		m_oBcw.m_oStream.WriteStringW(*definedName.m_oComment);
 	}
 }
+void BinaryWorkbookTableWriter::WriteCellPictures(const std::vector<OOX::Spreadsheet::CCellPicture>& arPictures)
+{
+	if (arPictures.empty())
+		return;
+
+	const int nCurPos = m_oBcw.WriteItemStart(c_oSerWorkbookTypes::CellPictures);
+	for (const OOX::Spreadsheet::CCellPicture& oPicture : arPictures)
+	{
+		std::wstring sMedia;
+		if (!oPicture.sFile.empty())
+		{
+			std::wstring sAdditional;
+			int nAdditional = 0;
+			double dWidth = -1.0, dHeight = -1.0;
+			sMedia = m_oBcw.m_oStream.m_pCommon->m_pMediaManager->WriteImage(oPicture.sFile, dWidth, dHeight, sAdditional, nAdditional).GetPath2();
+		}
+		const int nItemPos = m_oBcw.WriteItemStart(oPicture.bWeb ? 1 : 0);
+		m_oBcw.m_oStream.WriteStringW3(sMedia);
+		m_oBcw.WriteItemEnd(nItemPos);
+	}
+	m_oBcw.WriteItemWithLengthEnd(nCurPos);
+}
 void BinaryWorkbookTableWriter::WritePreservedSheets(const std::vector<OOX::Spreadsheet::CPreservedSheet>& arSheets)
 {
 	for (const OOX::Spreadsheet::CPreservedSheet& oSheet : arSheets)
@@ -4868,6 +4904,18 @@ void BinaryWorksheetTableWriter::WriteWorksheet(OOX::Spreadsheet::CSheet* pSheet
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerWorksheetsTypes::WorksheetProp);
 		WriteWorksheetProp(*pSheet, oWorksheet);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
+	//What the editor does not use
+	if (!oWorksheet.m_oKeptItems.GetItems().empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerWorksheetsTypes::KeptItems);
+		for (const auto& oItem : oWorksheet.m_oKeptItems.GetItems())
+		{
+			const int nItemPos = m_oBcw.WriteItemStart(0);
+			m_oBcw.m_oStream.WriteStringW3(oItem.second);
+			m_oBcw.WriteItemEnd(nItemPos);
+		}
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 	//Protection

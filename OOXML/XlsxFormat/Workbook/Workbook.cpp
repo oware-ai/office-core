@@ -662,43 +662,94 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 
 			if (m_oFileSharing.IsInit())
 				m_oFileSharing->toXML(writer);
+			NSStringUtils::CStringBuilder oWorkbookPr;
 			if (m_oWorkbookPr.IsInit())
-				m_oWorkbookPr->toXML(writer);
+				m_oWorkbookPr->toXML(oWorkbookPr);
+			writer.WriteString(m_oKeptItems.MergeWorkbookPr(oWorkbookPr.GetData()));
 			if (m_oWorkbookProtection.IsInit())
 				m_oWorkbookProtection->toXML(writer);
 			if (m_oBookViews.IsInit())
 				m_oBookViews->toXML(writer);
 			if (m_oSheets.IsInit())
 				m_oSheets->toXML(writer);
+			writer.WriteString(m_oKeptItems.Get(L"functionGroups"));
 			if (m_oExternalReferences.IsInit())
 				m_oExternalReferences->toXML(writer);
 			if (m_oDefinedNames.IsInit())
 				m_oDefinedNames->toXML(writer);
 			if (m_oCalcPr.IsInit())
 				m_oCalcPr->toXML(writer);
+			if (m_oOleSize.IsInit())
+			{
+				writer.WriteString(L"<oleSize ref=\"" + *m_oOleSize + L"\"/>");
+			}
+			writer.WriteString(GetCustomViewsXml());
 
 			if (m_oPivotCachesXml.IsInit())
 				writer.WriteString(m_oPivotCachesXml.get());
 			else if (m_oPivotCaches.IsInit())
 				m_oPivotCaches->toXML(writer);
-			if (m_oOleSize.IsInit())
-			{
-				writer.WriteString(L"<oleSize ref=\"" + *m_oOleSize + L"\"/>");
-			}
-			if (m_oExtLst.IsInit())
-				writer.WriteString(m_oExtLst->toXMLWithNS(L""));
+			writer.WriteString(m_oKeptItems.Get(L"webPublishing"));
+			writer.WriteString(m_oKeptItems.Get(L"webPublishObjects"));
+			writer.WriteString(GetExtensionsXml());
 			writer.WriteString(L"</workbook>");
+		}
+		std::wstring CWorkbook::GetExtensionsXml() const
+		{
+			const std::wstring sKept = m_oKeptItems.Get(L"ext");
+			std::wstring sXml = m_oExtLst.IsInit() ? m_oExtLst->toXMLWithNS(L"") : L"";
+			const size_t nEnd = sXml.rfind(L"</extLst>");
+			if (std::wstring::npos != nEnd)
+				sXml.insert(nEnd, sKept);
+			else if (!sKept.empty())
+				sXml = L"<extLst>" + sKept + L"</extLst>";
+			return sXml;
+		}
+		// The ids of the sheets may be others than in the file that the views are from
+		std::wstring CWorkbook::GetCustomViewsXml() const
+		{
+			std::wstring sXml = m_oKeptItems.Get(L"customWorkbookViews");
+			if (!m_oSheets.IsInit() || m_oSheets->m_arrItems.empty())
+				return sXml;
+
+			std::wstring sFirst;
+			std::set<std::wstring> arIds;
+			for (const CSheet* pSheet : m_oSheets->m_arrItems)
+			{
+				if (!pSheet || !pSheet->m_oSheetId.IsInit())
+					continue;
+				const std::wstring sId = pSheet->m_oSheetId->ToString();
+				if (sFirst.empty())
+					sFirst = sId;
+				arIds.insert(sId);
+			}
+
+			const std::wstring sAttribute = L" activeSheetId=\"";
+			for (size_t nPos = sXml.find(sAttribute); std::wstring::npos != nPos; nPos = sXml.find(sAttribute, nPos))
+			{
+				nPos += sAttribute.length();
+				const size_t nEnd = sXml.find(L'"', nPos);
+				if (std::wstring::npos == nEnd)
+					break;
+				if (!arIds.count(sXml.substr(nPos, nEnd - nPos)))
+					sXml.replace(nPos, nEnd - nPos, sFirst);
+			}
+			return sXml;
 		}
 		void CWorkbook::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
 			if (!oReader.IsEmptyNode())
 			{
 				int nDocumentDepth = oReader.GetDepth();
+				if (0 == nDocumentDepth)
+					m_oKeptItems.ReadNamespaces(oReader);
 				while (oReader.ReadNextSiblingNode(nDocumentDepth))
 				{
 					std::wstring sName = XmlUtils::GetNameNoNS(oReader.GetName());
 
-					if (L"bookViews" == sName)
+					if (CKeptItems::IsWorkbookItem(sName))
+						m_oKeptItems.Read(sName, oReader);
+					else if (L"bookViews" == sName)
 						m_oBookViews = oReader;
 					else if (L"calcPr" == sName)
 						m_oCalcPr = oReader;
@@ -707,7 +758,10 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 					else if (L"sheets" == sName)
 						m_oSheets = oReader;
 					else if (L"workbookPr" == sName)
+					{
+						m_oKeptItems.ReadWorkbookPr(oReader);
 						m_oWorkbookPr = oReader;
+					}
 					else if (L"workbookProtection" == sName)
 						m_oWorkbookProtection = oReader;
 					else if (L"externalReferences" == sName)
@@ -715,7 +769,11 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 					else if (L"pivotCaches" == sName)
 						m_oPivotCaches = oReader;
 					else if (L"extLst" == sName)
-						m_oExtLst = oReader;
+					{
+						XmlUtils::CXmlLiteReader oExtensions;
+						if (oExtensions.FromString(m_oKeptItems.ReadExtensions(oReader)) && oExtensions.ReadNextNode())
+							m_oExtLst = oExtensions;
+					}
 					else if (L"fileSharing" == sName)
 						m_oFileSharing = oReader;
 					else if (L"oleSize" == sName)
