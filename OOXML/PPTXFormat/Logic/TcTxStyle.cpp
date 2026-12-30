@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TcTxStyle.h"
 
 namespace PPTX
@@ -44,6 +49,7 @@ namespace PPTX
 			XmlMacroReadAttributeBase(node, L"i", i);
 			XmlMacroReadAttributeBase(node, L"b", b);
 
+			font = node.ReadNodeNoNS(L"font");
 			fontRef = node.ReadNodeNoNS(L"fontRef");
 			Color.GetColorFrom(node);
 
@@ -58,7 +64,10 @@ namespace PPTX
 			pWriter->WriteAttribute(L"b", b);
 			pWriter->EndAttributes();
 
-			pWriter->Write(fontRef);
+			if (font.IsInit())
+				pWriter->Write(font);
+			else
+				pWriter->Write(fontRef);
 			Color.toXmlWriter(pWriter);
 
 			pWriter->EndNode(L"a:tcTxStyle");
@@ -72,6 +81,7 @@ namespace PPTX
 
 			pWriter->WriteRecord2(0, fontRef);
 			pWriter->WriteRecord1(1, Color);
+			pWriter->WriteRecord2(2, font);
 		}
 		void TcTxStyle::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -118,6 +128,13 @@ namespace PPTX
 						Color.fromPPTY(pReader);
 						break;
 					}
+					case 2:
+					{
+						font = new Logic::FontCollection();
+						font->fromPPTY(pReader);
+						font->m_name = L"a:font";
+						break;
+					}
 					default:
 						break;
 				}
@@ -127,6 +144,8 @@ namespace PPTX
 		}
 		void TcTxStyle::FillParentPointersForChilds()
 		{
+			if (font.IsInit())
+				font->SetParentPointer(this);
 			if(fontRef.IsInit())
 				fontRef->SetParentPointer(this);
 			Color.SetParentPointer(this);

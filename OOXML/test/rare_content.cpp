@@ -83,4 +83,13 @@ TEST(RareContent, OfAPresentation)
 	// Of the shape and of its text
 	EXPECT_EQ(Count(xml, "action=\"ppaction://hlinkshowjump?jump=endshow\""), 2u) << xml;
 	EXPECT_EQ(Count(xml, "name=\"click.wav\""), 2u) << xml;
+
+	ExpectAll(xml, {"rtl=\"1\"", "anchorCtr=\"1\"", "horzOverflow=\"overflow\"", "vert=\"wordArtVert\"", "anchor=\"just\"", "vert=\"mongolianVert\"", "anchor=\"dist\"",
+		"<a:prstDash val=\"sysDashDotDot\"", "cmpd=\"dbl\"", "<a:lnTlToBr", "<a:lnBlToTr", "prstMaterial=\"metal\""});
+	// The order of the schema
+	EXPECT_LT(xml.find("0A0B0C"), xml.find("<a:tableStyleId>"));
+	EXPECT_LT(xml.find("<a:cell3D"), xml.find("0D0E0F"));
+
+	const std::string styles = ReadFileBytes(folder + L"ppt" + SEP + L"tableStyles.xml");
+	ExpectAll(styles, {"styleName=\"A &amp; &lt;B&gt;\"", "<a:effect><a:effectLst>", "b=\"on\"", "<a:font><a:latin typeface=\"Georgia\"", "<a:tl2br>", "<a:bevel"});
 }

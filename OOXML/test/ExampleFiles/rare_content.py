@@ -48,4 +48,16 @@ slide='ppt/slides/slide1.xml'
 relations='ppt/slides/_rels/slide1.xml.rels'
 deck[relations]=deck[relations].replace(b'</Relationships>',f'<Relationship Id="rId950" Type="{REL}/audio" Target="../media/audio1.wav"/></Relationships>'.encode())
 deck[slide]=deck[slide].replace(b'</p:spTree>',box.encode()+b'</p:spTree>',1)
+
+STYLE='{11111111-2222-3333-4444-555555555555}'
+def line(tag,color,dash='<a:prstDash val="solid"/>',cmpd='sng'): return f'<a:{tag} w="25400" cap="flat" cmpd="{cmpd}" algn="ctr"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill>{dash}</a:{tag}>'
+space='<a:cell3D prstMaterial="metal"><a:bevel w="1000" h="2000" prst="angle"/><a:lightRig rig="flat" dir="t"/></a:cell3D>'
+shadow='<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000"><a:srgbClr val="123456"/></a:outerShdw></a:effectLst>'
+def cell(attributes,content=''): return f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr {attributes}>{content}</a:tcPr></a:tc>'
+table=f'''<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="913" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="100000" y="1100000"/><a:ext cx="4000000" cy="1000000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr rtl="1" firstRow="1"><a:solidFill><a:srgbClr val="0A0B0C"/></a:solidFill>{shadow}<a:tableStyleId>{STYLE}</a:tableStyleId></a:tblPr><a:tblGrid><a:gridCol w="2000000"/><a:gridCol w="2000000"/></a:tblGrid><a:tr h="1000000">'''
+table+=cell('vert="wordArtVert" anchor="just" anchorCtr="1" horzOverflow="overflow"',line('lnL','0000FF','<a:prstDash val="sysDashDotDot"/>')+line('lnT','0000FF',cmpd='dbl')+line('lnTlToBr','FF0000')+line('lnBlToTr','00FF00')+space+'<a:solidFill><a:srgbClr val="0D0E0F"/></a:solidFill>')
+table+=cell('vert="mongolianVert" anchor="dist"')+'</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>'
+deck[slide]=deck[slide].replace(b'</p:spTree>',table.encode()+b'</p:spTree>',1)
+style=f'''<a:tblStyle styleId="{STYLE}" styleName="A &amp; &lt;B&gt;"><a:tblBg><a:effect>{shadow}</a:effect></a:tblBg><a:wholeTbl><a:tcTxStyle b="on"><a:font><a:latin typeface="Georgia"/><a:ea typeface=""/><a:cs typeface=""/></a:font><a:srgbClr val="111111"/></a:tcTxStyle><a:tcStyle><a:tcBdr><a:tl2br>{line('ln','020202')}</a:tl2br></a:tcBdr>{space}</a:tcStyle></a:wholeTbl></a:tblStyle>'''
+deck['ppt/tableStyles.xml']=(HEAD+f'<a:tblStyleLst xmlns:a="{A}" def="{STYLE}">{style}</a:tblStyleLst>').encode()
 save('pptx2bin/rare_content.pptx',deck)

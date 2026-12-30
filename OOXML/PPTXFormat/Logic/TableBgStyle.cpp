@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TableBgStyle.h"
 
 namespace PPTX
@@ -43,6 +48,15 @@ namespace PPTX
 		{
 			fill	= node.ReadNode(_T("a:fill"));
 			fillRef = node.ReadNodeNoNS(_T("fillRef"));
+			effectRef = node.ReadNodeNoNS(L"effectRef");
+
+			XmlUtils::CXmlNode effectNode;
+			std::vector<XmlUtils::CXmlNode> effects;
+			if (node.GetNode(L"a:effect", effectNode) && effectNode.GetNodes(L"*", effects) && !effects.empty())
+			{
+				effect = new EffectProperties();
+				effect->fromXML(effects[0]);
+			}
 
 			FillParentPointersForChilds();
 		}
@@ -53,6 +67,15 @@ namespace PPTX
 
 			pWriter->Write(fill);
 			pWriter->Write(fillRef);
+			if (effect.IsInit())
+			{
+				pWriter->StartNode(L"a:effect");
+				pWriter->EndAttributes();
+				effect->toXmlWriter(pWriter);
+				pWriter->EndNode(L"a:effect");
+			}
+			else
+				pWriter->Write(effectRef);
 
 			pWriter->EndNode(_T("a:tblBg"));
 		}
@@ -60,6 +83,8 @@ namespace PPTX
 		{
 			pWriter->WriteRecord2(0, fill);
 			pWriter->WriteRecord2(1, fillRef);
+			pWriter->WriteRecord2(2, effect);
+			pWriter->WriteRecord2(3, effectRef);
 		}
 		void TableBgStyle::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -81,6 +106,19 @@ namespace PPTX
 						fillRef = new StyleRef();
 						fillRef->fromPPTY(pReader);
 						fillRef->m_name = _T("a:fillRef");
+						break;
+					}
+					case 2:
+					{
+						effect = new EffectProperties();
+						effect->fromPPTY(pReader);
+						break;
+					}
+					case 3:
+					{
+						effectRef = new StyleRef();
+						effectRef->fromPPTY(pReader);
+						effectRef->m_name = L"a:effectRef";
 						break;
 					}
 					default:
@@ -114,6 +152,10 @@ namespace PPTX
 				fill->SetParentPointer(this);
 			if(fillRef.IsInit())
 				fillRef->SetParentPointer(this);
+			if (effect.IsInit())
+				effect->SetParentPointer(this);
+			if (effectRef.IsInit())
+				effectRef->SetParentPointer(this);
 		}
 		void TableBgStyle::SetTheme(const smart_ptr<PPTX::Theme> theme)
 		{

@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TableStyle.h"
 
 namespace PPTX
@@ -69,7 +74,7 @@ namespace PPTX
 
 			pWriter->StartAttributes();
 			pWriter->WriteAttribute(_T("styleId"), styleId);
-			pWriter->WriteAttribute(_T("styleName"), styleName);
+			pWriter->WriteAttribute2(_T("styleName"), styleName);
 			pWriter->EndAttributes();
 
 			pWriter->Write(tblBg);
