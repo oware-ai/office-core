@@ -188,7 +188,7 @@ public:
 
     void LoadAutoNumbering(CRecordGroupShapeContainer* pGroupContainer, CTheme* pTheme);
     void LoadBulletBlip(CShapeElement* pShape);
-    void LoadAutoNumBullet(CShapeElement* pShape, int slideID);
+    void LoadAutoNumBullet(CShapeElement* pShape, int slideID, const CSlideInfo* pSlideWrapper);
     void CreateDefaultStyle(CTextStyles& pStyle, CTheme* pTheme);
     void CorrectColorScheme(std::vector<CColor>& oScheme);
 

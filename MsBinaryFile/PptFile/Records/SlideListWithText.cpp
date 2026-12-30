@@ -141,6 +141,14 @@ void CRecordSlideListWithText::ReadFromStream(SRecordHeader &oHeader, POLE::Stre
                     m_arTextPlaceHolders[nCurrentSlide][nCurrentTextHeader].m_pTextRuler =
                             dynamic_cast<CRecordTextRulerAtom*>(pRecord);
                 }
+                if (auto* pField = dynamic_cast<CRecordMetaCharacterAtom*>(pRecord))
+                {
+                    m_arTextPlaceHolders[nCurrentSlide][nCurrentTextHeader].m_arFields.push_back(pField);
+                }
+                if (auto* pInteractive = dynamic_cast<CRecordMouseInteractiveInfoContainer*>(pRecord))
+                {
+                    m_arTextPlaceHolders[nCurrentSlide][nCurrentTextHeader].m_arInteractive.push_back(pInteractive);
+                }
                 if (RT_TextInteractiveInfoAtom == oRec.RecType)
                 {
                     CRecordTextInteractiveInfoAtom* pTxRanges = dynamic_cast<CRecordTextInteractiveInfoAtom*>(pRecord);

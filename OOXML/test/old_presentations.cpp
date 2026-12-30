@@ -200,9 +200,8 @@ TEST(OldPresentations, handles_of_callouts)
 }
 
 // Text boxes with a field stay text boxes, and a title with a field stays a title
-TEST(OldPresentations, text_boxes_with_fields)
+void ExpectFields(const std::string& slide)
 {
-	const std::string slide = Converted(L"kept_fields").Slide(1);
 	const std::string number = Element(slide, "name=\"Number box\"", "p:sp"), page = Element(slide, "name=\"Page box\"", "p:sp");
 	const std::string date = Element(slide, "name=\"Date box\"", "p:sp"), title = Element(slide, "name=\"Title 1\"", "p:sp");
 	ExpectParts(number, { "type=\"slidenum\"" });
@@ -211,6 +210,35 @@ TEST(OldPresentations, text_boxes_with_fields)
 	for (const std::string& box : { number, page, date })
 		EXPECT_EQ(box.find("<p:ph"), std::string::npos) << box;
 	ExpectParts(title, { "<p:ph type=\"ctrTitle\"/>", "type=\"slidenum\"", "<a:t> of * parts</a:t>" });
+}
+
+TEST(OldPresentations, text_boxes_with_fields)
+{
+	ExpectFields(Converted(L"kept_fields").Slide(1));
+}
+
+// The same slide with the text of these shapes in the outline, where older versions of PowerPoint keep it
+TEST(OldPresentations, fields_of_text_in_the_outline)
+{
+	ExpectFields(Converted(L"outline_fields").Slide(1));
+}
+
+// Two lists of one slide in the outline: the first has bullets, the second is numbered
+TEST(OldPresentations, lists_and_links_in_the_outline)
+{
+	const std::string slide = Converted(L"outline_lists").Slide(4);
+	const auto paragraph = [&slide](const std::string& text)
+	{
+		const size_t pos = slide.find("<a:t>" + text), begin = slide.rfind("<a:p>", pos), end = slide.find("</a:p>", pos);
+		return pos == std::string::npos || begin == std::string::npos ? std::string() : slide.substr(begin, end - begin);
+	};
+	const std::string link = paragraph("Plain bullet"), danish = paragraph("Dansk tekst");
+	EXPECT_EQ(link.find("buAutoNum"), std::string::npos) << link;
+	EXPECT_EQ(danish.find("buAutoNum"), std::string::npos) << danish;
+	ExpectParts(link, { "<a:t>Plain bullet with a </a:t>", "<a:hlinkClick", "<a:t>link</a:t>" });
+	ExpectParts(danish, { "lang=\"da-DK\"" });
+	ExpectParts(paragraph("Third step"), { "<a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"", "lang=\"en-US\"" });
+	ExpectParts(paragraph("Vierter Schritt"), { "<a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"", "lang=\"de-DE\"" });
 }
 
 // Each layout has a copy of the background of the master in the file. Only a different one is its own.

@@ -2216,6 +2216,8 @@ path = [
     "OOXML/test/ExampleFiles/old_formats/plain_pivot.xls",
     "OOXML/test/ExampleFiles/old_formats/kept_comments.ppt",
     "OOXML/test/ExampleFiles/old_formats/kept_fields.ppt",
+    "OOXML/test/ExampleFiles/old_formats/outline_fields.ppt",
+    "OOXML/test/ExampleFiles/old_formats/outline_lists.ppt",
     "OOXML/test/ExampleFiles/old_formats/kept_layouts.ppt",
     "OOXML/test/ExampleFiles/old_formats/kept_settings.doc",
     "OOXML/test/ExampleFiles/old_formats/kept_shapes.doc",

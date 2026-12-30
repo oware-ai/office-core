@@ -1971,7 +1971,9 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
         {
             strShapeText = oArrayTextChars[0]->m_strText;
         }
-        LoadTextFields(pElement, strShapeText);
+        std::vector<CRecordMetaCharacterAtom*> arMeta;
+        GetRecordsByType(&arMeta, true);
+        LoadTextFields(pElement, strShapeText, arMeta);
 
         if (pElement->m_lPlaceholderType == PT_MasterSlideNumber && strShapeText.length() > 5)
         {
@@ -2043,6 +2045,18 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
                 oRange.m_lEnd	= oArrayTextInteractive[i]->m_lEnd;
 
                 pShapeElem->m_oTextActions.m_arRanges.push_back(oRange);
+            }
+        }
+
+        // the text may be in the outline, together with what its links do
+        const auto& arOutline = pSlideWrapper->m_arTextPlaceHolders;
+        if (oArrayTextInteractive.empty() && oElementInfo.m_lPersistIndex >= 0 && oElementInfo.m_lPersistIndex < (int)arOutline.size())
+        {
+            for (const auto* pInteractive : arOutline[oElementInfo.m_lPersistIndex].m_arInteractive)
+            {
+                CInteractiveInfo interactive;
+                ConvertInteractiveInfo(interactive, pInteractive, pMapIDs);
+                pShapeElem->m_textHyperlinks.push_back(interactive);
             }
         }
 
@@ -2215,11 +2229,8 @@ std::wstring CRecordShapeContainer::getTableXmlStr() const
     return xmlStr;
 }
 
-void CRecordShapeContainer::LoadTextFields(CElementPtr pElement, const std::wstring& text)
+void CRecordShapeContainer::LoadTextFields(CElementPtr pElement, const std::wstring& text, const std::vector<CRecordMetaCharacterAtom*>& arMeta)
 {
-    std::vector<CRecordMetaCharacterAtom*> arMeta;
-    GetRecordsByType(&arMeta, true);
-
     for (CRecordMetaCharacterAtom* pMeta : arMeta)
     {
         CElement::CTextField field;
@@ -2342,6 +2353,7 @@ void CRecordShapeContainer::SetUpTextStyle(std::wstring& strText, CTheme* pTheme
 
         eTypePersist = (TextTypeEnum)pSettings->m_nTextType;
         strText = pSettings->ApplyProperties(pTextSettings);
+        if (pElem->m_arTextFields.empty()) LoadTextFields(pElem, pSettings->m_strText, pSettings->m_arFields);
 
         if ((0 != pSettings->m_arRanges.size()) && (0 == pShape->m_oTextActions.m_arRanges.size()))
         {
@@ -2597,6 +2609,10 @@ void CRecordShapeContainer::SetUpTextStyle(std::wstring& strText, CTheme* pTheme
             RELEASEOBJECT(pSpecInfo);
         }
         StreamUtils::StreamSeek(lPosition, oElemInfo.m_pStream);
+    }
+    else if (lPersistIndex >= 0 && lPersistIndex < lCountPersistObjects && nullptr != pArrayPlaceHolders->at(lPersistIndex).m_pTextSpecInfo)
+    {
+        pArrayPlaceHolders->at(lPersistIndex).m_pTextSpecInfo->ApplyProperties(pTextSettings);
     }
     pShape->m_pShape->m_oText.RecalcParagraphsPPT();
 

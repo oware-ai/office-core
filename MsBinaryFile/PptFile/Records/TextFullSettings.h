@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include "TextHeaderAtom.h"
 #include "TextCharsAtom.h"
@@ -40,6 +45,8 @@
 #include "TextSpecInfoAtom.h"
 #include "TextRulerAtom.h"
 #include "TextInteractiveInfoAtom.h"
+#include "HeadersFootersAtom.h"
+#include "MouseInteractiveInfoContainer.h"
 
 #include "../Drawing/Interactive.h"
 
@@ -54,6 +61,8 @@ public:
     CRecordTextRulerAtom*       m_pTextRuler;
 
     std::vector<CTextRange> m_arRanges;
+    std::vector<CRecordMetaCharacterAtom*> m_arFields;
+    std::vector<CRecordMouseInteractiveInfoContainer*> m_arInteractive; // what the ranges do
 
 	std::wstring	m_strText;
 	_UINT32			m_nTextType;

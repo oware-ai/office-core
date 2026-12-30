@@ -1217,7 +1217,7 @@ void CPPTUserInfo::LoadGroupShapeContainer(CRecordGroupShapeContainer* pGroupCon
 
                 CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElement.get());
                 //                LoadBulletBlip(pShape);
-                LoadAutoNumBullet(pShape, pSlide ? pSlide->m_lSlideID : -1);
+                LoadAutoNumBullet(pShape, pSlide ? pSlide->m_lSlideID : -1, pSlideWrapper);
                 if (nullptr != pElement)
                 {
                     pElement->m_pParentElements = pParentElements;
@@ -3330,9 +3330,14 @@ void CPPTUserInfo::LoadBulletBlip(CShapeElement* pShape)
     }
 }
 
-void CPPTUserInfo::LoadAutoNumBullet(CShapeElement* pShape, int slideID)
+void CPPTUserInfo::LoadAutoNumBullet(CShapeElement* pShape, int slideID, const CSlideInfo* pSlideWrapper)
 {
-    if (pShape == nullptr || pShape->m_pShape == nullptr) return;
+    if (pShape == nullptr || pShape->m_pShape == nullptr || pSlideWrapper == nullptr) return;
+
+    // these are the numbers of the texts in the outline; the shape has to use one of them
+    const auto info = pSlideWrapper->m_mapElements.find(pShape->m_lID);
+    if (info == pSlideWrapper->m_mapElements.end() || info->second.m_lPersistIndex < 0) return;
+
     std::vector<CRecordDocInfoListContainer*> arrDocInfoCont;
     m_oDocument.GetRecordsByType(&arrDocInfoCont, false, true);
 
@@ -3353,7 +3358,7 @@ void CPPTUserInfo::LoadAutoNumBullet(CShapeElement* pShape, int slideID)
     const auto& vecOutline9Entry = optOutlineCont->m_rgOutlineTextProps9Entry;
     std::vector<SStyleTextProp9>* arrStyleTextProp9 = nullptr;
     for (const auto& entry : vecOutline9Entry)
-        if ((int)entry->m_slideIdRef == slideID)
+        if ((int)entry->m_slideIdRef == slideID && entry->m_oHeader.RecInstance == info->second.m_lPersistIndex)
         {
             arrStyleTextProp9 = &(entry->m_styleTextProp9Atom.m_rgStyleTextProp9);
             break;
