@@ -946,7 +946,7 @@ int ChartSheetSubstream::serialize_title (std::wostream & _stream)
 int ChartSheetSubstream::serialize_legend (std::wostream & _stream, const std::wstring & legend_entries)
 {
 	CHARTFORMATS	*chart_formats		= dynamic_cast<CHARTFORMATS*>(m_CHARTFORMATS.get());
-	if (!chart_formats) return 0;
+	if (!chart_formats || chart_formats->m_arAXISPARENT.empty()) return 0;
 
 	AXISPARENT* parent0 = dynamic_cast<AXISPARENT*>(chart_formats->m_arAXISPARENT[0].get());
 	if (parent0 == NULL) return 0;
@@ -996,11 +996,19 @@ int ChartSheetSubstream::serialize_plot_area (std::wostream & _stream)
 	CHARTFORMATS	*chart_formats		= dynamic_cast<CHARTFORMATS*>(m_CHARTFORMATS.get());
 	if (!chart_formats) return 0;
 
-	if (chart_formats->m_arAXISPARENT.empty())
+	AXISPARENT* parent0 = chart_formats->m_arAXISPARENT.empty() ? NULL : dynamic_cast<AXISPARENT*>(chart_formats->m_arAXISPARENT[0].get());
+	if (parent0 == NULL)
+	{
+		// a chart without anything in it still has the area
+		CP_XML_WRITER(_stream)
+		{
+			CP_XML_NODE(L"c:plotArea")
+			{
+				CP_XML_NODE(L"c:layout");
+			}
+		}
 		return 0;
-
-	AXISPARENT* parent0 = dynamic_cast<AXISPARENT*>(chart_formats->m_arAXISPARENT[0].get());
-	if (parent0 == NULL) return 0;
+	}
 
 	FRAME	*PlotAreaFRAME	= NULL;
 	Pos		*PlotAreaPos	= NULL;
@@ -1008,7 +1016,7 @@ int ChartSheetSubstream::serialize_plot_area (std::wostream & _stream)
 	AxisParent* ax_parent	= dynamic_cast<AxisParent*>	(parent0->m_AxisParent.get());
 	AXES*		axes		= dynamic_cast<AXES*>		(parent0->m_AXES.get());
 
-	if ((ax_parent->iax == 0) && axes) //primary axes
+	if (ax_parent && (ax_parent->iax == 0) && axes) //primary axes
 	{
 		PlotAreaFRAME	= dynamic_cast<FRAME*>	(axes->m_PlotArea_FRAME.get());
 		PlotAreaPos		= dynamic_cast<Pos*>	(parent0->m_Pos.get()); //outer plot area

@@ -286,7 +286,7 @@ void PAGESETUP::serialize_setup(std::wostream & stream, const std::wstring & pre
 					CP_XML_ATTR(L"copies", setup->iCopies);
 			}
 			if (setup->iPageStart != 1)
-				CP_XML_ATTR(L"firstPageNumber", setup->iPageStart);
+				CP_XML_ATTR(L"firstPageNumber", static_cast<_UINT32>(static_cast<_INT32>(setup->iPageStart))); // negative numbers as Excel writes them
 			if (setup->fUsePage)
 				CP_XML_ATTR(L"useFirstPageNumber", true);
 			if (setup->fNoColor)

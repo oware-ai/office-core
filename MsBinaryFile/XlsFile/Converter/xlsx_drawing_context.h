@@ -171,6 +171,7 @@ public:
 	std::wstring			xmlTxBodyAlternative;
 	std::wstring			xmlFillAlternative;
 	std::wstring			xmlEffectAlternative;
+	std::wstring			xml3DAlternative;
 	std::wstring			xmlStyleAlternative;
 	std::wstring			xmlLineAlternative;
 	bool					bEmptyTextAlternative = false;	// it holds only the settings of the text

@@ -314,3 +314,23 @@ TEST(OldFormats, CellsAfterOtherRecords)
 	}
 	EXPECT_EQ(Count(xml, "<mergeCell "), 5u) << xml;
 }
+
+// Values that other programs write, and the password for changing the file
+TEST(OldFormats, OddValues)
+{
+	const std::wstring xl = L"xl" FILE_SEPARATOR_STR;
+	std::string workbook, styles, sheet, link;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"odd_values.xls", L"xlsx", xl + L"workbook.xml", workbook));
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"odd_values.xls", L"xlsx", xl + L"styles.xml", styles));
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"odd_values.xls", L"xlsx", xl + L"worksheets" FILE_SEPARATOR_STR L"sheet1.xml", sheet));
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"odd_values.xls", L"xlsx", xl + L"externalLinks" FILE_SEPARATOR_STR L"externalLink1.xml", link));
+
+	EXPECT_NE(workbook.find("<fileSharing readOnlyRecommended=\"1\" userName=\"Test\" reservationPassword=\"CBEB\"/>"), std::string::npos) << workbook;
+	EXPECT_NE(sheet.find("firstPageNumber=\"4294967295\" useFirstPageNumber=\"1\""), std::string::npos) << sheet;
+	EXPECT_NE(link.find("<sheetName val=\"Odd_x0013_name\"/>"), std::string::npos) << link;
+	// 0x22 and 0x12 are the family with the pitch, as Windows has them
+	EXPECT_EQ(Count(styles, "<family val=\"2\"/>"), 1u) << styles;
+	EXPECT_EQ(Count(styles, "<family val=\"1\"/>"), 1u) << styles;
+	EXPECT_EQ(Count(styles, "<family val=\"3\"/>"), 1u) << styles;
+	EXPECT_EQ(Count(styles, "<family "), 3u) << styles;
+}

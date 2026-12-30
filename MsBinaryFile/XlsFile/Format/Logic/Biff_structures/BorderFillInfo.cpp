@@ -140,6 +140,15 @@ bool BorderInfo::operator < (const BorderInfo& right) const
 		  < std::tie(right.dgLeft, right.dgRight, right.dgTop, right.dgBottom, right.dgDiag, right.grbitDiag,
 					 right.icvLeft, right.icvRight, right.icvTop, right.icvBottom, right.icvDiag);
 }
+int GetFontFamily(unsigned char value)
+{
+	if (value <= 14)
+		return value;
+
+	const int family = value >> 4;
+	return family <= 5 && (value & 0x0F) <= 2 ? family : 0;
+}
+
 bool FontInfo::operator == (const FontInfo & rVal) const
 {
 	const bool res =
@@ -238,11 +247,11 @@ int FontInfo::serialize(std::wostream & stream, bool rich_text)
 				}
 			}
 
-			if (bFamily)
+			if (const int family = GetFontFamily(bFamily))
 			{
 				CP_XML_NODE(L"family")
 				{
-					CP_XML_ATTR(L"val", bFamily);
+					CP_XML_ATTR(L"val", family);
 				}
 			}
 

@@ -87,34 +87,44 @@ def text(value, runs=(), phonetic=None):
     return out + value.encode('utf-16le') + b''.join(struct.pack('<HH', *r) for r in runs) + extra
 
 
-stream = read_stream(open(sys.argv[1], 'rb').read())
-records, pos = [], 0
-while pos + 4 <= len(stream):
-    kind, size = struct.unpack_from('<HH', stream, pos)
-    records.append([kind, stream[pos + 4:pos + 4 + size]])
-    pos += 4 + size
+def read_records(name):
+    stream = read_stream(open(name, 'rb').read())
+    records, pos = [], 0
+    while pos + 4 <= len(stream):
+        kind, size = struct.unpack_from('<HH', stream, pos)
+        records.append([kind, stream[pos + 4:pos + 4 + size]])
+        pos += 4 + size
+    return records
 
-fonts = [i for i, r in enumerate(records) if r[0] == 0x31]
-records[fonts[1]][1] = font('Georgia', 11)      # number 1
-records[fonts[4]][1] = font('Verdana', 6)       # number 5, there is no 4
-sst = next(r for r in records if r[0] == 0xFC)
-sst[1] = struct.pack('<II', 4, 4) \
-    + text('\u6771\u4eac\u90fd', phonetic=(5, 2, 2, [(0, 2, '\u30c8\u30a6\u30ad\u30e7\u30a6'), (2, 1, '\u30c8')])) \
-    + text('\u5927\u962a', runs=[(1, 1)], phonetic=(1, 1, 1, [(0, 2, '\u30aa\u30aa\u30b5\u30ab')])) \
-    + text('Plain') + text('\u6771\u4eac\u90fd')
-cells = [r for r in records if r[0] == 0xFD]
-for number, cell in enumerate(cells):
-    cell[1] = cell[1][:6] + struct.pack('<I', number)
-records[:] = [r for r in records if r[0] != 0xFF]      # places in the old table of texts
-# The settings of the sheet, and the cells that show it: A1 and A3
-records.insert(len(records) - 1, [0xEF, struct.pack('<HHH', 5, 3, 2) + struct.pack('<HHHHHHHH', 0, 0, 0, 0, 2, 2, 0, 0)])
 
-offset, starts = 0, []
-for kind, data in records:
-    if kind == 0x809:
-        starts.append(offset)
-    offset += 4 + len(data)
-sheet = next(r for r in records if r[0] == 0x85)
-sheet[1] = struct.pack('<I', starts[1]) + sheet[1][4:]
-result = b''.join(struct.pack('<HH', kind, len(data)) + data for kind, data in records)
-open(sys.argv[2], 'wb').write(write_file(result))
+def write_records(name, records):
+    offset, starts = 0, []
+    for kind, data in records:
+        if kind == 0x809:
+            starts.append(offset)
+        offset += 4 + len(data)
+    sheet = next(r for r in records if r[0] == 0x85)
+    sheet[1] = struct.pack('<I', starts[1]) + sheet[1][4:]
+    result = b''.join(struct.pack('<HH', kind, len(data)) + data for kind, data in records)
+    open(name, 'wb').write(write_file(result))
+
+
+if __name__ == '__main__':
+    records = read_records(sys.argv[1])
+
+    fonts = [i for i, r in enumerate(records) if r[0] == 0x31]
+    records[fonts[1]][1] = font('Georgia', 11)      # number 1
+    records[fonts[4]][1] = font('Verdana', 6)       # number 5, there is no 4
+    sst = next(r for r in records if r[0] == 0xFC)
+    sst[1] = struct.pack('<II', 4, 4) \
+        + text('\u6771\u4eac\u90fd', phonetic=(5, 2, 2, [(0, 2, '\u30c8\u30a6\u30ad\u30e7\u30a6'), (2, 1, '\u30c8')])) \
+        + text('\u5927\u962a', runs=[(1, 1)], phonetic=(1, 1, 1, [(0, 2, '\u30aa\u30aa\u30b5\u30ab')])) \
+        + text('Plain') + text('\u6771\u4eac\u90fd')
+    cells = [r for r in records if r[0] == 0xFD]
+    for number, cell in enumerate(cells):
+        cell[1] = cell[1][:6] + struct.pack('<I', number)
+    records[:] = [r for r in records if r[0] != 0xFF]      # places in the old table of texts
+    # The settings of the sheet, and the cells that show it: A1 and A3
+    records.insert(len(records) - 1, [0xEF, struct.pack('<HHH', 5, 3, 2) + struct.pack('<HHHHHHHH', 0, 0, 0, 0, 2, 2, 0, 0)])
+
+    write_records(sys.argv[2], records)

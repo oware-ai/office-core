@@ -10,6 +10,7 @@
 
 #include "common.h"
 
+#include "../../Common/OfficeFileFormats.h"
 #include "../../DesktopEditor/common/File.h"
 
 #include <gtest/gtest.h>
@@ -236,6 +237,31 @@ TEST(XlsbWorkbookProtection, WritesFileSharingPasswordData)
 	EXPECT_EQ(Bytes(128, 64), sharing.hash);
 	EXPECT_EQ(Bytes(200, 16), sharing.salt);
 	EXPECT_EQ("SHA-512", sharing.algorithm);
+}
+
+// Older files have a short password instead
+TEST(XlsbWorkbookProtection, RoundTripKeepsTheOldPasswordForWriting)
+{
+	std::wstring file;
+	ASSERT_TRUE(EditXlsxPart(kFmla, L"xl/workbook.xml", "<workbookPr defaultThemeVersion=\"166925\"/>",
+							 "<fileSharing userName=\"Author\" reservationPassword=\"CBEB\"/><workbookPr defaultThemeVersion=\"166925\"/>", file));
+	const std::wstring work = GetWorkDir() + FILE_SEPARATOR_STR;
+	const std::wstring steps[] = {L"Editor.bin", L"saved.xlsx", L"saved.xlsb", L"last.xlsx"};
+	std::string error;
+	for (const std::wstring& step : steps)
+	{
+		if (step == L"Editor.bin")
+			ASSERT_TRUE(ConvertTo(file, work + step, 0, AVS_OFFICESTUDIO_FILE_CANVAS_SPREADSHEET, GetWorkDir(), error)) << error;
+		else
+			ASSERT_TRUE(ConvertTo(file, work + step, GetWorkDir(), error)) << error;
+		file = work + step;
+		if (step.find(L".xlsx") == std::wstring::npos)
+			continue;
+		ASSERT_TRUE(Unpack(file, file + L"_parts", error)) << error;
+		const std::string sharing = StartTag(ReadFileBytes(file + L"_parts" FILE_SEPARATOR_STR L"xl" FILE_SEPARATOR_STR L"workbook.xml"), "fileSharing");
+		EXPECT_NE(sharing.find("reservationPassword=\"CBEB\""), std::string::npos) << sharing;
+		EXPECT_NE(sharing.find("userName=\"Author\""), std::string::npos) << sharing;
+	}
 }
 
 TEST(XlsbWorkbookProtection, RoundTripKeepsPasswordData)

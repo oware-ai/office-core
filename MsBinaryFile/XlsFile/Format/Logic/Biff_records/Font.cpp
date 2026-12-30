@@ -422,11 +422,11 @@ namespace XLS
 				}
 			}
 
-			if (bFamily)
+			if (const int family = GetFontFamily(bFamily))
 			{
 				CP_XML_NODE(L"family")
 				{
-					CP_XML_ATTR(L"val", bFamily);
+					CP_XML_ATTR(L"val", family);
 				}
 			}
 

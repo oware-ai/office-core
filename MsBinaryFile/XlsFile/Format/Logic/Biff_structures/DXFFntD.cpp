@@ -181,11 +181,11 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 				//{
 				//	CP_XML_ATTR(L"val", stxp.fExtend);
 				//}
-				if (stxp.bFamily != 0)
+				if (const int family = GetFontFamily(stxp.bFamily))
 				{
 					CP_XML_NODE(L"family")
 					{
-						CP_XML_ATTR(L"val", stxp.bFamily);
+						CP_XML_ATTR(L"val", family);
 					}
 				}
 				if (tsNinch.ftsItalic == 0)

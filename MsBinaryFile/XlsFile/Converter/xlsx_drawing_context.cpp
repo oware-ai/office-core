@@ -627,6 +627,8 @@ void xlsx_drawing_context::reset_alternative_drawing()
 		if (shape.IsInit())
 		{
 			shape->spPr.Geometry.toXmlWriter(&writer);
+			current_drawing_states->back()->xmlGeomAlternative = writer.GetXmlString();
+			writer.ClearNoAttack();
 
 			if (shape->spPr.scene3d.IsInit())
 				shape->spPr.scene3d->toXmlWriter(&writer);
@@ -634,7 +636,7 @@ void xlsx_drawing_context::reset_alternative_drawing()
 			if (shape->spPr.sp3d.IsInit())
 				shape->spPr.sp3d->toXmlWriter(&writer);
 
-			current_drawing_states->back()->xmlGeomAlternative = writer.GetXmlString();
+			current_drawing_states->back()->xml3DAlternative = writer.GetXmlString();
 			writer.ClearNoAttack();
 			
 			if (shape->style.IsInit())
@@ -1928,6 +1930,7 @@ void xlsx_drawing_context::serialize_shape(_drawing_state_ptr & drawing_state)
 					}
 					//serialize_effect(CP_XML_STREAM(), drawing_state);
 				}
+				CP_XML_STREAM() << drawing_state->xml3DAlternative;
 			}
 			if (!drawing_state->xmlStyleAlternative.empty())
 			{

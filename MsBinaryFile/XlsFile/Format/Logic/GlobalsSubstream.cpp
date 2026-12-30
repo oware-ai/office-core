@@ -1090,7 +1090,8 @@ int GlobalsSubstream::serialize_format(std::wostream & _stream)
 				if (!file_sharing->stUNUsername.value().empty())
 				{
 					CP_XML_ATTR(L"userName", file_sharing->stUNUsername.value());
-					CP_XML_ATTR(L"password", file_sharing->wResPass);
+					if (file_sharing->wResPassNum != 0)
+						CP_XML_ATTR(L"reservationPassword", file_sharing->wResPass);
 				}
 			}
 		}

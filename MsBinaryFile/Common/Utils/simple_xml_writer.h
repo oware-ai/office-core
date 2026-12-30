@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include <string>
@@ -295,10 +300,31 @@ namespace writer
                  case chars<T>::a: 
                     wr_.puts(chars<T>::a_str()); break;
                default: 
-                    wr_.putc(*str); break;
+                    if (is_forbidden(*str))
+                        put_code(*str);
+                    else
+                        wr_.putc(*str);
+                    break;
                 }
             }
             return *this;
+        }
+
+        // control characters can't be in XML, not even as an entity
+        static bool is_forbidden(T c)
+        {
+            const unsigned int code = static_cast<unsigned int>(c);
+            return (code < 0x20 && code != 0x09 && code != 0x0a && code != 0x0d) || code == 0xfffe || code == 0xffff;
+        }
+
+        // Office writes them as _x0013_
+        void put_code(T c)
+        {
+            const unsigned int code = static_cast<unsigned int>(c);
+            wr_.putc('_').putc('x');
+            for (int shift = 12; shift >= 0; shift -= 4)
+                wr_.putc("0123456789ABCDEF"[(code >> shift) & 0xf]);
+            wr_.putc('_');
         }
 
         // check to see if we have a parent tag which needs to be closed

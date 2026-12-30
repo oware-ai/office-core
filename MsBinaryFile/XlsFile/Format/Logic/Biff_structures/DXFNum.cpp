@@ -66,10 +66,11 @@ void DXFNum::load(CFRecord& record)
 	{
 		record >> fmt_id;
 
-		std::map<_UINT16, std::wstring>::const_iterator found = global_info->mapDefaultFormatCodeNum.find((_UINT16)fmt_id.ifmt);
-		if (found != global_info->mapDefaultFormatCodeNum.end()) builtin_format = found->second;
 	}
 	fmt_id.ifmt = global_info->RegisterNumFormat(fmt_id.ifmt, user_defined.fmt.value()); // return update
+
+	if (!parent->fIfmtUser)
+		builtin_format = global_info->GetNumFormat((_UINT16)fmt_id.ifmt);
 }
 
 void DXFNum::save(CFRecord& record)
