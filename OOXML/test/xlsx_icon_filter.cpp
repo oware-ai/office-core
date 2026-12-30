@@ -64,6 +64,24 @@ TEST(XlsxIconFilter, NewerIconsStayInTheirExtension)
 			   "<sortState ref=\"A2:C5\"><sortCondition ref=\"B2:B5\"/><extLst><ext uri=\"{sort}\"" + c_sX14 + "><x14:sortCondition sortBy=\"icon\" ref=\"A2:A5\" iconSet=\"3Stars\" iconId=\"0\"/></ext></extLst></sortState></autoFilter>");
 }
 
+// Icons of Excel 2010 and values with more than 255 characters are in the choice of mc:AlternateContent
+TEST(XlsxIconFilter, FiltersInAlternateContent)
+{
+	const std::string sStart = "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"x14\"" + c_sX14 + ">";
+	const std::string sEnd = "</mc:Choice><mc:Fallback/></mc:AlternateContent>", sLong(300, 'a');
+	ExpectKept("<autoFilter ref=\"A1:C5\"><filterColumn colId=\"0\">" + sStart + "<x14:iconFilter iconSet=\"3Stars\" iconId=\"1\"/>" + sEnd + "</filterColumn>"
+			   "<filterColumn colId=\"1\">" + sStart + "<x14:customFilters and=\"1\"><x14:customFilter operator=\"notEqual\" val=\"" + sLong + "\"/>"
+			   "<x14:customFilter operator=\"equal\" val=\"b*\"/></x14:customFilters>" + sEnd + "</filterColumn>"
+			   "<filterColumn colId=\"2\"><filters><filter val=\"b\"/>" + sStart + "<x14:filter val=\"" + sLong + "\"/>" + sEnd + "</filters></filterColumn></autoFilter>");
+
+	// Nothing that is known in the choice; and "equal" is the operator if there is none
+	std::string sXml;
+	ASSERT_NO_FATAL_FAILURE(RoundTrip("<autoFilter ref=\"A1:C5\"><filterColumn colId=\"0\"><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">"
+		"<mc:Choice Requires=\"x99\" xmlns:x99=\"urn:other\"><x99:other/></mc:Choice><mc:Fallback><customFilters><customFilter val=\"c*\"/></customFilters></mc:Fallback></mc:AlternateContent>"
+		"</filterColumn></autoFilter>", sXml));
+	EXPECT_NE(std::string::npos, sXml.find("<filterColumn colId=\"0\"><customFilters><customFilter operator=\"equal\" val=\"c*\"/></customFilters></filterColumn>")) << sXml;
+}
+
 // Without it the borders of a rule's format are drawn between its cells
 TEST(XlsxIconFilter, BordersAroundAllCellsOfARule)
 {
