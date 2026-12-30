@@ -633,7 +633,9 @@ namespace PPT
         if (!m_pDocument->m_arThemes.empty())
         {
             CStylesWriter styleWriter(m_pDocument->m_arThemes[0].get());
-            strDefaultTextStyle += styleWriter.ConvertStyles(m_pDocument->m_arThemes[0]->m_pStyles[0], 9);
+            const nullable<WORD>& oLanguage = m_pUserInfo->m_wLanguage;
+            strDefaultTextStyle += CStylesWriter::CompleteDefaultStyles(styleWriter.ConvertStyles(m_pDocument->m_arThemes[0]->m_pStyles[0], 9),
+                oLanguage.is_init() ? MS_LCID_converter().get_wstring(oLanguage.get()) : L"");
         }
         strDefaultTextStyle += L"</p:defaultTextStyle>";
 
@@ -819,6 +821,7 @@ namespace PPT
     void CPPTXWriter::WriteTheme(CThemePtr pTheme, int& nIndexTheme, int& nStartLayout)
     {
         if (!pTheme) return;
+        m_pShapeWriter->SetModernTheme(pTheme.get());
 
         std::wstring strPptDirectory = m_strDestPath + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR;
 
@@ -945,7 +948,16 @@ namespace PPT
             oWriter.WriteString(std::wstring(L"</p:sldLayoutIdLst>"));
         }
 
-        if (pTheme->m_bHasDate || pTheme->m_bHasFooter || pTheme->m_bHasSlideNumber)
+        if (pTheme->m_nHeaderFooterDefaults >= 0)
+        {
+            oWriter.WriteString(std::wstring(L"<p:hf"));
+            if (!(pTheme->m_nHeaderFooterDefaults & 8)) oWriter.WriteString(std::wstring(L" sldNum=\"0\""));
+            if (!(pTheme->m_nHeaderFooterDefaults & 4)) oWriter.WriteString(std::wstring(L" hdr=\"0\""));
+            if (!(pTheme->m_nHeaderFooterDefaults & 2)) oWriter.WriteString(std::wstring(L" ftr=\"0\""));
+            if (!(pTheme->m_nHeaderFooterDefaults & 1)) oWriter.WriteString(std::wstring(L" dt=\"0\""));
+            oWriter.WriteString(std::wstring(L"/>"));
+        }
+        else if (pTheme->m_bHasDate || pTheme->m_bHasFooter || pTheme->m_bHasSlideNumber)
         {
             oWriter.WriteString(std::wstring(L"<p:hf"));
             if (!pTheme->m_bHasDate)		oWriter.WriteString(std::wstring(L" dt=\"0\""));
@@ -1372,6 +1384,8 @@ namespace PPT
         }
         
         m_pShapeWriter->SetRelsGenerator(&oRels);
+        const bool bTheme = 0 <= pSlide->m_lThemeID && pSlide->m_lThemeID < (int)m_pDocument->m_arThemes.size();
+        m_pShapeWriter->SetModernTheme(bTheme ? m_pDocument->m_arThemes[pSlide->m_lThemeID].get() : nullptr, pSlide->m_sRoundTripClrMap);
 
         oWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"));
         oWriter.WriteString(std::wstring(L"<p:sld \
@@ -1611,6 +1625,7 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
         oRels.StartNotes(pNotes->m_lSlideID, m_pDocument->m_pNotesMaster != nullptr);
         
         m_pShapeWriter->SetRelsGenerator(&oRels);
+        m_pShapeWriter->SetModernTheme(m_pDocument->m_pNotesMaster.get());
 
         oWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"));
         oWriter.WriteString(std::wstring(L"<p:notes xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""));

@@ -38,6 +38,8 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "StylesWriter.h"
+#include "../../../DesktopEditor/xml/include/xmlutils.h"
+#include "../../../OOXML/Base/Unit.h"
 
 void CStylesWriter::ConvertStyles(PPT::CTextStyles &oStyles, PPT::CStringWriter &oWriter, int nCount)
 {
@@ -60,6 +62,56 @@ std::wstring CStylesWriter::ConvertStyles(PPT::CTextStyles &oStyles, int nCount)
     PPT::CStringWriter oWriter;
     ConvertStyles(oStyles, oWriter, nCount);
     return oWriter.GetData();
+}
+
+std::wstring CStylesWriter::CompleteDefaultStyles(const std::wstring& strStyles, const std::wstring& strLanguage)
+{
+    std::wstring strResult = strStyles;
+    // The colors of the text follow the master, those of the theme don't
+    const std::pair<const wchar_t*, const wchar_t*> arColors[] = {{L"dk1", L"tx1"}, {L"lt1", L"bg1"}, {L"dk2", L"tx2"}, {L"lt2", L"bg2"}};
+    for (const auto& oColor : arColors)
+        XmlUtils::replace_all(strResult, std::wstring(L"<a:schemeClr val=\"") + oColor.first + L"\"", std::wstring(L"<a:schemeClr val=\"") + oColor.second + L"\"");
+
+    // Old presentations have five levels, the others are empty or only have a size
+    for (int nLevel = 6; nLevel <= 9; ++nLevel)
+    {
+        const std::wstring strName = L"a:lvl" + std::to_wstring(nLevel) + L"pPr", strEnd = L"</" + strName + L">";
+        const size_t nStart = strResult.find(L"<" + strName + L">"), nEnd = strResult.find(strEnd, nStart);
+        if (std::wstring::npos != nStart && std::wstring::npos != nEnd)
+            strResult.erase(nStart, nEnd + strEnd.length() - nStart);
+    }
+
+    const std::wstring strRunStart = L"<a:defRPr", strRunEnd = L"</a:defRPr>";
+    std::wstring strRun = L"<a:defRPr kern=\"1200\"></a:defRPr>";
+    for (size_t nPos = strResult.find(strRunStart); std::wstring::npos != nPos; nPos = strResult.find(strRunStart, nPos + 1))
+    {
+        const size_t nTag = strResult.find(L'>', nPos), nEnd = strResult.find(strRunEnd, nPos);
+        if (std::wstring::npos == nTag || std::wstring::npos == nEnd || nEnd < nTag)
+            break;
+        // order: fill, latin, ea, cs
+        if (std::wstring::npos == strResult.substr(nPos, nEnd - nPos).find(L"<a:cs "))
+            strResult.insert(nEnd, L"<a:cs typeface=\"+mn-cs\"/>");
+        if (std::wstring::npos == strResult.substr(nPos, nEnd - nPos).find(L"<a:ea "))
+        {
+            const size_t nCs = strResult.find(L"<a:cs ", nPos);
+            strResult.insert(nCs, L"<a:ea typeface=\"+mn-ea\"/>");
+        }
+        if (std::wstring::npos == strResult.substr(nPos, nTag - nPos).find(L" kern="))
+            strResult.insert(nPos + strRunStart.length(), L" kern=\"1200\"");
+        strRun = strResult.substr(nPos, strResult.find(strRunEnd, nPos) + strRunEnd.length() - nPos);
+    }
+    for (int nLevel = 6; nLevel <= 9; ++nLevel)
+    {
+        const std::wstring strName = L"a:lvl" + std::to_wstring(nLevel) + L"pPr";
+        if (std::wstring::npos == strResult.find(L"<" + strName))
+        {
+            strResult += L"<" + strName + L" marL=\"" + std::to_wstring((nLevel - 1) * 457200) +
+                L"\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\">" + strRun + L"</" + strName + L">";
+        }
+    }
+    if (strLanguage.empty())
+        return strResult;
+    return L"<a:defPPr><a:defRPr lang=\"" + XmlUtils::EncodeXmlString(strLanguage) + L"\"/></a:defPPr>" + strResult;
 }
 
 std::wstring CStylesWriter::GetTextAnchor(const WORD &value)

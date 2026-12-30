@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include  "../Drawing/TextStructures.h"
 #include "../../../Common/MS-LCID.h"
@@ -53,6 +58,8 @@ namespace PPT
 		void ConvertStyleLevel(PPT::CTextStyleLevel& oLevel, PPT::CStringWriter& oWriter, const int& nLevel);
 
 		std::wstring ConvertStyles(PPT::CTextStyles& oStyles, int nCount = 10);
+		// What PowerPoint adds to the default text style of an old presentation
+		static std::wstring CompleteDefaultStyles(const std::wstring& strStyles, const std::wstring& strLanguage);
 		static std::wstring GetTextAnchor(const WORD& value);
 
 		static std::wstring GetTextAlign(const WORD& value);

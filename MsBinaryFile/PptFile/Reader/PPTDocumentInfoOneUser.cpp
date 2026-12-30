@@ -1896,6 +1896,12 @@ bool CPPTUserInfo::HasStoredLayouts(_UINT32 dwMasterID)
 
 void CPPTUserInfo::LoadRoundTripTheme(CRecordSlide* pMaster, CTheme* pTheme, const NSCommon::nullable_base<CTextStyles>* pStyles)
 {
+    std::vector<RoundTripHeaderFooterDefaults12Atom*> arDefaults;
+    pMaster->GetRecordsByType(&arDefaults, false, true);
+    if (!arDefaults.empty())
+        pTheme->m_nHeaderFooterDefaults = (arDefaults[0]->m_fIncludeDate ? 1 : 0) | (arDefaults[0]->m_fIncludeFooter ? 2 : 0) |
+            (arDefaults[0]->m_fIncludeHeader ? 4 : 0) | (arDefaults[0]->m_fIncludeSlideNumber ? 8 : 0);
+
     std::vector<RoundTripTheme12Atom*> arTheme;
     std::vector<RoundTripColorMapping12Atom*> arColorMap;
     pMaster->GetRecordsByType(&arTheme, false, true);

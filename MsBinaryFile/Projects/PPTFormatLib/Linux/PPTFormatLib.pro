@@ -71,6 +71,7 @@ HEADERS += \
 	../../../PptFile/PPTFormatLib.h \
 	../../../PptFile/PPTXWriter/BulletsConverter.h \
 	../../../PptFile/PPTXWriter/DiagramWriter.h \
+	../../../PptFile/PPTXWriter/ModernShape.h \
 	../../../PptFile/PPTXWriter/TableWriter.h \
 	../../../PptFile/PPTXWriter/TxBodyConverter.h \
 	../../../PptFile/Reader/ClassesAtom.h \
@@ -328,6 +329,7 @@ SOURCES += \
 	../../../PptFile/PPTXWriter/Converter.cpp \
 	../../../PptFile/PPTXWriter/ShapeWriter.cpp \
 	../../../PptFile/PPTXWriter/DiagramWriter.cpp \
+	../../../PptFile/PPTXWriter/ModernShape.cpp \
 	../../../PptFile/PPTXWriter/TableWriter.cpp \
 	../../../PptFile/PPTXWriter/TxBodyConverter.cpp \
 	../../../PptFile/PPTXWriter/StylesWriter.cpp \

@@ -97,6 +97,7 @@ public:
     RoundTripPart                   m_oRoundTripTheme;
     RoundTripPart                   m_oRoundTripStyles;
     std::wstring                    m_sRoundTripClrMap;
+    int                             m_nHeaderFooterDefaults = -1; // 1: date, 2: footer, 4: header, 8: slide number, -1: unknown
 
     std::vector<CBulletAutoNum>     m_arBullet;
     bool m_wasBulletStart;

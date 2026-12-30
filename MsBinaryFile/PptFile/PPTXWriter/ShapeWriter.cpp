@@ -40,6 +40,7 @@
 #include "ShapeWriter.h"
 #include "../../Common/Vml/OldShapes.h"
 #include "DiagramWriter.h"
+#include "ModernShape.h"
 #include "StylesWriter.h"
 #include "BulletsConverter.h"
 
@@ -181,6 +182,7 @@ std::wstring CShapeWriter::getOWriterStr() const
 PPT::CShapeWriter::CShapeWriter()
 {
     m_pTheme		= nullptr;
+    m_pModernTheme	= nullptr;
     m_pRels			= nullptr;
     m_lNextShapeID	= 1000;
 
@@ -2043,8 +2045,15 @@ std::wstring PPT::CShapeWriter::ConvertMasterPlaceholder(CElementPtr pElement, u
             strText.erase(std::remove_if(strText.begin(), strText.end(), [](wchar_t c) { return c < L' ' && c != L'\t'; }), strText.end());
             if (strText.empty()) continue;
 
+            if (!span.m_sField.empty())
+            {
+                oWriter.WriteString(L"<a:fld id=\"" + std::wstring(span.m_sField == L"slidenum" ? L"{D038279B-FC19-497E-A7D1-5ADD9CAF016F}" : L"{D7E01130-044F-4930-9A27-C729C70D8524}") +
+                                    L"\" type=\"" + span.m_sField + L"\"><a:rPr" + strLang + L"/><a:t>");
+                oWriter.WriteStringXML(strText);
+                oWriter.WriteString(std::wstring(L"</a:t></a:fld>"));
+            }
             // a field has a star in its place in the text
-            if (placeholder.type == L"sldNum")
+            else if (placeholder.type == L"sldNum")
                 oWriter.WriteString(L"<a:fld id=\"{D038279B-FC19-497E-A7D1-5ADD9CAF016F}\" type=\"slidenum\"><a:rPr" + strLang + L"/><a:t>\x2039#\x203A</a:t></a:fld>");
             else if (placeholder.type == L"dt" && strText == L"*")
                 oWriter.WriteString(L"<a:fld id=\"{D7E01130-044F-4930-9A27-C729C70D8524}\" type=\"datetimeFigureOut\"><a:rPr" + strLang + L"/><a:t>*</a:t></a:fld>");
@@ -2119,6 +2128,22 @@ std::wstring PPT::CShapeWriter::ConvertShape()
     oInfo.m_bFlipH	= pShapeElement->m_bFlipH;
     oInfo.m_bFlipV	= pShapeElement->m_bFlipV;
 
+    std::wstring strProperties;
+    if (!m_bWordArt)
+    {
+        strProperties = ConvertBrush(pShapeElement->m_oBrush);
+        if (pShapeElement->m_bLine)
+            strProperties += ConvertLine(pShapeElement->m_oPen);
+        strProperties += ConvertShadow(pShapeElement->m_oShadow);
+    }
+    // The original counts if no old program changed the shape. Placeholders have their look from the master
+    CModernShape oModern;
+    const bool bModern = !m_bWordArt && m_pModernTheme &&
+        oModern.Load(pShapeElement->m_pShape->m_strXmlString, m_pModernTheme->m_oRoundTripTheme.xml, m_strModernColorMap);
+    const CPPTShape* pOldShape = dynamic_cast<const CPPTShape*>(pShapeElement->m_pShape->getBaseShape().get());
+    const bool bModernLook = bModern && -1 == pShapeElement->m_lPlaceholderType && !pShapeElement->m_pRoundTripPlaceholder &&
+        (pOldShape && pOldShape->m_3dOptions.bEnabled ? oModern.Get3D() >= 0 : oModern.Get3D() <= 0) && oModern.IsSameLook(strProperties);
+
     m_oWriter.WriteString(L"<p:spPr" + GetBlackWhiteMode(m_pElement) + L">");
 
     if ((pShapeElement->m_bChildAnchorEnabled || pShapeElement->m_bAnchorEnabled) && !HasLayoutPosition(m_pElement))
@@ -2141,6 +2166,22 @@ std::wstring PPT::CShapeWriter::ConvertShape()
         }
         m_oWriter.WriteString(std::wstring(L">"));
 
+        if (bModern && !pShapeElement->m_bChildAnchorEnabled) // groups have their own units
+        {
+            CDoubleRect& oAnchor = pShapeElement->m_rcAnchor;
+            CModernShape::Rect oOld, oExact;
+            oOld.x = oAnchor.left;
+            oOld.y = oAnchor.top;
+            oOld.cx = oAnchor.GetWidth();
+            oOld.cy = oAnchor.GetHeight();
+            if (oModern.GetPosition(oOld, oExact))
+            {
+                oAnchor.left = oExact.x;
+                oAnchor.top = oExact.y;
+                oAnchor.right = oExact.x + oExact.cx;
+                oAnchor.bottom = oExact.y + oExact.cy;
+            }
+        }
         m_oWriter.WriteString(L"<a:off x=\"" +
                               std::to_wstring(pShapeElement->m_bChildAnchorEnabled ? (int)pShapeElement->m_rcChildAnchor.left : (int)pShapeElement->m_rcAnchor.left)
                               + L"\" y=\"" +
@@ -2213,18 +2254,19 @@ std::wstring PPT::CShapeWriter::ConvertShape()
         }
     }
 
-    if (!m_bWordArt)
+    if (bModernLook)
     {
-        m_oWriter.WriteString(ConvertBrush(pShapeElement->m_oBrush));
-        if (pShapeElement->m_bLine)
-        {
-            m_oWriter.WriteString(ConvertLine(pShapeElement->m_oPen));
-        }
-        m_oWriter.WriteString(ConvertShadow(pShapeElement->m_oShadow));
+        m_oWriter.WriteString(oModern.GetProperties());
     }
-    Write3dShape();
+    else
+    {
+        m_oWriter.WriteString(strProperties);
+        Write3dShape();
+    }
 
     m_oWriter.WriteString(std::wstring(L"</p:spPr>"));
+    if (bModernLook)
+        m_oWriter.WriteString(oModern.GetStyle());
 
     if (bConnector)
     {
@@ -2234,6 +2276,13 @@ std::wstring PPT::CShapeWriter::ConvertShape()
     {
         WriteTextInfo();
         m_oWriter.WriteString(std::wstring(L"</p:sp>"));
+    }
+    if (bModern)
+    {
+        const std::wstring strShape = m_oWriter.GetData();
+        const size_t nText = strShape.rfind(L"<p:txBody>");
+        if (std::wstring::npos != nText)
+            return strShape.substr(0, nText) + oModern.RestoreTextColors(strShape.substr(nText));
     }
 
     pShapeElement = nullptr;
@@ -2285,6 +2334,12 @@ void PPT::CShapeWriter::ParseXmlAlternative(const std::wstring & xml)
 
         m_xmlAlternative = writer.GetXmlString();
     }
+}
+
+void PPT::CShapeWriter::SetModernTheme(const CTheme* pTheme, const std::wstring& strColorMap)
+{
+    m_pModernTheme = pTheme;
+    m_strModernColorMap = pTheme && std::wstring::npos == strColorMap.find(L" bg1=") ? pTheme->m_sRoundTripClrMap : strColorMap;
 }
 
 bool PPT::CShapeWriter::WriteDiagram(CImageElement* pImageElement)
@@ -2345,12 +2400,15 @@ std::wstring PPT::CShapeWriter::ConvertImage()
     if (WriteDiagram(pImageElement)) return m_oWriter.GetData();
 
     std::wstring strRid;
+    bool bLink = false; // the picture isn't in the file
     if (!pImageElement->m_strImageFileName.empty())
     {
         strRid = m_pRels->WriteImage(pImageElement->m_strImageFileName);
+        bLink = m_pRels->GetManager()->GenerateImage(pImageElement->m_strImageFileName).empty();
     }
     else if (!pImageElement->m_sImageName.empty())
     {
+        bLink = true;
         strRid = m_pRels->WriteHyperlinkImage(CorrectXmlString3(pImageElement->m_sImageName));
     }
 
@@ -2422,7 +2480,7 @@ std::wstring PPT::CShapeWriter::ConvertImage()
 
     m_oWriter.WriteString(std::wstring(L"<p:blipFill>"));
 
-    std::wstring strWrite = L"<a:blip r:embed=\"" + strRid + L"\"";
+    std::wstring strWrite = std::wstring(bLink ? L"<a:blip r:link=\"" : L"<a:blip r:embed=\"") + strRid + L"\"";
     m_oWriter.WriteString(strWrite);
     if (pImageElement->m_lpictureBrightness != 0 || pImageElement->m_lpictureContrast != 0x10000)
     {

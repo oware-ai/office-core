@@ -152,6 +152,8 @@ namespace PPT
 		CRelsGenerator*	m_pRels;
 
         PPT::CTheme* m_pTheme;
+        const PPT::CTheme* m_pModernTheme; // the theme that the original of a shape refers to
+        std::wstring m_strModernColorMap;
 
         LONG m_lNextShapeID;
 
@@ -348,6 +350,8 @@ namespace PPT
         HRESULT SetPen(std::wstring bsXML);
         HRESULT SetBrush(std::wstring bsXML);
     public:
+        // strColorMap: the own mapping of a slide, else that of the theme
+        void SetModernTheme(const PPT::CTheme* pTheme, const std::wstring& strColorMap = L"");
         void SetRelsGenerator(CRelsGenerator* pGenerator)
 		{
 			m_pRels = pGenerator;

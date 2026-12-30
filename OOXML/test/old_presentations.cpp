@@ -139,7 +139,9 @@ TEST(OldPresentations, layouts_of_a_newer_file)
 {
 	const Presentation& layouts = Converted(L"kept_layouts");
 	ExpectParts(layouts.Part({ L"slideLayouts", L"slideLayout2.xml" }), { "<p:sldLayout ", " type=\"", "<p:cSld name=\"" });
-	ExpectParts(layouts.Part({ L"slideMasters", L"slideMaster1.xml" }), { "type=\"datetimeFigureOut\"", "type=\"slidenum\"" });
+	ExpectParts(layouts.Part({ L"slideMasters", L"slideMaster1.xml" }), { "type=\"datetimeFigureOut\"", "type=\"slidenum\"", "<a:schemeClr val=\"tx1\"><a:tint val=\"75000\">" });
+	ExpectParts(layouts.Part({ L"slideLayouts", L"slideLayout1.xml" }), { "type=\"datetimeFigureOut\"", "type=\"slidenum\"" });
+	ExpectParts(layouts.Part({ L"presentation.xml" }), { "<a:lvl9pPr marL=\"3657600\"", "kern=\"1200\"" });
 }
 
 // The records count the first line from the edge of the text, OOXML from the margin

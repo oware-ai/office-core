@@ -273,6 +273,7 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ShapeWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\StylesWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\ClassesAtom.h" />
@@ -516,6 +517,7 @@
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\ShapeWriter.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\StylesWriter.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.cpp" />
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernShape.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TableWriter.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\ClassesAtom.cpp" />
