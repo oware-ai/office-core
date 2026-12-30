@@ -51,9 +51,22 @@
 namespace XLS
 {
 
-std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & fontName, double fontSize, double dpi, long fontStyle, NSFonts::IFontManager *pFontManager)
+// old Windows named the parts of a font for other scripts like fonts of their own: "Arial Cyr" is Arial
+static std::wstring FontWithoutScript(const std::wstring& name)
+{
+	for (const wchar_t* script : {L" Cyr", L" CE", L" Greek", L" Tur", L" Baltic"})
+	{
+		const std::wstring end(script);
+		if (name.size() > end.size() && 0 == name.compare(name.size() - end.size(), end.size(), end))
+			return name.substr(0, name.size() - end.size());
+	}
+	return name;
+}
+
+std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & name, double fontSize, double dpi, long fontStyle, NSFonts::IFontManager *pFontManager)
 {
 	if (pFontManager == NULL) return std::pair<float, float>(7,8);
+	const std::wstring fontName = FontWithoutScript(name);
 
 	int hr = FALSE;
 
@@ -65,42 +78,34 @@ std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & fontName,
 		}
 	}
 
-    float maxWidth = 0;
-    float maxHeight = 0;
-
-	float minWidth = 0xffff;
-	float minHeight = 0xffff;
-
-    //for (int i = 0; i <= 9; ++i)
-    {
-		//if (FALSE == (hr = pFontManager->LoadString2( std::to_wstring(i), 0, 0)))
-		//	return std::pair<float, float>(7,8);
-
-		if (FALSE == (hr = pFontManager->LoadString2( L"xxxxx", 0, 0)))
-			return std::pair<float, float>(7,8);      
-		 
-		TBBox box;
-		try
+	const auto measure = [pFontManager](const std::wstring& text, TBBox& box)
+	{
+		if (FALSE == pFontManager->LoadString2(text, 0, 0)) return false;
+		box = pFontManager->MeasureString();
+		return box.fMaxX > -0xffff + 1 && box.fMaxY > -0xffff + 1 && box.fMinX < 0xffff - 1 && box.fMinY < 0xffff - 1;
+	};
+	// Excel counts columns in whole pixels of the widest digit. The difference between a long and a short
+	// string is what the digit moves the pen, without the space at its sides.
+	const int count = 10;
+	float width = 0, height = 0;
+	try
+	{
+		for (wchar_t digit = L'0'; digit <= L'9'; ++digit)
 		{
-           box = pFontManager->MeasureString();
-		}catch(...)
-		{
-            return std::pair<float, float>(7,8);
-		}
-
-		if (box.fMaxX < -0xffff+1 || box.fMaxY < -0xffff+1 ||
-			box.fMinX > 0xffff-1 || box.fMinY > 0xffff-1)		
+			TBBox one, more;
+			if (!measure(std::wstring(1, digit), one) || !measure(std::wstring(count + 1, digit), more))
 				return std::pair<float, float>(7,8);
-          
-        if (box.fMaxX - box.fMinX > maxWidth)   maxWidth = box.fMaxX - box.fMinX;
-        if (box.fMaxY - box.fMinY > maxHeight)  maxHeight = box.fMaxY - box.fMinY;
-       
-		if (box.fMaxX - box.fMinX < minWidth)   minWidth = box.fMaxX - box.fMinX;
-        if (box.fMaxY - box.fMinY < minHeight)  minHeight = box.fMaxY - box.fMinY;
-    }
 
-	double width = (minWidth + 2 * maxWidth) /3. /5.;
-    return std::pair<float, float>(width, maxHeight);
+			width = (std::max)(width, ((more.fMaxX - more.fMinX) - (one.fMaxX - one.fMinX)) / count);
+			height = (std::max)(height, one.fMaxY - one.fMinY);
+		}
+	}
+	catch(...)
+	{
+		return std::pair<float, float>(7,8);
+	}
+	width = std::round(width);
+	return width < 1 ? std::pair<float, float>(7,8) : std::pair<float, float>(width, height);
 }
 std::vector<GlobalWorkbookInfo::_xti>				GlobalWorkbookInfo::arXti_External_static;
 std::vector<std::vector<GlobalWorkbookInfo::_externalName>>	GlobalWorkbookInfo::arExternalNames_static;
