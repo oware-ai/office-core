@@ -6,6 +6,7 @@
 // Fixture: ExampleFiles/pptx2bin/kept_parts.py.
 
 #include "common.h"
+#include "../../DesktopEditor/common/File.h"
 
 #include <gtest/gtest.h>
 
@@ -258,4 +259,30 @@ TEST_F(PptxKeptParts, ObjectsStayNextToTheirPicture)
 	EXPECT_FALSE(Has(addIn, "we:snapshot")) << "It points to a part that isn't there";
 	EXPECT_TRUE(Has(slide, "<p14:cNvPr id=\"82\" name=\"Ink\"")) << slide;
 	EXPECT_TRUE(Has(slide, "<p14:xfrm><a:off x=\"2000000\" y=\"200000\">")) << slide;
+}
+
+// The picture is a link to a file that is gone. The relation of rId86 says so, whether its picture names it as r:embed or r:link
+TEST(PptxLinkedPicture, NoRelationToAPictureThatIsNotThere)
+{
+	std::wstring source;
+	ASSERT_TRUE(EditXlsxPart(L"ExampleFiles" FILE_SEPARATOR_STR L"pptx2bin" FILE_SEPARATOR_STR L"kept_parts.pptx",
+		L"ppt" FILE_SEPARATOR_STR L"slides" FILE_SEPARATOR_STR L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels",
+		"(Id=\"rId86\"[^>]*) Target=\"[^\"]*\"", "$1 Target=\"gone.png\" TargetMode=\"External\"", source));
+	const std::wstring dir = GetWorkDir() + FILE_SEPARATOR_STR, pptx = dir + L"linked.pptx", result = dir + L"result";
+	ASSERT_TRUE(NSFile::CFileBinary::Copy(source, pptx));
+
+	std::string error;
+	ASSERT_TRUE(ConvertTo(pptx, dir + L"Editor.bin", dir, error)) << error;
+	ASSERT_TRUE(ConvertTo(dir + L"Editor.bin", dir + L"saved.pptx", GetWorkDir(), error)) << error;
+	ASSERT_TRUE(Unpack(dir + L"saved.pptx", result, error)) << error;
+
+	const std::wstring slides = result + FILE_SEPARATOR_STR L"ppt" FILE_SEPARATOR_STR L"slides" FILE_SEPARATOR_STR;
+	const std::string rels = ReadFileBytes(slides + L"_rels" FILE_SEPARATOR_STR L"slide2.xml.rels");
+	EXPECT_NE(rels.find("Target=\"gone.png\" TargetMode=\"External\""), std::string::npos) << rels;
+	const std::string start = "Target=\"../media/";
+	for (size_t pos = rels.find(start); std::string::npos != pos; pos = rels.find(start, pos + 1))
+	{
+		const std::string name = rels.substr(pos + start.length(), rels.find('"', pos + start.length()) - pos - start.length());
+		EXPECT_TRUE(NSFile::CFileBinary::Exists(result + FILE_SEPARATOR_STR L"ppt" FILE_SEPARATOR_STR L"media" FILE_SEPARATOR_STR + std::wstring(name.begin(), name.end()))) << name;
+	}
 }

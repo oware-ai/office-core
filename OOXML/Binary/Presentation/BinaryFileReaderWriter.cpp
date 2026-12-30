@@ -537,7 +537,9 @@ namespace NSBinPptxRW
 				strExts = L".png";
 				oPathOutput = m_strDstMedia + FILE_SEPARATOR_STR + strImage + strExts;
 				SaveImageAsPng(strInput, oPathOutput.GetPath());
-				oImageManagerInfo.sFilepathImage = oPathOutput.GetPath();
+				// A picture that wasn't there (a link to a file that is gone): a relation to nothing makes Office ask for a repair
+				if (NSFile::CFileBinary::Exists(oPathOutput.GetPath()))
+					oImageManagerInfo.sFilepathImage = oPathOutput.GetPath();
 			}break;
 		}
 		for (auto add : additional)

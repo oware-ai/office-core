@@ -232,6 +232,8 @@ namespace PPTX
 					oKept.sCompression = blip->cstate->get();
 				if (blip->link.IsInit())
 					oKept.sLink = CKeptPicture::GetLink(blip->link->get(), pContainer);
+				else if (blip->embed.IsInit())
+					oKept.sLink = CKeptPicture::GetLink(blip->embed->get(), pContainer); // only if its relation is external
 			}
 			oKept.toPPTY(pWriter, pContainer);
 		}
