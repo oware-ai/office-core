@@ -696,9 +696,10 @@ void CPPTUserInfo::LoadNotes(_UINT32 dwNoteID, CSlide* pNotes)
 
     std::map<_UINT32, CRecordSlide*>::iterator pPairSlide = m_mapSlides.find(oArrayNotesAtoms[0]->m_nSlideIDRef);
 
-    if (pPairSlide == m_mapSlides.end())
+    if (pPairSlide == m_mapSlides.end() || !pPairSlide->second)
     {
-        //????? Notes don't have a slide!!!
+        // Notes don't have a slide
+        return;
     }
     //-----------------------------------------------------
     size_t index = pPairSlide->second->m_Index;
@@ -1671,7 +1672,7 @@ void CPPTUserInfo::LoadMainMaster(_UINT32 dwMasterID, bool alwaysLoad)
     std::map<_UINT32, CRecordSlide*>::iterator pPairMaster1 = m_mapMasters.find(dwMasterID);
 
     int indexUser = 0;
-    if (pPairMaster1 != m_mapMasters.end())
+    if (pPairMaster1 != m_mapMasters.end() && pPairMaster1->second)
     {
         indexUser = pPairMaster1->second->m_IndexUser;
         //        pMasterWrapper->m_arTextPlaceHolders = pPairMaster1->second->m_oPersist.m_arTextAttrs;
@@ -2525,6 +2526,23 @@ void CPPTUserInfo::LoadNoMainMaster(_UINT32 dwMasterID)
 
 }
 
+namespace
+{
+// A slide that wasn't changed is only stored by an earlier save. The outline with its text and
+// its place in the presentation are written by every save, the ones of the earlier save are old
+void UseTextOfThisSave(CRecordSlide* pSlide, const std::vector<SSlidePersist>& arPersists)
+{
+    for (size_t index = 0; index < arPersists.size(); ++index)
+    {
+        if (arPersists[index].m_nSlideID != pSlide->m_oPersist.m_nSlideID) continue;
+
+        pSlide->m_oPersist = arPersists[index];
+        pSlide->m_Index = (int)index;
+        return;
+    }
+}
+}
+
 void CPPTUserInfo::LoadSlideFromPrevUsers(_UINT32 dwSlideID)
 {
     if ((nullptr == m_pDocumentInfo) || (-1 == m_lIndexThisUser))
@@ -2549,6 +2567,7 @@ void CPPTUserInfo::LoadSlideFromPrevUsers(_UINT32 dwSlideID)
             pSlideCur->AddRef();
 
             pSlideCur->m_IndexUser = lIndexUser;
+            UseTextOfThisSave(pSlideCur, m_oDocument.m_arSlidePersists);
 
             if (pPairSlide != m_mapSlides.end())
             {
@@ -2589,6 +2608,7 @@ void CPPTUserInfo::LoadMasterFromPrevUsers(_UINT32 dwMasterID)
 
             //Each user has OWN active images!!!
             pSlideCur->m_IndexUser = lIndexUser;
+            UseTextOfThisSave(pSlideCur, m_oDocument.m_arMasterPersists);
 
             if (pPairMaster != m_mapMasters.end())
             {
@@ -2628,6 +2648,7 @@ void CPPTUserInfo::LoadNotesFromPrevUsers(_UINT32 dwSlideID)
             pSlideCur->AddRef();
 
             pSlideCur->m_IndexUser = lIndexUser;
+            UseTextOfThisSave(pSlideCur, m_oDocument.m_arNotePersists);
 
             if (pPairSlide != m_mapNotes.end())
             {
@@ -2863,6 +2884,17 @@ void CPPTUserInfo::LoadExternal(CRecordExObjListContainer* pExObjects)
                 oInfo.m_type = CExFilesInfo::ExFilesType::eftHyperlink;
                 m_oExMedia.m_arSlides.push_back(oInfo);
             }*/
+        }
+
+        if (!wasSlide && pExHyperlink->m_friendlyNameAtom.IsInit() && !pExHyperlink->m_targetAtom.IsInit() && !pExHyperlink->m_locationAtom.IsInit())
+        {
+            // Older versions leave out the address if it is the same as the name
+            oInfo.m_strFilePath = CExFilesInfo::GetAddressFromName(pExHyperlink->m_friendlyNameAtom->m_strText);
+            if (!oInfo.m_strFilePath.empty())
+            {
+                oInfo.m_type = CExFilesInfo::ExFilesType::eftHyperlink;
+                m_oExMedia.m_arHyperlinks.push_back(oInfo);
+            }
         }
 
         if (pExHyperlink->m_targetAtom.IsInit())

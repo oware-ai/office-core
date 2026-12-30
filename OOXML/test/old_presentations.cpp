@@ -241,6 +241,17 @@ TEST(OldPresentations, lists_and_links_in_the_outline)
 	ExpectParts(paragraph("Vierter Schritt"), { "<a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"", "lang=\"de-DE\"" });
 }
 
+// A slide that wasn't changed is only in the first save, its text is in the outline of every save. The
+// link only has a name here. The first save of this deck also points to the second one: this must end.
+TEST(OldPresentations, deck_that_was_saved_twice)
+{
+	const Presentation& presentation = Converted(L"saved_twice");
+	const std::string slide = presentation.Slide(4);
+	EXPECT_EQ(slide.find("Dansk tekst"), std::string::npos);
+	ExpectParts(slide, { "<a:t>Nyere tekst</a:t>", "<a:hlinkClick", "<a:t>link</a:t>" });
+	ExpectParts(presentation.Part({ L"slides", L"_rels", L"slide4.xml.rels" }), { "Target=\"http://www.example.com/outline/new\"", "TargetMode=\"External\"" });
+}
+
 // Each layout has a copy of the background of the master in the file. Only a different one is its own.
 TEST(OldPresentations, background_of_layouts)
 {
