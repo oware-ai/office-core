@@ -92,4 +92,8 @@ TEST(RareContent, OfAPresentation)
 
 	const std::string styles = ReadFileBytes(folder + L"ppt" + SEP + L"tableStyles.xml");
 	ExpectAll(styles, {"styleName=\"A &amp; &lt;B&gt;\"", "<a:effect><a:effectLst>", "b=\"on\"", "<a:font><a:latin typeface=\"Georgia\"", "<a:tl2br>", "<a:bevel"});
+
+	const std::string properties = ReadFileBytes(folder + L"ppt" + SEP + L"presProps.xml");
+	ExpectAll(properties, {"<p:htmlPubPr r:id=\"rId1\"", " showSpeakerNotes=\"0\" title=\"A &amp; B\"", "<p:sldRg st=\"1\" end=\"1\"", "<p:browse showScrollbar=\"0\""});
+	ExpectAll(ReadFileBytes(folder + L"ppt" + SEP + L"_rels" + SEP + L"presProps.xml.rels"), {"Id=\"rId1\"", "/htmlPubSaveAs\"", "Target=\"http://www.example.com/deck.htm?a=1&amp;b=2\" TargetMode=\"External\""});
 }

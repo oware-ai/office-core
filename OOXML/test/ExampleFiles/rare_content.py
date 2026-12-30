@@ -49,6 +49,10 @@ relations='ppt/slides/_rels/slide1.xml.rels'
 deck[relations]=deck[relations].replace(b'</Relationships>',f'<Relationship Id="rId950" Type="{REL}/audio" Target="../media/audio1.wav"/></Relationships>'.encode())
 deck[slide]=deck[slide].replace(b'</p:spTree>',box.encode()+b'</p:spTree>',1)
 
+publish='<p:htmlPubPr showSpeakerNotes="0" title="A &amp; B" r:id="rId7"><p:sldRg st="1" end="1"/></p:htmlPubPr>'
+deck['ppt/presProps.xml']=deck['ppt/presProps.xml'].replace(b'<p:prnPr',publish.encode()+b'<p:prnPr',1).replace(b'<p:present/>',b'<p:browse showScrollbar="0"/>',1)
+deck['ppt/_rels/presProps.xml.rels']=(HEAD+f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="{REL}/htmlPubSaveAs" Target="http://www.example.com/deck.htm?a=1&amp;b=2" TargetMode="External"/></Relationships>').encode()
+
 STYLE='{11111111-2222-3333-4444-555555555555}'
 def line(tag,color,dash='<a:prstDash val="solid"/>',cmpd='sng'): return f'<a:{tag} w="25400" cap="flat" cmpd="{cmpd}" algn="ctr"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill>{dash}</a:{tag}>'
 space='<a:cell3D prstMaterial="metal"><a:bevel w="1000" h="2000" prst="angle"/><a:lightRig rig="flat" dir="t"/></a:cell3D>'

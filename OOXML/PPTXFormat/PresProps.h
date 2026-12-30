@@ -74,8 +74,16 @@ namespace PPTX
 
 		CKeptParts kept;
 
+		// The address the presentation was published to as a web page. It is the only relationship of the part
+		static constexpr const wchar_t* c_sPublishTarget = L"htmlPubPrTarget";
+		static constexpr const wchar_t* c_sPublishRelation = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/htmlPubSaveAs";
+		std::wstring GetPublishTarget() const;
+
 		std::vector<Logic::UniColor> ClrMru;
 		nullable<nsPresentation::ShowPr>	showPr;
 		nullable<nsPresentation::PrintPr>	printPr;
+
+	private:
+		void ReadPublish(const OOX::CPath& filename);
 	};
 } // namespace PPTX

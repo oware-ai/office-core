@@ -22,6 +22,7 @@ namespace PPTX
 		// Far away from the numbers that are given one after another
 		static const BYTE c_nRecord = 200;
 		static constexpr const wchar_t* c_sEmbeddedFonts = L"embeddedFontLst";
+		static constexpr const wchar_t* c_sPublish = L"htmlPubPr"; // its relationship is kept by PresProps
 		static constexpr const wchar_t* c_sTags = L"tags"; // a part of its own, see KeptTags.h
 
 		void Read(const std::wstring& sFile, const std::vector<std::wstring>& arNames)
@@ -46,7 +47,7 @@ namespace PPTX
 						if (sKept == sName && c_sEmbeddedFonts == sName)
 							m_arItems.emplace_back(sName, oReader.GetOuterXml()); // See KeptFonts.h for its relationships
 						else if (sKept == sName)
-							Add(sName, oReader.GetOuterXml());
+							Add(sName, oReader.GetOuterXml(), c_sPublish == sName);
 					}
 				}
 			}
@@ -143,9 +144,9 @@ namespace PPTX
 			}
 			oReader.MoveToElement();
 		}
-		void Add(const std::wstring& sName, std::wstring sXml)
+		void Add(const std::wstring& sName, std::wstring sXml, bool bLinks = false)
 		{
-			if (Detach(sXml, m_arNamespaces))
+			if (Detach(sXml, m_arNamespaces, bLinks))
 				m_arItems.emplace_back(sName, sXml);
 		}
 	public:

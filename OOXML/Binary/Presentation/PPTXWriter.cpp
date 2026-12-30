@@ -933,6 +933,18 @@ namespace NSBinPptxRW
 			OOX::CPath pathPresProps = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"presProps.xml";
 			oXmlWriter.SaveToFile(pathPresProps.GetPath());
 
+			if (!m_oPresProps.GetPublishTarget().empty())
+			{
+				m_oReader.m_pRels->Clear();
+				m_oReader.m_pRels->StartRels();
+				m_oReader.m_pRels->WriteRels(PPTX::PresProps::c_sPublishRelation, XmlUtils::EncodeXmlString(m_oPresProps.GetPublishTarget()), L"External");
+				m_oReader.m_pRels->CloseRels();
+
+				const std::wstring sFolderRels = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"_rels";
+				NSDirectory::CreateDirectory(sFolderRels);
+				m_oReader.m_pRels->SaveRels(sFolderRels + FILE_SEPARATOR_STR + L"presProps.xml.rels");
+			}
+
 	// viewProps
 			oXmlWriter.ClearNoAttack();
 			m_oViewProps.toXmlWriter(&oXmlWriter);
