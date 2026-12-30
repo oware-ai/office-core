@@ -208,7 +208,6 @@ namespace DocFileFormat
 				}
 			}break;
 			case sprmTCellPaddingDefault:
-			case sprmTCellPadding:
 			case sprmTCellPaddingOuter:
 			{//cell padding (margin)
 				unsigned char grfbrc = iter->Arguments[2];
@@ -429,22 +428,22 @@ namespace DocFileFormat
 			_tblPr->AppendChild(tblLayout);
 		}
 
-		if ((gabHalf) && (*gabHalf != 0))
-		{
-			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*gabHalf), true);
-		}
-		else if (marginLeft)
+		if (marginLeft)
 		{
 			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*marginLeft), true);
 		}
-
-		if ((gabHalf) && (*gabHalf != 0))
+		else if ((gabHalf) && (*gabHalf != 0))
 		{
-			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*gabHalf), true);
+			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*gabHalf), true);
 		}
-		else if (marginRight)
+
+		if (marginRight)
 		{
 			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*marginRight), true);
+		}
+		else if ((gabHalf) && (*gabHalf != 0))
+		{
+			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*gabHalf), true);
 		}
 
 		if (tblCellMar.GetChildCount() > 0 || tblCellMar.GetAttributeCount() > 0)

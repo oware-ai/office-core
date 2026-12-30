@@ -90,6 +90,101 @@ namespace DocFileFormat
 	{
 		ParagraphPropertyExceptions* papx = static_cast<ParagraphPropertyExceptions*>( visited );
 
+		std::vector<SinglePropertyModifier> before, after;
+		RevisionMark mark;
+		const bool isChanged = RevisionData::Split( *papx->grpprl, before, after, mark );
+
+		// the properties of a tracked change replace the ones before it
+		ParagraphPropertyExceptions current( isChanged ? before : *papx->grpprl );
+		current.istd = papx->istd;
+		if ( isChanged ) PieceTable::Change( current, after );
+
+		// the text of the paragraph mark
+		if ( _paraEndChpx != nullptr )
+		{
+			RevisionData rev( _paraEndChpx );
+
+			if ( m_document->nWordVersion > 0 )
+			{
+				RevisionData none;
+				XMLTools::XMLElement properties( L"w:rPr" );
+				CharacterPropertiesMapping mapping( &properties, m_document, &none, &current, false );
+				_paraEndChpx->Convert( &mapping );
+				if ( properties.GetChildCount() > 0 ) _markProperties = properties.GetXMLString();
+			}
+
+			XMLTools::XMLElement rPr( L"w:rPr" );
+			if ( rev.Type == Inserted || rev.WasInserted )
+			{
+				XMLTools::XMLElement ins( L"w:ins" );
+				m_document->AppendRevision( ins, rev.InsertedMark.Isbt, rev.InsertedMark.Dttm );
+				rPr.AppendChild( ins );
+			}
+			if ( rev.Type == Deleted )
+			{
+				XMLTools::XMLElement del( L"w:del" );
+				m_document->AppendRevision( del, rev.Isbt, rev.Dttm );
+				rPr.AppendChild( del );
+			}
+			CharacterPropertiesMapping mapping( &rPr, m_document, &rev, &current, false );
+			_paraEndChpx->Convert( &mapping );
+
+			if ( rPr.GetChildCount() > 0 )
+			{
+				_pPr->AppendChild( rPr );
+			}
+		}
+
+		bool isBidi = _isBidi;
+		convert( &current, false );
+
+		if ( isChanged )
+		{
+			ParagraphPropertyExceptions old( before );
+			old.istd = papx->istd;
+
+			XMLTools::XMLElement oldPr( L"w:pPr" ), oldFramePr( L"w:framePr" ), pPrChange( L"w:pPrChange" );
+			std::swap( *_pPr, oldPr );
+			std::swap( *_framePr, oldFramePr );
+			std::swap( _isBidi, isBidi );
+			convert( &old, true );
+			std::swap( _isBidi, isBidi );
+			std::swap( *_pPr, oldPr );
+			std::swap( *_framePr, oldFramePr );
+
+			m_document->AppendRevision( pPrChange, mark.Isbt, mark.Dttm );
+			pPrChange.AppendChild( oldPr );
+			_pPr->AppendChild( pPrChange );
+		}
+
+		_isSectionPageBreak = 0;
+		if ( _sepx != nullptr )
+		{
+            XMLTools::XMLElement sectPr( L"w:sectPr" );
+			SectionPropertiesMapping* sectionPropertiesMapping = new SectionPropertiesMapping( &sectPr, m_context, _sectionNr );
+			_sepx->Convert( sectionPropertiesMapping );
+
+			if (sectionPropertiesMapping->get_section_type() == L"nextPage")
+			{
+				//this paragraph already has a page break - br on page isn't needed
+				//Vinci_Customer_Case_Study.doc
+				_isSectionPageBreak = 1;
+			}
+			else 
+				_isSectionPageBreak = 2;
+			
+			RELEASEOBJECT( sectionPropertiesMapping );
+			_pPr->AppendChild( sectPr );
+		}
+
+		if ( ( _pPr->GetChildCount() > 0 ) || ( _pPr->GetAttributeCount() > 0 ) )
+		{
+			m_pXmlWriter->WriteString( _pPr->GetXMLString() );
+		}
+	}
+
+	void ParagraphPropertiesMapping::convert( ParagraphPropertyExceptions* papx, bool isOld )
+	{
         XMLTools::XMLElement ind		( L"w:ind" );
         XMLTools::XMLElement numPr		( L"w:numPr" );
         XMLTools::XMLElement pBdr		( L"w:pBdr" );
@@ -111,32 +206,8 @@ namespace DocFileFormat
 			_pPr->AppendChild( pStyle );
 		}
 
-		//append formatting of paragraph end mark
-
-        XMLTools::XMLElementPtr rPr = XMLTools::XMLElementPtr(XMLTools::XMLElementPtr(new XMLTools::XMLElement( L"w:rPr" )));
-
-		if ( _paraEndChpx != nullptr )
-		{
-			RevisionData* rev = new RevisionData( _paraEndChpx );
-			CharacterPropertiesMapping* ccMapping = new CharacterPropertiesMapping( rPr.get(), m_document, rev, papx, false );
-
-			_paraEndChpx->Convert( ccMapping );
-
-			if ( rev->Type == Deleted )
-			{
-				XMLTools::XMLElement del( L"w:del" );
-				rPr->AppendChild( del );
-			}
-
-			if( rPr->GetChildCount() > 0 )
-			{
-				_pPr->AppendChild( rPr );
-			}
-
-			RELEASEOBJECT( ccMapping );
-			RELEASEOBJECT( rev );
-		}
-		
+		bool isInTable = false, isNumberingInserted = false;
+		RevisionMark numberingMark;
 		bool bNumPr = false;
 
 		std::vector<SinglePropertyModifier>::iterator end = papx->grpprl->end();
@@ -220,6 +291,50 @@ namespace DocFileFormat
                     appendFlagElement( _pPr, *iter, L"suppressOverlap", true );
 					break;
 
+				case sprmPFUsePgsuSettings:
+					appendFlagElement( _pPr, *iter, L"snapToGrid", true );
+					break;
+
+				case sprmPFMirrorIndents:
+					appendFlagElement( _pPr, *iter, L"mirrorIndents", true );
+					break;
+
+				case sprmPTtwo:
+				{
+					// how close text around it may come to a text box
+					static const wchar_t* arWrap[] = { L"none", L"allLines", L"firstAndLastLine", L"firstLineOnly", L"lastLineOnly" };
+					if ( iter->argumentsSize > 0 && iter->Arguments[0] < 5 ) appendValueElement( _pPr, L"textboxTightWrap", std::wstring( arWrap[iter->Arguments[0]] ), true );
+				}break;
+
+				case sprmPFrameTextFlow:
+				{
+					const unsigned short nFlow = FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize ) & 7;
+					if ( nFlow < 6 ) appendValueElement( _pPr, L"textDirection", FormatUtils::MapValueToWideString( nFlow, &Global::TextFlowMap[0][0], 6, 6 ), true );
+				}break;
+
+				case sprmPFLocked:
+				{
+					if ( iter->argumentsSize > 0 && iter->Arguments[0] != 0 ) appendValueAttribute( _framePr, L"w:anchorLock", std::wstring( L"1" ) );
+				}break;
+
+				case sprmOldPFInTable:
+				case sprmPFInTable:
+				{
+					isInTable = iter->argumentsSize > 0 && iter->Arguments[0] != 0;
+				}break;
+
+				case sprmPFNumRMIns:
+				{
+					isNumberingInserted = iter->argumentsSize > 0 && iter->Arguments[0] != 0;
+				}break;
+
+				case sprmPNumRM:
+				{
+					if ( iter->argumentsSize < 8 ) break;
+					numberingMark.Isbt = FormatUtils::BytesToInt16( iter->Arguments, 2, iter->argumentsSize );
+					numberingMark.Dttm = DateAndTime( iter->Arguments + 4, 4 );
+				}break;
+
 				case sprmPFTopLinePunct:
                     appendFlagElement( _pPr, *iter, L"topLinePunct", true );
 					break;
@@ -291,6 +406,14 @@ namespace DocFileFormat
                     appendValueAttribute( &spacing, L"w:after", FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize ) );
 					break;
 
+				case sprmPDylBefore:
+                    appendValueAttribute( &spacing, L"w:beforeLines", FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize ) );
+					break;
+
+				case sprmPDylAfter:
+                    appendValueAttribute( &spacing, L"w:afterLines", FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize ) );
+					break;
+
 				case sprmPFDyaAfterAuto:
                     appendValueAttribute( &spacing, L"w:afterAutospacing", iter->Arguments[0] );
 					break;
@@ -327,15 +450,16 @@ namespace DocFileFormat
 				case sprmPJc:
 				case sprmPJc80:
 				{ 
-					if (_isBidi && (iter->Arguments[0] == 0 || iter->Arguments[0] == 2))
+					unsigned char justification = iter->Arguments[0];
+					if (_isBidi && (justification == 0 || justification == 2))
 					{
-						iter->Arguments[0] = (iter->Arguments[0] == 0 ? 2 : 0);
+						justification = (justification == 0 ? 2 : 0);
 					}
 					RELEASEOBJECT( jc );
                     jc = new XMLTools::XMLElement( L"w:jc" );
 					if ( jc )
 					{
-                        XMLTools::XMLAttribute jcVal( L"w:val", FormatUtils::MapValueToWideString( iter->Arguments[0], &Global::JustificationCode[0][0], 10, 15 ));
+                        XMLTools::XMLAttribute jcVal( L"w:val", FormatUtils::MapValueToWideString( justification, &Global::JustificationCode[0][0], 10, 15 ));
 						jc->AppendAttribute( jcVal );
 					}
 				}break;	
@@ -447,10 +571,7 @@ namespace DocFileFormat
 
 					if (m_document->listTable)
 					{
-						std::wstring sRPr;
-						if (rPr->GetChildCount() > 0) sRPr = rPr->GetXMLString();
-
-						unsigned short numId = m_document->listTable->appendNumbering( desc, sRPr );
+						unsigned short numId = m_document->listTable->appendNumbering( desc, _markProperties );
                         appendValueElement( &numPr, L"numId", numId, true );
 					}
 				}break;
@@ -555,7 +676,7 @@ namespace DocFileFormat
 						tabs.AppendChild( tab );
 					}
 
-					_pPr->AppendChild( tabs );
+					if ( tabs.GetChildCount() > 0 ) _pPr->AppendChild( tabs );
 				}
 				break;
 
@@ -652,7 +773,7 @@ namespace DocFileFormat
 				case sprmOldPIncLvl: //????
 				case sprmPOutLvl:
 				{
-                    appendValueElement( _pPr, L"outlineLvl", iter->Arguments[0], false );
+                    appendValueElement( _pPr, L"outlineLvl", iter->Arguments[0], true );
 				}break;
 
 				default:
@@ -673,32 +794,23 @@ namespace DocFileFormat
 		
 		if ( numPr.GetChildCount() > 0 && ((bNumPr && m_document->nWordVersion > 0) || m_document->nWordVersion == 0))//append numPr
 		{//23.doc
+			if ( isNumberingInserted && !isOld )
+			{
+				XMLTools::XMLElement ins( L"w:ins" );
+				m_document->AppendRevision( ins, numberingMark.Isbt, numberingMark.Dttm );
+				numPr.AppendChild( ins );
+			}
 			_pPr->AppendChild( numPr );
 		}
 		
-		if ( _framePr->GetAttributeCount() > 0 )
+		if ( isInTable && _isInPositionedTable )
+		{
+			// repeats the position of the table for old versions
+			_pPr->RemoveChildByName( L"w:suppressOverlap" );
+		}
+		else if ( _framePr->GetAttributeCount() > 0 )
 		{
 			_pPr->AppendChild( *_framePr );
-		}
-
-		_isSectionPageBreak = 0;
-		if ( _sepx != nullptr )
-		{
-            XMLTools::XMLElement sectPr( L"w:sectPr" );
-			SectionPropertiesMapping* sectionPropertiesMapping = new SectionPropertiesMapping( &sectPr, m_context, _sectionNr );
-			_sepx->Convert( sectionPropertiesMapping );
-
-			if (sectionPropertiesMapping->get_section_type() == L"nextPage")
-			{
-				//this paragraph already has a page break - br on page isn't needed
-				//Vinci_Customer_Case_Study.doc
-				_isSectionPageBreak = 1;
-			}
-			else 
-				_isSectionPageBreak = 2;
-			
-			RELEASEOBJECT( sectionPropertiesMapping );
-			_pPr->AppendChild( sectPr );
 		}
 
 		if ( ind.GetAttributeCount() > 0 )
@@ -722,9 +834,5 @@ namespace DocFileFormat
 			_pPr->AppendChild( pBdr );
 		}
 
-		if ( ( _pPr->GetChildCount() > 0 ) || ( _pPr->GetAttributeCount() > 0 ) )
-		{
-			m_pXmlWriter->WriteString( _pPr->GetXMLString() );
-		}
 	}
 }

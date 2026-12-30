@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -107,6 +112,8 @@ namespace DocFileFormat
 		std::shared_ptr<BorderCode> _brcTop;
 		std::shared_ptr<BorderCode> _brcBottom;
 		std::shared_ptr<BorderCode> _brcRight;
+		std::shared_ptr<BorderCode> _brcDown;	// from the top left to the bottom right
+		std::shared_ptr<BorderCode> _brcUp;		// from the bottom left to the top right
 
 		int		_gridSpan;
 		bool	_bCoverCell;

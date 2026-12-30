@@ -67,6 +67,7 @@
 #include "FieldCharacter.h"
 #include "IVisitable.h"
 
+#include "../Common/Base/XmlTools.h"
 #include "../../Common/MS-LCID.h"
 #include "../../Common/cfcpp/compoundfile.h"
 
@@ -115,6 +116,9 @@ namespace DocFileFormat
 		int		nDocumentCodePageInfo;
 
 		bool bErrorFile = false;
+
+		// The id, author and date of a tracked change
+		void AppendRevision(XMLTools::XMLElement& element, short author, const DateAndTime& date);
 
 		inline StructuredStorageReader* GetStorage() const
 		{

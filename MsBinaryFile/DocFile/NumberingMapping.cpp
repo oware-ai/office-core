@@ -531,7 +531,7 @@ namespace DocFileFormat
 		if (!lvlText.empty())
 		{
             m_pXmlWriter->WriteNodeBegin(L"w:lvlText",TRUE);
-                m_pXmlWriter->WriteAttribute(L"w:val",lvlText);
+                m_pXmlWriter->WriteAttribute(L"w:val",FormatUtils::XmlEncode(lvlText, true));
             m_pXmlWriter->WriteNodeEnd(L"", TRUE);
 		}
 
@@ -635,7 +635,7 @@ namespace DocFileFormat
 // Number level text
 
         m_pXmlWriter->WriteNodeBegin(L"w:lvlText",TRUE);
-        m_pXmlWriter->WriteAttribute(L"w:val",GetLvlText(lvl, cpMapping.CheckIsSymbolFont()));
+        m_pXmlWriter->WriteAttribute(L"w:val",FormatUtils::XmlEncode(GetLvlText(lvl, cpMapping.CheckIsSymbolFont()), true));
         m_pXmlWriter->WriteNodeEnd(L"",TRUE);
 
 		WriteLevelPictureBullet(lvl->grpprlChpx);

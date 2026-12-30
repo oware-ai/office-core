@@ -55,11 +55,12 @@ namespace DocFileFormat
     L"docEnd"
   };
 
-  static const wchar_t ZoomTypeMap[3][9] =
+  static const wchar_t ZoomTypeMap[4][9] =
   {
     L"none",
     L"fullPage",
-    L"bestFit"
+    L"bestFit",
+    L"textFit"
   };
 	
   class SettingsMapping: public PropertiesMapping, public IMapping

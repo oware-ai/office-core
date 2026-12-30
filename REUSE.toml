@@ -2220,6 +2220,7 @@ path = [
     "OOXML/test/ExampleFiles/old_formats/outline_lists.ppt",
     "OOXML/test/ExampleFiles/old_formats/saved_twice.ppt",
     "OOXML/test/ExampleFiles/old_formats/kept_layouts.ppt",
+    "OOXML/test/ExampleFiles/old_formats/kept_formatting.doc",
     "OOXML/test/ExampleFiles/old_formats/kept_settings.doc",
     "OOXML/test/ExampleFiles/old_formats/kept_shapes.doc",
     "OOXML/test/ExampleFiles/old_formats/kept_theme.ppt",

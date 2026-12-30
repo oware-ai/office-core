@@ -47,6 +47,10 @@
 #include "IMapping.h"
 #include "../Common/Base/XmlTools.h"
 
+#include <map>
+#include <string>
+#include <vector>
+
 namespace DocFileFormat
 {
 	static const wchar_t SectionTypeMap[5][11] =
@@ -126,7 +130,8 @@ namespace DocFileFormat
 
 		const std::wstring	& get_section_type();
 	private:
-		
+		void convert (std::vector<SinglePropertyModifier>& properties, XMLTools::XMLElement* node);
+
         void AppendRef (XMLTools::XMLElement* pBaseNode, const std::wstring& element, const std::wstring& refType, const std::wstring& refId);
 
 		bool WriteSectionStory (CharacterRange* pRange, const std::wstring& StoryType, const std::wstring& Story);
@@ -135,8 +140,8 @@ namespace DocFileFormat
 		bool							m_bDeleteNode;
 
 		int								m_nColumns;
-		short*							m_arrWidth;
-		short*							m_arrSpace;
+		std::map<int, short>			m_mapWidths;	// of the columns
+		std::map<int, short>			m_mapSpaces;	// after them
 
 		int								m_nSelectProperties;
 		

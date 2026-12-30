@@ -345,7 +345,7 @@ namespace DocFileFormat
 		// !!!TODO!!!
 		if ( unique )
 		{
-			node->RemoveChild( *ele );
+			node->RemoveChildByName( ele->GetName() );
 		}
 
 		node->AppendChild( *ele );
@@ -371,7 +371,7 @@ namespace DocFileFormat
 		// !!!TODO!!!
 		if ( unique )
 		{
-			node->RemoveChild( *ele );
+			node->RemoveChildByName( ele->GetName() );
 		}
 
 		node->AppendChild( *ele );
@@ -397,7 +397,7 @@ namespace DocFileFormat
 		// !!!TODO!!!
 		if ( unique )
 		{
-			node->RemoveChild( *ele );
+			node->RemoveChildByName( ele->GetName() );
 		}
 
 		node->AppendChild( *ele );
@@ -423,7 +423,7 @@ namespace DocFileFormat
 		// !!!TODO!!!
 		if ( unique )
 		{
-			node->RemoveChild( *ele );
+			node->RemoveChildByName( ele->GetName() );
 		}
 
 		node->AppendChild( *ele );
@@ -765,7 +765,7 @@ namespace DocFileFormat
 
 		if ( unique )
 		{
-			node->RemoveChild( ele ); 
+			node->RemoveChildByName( ele.GetName() ); 
 		}
 
 		node->AppendChild( ele );

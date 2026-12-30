@@ -80,6 +80,10 @@ namespace DocFileFormat
 		ParagraphPropertyExceptions* ApplyModifier(ParagraphPropertyExceptions* papx, unsigned short prm);
 		CharacterPropertyExceptions* ApplyModifier(CharacterPropertyExceptions* chpx, unsigned short prm);
 
+		// Adds properties to others, they replace the ones that were there
+		static void Change(ParagraphPropertyExceptions& papx, const std::vector<SinglePropertyModifier>& changes);
+		static void Change(CharacterPropertyExceptions& chpx, const std::vector<SinglePropertyModifier>& changes);
+
 	private:
 		bool ReadSymbolsBuffer(int pos, int size, int coding, POLE::Stream* word, std::vector<wchar_t>* encodingChars);
 		void GetCharsFromBytes(std::vector<wchar_t>* encodingChars, unsigned char* bytes, int size, int coding);

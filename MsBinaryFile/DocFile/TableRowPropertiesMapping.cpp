@@ -40,10 +40,11 @@
 
 
 #include "TableRowPropertiesMapping.h"
+#include "WordDocument.h"
 
 namespace DocFileFormat
 {
-	TableRowPropertiesMapping::TableRowPropertiesMapping (XMLTools::CStringXmlWriter* pWriter, CharacterPropertyExceptions* rowEndChpx) : PropertiesMapping(pWriter), _trPr(nullptr), _tblPrEx(nullptr), _rowEndChpx(nullptr)
+	TableRowPropertiesMapping::TableRowPropertiesMapping (XMLTools::CStringXmlWriter* pWriter, WordDocument* document, CharacterPropertyExceptions* rowEndChpx, const TableRowPropertiesMapping* firstRow) : PropertiesMapping(pWriter), _document(document), _firstRow(firstRow), _trPr(nullptr), _tblPrEx(nullptr), _rowEndChpx(nullptr)
 	{
         _trPr			=	new XMLTools::XMLElement(L"w:trPr");
         _tblPrEx		=	new XMLTools::XMLElement(L"w:tblPrEx");
@@ -70,15 +71,7 @@ namespace DocFileFormat
 
 		XMLTools::XMLElement* _tcMar = nullptr;
 
-	//delete infos
-		RevisionData rev( _rowEndChpx );
-
-		if ( ( _rowEndChpx != nullptr ) && ( rev.Type == Deleted ) )
-		{
-            XMLTools::XMLElement del( L"w:del" );
-			_trPr->AppendChild( del );
-		}
-
+		std::wstring justification = L"start";
 		XMLTools::XMLElement rowHeight(L"w:trHeight");
 		for ( std::vector<SinglePropertyModifier>::iterator iter = tapx->grpprl->begin(); iter != tapx->grpprl->end(); iter++ )
 		{
@@ -89,12 +82,20 @@ namespace DocFileFormat
 			{
 				//SprmTDefTable tdef = new SprmTDefTable(sprm.Arguments);
 			}break;
+			case sprmOldTJc:
+			case sprmTJc:
+			case sprmTJcRow:
+			{
+				if (iter->argumentsSize > 0 && iter->Arguments[0] < 3)
+					justification = FormatUtils::MapValueToWideString(iter->Arguments[0], &Global::JustificationCode[0][0], 10, 15);
+			}break;
 			case sprmOldTTableHeader:
 			case sprmTTableHeader:
 			{						//header row
 
 				bool fHeader = (iter->Arguments[0] != 0) ? (true) : (false);
 
+				_trPr->RemoveChildByName(L"w:tblHeader");
 				if (fHeader)
 				{
 					XMLTools::XMLElement header(L"w:tblHeader");
@@ -129,6 +130,7 @@ namespace DocFileFormat
 			case sprmOldTDyaRowHeight:
 			case sprmTDyaRowHeight:
 			{ //row height
+				rowHeight = XMLTools::XMLElement(L"w:trHeight"); // the last one counts
 				XMLTools::XMLAttribute rowHeightVal(L"w:val");
 				XMLTools::XMLAttribute rowHeightRule(L"w:hRule");
 
@@ -200,7 +202,6 @@ namespace DocFileFormat
 				brcVert = std::shared_ptr<BorderCode>(new BorderCode(brc80, size));
 			}break;
 			case sprmTCellPaddingDefault:
-			case sprmTCellPadding:
 			case sprmTCellPaddingOuter:
 			{
 				unsigned char first = iter->Arguments[0];
@@ -231,7 +232,7 @@ namespace DocFileFormat
 				{
 					appendDxaElement(_tcMar, L"right", FormatUtils::IntToWideString(wMargin), true);
 				}
-			}
+			}break;
 			default:
 				break;
 			}
@@ -275,7 +276,7 @@ namespace DocFileFormat
 		if (brcVert)
 		{
 			XMLTools::XMLElement border(L"w:insideV");
-			appendBorderAttributes(brcHorz.get(), &border);
+			appendBorderAttributes(brcVert.get(), &border);
 			addOrSetBorder(_tblBorders, &border);
 		}
 		if (_tblBorders->GetChildCount() > 0)
@@ -287,9 +288,33 @@ namespace DocFileFormat
 			_tblPrEx->AppendChild(*(_tcMar));
 		}
 //---------------------------------------------------------------------------		
-		if ( _tblPrEx->GetChildCount() > 0 )
+		if (_firstRow)
 		{
-			m_pXmlWriter->WriteString(_tblPrEx->GetXMLString());
+			// a row of its own place, or one that isn't where the table is
+			if (justification != L"start" || _firstRow->_justification != L"start") appendValueElement(_trPr, L"jc", justification, true);
+		}
+		_justification = justification;
+		_exceptions = _tblPrEx->GetChildCount() > 0 ? _tblPrEx->GetXMLString() : L"";
+
+		// tracked rows
+		RevisionData rev( _rowEndChpx );
+		if ( rev.Type == Inserted || rev.WasInserted )
+		{
+			XMLTools::XMLElement ins( L"w:ins" );
+			_document->AppendRevision( ins, rev.InsertedMark.Isbt, rev.InsertedMark.Dttm );
+			_trPr->AppendChild( ins );
+		}
+		if ( rev.Type == Deleted )
+		{
+			XMLTools::XMLElement del( L"w:del" );
+			_document->AppendRevision( del, rev.Isbt, rev.Dttm );
+			_trPr->AppendChild( del );
+		}
+
+		// the table has the properties of its first row
+		if ( !_exceptions.empty() && ( !_firstRow || _firstRow->_exceptions != _exceptions ) )
+		{
+			m_pXmlWriter->WriteString(_exceptions);
 		}
 		if ( ( _trPr->GetChildCount() > 0 ) || ( _trPr->GetAttributeCount() > 0 ) )
 		{
@@ -297,5 +322,6 @@ namespace DocFileFormat
 		}
 		
 		RELEASEOBJECT(_tcMar);
+		RELEASEOBJECT(_tblBorders);
 	}
 }

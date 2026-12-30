@@ -114,7 +114,7 @@ namespace DocFileFormat
 			}
 		}
 
-		bool bPresentDefTable = false;
+		bool bPresentDefTable = false, bDefinedBorders = false;
 		for (std::vector<SinglePropertyModifier>::iterator iter = tapx->grpprl->begin(); iter != tapx->grpprl->end(); ++iter)
 		{
 			switch (iter->OpCode)
@@ -145,22 +145,22 @@ namespace DocFileFormat
 						_tGrid = tdef.rgdxaCenter;
 						_tcDef = tdef.rgTc80[(std::min)(_cellIndex,  (int)tdef.rgTc80.size() - 1)];	
 
-						appendValueElement( _tcPr, L"textDirection", FormatUtils::MapValueToWideString( _tcDef.textFlow, &Global::TextFlowMap[0][0], 6, 6 ), false );
+						appendValueElement( _tcPr, L"textDirection", FormatUtils::MapValueToWideString( _tcDef.textFlow, &Global::TextFlowMap[0][0], 6, 6 ), true );
 
 						if ( _tcDef.vertMerge == Global::fvmMerge )
 						{
-							appendValueElement( _tcPr, L"vMerge", L"continue", false );
+							appendValueElement( _tcPr, L"vMerge", L"continue", true );
 						}
 						else if ( _tcDef.vertMerge == Global::fvmRestart )
 						{
-							appendValueElement( _tcPr, L"vMerge", L"restart", false );
+							appendValueElement( _tcPr, L"vMerge", L"restart", true );
 						}
 
-						appendValueElement( _tcPr, L"vAlign", FormatUtils::MapValueToWideString( _tcDef.vertAlign, &Global::VerticalAlignMap[0][0], 3, 7 ), false );
+						appendValueElement( _tcPr, L"vAlign", FormatUtils::MapValueToWideString( _tcDef.vertAlign, &Global::VerticalAlignMap[0][0], 3, 7 ), true );
 
 						if ( _tcDef.fFitText )
 						{
-							appendValueElement( _tcPr, L"tcFitText", L"", false );
+							appendValueElement( _tcPr, L"tcFitText", L"", true );
 						}
 
 						if ( _tcDef.fNoWrap )
@@ -216,6 +216,7 @@ namespace DocFileFormat
 
                         if (!IsTableBordersDefined(tapx->grpprl) || ( _tcDef.brcTop->GetType() != 0) || ( _tcDef.brcLeft->GetType() != 0) ||( _tcDef.brcRight->GetType() != 0) ||( _tcDef.brcBottom->GetType() != 0))
 						{
+							bDefinedBorders = true;
 							_brcTop = std::shared_ptr<BorderCode>(new BorderCode(*_tcDef.brcTop));
 							_brcLeft = std::shared_ptr<BorderCode>(new BorderCode(*_tcDef.brcLeft));
 							_brcRight = std::shared_ptr<BorderCode>(new BorderCode(*_tcDef.brcRight));
@@ -323,39 +324,55 @@ namespace DocFileFormat
 				{
 					applyTableBorders(iter->Arguments, iter->argumentsSize, 8);
 				}break;
+				case sprmTSetBrc80:
 				case sprmOldTSetBrc:
 				case sprmTSetBrc:
 				{ //borders (cell definition)
+					const int brcSize = iter->OpCode == sprmTSetBrc80 ? 4 : 8;
+					if ( static_cast<int>( iter->argumentsSize ) < 3 + brcSize ) break;
+
 					unsigned char min = iter->Arguments[0];
 					unsigned char max = iter->Arguments[1];
-
-					int bordersToApply = (int)( iter->Arguments[2] );
+					const int bordersToApply = iter->Arguments[2];
 
 					if ( ( _cellIndex >= min ) && ( _cellIndex < max ) )
 					{
-						const int brcSize = 8;
-						unsigned char brcBytes[brcSize];
-						memcpy( brcBytes, ( iter->Arguments + 3 ), brcSize );
-
-						if( FormatUtils::BitmaskToBool( bordersToApply, 0x01 ) )
+						std::shared_ptr<BorderCode>* borders[] = { &_brcTop, &_brcLeft, &_brcBottom, &_brcRight, &_brcDown, &_brcUp };
+						for ( int i = 0; i < 6; ++i )
 						{
-							_brcTop = std::shared_ptr<BorderCode>(new BorderCode( brcBytes, brcSize ));
-						}
-						if( FormatUtils::BitmaskToBool( bordersToApply, 0x02 ) )
-						{
-							_brcLeft = std::shared_ptr<BorderCode>(new BorderCode( brcBytes, brcSize ));
-						}
-						if ( FormatUtils::BitmaskToBool( bordersToApply, 0x04 ) )
-						{
-							_brcBottom = std::shared_ptr<BorderCode>(new BorderCode( brcBytes, brcSize ));
-						}
-						if ( FormatUtils::BitmaskToBool( bordersToApply, 0x08 ) )
-						{
-							_brcRight = std::shared_ptr<BorderCode>(new BorderCode( brcBytes, brcSize ));
+							if ( bordersToApply & ( 1 << i ) ) *borders[i] = std::make_shared<BorderCode>( iter->Arguments + 3, brcSize );
 						}
 					}
 				}break;
-				
+				case sprmTBrcTopCv:
+				case sprmTBrcLeftCv:
+				case sprmTBrcBottomCv:
+				case sprmTBrcRightCv:
+				{ // the exact colours of the borders in the definition of the table
+					if ( !bDefinedBorders || _cellIndex < 0 || ( _cellIndex + 1 ) * 4 > static_cast<int>( iter->argumentsSize ) ) break;
+
+					std::shared_ptr<BorderCode>& border = iter->OpCode == sprmTBrcTopCv ? _brcTop : iter->OpCode == sprmTBrcLeftCv ? _brcLeft : iter->OpCode == sprmTBrcBottomCv ? _brcBottom : _brcRight;
+					if ( border ) border->SetColor( iter->Arguments + _cellIndex * 4, 4 );
+				}break;
+				case sprmTCellFHideMark:
+				{
+					if ( iter->argumentsSize > 2 && _cellIndex >= iter->Arguments[0] && _cellIndex < iter->Arguments[1] )
+						_tcDef.fHideMark = iter->Arguments[2] != 0;
+				}break;
+				case sprmTFCellNoWrap:
+				{
+					if ( iter->argumentsSize < 3 || _cellIndex < iter->Arguments[0] || _cellIndex >= iter->Arguments[1] ) break;
+					_tcPr->RemoveChildByName( L"w:noWrap" );
+					if ( iter->Arguments[2] != 0 ) appendValueElement( _tcPr, L"noWrap", L"", true );
+				}break;
+				case sprmTVertMerge:
+				{
+					if ( iter->argumentsSize < 2 || _cellIndex != iter->Arguments[0] ) break;
+					_tcPr->RemoveChildByName( L"w:vMerge" );
+					if ( iter->Arguments[1] == Global::fvmMerge ) appendValueElement( _tcPr, L"vMerge", L"continue", true );
+					else if ( iter->Arguments[1] == Global::fvmRestart ) appendValueElement( _tcPr, L"vMerge", L"restart", true );
+				}break;
+
 				default:
 					break;
 			}
@@ -450,6 +467,25 @@ namespace DocFileFormat
             XMLTools::XMLElement rightBorder( L"w:right" );
 			appendBorderAttributes( _brcRight.get(), &rightBorder );
 			addOrSetBorder( _tcBorders, &rightBorder );
+		}
+
+		if ( _brcDown && ( _brcDown->GetType() != 0 || _brcDown->GetNil() ) )
+		{
+			XMLTools::XMLElement border( L"w:tl2br" );
+			appendBorderAttributes( _brcDown.get(), &border );
+			addOrSetBorder( _tcBorders, &border );
+		}
+
+		if ( _brcUp && ( _brcUp->GetType() != 0 || _brcUp->GetNil() ) )
+		{
+			XMLTools::XMLElement border( L"w:tr2bl" );
+			appendBorderAttributes( _brcUp.get(), &border );
+			addOrSetBorder( _tcBorders, &border );
+		}
+
+		if ( _tcDef.fHideMark )
+		{
+			appendValueElement( _tcPr, L"hideMark", L"", true );
 		}
 
 		if ( _tcBorders->GetChildCount() > 0 )

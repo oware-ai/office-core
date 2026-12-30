@@ -40,6 +40,9 @@
 
 #include "FormattedDiskPageCHPX.h"
 
+#include <algorithm>
+#include <cstdint>
+
 namespace DocFileFormat
 {
 	//an FKP is always one 512 byte page. Its last byte holds crun, preceded by
@@ -181,6 +184,10 @@ namespace DocFileFormat
 	std::vector<FormattedDiskPageCHPX*>* FormattedDiskPageCHPX::GetAllCHPXFKPs(FileInformationBlock* fib, POLE::Stream* wordStream, POLE::Stream* tableStream)
 	{
 		std::vector<FormattedDiskPageCHPX*>* CHPXlist = new std::vector<FormattedDiskPageCHPX*>();
+
+		// a damaged length must not reach past the end of the stream
+		if (!tableStream || fib->m_FibWord97.fcPlcfBteChpx >= tableStream->size()) return CHPXlist;
+		fib->m_FibWord97.lcbPlcfBteChpx = (unsigned int)(std::min)((uint64_t)fib->m_FibWord97.lcbPlcfBteChpx, (uint64_t)(tableStream->size() - fib->m_FibWord97.fcPlcfBteChpx));
 
 		if ((fib->m_FibWord97.lcbPlcfBteChpx < 4 && fib->m_nWordVersion == 0) || fib->m_FibWord97.lcbPlcfBteChpx < 8) return CHPXlist;
 

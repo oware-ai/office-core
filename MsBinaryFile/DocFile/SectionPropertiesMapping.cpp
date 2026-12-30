@@ -41,6 +41,8 @@
 
 #include "MainDocumentMapping.h"
 
+#include <algorithm>
+
 namespace DocFileFormat
 {
 	SectionPropertiesMapping::SectionPropertiesMapping (XMLTools::CStringXmlWriter* pWriter, ConversionContext* pContext, int nSelectProperties) : PropertiesMapping (pWriter)
@@ -49,8 +51,6 @@ namespace DocFileFormat
         m_pXmlNode			=	new XMLTools::XMLElement (L"w:sectPr");
 
 		m_nColumns			=	0;
-		m_arrWidth			=	nullptr;
-		m_arrSpace			=	nullptr;
 
 		_pgWidth			=	12240;
 		_marLeft			=	1800;
@@ -67,8 +67,6 @@ namespace DocFileFormat
 		m_pXmlNode			=	pBaseNode;	
 
 		m_nColumns			=	0;
-		m_arrWidth			=	nullptr;
-		m_arrSpace			=	nullptr;
 
 		_pgWidth			=	12240;
 		_marLeft			=	1800;
@@ -84,8 +82,6 @@ namespace DocFileFormat
 		if (m_bDeleteNode)
 			RELEASEOBJECT (m_pXmlNode);
 
-		RELEASEARRAYOBJECTS (m_arrSpace);
-		RELEASEARRAYOBJECTS (m_arrWidth);
 	}
 }
 
@@ -94,17 +90,6 @@ namespace DocFileFormat
 	void SectionPropertiesMapping::Apply (IVisitable* visited)
 	{
 		SectionPropertyExceptions* sepx	=	static_cast<SectionPropertyExceptions*>(visited);
-
-        XMLTools::XMLElement pgSz		(L"w:pgSz");
-        XMLTools::XMLElement pgMar		(L"w:pgMar");
-        XMLTools::XMLElement lnNumType	(L"w:lnNumType");
-        XMLTools::XMLElement cols		(L"w:cols");
-        XMLTools::XMLElement docGrid	(L"w:docGrid");
-        XMLTools::XMLElement pgBorders	(L"w:pgBorders");
-        XMLTools::XMLElement paperSrc	(L"w:paperSrc");
-        XMLTools::XMLElement footnotePr(L"w:footnotePr");
-        XMLTools::XMLElement endnotePr	(L"w:endnotePr");
-        XMLTools::XMLElement pgNumType	(L"w:pgNumType");
 
 		HeaderAndFooterTable* pTable = _ctx->_doc->headerAndFooterTable;
 
@@ -119,25 +104,6 @@ namespace DocFileFormat
 					//case sprmSGprfIhdt: //betesil_pl_it.doc
 					{
 						fHF = FormatUtils::BytesToUChar( iter->Arguments, 0, iter->argumentsSize );
-					}break;
-					case sprmSPgbProp:
-					{
-						int val = FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize );
-						int pgbApplyTo		= FormatUtils::GetIntFromBits(val, 0 , 3);
-						int pgbPageDepth	= FormatUtils::GetIntFromBits(val, 3 , 2);
-						(void)pgbPageDepth;
-						int pgbOffsetFrom	= FormatUtils::GetIntFromBits(val, 5 , 3);
-
-						if (pgbOffsetFrom == 0x1) //else default from text
-							appendValueAttribute( &pgBorders, L"w:offsetFrom", L"page" );
-						
-						if (pgbApplyTo == 0x0)
-							appendValueAttribute( &pgBorders, L"w:display", L"allPages" );
-						else if (pgbApplyTo == 0x1)
-							appendValueAttribute( &pgBorders, L"w:display", L"firstPage" );
-						else
-							appendValueAttribute( &pgBorders, L"w:display", L"notFirstPage" );
-
 					}break;
 					default:
 						break;
@@ -168,12 +134,65 @@ namespace DocFileFormat
 			}
 		}
 
+		std::vector<SinglePropertyModifier> before, after;
+		RevisionMark mark;
+		if ( RevisionData::Split( *sepx->grpprl, before, after, mark ) )
+		{
+			// the properties of a tracked change replace the ones before it. Widths of columns have one property for each
+			std::vector<SinglePropertyModifier> current;
+			for ( const SinglePropertyModifier& property : before )
+			{
+				const bool isColumn = property.OpCode == sprmSDxaColWidth || property.OpCode == sprmSDxaColSpacing;
+				if ( isColumn || after.end() == std::find_if( after.begin(), after.end(), [&property]( const SinglePropertyModifier& change ) { return change.OpCode == property.OpCode; } ) )
+					current.push_back( property );
+			}
+			current.insert( current.end(), after.begin(), after.end() );
+
+			XMLTools::XMLElement oldPr( L"w:sectPr" ), sectPrChange( L"w:sectPrChange" );
+			convert( before, &oldPr );
+			convert( current, m_pXmlNode );
+
+			_ctx->_doc->AppendRevision( sectPrChange, mark.Isbt, mark.Dttm );
+			sectPrChange.AppendChild( oldPr );
+			m_pXmlNode->AppendChild( sectPrChange );
+		}
+		else
+		{
+			convert( *sepx->grpprl, m_pXmlNode );
+		}
+
+		if (m_pXmlWriter)
+			m_pXmlWriter->WriteString (m_pXmlNode->GetXMLString() );
+	}
+
+	void SectionPropertiesMapping::convert (std::vector<SinglePropertyModifier>& properties, XMLTools::XMLElement* node)
+	{
+        XMLTools::XMLElement pgSz		(L"w:pgSz");
+        XMLTools::XMLElement pgMar		(L"w:pgMar");
+        XMLTools::XMLElement lnNumType	(L"w:lnNumType");
+        XMLTools::XMLElement cols		(L"w:cols");
+        XMLTools::XMLElement docGrid	(L"w:docGrid");
+        XMLTools::XMLElement pgBorders	(L"w:pgBorders");
+        XMLTools::XMLElement paperSrc	(L"w:paperSrc");
+        XMLTools::XMLElement footnotePr(L"w:footnotePr");
+        XMLTools::XMLElement endnotePr	(L"w:endnotePr");
+        XMLTools::XMLElement pgNumType	(L"w:pgNumType");
+
+		m_nColumns	= 0;
+		m_mapWidths.clear();
+		m_mapSpaces.clear();
+		_pgWidth	= 12240;
+		_marLeft	= 1800;
+		_marRight	= 1800;
+		_type		= L"nextPage";
+		bool bEvenlySpaced = false;
+
 		//MUST be ignored if the section doesn't have page number restart enabled.([MS-DOC] - v20101113. page 152)
 		bool bWasSprmSFPgnRestart = false;
 		std::wstring wsSprmSPgnStart;
 		int nProperty = 0; // for unknown
 
-		for (std::vector<SinglePropertyModifier>::iterator iter = sepx->grpprl->begin(); iter != sepx->grpprl->end(); ++iter)
+		for (std::vector<SinglePropertyModifier>::iterator iter = properties.begin(); iter != properties.end(); ++iter)
 		{
 			switch (iter->OpCode)
 			{
@@ -366,9 +385,6 @@ namespace DocFileFormat
 			{
 				m_nColumns = static_cast<int> (FormatUtils::BytesToInt16 (iter->Arguments, 0, iter->argumentsSize) + 1);
 
-				RELEASEARRAYOBJECTS (m_arrSpace);					
-				m_arrSpace = new short [m_nColumns];
-
                 appendValueAttribute (&cols, L"w:num", FormatUtils::IntToWideString (m_nColumns));
 			}
 			break;
@@ -381,54 +397,82 @@ namespace DocFileFormat
 
 			case sprmOldSDxaColWidth:
 			case sprmSDxaColWidth:
-			{				
-				if (m_nColumns)	// there is at least one width set, so create the array
-				{
-					if (nullptr == m_arrWidth)
-						m_arrWidth = new short[m_nColumns];
-
-					unsigned char nInd = iter->Arguments[0];
-					if (nInd < m_nColumns)
-					{
-						m_arrWidth[nInd] = FormatUtils::BytesToInt16(iter->Arguments, 1, iter->argumentsSize);
-					}
-				}
+			{
+				if ( iter->argumentsSize > 2 )
+					m_mapWidths[iter->Arguments[0]] = FormatUtils::BytesToInt16( iter->Arguments, 1, iter->argumentsSize );
 			}
 			break;
 
 			case sprmOldSDxaColSpacing:
 			case sprmSDxaColSpacing:
 			{
-				// there is at least one space set, so create the array
-				if (m_nColumns)
-				{
-					if (nullptr == m_arrSpace)
-						m_arrSpace = new short[m_nColumns];
+				if ( iter->argumentsSize > 2 )
+					m_mapSpaces[iter->Arguments[0]] = FormatUtils::BytesToInt16( iter->Arguments, 1, iter->argumentsSize );
+			}break;
 
-					unsigned char nInd = iter->Arguments[0];
-					if (nInd < m_nColumns)
-					{
-						m_arrSpace[nInd] = FormatUtils::BytesToInt16(iter->Arguments, 1, iter->argumentsSize);
-					}
-				}
+			case sprmSFEvenlySpaced:
+			{
+				bEvenlySpaced = iter->argumentsSize > 0 && iter->Arguments[0] != 0;
+			}break;
+
+			case sprmSFEndnote:
+			{
+				// the notes of this section come with those of the next one
+				if ( iter->argumentsSize > 0 && iter->Arguments[0] == 0 )
+					appendValueElement( node, L"noEndnote", std::wstring(), true );
+			}break;
+
+			case sprmSTextFlow:
+			{
+				const unsigned short nFlow = FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize );
+				if ( nFlow > 0 && nFlow < 6 )
+					appendValueElement( node, L"textDirection", FormatUtils::MapValueToWideString( nFlow, &Global::TextFlowMap[0][0], 6, 6 ), true );
+			}break;
+
+			case sprmSDmPaperReq:
+			{
+				const unsigned short nCode = FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize );
+				if ( nCode > 0 )
+					appendValueAttribute( &pgSz, L"w:code", nCode );
+			}break;
+
+			case sprmSPgbProp:
+			{
+				int val = FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize );
+				int pgbApplyTo		= FormatUtils::GetIntFromBits(val, 0 , 3);
+				int pgbPageDepth	= FormatUtils::GetIntFromBits(val, 3 , 2);
+				int pgbOffsetFrom	= FormatUtils::GetIntFromBits(val, 5 , 3);
+
+				if (pgbOffsetFrom == 0x1) //else default from text
+					appendValueAttribute( &pgBorders, L"w:offsetFrom", L"page" );
+
+				if (pgbPageDepth == 0x1) //else default in front of the text
+					appendValueAttribute( &pgBorders, L"w:zOrder", L"back" );
+
+				if (pgbApplyTo == 0x0)
+					appendValueAttribute( &pgBorders, L"w:display", L"allPages" );
+				else if (pgbApplyTo == 0x1)
+					appendValueAttribute( &pgBorders, L"w:display", L"firstPage" );
+				else
+					appendValueAttribute( &pgBorders, L"w:display", L"notFirstPage" );
 			}break;
 
 			case sprmSFBiDi:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"bidi", true );
+                appendFlagElement (node, *iter, L"bidi", true );
 			}break;
 
 			case sprmOldSFTitlePage:
 			case sprmSFTitlePage:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"titlePg", true );
+                appendFlagElement (node, *iter, L"titlePg", true );
 			}break;
 
 			case sprmSFProtected:
 			{
 				// the part of a protected form that anybody may change
 				if ( iter->argumentsSize > 0 && iter->Arguments[0] != 0 )
-					appendValueElement( m_pXmlNode, L"formProt", L"0", true );
+					appendValueElement( node, L"formProt", L"0", true );
 			}break;
 
 			case sprmSLBetween:
@@ -439,7 +483,7 @@ namespace DocFileFormat
 
 			case sprmSFRTLGutter:
 			{
-                appendFlagElement (m_pXmlNode, *iter, L"rtlGutter", true );
+                appendFlagElement (node, *iter, L"rtlGutter", true );
 			}break;
 				
 			case sprmOldSBkc:
@@ -451,12 +495,37 @@ namespace DocFileFormat
 
 			case sprmOldSVjc:
 			case sprmSVjc:
-                appendValueElement (m_pXmlNode, L"vAlign", FormatUtils::MapValueToWideString( iter->Arguments[0], &TextVerticalAlignment[0][0], 4, 7 ), true );
+                appendValueElement (node, L"vAlign", FormatUtils::MapValueToWideString( iter->Arguments[0], &TextVerticalAlignment[0][0], 4, 7 ), true );
 				break;
 
 			case sprmOldSNfcPgn:
 			case sprmSNfcPgn:
                 appendValueAttribute( &pgNumType, L"w:fmt", NumberingMapping::GetNumberFormatWideString( iter->Arguments[0] ) );
+				break;
+
+			case sprmScnsPgn:
+			{
+				static const wchar_t* arSeparator[] = { L"hyphen", L"period", L"colon", L"emDash", L"enDash" };
+				if ( iter->argumentsSize > 0 && iter->Arguments[0] > 0 && iter->Arguments[0] < 5 )
+					appendValueAttribute( &pgNumType, L"w:chapSep", std::wstring( arSeparator[iter->Arguments[0]] ) );
+			}break;
+
+			case sprmSiHeadingPgn:
+			{
+				if ( iter->argumentsSize > 0 && iter->Arguments[0] > 0 && iter->Arguments[0] < 10 )
+					appendValueAttribute( &pgNumType, L"w:chapStyle", iter->Arguments[0] );
+			}break;
+
+			case sprmSDxaLnn:
+			{
+				const unsigned short nDistance = FormatUtils::BytesToUInt16( iter->Arguments, 0, iter->argumentsSize );
+				if ( nDistance > 0 )
+					appendValueAttribute( &lnNumType, L"w:distance", nDistance );
+			}break;
+
+			case sprmSPgnStart32:
+				// follows the short one, which can't hold large numbers
+				wsSprmSPgnStart				=	FormatUtils::IntToWideString( FormatUtils::BytesToInt32( iter->Arguments, 0, iter->argumentsSize ) );
 				break;
 
 			case sprmOldSPgnStart:
@@ -529,72 +598,68 @@ namespace DocFileFormat
             appendValueAttribute( &pgNumType, L"w:start", wsSprmSPgnStart );
 
 		// build the columns
-		if (m_arrWidth && m_nColumns > 0)
+		m_nColumns = (std::min)( m_nColumns, 45 );
+		if (!m_mapWidths.empty() && !bEvenlySpaced && m_nColumns > 0)
 		{
-            XMLTools::XMLAttribute equalWidth( L"w:equalWidth", L"0" );
-			cols.AppendAttribute( equalWidth );
+			cols.AppendAttribute( L"w:equalWidth", L"0" );
 
 			//calculate the width of the last column:
 			//the last column width is not written to the document because it can be calculated.
-			if (0 == m_arrWidth [m_nColumns - 1])
+			if (0 == m_mapWidths[m_nColumns - 1])
 			{
 				short lastColWidth = (short)( _pgWidth - _marLeft - _marRight );
 
 				for (int i = 0; i < m_nColumns - 1; ++i)
 				{
-					lastColWidth -= m_arrSpace[i];
-					lastColWidth -= m_arrWidth[i];
+					lastColWidth -= m_mapSpaces[i];
+					lastColWidth -= m_mapWidths[i];
 				}
 
-				m_arrWidth [m_nColumns - 1] = lastColWidth;
+				m_mapWidths[m_nColumns - 1] = lastColWidth;
 			}
 
 			for (int i = 0; i < m_nColumns; ++i)
 			{
-                XMLTools::XMLElement	col		(L"w:col");
-                XMLTools::XMLAttribute	w		(L"w:w",		FormatUtils::IntToWideString (m_arrWidth[i]));
-                XMLTools::XMLAttribute	space	(L"w:space",	FormatUtils::IntToWideString (m_arrSpace[i]));
-
-				col.AppendAttribute (w);
-				col.AppendAttribute (space);
-				cols.AppendChild	(col);
+				XMLTools::XMLElement col( L"w:col" );
+				col.AppendAttribute( L"w:w", FormatUtils::IntToWideString( m_mapWidths[i] ) );
+				if (m_mapSpaces.find( i ) != m_mapSpaces.end())
+					col.AppendAttribute( L"w:space", FormatUtils::IntToWideString( m_mapSpaces[i] ) );
+				cols.AppendChild( col );
 			}
 		}
 
-        appendValueElement (m_pXmlNode, L"type", _type, true );
+        appendValueElement (node, L"type", _type, true );
 
 		if (footnotePr.GetChildCount())
-			m_pXmlNode->AppendChild (footnotePr);
+			node->AppendChild (footnotePr);
 
 		if (endnotePr.GetChildCount())
-			m_pXmlNode->AppendChild (endnotePr);
+			node->AppendChild (endnotePr);
 
 		if (pgSz.GetAttributeCount())
-			m_pXmlNode->AppendChild (pgSz);
+			node->AppendChild (pgSz);
 
 		if (pgBorders.GetChildCount())
-			m_pXmlNode->AppendChild (pgBorders);
+			node->AppendChild (pgBorders);
 
 		if (pgMar.GetAttributeCount())
-			m_pXmlNode->AppendChild (pgMar);
+			node->AppendChild (pgMar);
 
 		if (lnNumType.GetAttributeCount())
-			m_pXmlNode->AppendChild (lnNumType);
+			node->AppendChild (lnNumType);
 
 		if (paperSrc.GetAttributeCount())
-			m_pXmlNode->AppendChild (paperSrc);
+			node->AppendChild (paperSrc);
 
 		if (cols.GetAttributeCount() || cols.GetChildCount())
-			m_pXmlNode->AppendChild (cols);
+			node->AppendChild (cols);
 
 		if (docGrid.GetAttributeCount())
-			m_pXmlNode->AppendChild (docGrid);
+			node->AppendChild (docGrid);
 
 		if (pgNumType.GetAttributeCount())
-			m_pXmlNode->AppendChild (pgNumType);
+			node->AppendChild (pgNumType);
 
-		if (m_pXmlWriter)
-			m_pXmlWriter->WriteString (m_pXmlNode->GetXMLString() );
 	}
 
     void SectionPropertiesMapping::AppendRef (XMLTools::XMLElement *parent, const std::wstring& element, const std::wstring& refType, const std::wstring& refId)

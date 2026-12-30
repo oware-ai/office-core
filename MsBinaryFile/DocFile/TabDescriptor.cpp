@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TabDescriptor.h"
 
 namespace DocFileFormat
@@ -42,6 +47,6 @@ namespace DocFileFormat
 		jc(0), tlc(0)
 	{
 		this->jc = b & 0x07;
-		this->tlc = b >> 3;
+		this->tlc = ( b >> 3 ) & 0x07; // the other bits are unused
 	}
 }

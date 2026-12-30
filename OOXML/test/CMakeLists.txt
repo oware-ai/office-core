@@ -128,6 +128,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_charts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_sheets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_word_formatting.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_word_settings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_presentations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_word_shapes.cpp

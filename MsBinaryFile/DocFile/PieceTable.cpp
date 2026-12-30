@@ -411,6 +411,16 @@ namespace DocFileFormat
 		return result;
 	}
 
+	void PieceTable::Change(ParagraphPropertyExceptions& papx, const std::vector<SinglePropertyModifier>& changes)
+	{
+		ChangeParagraph(papx, changes);
+	}
+
+	void PieceTable::Change(CharacterPropertyExceptions& chpx, const std::vector<SinglePropertyModifier>& changes)
+	{
+		ChangeCharacters(chpx, changes);
+	}
+
 	ParagraphPropertyExceptions* PieceTable::ApplyModifier(ParagraphPropertyExceptions* papx, unsigned short prm)
 	{
 		if (!papx || !papx->grpprl || prm == 0) return papx;

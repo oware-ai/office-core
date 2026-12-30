@@ -41,6 +41,8 @@
 #include "TableMapping.h"
 #include "TablePropertiesMapping.h"
 
+#include <algorithm>
+
 namespace DocFileFormat
 {
 	TableCell::TableCell( DocumentMapping* _documentMapping, int _cp, unsigned int _depth) : cp(_cp), depth(_depth), documentMapping(_documentMapping)
@@ -210,7 +212,7 @@ namespace DocFileFormat
 		cells.clear();
 	}
 
-	void TableRow::Convert(IMapping* mapping, const std::vector<short>* grid, bool bFirstRow, bool bLastRow)
+	void TableRow::Convert(IMapping* mapping, const std::vector<short>* grid, const TableRowPropertiesMapping* firstRow, bool bFirstRow, bool bLastRow)
 	{
 		if ( mapping != nullptr )
 		{
@@ -236,7 +238,7 @@ namespace DocFileFormat
 			std::vector<CharacterPropertyExceptions*>* chpxs = documentMapping->m_document->GetCharacterPropertyExceptions( fcRowEnd, fcRowEnd + 1 );
 			if (chpxs)
 			{
-				TableRowPropertiesMapping trpMapping( documentMapping->GetXMLWriter(), *(chpxs->begin()) );
+				TableRowPropertiesMapping trpMapping( documentMapping->GetXMLWriter(), documentMapping->m_document, *(chpxs->begin()), firstRow );
 				tapx.Convert( &trpMapping );
 			}
 
@@ -662,10 +664,21 @@ namespace DocFileFormat
 		documentMapping->_lastValidPapx = papxBackup;
 		documentMapping->_lastValidSepx = sepxBackup;
 
+		XMLTools::CStringXmlWriter unused;
+		TableRowPropertiesMapping firstRow( &unused, documentMapping->m_document, nullptr, nullptr );
+		row1Tapx.Convert( &firstRow );
+
+		const bool inPositionedTable = documentMapping->_inPositionedTable;
+		documentMapping->_inPositionedTable = row1Tapx.grpprl->end() != std::find_if( row1Tapx.grpprl->begin(), row1Tapx.grpprl->end(), []( const SinglePropertyModifier& property )
+		{
+			return property.OpCode == sprmTPc || property.OpCode == sprmTDxaAbs || property.OpCode == sprmTDyaAbs;
+		} );
+
 		for ( size_t i = 0; i < rows.size(); ++i)
 		{
-			rows[i].Convert( mapping, &grid, (i == 0), (i + 1 == rows.size()) );
+			rows[i].Convert( mapping, &grid, &firstRow, (i == 0), (i + 1 == rows.size()) );
 		}
+		documentMapping->_inPositionedTable = inPositionedTable;
 
 		//close w:tbl
         documentMapping->GetXMLWriter()->WriteNodeEnd( L"w:tbl" );

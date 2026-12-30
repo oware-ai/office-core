@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "IVisitable.h"
@@ -93,6 +98,8 @@ namespace DocFileFormat
 		BorderCode( const BorderCode& bc );
         unsigned char GetType() const { return brcType; }
         bool GetNil() {return fNil;}
+		/// The colour is stored apart from borders that can only have one of 16 colours
+		void SetColor( const unsigned char* bytes, int size );
 
 		bool operator == ( const BorderCode& bc );
 		bool operator != ( const BorderCode& bc );

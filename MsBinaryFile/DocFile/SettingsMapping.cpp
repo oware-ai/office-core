@@ -159,7 +159,7 @@ namespace DocFileFormat
 
 		if ( dop->zkSaved != 0 )
 		{
-			m_oXmlWriter.WriteAttribute( L"w:val",  FormatUtils::MapValueToWideString( dop->zkSaved, &ZoomTypeMap[0][0], 3, 9 ) );
+			m_oXmlWriter.WriteAttribute( L"w:val",  FormatUtils::MapValueToWideString( dop->zkSaved, &ZoomTypeMap[0][0], 4, 9 ) );
 		}
 		m_oXmlWriter.WriteNodeEnd( L"",  TRUE );
 
@@ -293,7 +293,7 @@ namespace DocFileFormat
 		{
 			appendValueElement( &oNotePr, L"numStart", FormatUtils::IntToWideString( nStart ), true );
 		}
-		if ( nRestart != 0 )
+		if ( nRestart > 0 && nRestart < 3 )
 		{
 			appendValueElement( &oNotePr, L"numRestart", FormatUtils::MapValueToWideString( nRestart, &FootnoteRestartCodeMap[0][0], 3, 11 ), true );
 		}

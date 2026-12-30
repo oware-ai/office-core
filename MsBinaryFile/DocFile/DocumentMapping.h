@@ -103,7 +103,7 @@ namespace DocFileFormat
 		int writeParagraph( int cp, int cpEnd ); 
 		int writeParagraphParts( int cp, int cpEnd, int cpParagraphEnd, bool sectionEnd );
 		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0, int cpParagraphEnd = -1 );
-		void writeRevisionBegin( const std::wstring& name, const RevisionData& rev );
+		void writeRevisionBegin( const std::wstring& name, short author, const DateAndTime& date );
 		int writeRun( std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp );
 		int	writeText			( std::vector<wchar_t>* chars, int initialCp, CharacterPropertyExceptions* chpx, bool writeDeletedText );
 		void writeParagraphRsid	( const ParagraphPropertyExceptions* papx );
@@ -190,6 +190,7 @@ namespace DocFileFormat
 		int								_cacheListNum;
 
 		std::wstring					_paraId;
+		bool							_inPositionedTable = false; // the paragraphs of such a table repeat its position
 		
 		struct fieldLevels
 		{

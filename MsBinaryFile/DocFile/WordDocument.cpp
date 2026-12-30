@@ -309,6 +309,12 @@ namespace DocFileFormat
 				bDocumentCodePage = true;
 			}
 		}
+		if (nWordVersion > 0 && (!TableStream || TableStream->size() < 1))
+		{
+			// old versions have everything in one stream
+			RELEASEOBJECT(TableStream);
+			m_pStorage->GetStream (L"WordDocument", &TableStream);
+		}
 		if (TableStream)
 		{
 			DocProperties = new WordDocumentProperties(FIB, TableStream);
@@ -345,12 +351,6 @@ namespace DocFileFormat
 		catch (...)
 		{
 			DataStream = nullptr;
-		}
-
-		if (TableStream->size() < 1 && nWordVersion > 0)
-		{
-			RELEASEOBJECT(TableStream);
-			m_pStorage->GetStream (L"WordDocument", &TableStream);
 		}
 
 		RevisionAuthorTable	= new StringTable<WideString>		(TableStream, FIB->m_FibWord97.fcSttbfRMark,		FIB->m_FibWord97.lcbSttbfRMark,			nWordVersion);
@@ -947,6 +947,15 @@ namespace DocFileFormat
 		RELEASEOBJECT(DataStream);
 		RELEASEOBJECT(TableStream);
 		RELEASEOBJECT(WordDocumentStream);
+	}
+
+	void WordDocument::AppendRevision(XMLTools::XMLElement& element, short author, const DateAndTime& date)
+	{
+		WideString* name = RevisionAuthorTable ? dynamic_cast<WideString*>(RevisionAuthorTable->operator[](author)) : nullptr;
+
+		element.AppendAttribute(L"w:id", FormatUtils::IntToWideString(++RevisionId));
+		element.AppendAttribute(L"w:author", name ? FormatUtils::XmlEncode(*name) : L"");
+		if (date.isSet()) element.AppendAttribute(L"w:date", date.getString());
 	}
 
 	int WordDocument::GetParagraphMark(int cp)

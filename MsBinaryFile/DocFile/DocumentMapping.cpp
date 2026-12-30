@@ -339,6 +339,7 @@ namespace DocFileFormat
 			if ( papx && ( paragraphState & START_PARAGRAPH ) )
 			{
 				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi, findValidSepx((std::max)(cpEnd, cpParagraphEnd)), _sectionNr);
+				oMapping.SetInPositionedTable(_inPositionedTable);
 				papx->Convert(&oMapping);
 
 				m_context->_docx->_isSectionPageBreak = oMapping.get_section_page_break();
@@ -353,6 +354,7 @@ namespace DocFileFormat
 			if ( papx && ( paragraphState & START_PARAGRAPH ) )
 			{
 				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi);
+				oMapping.SetInPositionedTable(_inPositionedTable);
 				papx->Convert(&oMapping);
 			}
 		}
@@ -450,15 +452,13 @@ namespace DocFileFormat
         m_pXmlWriter->WriteNodeEnd(L"", true, false);
 	}
 
-	void DocumentMapping::writeRevisionBegin(const std::wstring& name, const RevisionData& rev)
+	void DocumentMapping::writeRevisionBegin(const std::wstring& name, short author, const DateAndTime& date)
 	{
-		WideString* author = m_document->RevisionAuthorTable ? dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt)) : nullptr;
+		XMLTools::XMLElement revision(name);
+		m_document->AppendRevision(revision, author, date);
 
-		m_pXmlWriter->WriteNodeBegin(name, true);
-		m_pXmlWriter->WriteAttribute(L"w:id", FormatUtils::IntToWideString(++m_document->RevisionId));
-		m_pXmlWriter->WriteAttribute(L"w:author", author ? FormatUtils::XmlEncode(*author) : L"");
-		m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
-		m_pXmlWriter->WriteNodeEnd(L"", true, false);
+		std::wstring xml = revision.GetXMLString(); // without its end
+		m_pXmlWriter->WriteString(xml.substr(0, xml.rfind(L"/>")) + L">");
 	}
 
 	// Writes a run with the given characters and CHPX
@@ -472,13 +472,21 @@ namespace DocFileFormat
 		{
 			RevisionData rev = RevisionData(chpx);
 
+			if (1 == chars->size() && (TextMark::ParagraphEnd == chars->front() || TextMark::CellOrRowMark == chars->front()))
+			{
+				// the changes of an end mark are properties of the paragraph
+				rev.Type = NoRevision;
+				rev.IsChanged = false;
+			}
+
 			if (Deleted == rev.Type)
 			{
-				writeRevisionBegin(L"w:del", rev);
+				if (rev.WasInserted) writeRevisionBegin(L"w:ins", rev.InsertedMark.Isbt, rev.InsertedMark.Dttm);
+				writeRevisionBegin(L"w:del", rev.Isbt, rev.Dttm);
 			}
 			else if ( rev.Type == Inserted )
 			{
-				writeRevisionBegin(L"w:ins", rev);
+				writeRevisionBegin(L"w:ins", rev.Isbt, rev.Dttm);
 			}
 
 			//start run
@@ -535,6 +543,7 @@ namespace DocFileFormat
 			if (Deleted == rev.Type)
 			{
                 m_pXmlWriter->WriteNodeEnd(L"w:del");
+				if (rev.WasInserted) m_pXmlWriter->WriteNodeEnd(L"w:ins");
 			}
 			else if (Inserted == rev.Type)
 			{
@@ -915,8 +924,16 @@ namespace DocFileFormat
 				XMLTools::XMLElement elem(L"w:br");
 				//СЗ в МРФ Техноград о предоставлении ТП 1 квартал 2019_MO_Q31.doc
 				//Документ на бланке 2.doc
-                elem.AppendAttribute(L"w:type", L"textWrapping");
-                elem.AppendAttribute(L"w:clear", L"all");
+				for (const SinglePropertyModifier& property : *chpx->grpprl)
+				{
+					// where the text goes on next to pictures and frames
+					static const wchar_t* sides[] = { L"left", L"right", L"all" };
+					if (property.OpCode != sprmCLbcCRJ || property.argumentsSize < 1 || property.Arguments[0] < 1 || property.Arguments[0] > 3) continue;
+
+					elem.AppendAttribute(L"w:type", L"textWrapping");
+					elem.AppendAttribute(L"w:clear", sides[property.Arguments[0] - 1]);
+					break;
+				}
 
 				m_pXmlWriter->WriteString(elem.GetXMLString());
 			}
@@ -1723,7 +1740,7 @@ namespace DocFileFormat
 		TablePropertyExceptions tapx( findValidPapx( fcRowEnd ), m_document->DataStream, m_document->nWordVersion);
 
 		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions( fcRowEnd, fcRowEnd + 1 );
-		TableRowPropertiesMapping* trpMapping = new TableRowPropertiesMapping( m_pXmlWriter, *(chpxs->begin()) );
+		TableRowPropertiesMapping* trpMapping = new TableRowPropertiesMapping( m_pXmlWriter, m_document, *(chpxs->begin()), nullptr );
 		tapx.Convert( trpMapping );
 		
 		RELEASEOBJECT( trpMapping );

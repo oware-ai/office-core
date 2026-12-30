@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "DateAndTime.h"
@@ -47,6 +52,13 @@ namespace DocFileFormat
 		Changed
 	} RevisionType;
 
+	// Who made a change, and when
+	struct RevisionMark
+	{
+		short Isbt = 0;
+		DateAndTime Dttm;
+	};
+
 	class RevisionData
 	{
 		friend class CharacterPropertiesMapping;
@@ -61,6 +73,10 @@ namespace DocFileFormat
 		/// Collects the revision data of a CHPX
 		RevisionData(CharacterPropertyExceptions* chpx);
 
+		/// The properties before a tracked change of the formatting, and what was changed since then.
+		/// Returns false if there is no such change
+		static bool Split( const std::vector<SinglePropertyModifier>& properties, std::vector<SinglePropertyModifier>& before, std::vector<SinglePropertyModifier>& after, RevisionMark& mark );
+
 	private:
 		DateAndTime Dttm;
 		short Isbt;
@@ -69,5 +85,10 @@ namespace DocFileFormat
 		int RsidDel;
 		int RsidProp;
 		int Rsid;
+
+		bool IsChanged = false;		//the formatting, also of text that was inserted or deleted
+		RevisionMark ChangedMark;
+		bool WasInserted = false;	//text that was inserted before it was deleted
+		RevisionMark InsertedMark;
 	};
 }

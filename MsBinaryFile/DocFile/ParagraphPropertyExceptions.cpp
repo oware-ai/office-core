@@ -40,6 +40,9 @@
 
 #include "ParagraphPropertyExceptions.h"
 
+#include <algorithm>
+#include <cstdint>
+
 namespace DocFileFormat
 {
 	ParagraphPropertyExceptions::ParagraphPropertyExceptions() : PropertyExceptions(), istd(0)
@@ -251,7 +254,8 @@ namespace DocFileFormat
 				if( (iter->OpCode == sprmPHugePapx ) || ( (int)iter->OpCode == 0x6646 ) )
 				{
 					unsigned int fc = FormatUtils::BytesToUInt32(iter->Arguments, 0, iter->argumentsSize );
-					reader = new VirtualStreamReader( dataStream, (int)fc, nWordVersion);
+					if ( dataStream == nullptr || fc >= dataStream->size() ) break;
+					reader = new VirtualStreamReader( dataStream, fc, nWordVersion);
 
 					//parse the size of the external grpprl
 					unsigned char* sizebytes = reader->ReadBytes( 2, true );
@@ -259,6 +263,10 @@ namespace DocFileFormat
 					unsigned int grpprlsize = FormatUtils::BytesToUInt16( sizebytes, 0, 2 );
 
 					RELEASEARRAYOBJECTS( sizebytes );
+
+					//a damaged file can have less than it says
+					const uint64_t streamSize = dataStream ? dataStream->size() : 0;
+					grpprlsize = (unsigned int)(std::min)((uint64_t)grpprlsize, streamSize > (uint64_t)fc + 2 ? streamSize - fc - 2 : 0);
 
 					//parse the external grpprl
 					unsigned char* grpprlBytes = reader->ReadBytes( grpprlsize, true );

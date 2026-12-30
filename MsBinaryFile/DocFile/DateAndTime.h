@@ -66,6 +66,8 @@ namespace DocFileFormat
 		DateAndTime( unsigned char* bytes, int size );
 		DateAndTime& operator=(const DateAndTime& oSrc);
 		std::wstring getString() const;
+		/// false if no date was stored
+		bool isSet() const { return month > 0 && day > 0; }
 
       private:
 		void setDefaultValues();

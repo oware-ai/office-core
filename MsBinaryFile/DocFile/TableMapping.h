@@ -93,7 +93,7 @@ namespace DocFileFormat
 		void AddCell( const TableCell& _tableCell );
 		bool IsEmpty() const;
 		void Clear();
-		void Convert( IMapping* mapping, const std::vector<short>* grid, bool bFirstRow = true, bool bLastRow = true);
+		void Convert( IMapping* mapping, const std::vector<short>* grid, const TableRowPropertiesMapping* firstRow, bool bFirstRow = true, bool bLastRow = true);
 		~TableRow();
 
 	private:

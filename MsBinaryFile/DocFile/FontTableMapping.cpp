@@ -90,6 +90,8 @@ namespace DocFileFormat
 			}
 
 			//panose
+			if ( font->panoseSize > 0 )
+			{
             m_pXmlWriter->WriteNodeBegin( L"w:panose1", TRUE );
 
             std::wstring wstr( L"" );
@@ -102,6 +104,7 @@ namespace DocFileFormat
             m_pXmlWriter->WriteAttribute( L"w:val", wstr);
             m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
             m_pXmlWriter->WriteNodeEnd( L"w:panose1" );
+			}
 
 			//charset
             m_pXmlWriter->WriteNodeBegin( L"w:charset", TRUE );
