@@ -1487,6 +1487,19 @@ void CRecordShapeContainer::ReadFromStream(SRecordHeader &oHeader, POLE::Stream 
     CRecordsContainer::ReadFromStream(oHeader, pStream);
 }
 
+// If a master has a placeholder of this type in this place
+static bool HasPlaceholderAt(const std::multimap<int, CElementPtr>& mapPlaceholders, int nType, const CRecordClientAnchor& oAnchor)
+{
+    const auto range = mapPlaceholders.equal_range(nType);
+    return std::any_of(range.first, range.second, [&oAnchor](const std::pair<const int, CElementPtr>& placeholder)
+    {
+        const CElementPtr& pElement = placeholder.second;
+        return pElement && pElement->m_bAnchorEnabled &&
+               std::abs(pElement->m_rcAnchor.left - oAnchor.m_oBounds.Left) <= 1 && std::abs(pElement->m_rcAnchor.top - oAnchor.m_oBounds.Top) <= 1 &&
+               std::abs(pElement->m_rcAnchor.right - oAnchor.m_oBounds.Right) <= 1 && std::abs(pElement->m_rcAnchor.bottom - oAnchor.m_oBounds.Bottom) <= 1;
+    });
+}
+
 static CElementPtr FindRoundTripPlaceholder(const std::vector<CElementPtr>& arElements, int type)
 {
     for (const CElementPtr& pElement : arElements)
@@ -1791,18 +1804,28 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
             pPlaceholder->isOnSlide = true;
         pElement->m_pRoundTripPlaceholder = pPlaceholder;
     }
-    //meta placeholders
+    // A field makes a shape a placeholder only if the file doesn't tell its placeholders: on masters, and on slides in the
+    // place of the placeholder of the master, as LibreOffice writes them. Any other shape is a text box with a field.
+    std::vector<CRecordClientAnchor*> oArrayFieldAnchor;
+    GetRecordsByType(&oArrayFieldAnchor, true, true);
+    const auto isPlaceholder = [&](int nType)
+    {
+        if (!oArrayPlaceHolder.empty() || !oArrayHFPlaceholder.empty()) return false;
+        if (!pSlide) return true;
+        return !oArrayFieldAnchor.empty() && ((pLayout && HasPlaceholderAt(pLayout->m_mapPlaceholders, nType, *oArrayFieldAnchor[0])) ||
+                                              (pTheme && HasPlaceholderAt(pTheme->m_mapPlaceholders, nType, *oArrayFieldAnchor[0])));
+    };
     std::vector<CRecordFooterMetaAtom*> oArrayFooterMeta;
 
     GetRecordsByType(&oArrayFooterMeta, true, true);
     if (0 < oArrayFooterMeta.size())
     {
-        pElement->m_lPlaceholderType = PT_MasterFooter;
+        if (isPlaceholder(PT_MasterFooter)) pElement->m_lPlaceholderType = PT_MasterFooter;
         pElement->m_lPlaceholderUserStr	= oArrayFooterMeta[0]->m_nPosition;
     }
     std::vector<CRecordSlideNumberMetaAtom*> oArraySlideNumberMeta;
     GetRecordsByType(&oArraySlideNumberMeta, true, true);
-    if (0 < oArraySlideNumberMeta.size())
+    if (0 < oArraySlideNumberMeta.size() && isPlaceholder(PT_MasterSlideNumber))
     {
         pElement->m_lPlaceholderType = PT_MasterSlideNumber;
     }
@@ -1810,7 +1833,7 @@ CElementPtr CRecordShapeContainer::GetElement (bool  /*inGroup*/, CExMedia* pMap
     GetRecordsByType(&oArrayDateMeta, true, true);
     if (0 < oArrayDateMeta.size())
     {
-        pElement->m_lPlaceholderType		= PT_MasterDate;
+        if (isPlaceholder(PT_MasterDate)) pElement->m_lPlaceholderType = PT_MasterDate;
 
         CRecordDateTimeMetaAtom* format_data = dynamic_cast<CRecordDateTimeMetaAtom*>(oArrayDateMeta[0]);
         if (format_data)

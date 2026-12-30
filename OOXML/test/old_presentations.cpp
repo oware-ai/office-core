@@ -198,3 +198,41 @@ TEST(OldPresentations, handles_of_callouts)
 		"<a:gd name=\"adj2\" fmla=\"val -8333\"/><a:gd name=\"adj3\" fmla=\"val 18750\"/><a:gd name=\"adj4\" fmla=\"val -16667\"/>"
 		"<a:gd name=\"adj5\" fmla=\"val 112500\"/><a:gd name=\"adj6\" fmla=\"val -10000\"/></a:avLst></a:prstGeom>" });
 }
+
+// Text boxes with a field stay text boxes, and a title with a field stays a title
+TEST(OldPresentations, text_boxes_with_fields)
+{
+	const std::string slide = Converted(L"kept_fields").Slide(1);
+	const std::string number = Element(slide, "name=\"Number box\"", "p:sp"), page = Element(slide, "name=\"Page box\"", "p:sp");
+	const std::string date = Element(slide, "name=\"Date box\"", "p:sp"), title = Element(slide, "name=\"Title 1\"", "p:sp");
+	ExpectParts(number, { "type=\"slidenum\"" });
+	ExpectParts(page, { "<a:t>Page </a:t>", "type=\"slidenum\"", "<a:t> here</a:t>" });
+	ExpectParts(date, { "type=\"datetime4\"" });
+	for (const std::string& box : { number, page, date })
+		EXPECT_EQ(box.find("<p:ph"), std::string::npos) << box;
+	ExpectParts(title, { "<p:ph type=\"ctrTitle\"/>", "type=\"slidenum\"", "<a:t> of * parts</a:t>" });
+}
+
+// Each layout has a copy of the background of the master in the file. Only a different one is its own.
+TEST(OldPresentations, background_of_layouts)
+{
+	const Presentation& presentation = Converted(L"kept_fields");
+	int own = 0;
+	for (int i = 1; i <= 11; ++i)
+	{
+		const std::string layout = presentation.Part({ L"slideLayouts", L"slideLayout" + std::to_wstring(i) + L".xml" });
+		ASSERT_FALSE(layout.empty()) << i;
+		if (layout.find("<p:bg>") == std::string::npos) continue;
+		++own;
+		ExpectParts(layout, { "<p:cSld name=\"Title and Content\">", "<a:srgbClr val=\"FFF2CC\"/>", "<a:srgbClr val=\"9DC3E6\"/>" });
+	}
+	EXPECT_EQ(own, 1);
+}
+
+TEST(OldPresentations, shows_shadows_and_handouts)
+{
+	const Presentation& presentation = Converted(L"kept_fields");
+	ExpectParts(presentation.Part({ L"presProps.xml" }), { "loop=\"1\" showNarration=\"0\" useTimings=\"0\"", "<p:custShow id=\"0\"/>", "<a:srgbClr val=\"00B050\"/>" });
+	ExpectParts(Element(presentation.Slide(1), "name=\"Perspective\"", "p:sp"), { "kx=\"800400\"", "sy=\"-23000\"", "algn=\"br\"" });
+	ExpectParts(presentation.Part({ L"handoutMasters", L"handoutMaster1.xml" }), { "<a:t>Handout head</a:t>", "<a:t>Company internal</a:t>" });
+}

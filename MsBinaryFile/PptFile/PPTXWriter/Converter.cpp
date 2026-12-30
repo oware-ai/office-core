@@ -1122,6 +1122,24 @@ namespace PPT
         }
     }
 
+    // The old format stores a copy of the background of the master in each layout
+    static bool IsSameBackground(const CBrush& oBrush1, const CBrush& oBrush2)
+    {
+        const auto isSameColor = [](const CColor& oColor1, const CColor& oColor2)
+        {
+            return oColor1.GetLONG_RGB() == oColor2.GetLONG_RGB() && oColor1.m_lSchemeIndex == oColor2.m_lSchemeIndex;
+        };
+        return oBrush1.Type == oBrush2.Type && isSameColor(oBrush1.Color1, oBrush2.Color1) && isSameColor(oBrush1.Color2, oBrush2.Color2) &&
+               oBrush1.Alpha1 == oBrush2.Alpha1 && oBrush1.Alpha2 == oBrush2.Alpha2 && oBrush1.TexturePath == oBrush2.TexturePath &&
+               oBrush1.TextureMode == oBrush2.TextureMode && oBrush1.LinearAngle == oBrush2.LinearAngle && oBrush1.Focus == oBrush2.Focus &&
+               oBrush1.ColorsPosition.size() == oBrush2.ColorsPosition.size() &&
+               std::equal(oBrush1.ColorsPosition.begin(), oBrush1.ColorsPosition.end(), oBrush2.ColorsPosition.begin(),
+                          [&isSameColor](const std::pair<CColor, double>& oStop1, const std::pair<CColor, double>& oStop2)
+                          {
+                              return isSameColor(oStop1.first, oStop2.first) && oStop1.second == oStop2.second;
+                          });
+    }
+
     void CPPTXWriter::WriteBackground(CStringWriter& oWriter, CRelsGenerator& oRels, CBrush& oBackground)
     {
         m_pShapeWriter->SetRelsGenerator(&oRels);
@@ -1253,7 +1271,8 @@ namespace PPT
             oWriter.WriteString(std::wstring(L" name=\"") + pLayout->m_sName + std::wstring(L"\""));
         oWriter.WriteString(std::wstring(L">"));
 
-        if (pLayout->m_bIsBackground)
+        const CThemePtr& pTheme = m_pDocument->m_arThemes[nIndexTheme];
+        if (pLayout->m_bIsBackground && !(pTheme->m_bIsBackground && IsSameBackground(pLayout->m_oBackground, pTheme->m_oBackground)))
         {
             WriteBackground(oWriter, oRels, pLayout->m_oBackground);
         }
@@ -1356,7 +1375,8 @@ namespace PPT
         if (nTreeEnd != std::wstring::npos)
             strLayout.insert(nTreeEnd, oShapes.GetData());
 
-        if (pLayout->m_bRoundTripBackground && strLayout.find(L"<p:bg>") == std::wstring::npos)
+        if (pLayout->m_bRoundTripBackground && strLayout.find(L"<p:bg>") == std::wstring::npos &&
+            !(pTheme->m_bIsBackground && IsSameBackground(pLayout->m_oBackground, pTheme->m_oBackground)))
         {
             CStringWriter oBackground;
             WriteBackground(oBackground, oRels, pLayout->m_oBackground);
