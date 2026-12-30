@@ -67,6 +67,7 @@
 
 #include <algorithm>
 #include <cwchar>
+#include "TitleCase.h"
 #include <map>
 #include <set>
 
@@ -127,6 +128,8 @@ namespace PPT
 
         oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"_rels" + FILE_SEPARATOR_STR + L".rels");
         strMemory = NSPPTXWriterConst::g_string_rels_presentation;
+        if (!m_xmlCustom.empty())
+            strMemory.insert(strMemory.rfind(L"</Relationships>"), L"<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties\" Target=\"docProps/custom.xml\"/>");
         oFile.WriteStringUTF8(strMemory);
         oFile.CloseFile();
 
@@ -145,7 +148,16 @@ namespace PPT
         WriteApp(oFile);
         oFile.CloseFile();
 
+        // custom
+        if (!m_xmlCustom.empty())
+        {
+            oFile.CreateFileW(m_strDestPath + FILE_SEPARATOR_STR + L"docProps" + FILE_SEPARATOR_STR + L"custom.xml");
+            oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + m_xmlCustom);
+            oFile.CloseFile();
+        }
+
         LoadComments();
+        RestoreTitles();
 
         // content types
         WriteContentTypes();
@@ -276,6 +288,8 @@ namespace PPT
             <Override PartName=\"/ppt/tableStyles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml\"/>\
             <Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\" />\
             <Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\" />";
+        if (!m_xmlCustom.empty())
+            strContentTypes += L"<Override PartName=\"/docProps/custom.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.custom-properties+xml\" />";
 
         int nIndexLayout = 1, nIndexTheme = 1;
 
@@ -1475,6 +1489,70 @@ xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""));
 
         strFile = L"slide" + std::to_wstring(nIndexSlide + 1) + L".xml.rels";
         oRels.SaveRels(strFileSlidePath + L"_rels" + FILE_SEPARATOR_STR + strFile);
+    }
+
+    void CPPTXWriter::RestoreTitles()
+    {
+        // The headings are in the language of the user, the slides are the last group that has their number
+        const std::vector<std::wstring>* pTitles = nullptr;
+        for (const auto& group : m_arTitlesOfParts)
+        {
+            if (!group.empty() && group.size() == m_pDocument->m_arSlides.size())
+                pTitles = &group;
+        }
+        if (!pTitles)
+            return;
+
+        for (size_t i = 0; i < pTitles->size(); ++i)
+        {
+            const CSlide* pSlide = m_pDocument->m_arSlides[i];
+            std::vector<CElementPtr> arElements = pSlide->m_arElements;
+            for (size_t nElement = 0; nElement < arElements.size(); ++nElement)
+            {
+                const CElementPtr pElement = arElements[nElement];
+                if (const CGroupElement* pGroup = dynamic_cast<const CGroupElement*>(pElement.get()))
+                    arElements.insert(arElements.end(), pGroup->m_pChildElements.begin(), pGroup->m_pChildElements.end());
+
+                CShapeElement* pShape = dynamic_cast<CShapeElement*>(pElement.get());
+                if (!pShape || !pShape->m_pShape)
+                    continue;
+                const int nType = pShape->m_lPlaceholderType;
+                if (PT_Title != nType && PT_CenterTitle != nType && PT_VerticalTitle != nType && PT_MasterTitle != nType && PT_MasterCenterTitle != nType)
+                    continue;
+
+                std::vector<CSpan*> arSpans;
+                std::vector<std::wstring*> arTexts;
+                for (CParagraph& paragraph : pShape->m_pShape->m_oText.m_arParagraphs)
+                {
+                    for (CSpan& span : paragraph.m_arSpans)
+                    {
+                        arSpans.push_back(&span);
+                        arTexts.push_back(&span.m_strText);
+                    }
+                }
+                if (!CTitleCase::Restore(arTexts, (*pTitles)[i]))
+                    continue;
+
+                // Text without own capitals follows the layout if that has them
+                bool bLayoutCaps = false;
+                if (0 <= pSlide->m_lThemeID && pSlide->m_lThemeID < (int)m_pDocument->m_arThemes.size())
+                {
+                    const auto& arLayouts = m_pDocument->m_arThemes[pSlide->m_lThemeID]->m_arLayouts;
+                    if (0 <= pSlide->m_lLayoutID && pSlide->m_lLayoutID < (int)arLayouts.size())
+                    {
+                        const std::wstring& strLayout = arLayouts[pSlide->m_lLayoutID]->m_oRoundTripLayout.xml;
+                        size_t nTitle = strLayout.find(L"type=\"title\"");
+                        if (std::wstring::npos == nTitle)
+                            nTitle = strLayout.find(L"type=\"ctrTitle\"");
+                        const size_t nCaps = std::wstring::npos == nTitle ? nTitle : strLayout.find(L"cap=\"all\"", nTitle);
+                        bLayoutCaps = std::wstring::npos != nCaps && nCaps < strLayout.find(L"</p:sp>", nTitle);
+                    }
+                }
+                for (CSpan* pSpan : arSpans)
+                    pSpan->m_bCaps = !bLayoutCaps;
+                break;
+            }
+        }
     }
 
     // The old comments are in the tags of the slides, their authors in the tags of the document

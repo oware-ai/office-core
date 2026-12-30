@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #include "../../Common/Utils/simple_xml_writer.h"
 
 #include "PropertySetStream.h"
@@ -63,11 +68,16 @@ namespace OLEPS
 		if (Version != 0x01 && Version != 0x00)
 			return;
 
-		*stream >> SystemIdentifier >> Clsid;
+		*stream >> Clsid >> NumPropertySets;
 
-		*stream >> NumPropertySets;
+		const bool bUsual = NumPropertySets == 0x01 || NumPropertySets == 0x02;
+		if (!bUsual)
+		{
+			stream->seekFromBegin(8);
+			*stream >> SystemIdentifier >> Clsid >> NumPropertySets;
+		}
 
-		if (SystemIdentifier == NumPropertySets)
+		if (!bUsual && SystemIdentifier == NumPropertySets)
 		{//oops 
 			_GUID_ Clsid2 = {};
 			_UINT32 reserved1 = 0, reserved2 = 0;
@@ -90,7 +100,18 @@ namespace OLEPS
 			_UINT32 Offset;
 			*stream >> FMTID >> Offset;
 
-			if (Offset < stream->getStreamSize())
+			if (Offset >= stream->getStreamSize())
+				continue;
+			if (ext && FMTID.Data1 == 0xD5CDD505 && FMTID.Data2 == 0x2E9C && FMTID.Data3 == 0x101B) // the properties of the user
+			{
+				const unsigned long position = stream->getStreamPointer();
+				std::vector<BYTE> data(stream->getStreamSize());
+				stream->seekFromBegin(0);
+				stream->read(data.data(), data.size());
+				stream->seekFromBegin(position);
+				custom_properties.Read(data, Offset);
+			}
+			else
 				property_sets_offsets.push_back(Offset);
 		}
 
@@ -117,6 +138,28 @@ namespace OLEPS
 	{
 		return 0 != property_sets.size() ? property_sets[0]->GetCodePage() : 0;
 	}
+	std::wstring PropertySetStream::GetCustom()
+	{
+		return custom_properties.GetXml();
+	}
+	std::vector<std::vector<std::wstring>> PropertySetStream::GetTitlesOfParts()
+	{
+		std::vector<std::vector<std::wstring>> result;
+		const auto headings = boost::dynamic_pointer_cast<PropertyVecHeadingPair>(GetProperty(HEADINGPAIR));
+		const auto titles = boost::dynamic_pointer_cast<PropertyVecString>(GetProperty(DOCPARTS));
+		if (!headings || !titles)
+			return result;
+		size_t start = 0;
+		for (const auto& heading : headings->values)
+		{
+			if (heading.headerParts < 0 || titles->values.size() - start < (size_t)heading.headerParts)
+				break;
+			const auto begin = titles->values.begin() + start;
+			result.emplace_back(begin, begin + heading.headerParts);
+			start += heading.headerParts;
+		}
+		return result;
+	}
 	std::wstring PropertySetStream::GetApp()
 	{
 		if (property_sets.empty()) return L"";
@@ -137,6 +180,13 @@ namespace OLEPS
 					CP_XML_NODE(L"Template")
 					{
 						CP_XML_CONTENT(prop->toString());
+					}
+				}
+				if (const auto time = boost::dynamic_pointer_cast<PropertyDTM>(GetProperty(EDITTIME)))
+				{
+					CP_XML_NODE(L"TotalTime") // in minutes
+					{
+						CP_XML_STREAM() << (((_UINT64)time->dwHighDateTime << 32) + time->dwLowDateTime) / 600000000;
 					}
 				}
 				prop = GetProperty(MANAGER);
@@ -267,7 +317,7 @@ namespace OLEPS
                         CP_XML_STREAM() << prop->toString();
 					}
 				}
-				prop = GetProperty(LINKBASE);
+				prop = GetProperty(LINKSDIRTY);
 				if (prop)
 				{
 					CP_XML_NODE(L"LinksUpToDate")
@@ -291,7 +341,13 @@ namespace OLEPS
                         CP_XML_STREAM() << prop->toString();
 					}
 				}
-				//	LINKBASE = 0x1014,
+				if (!custom_properties.GetHyperlinkBase().empty())
+				{
+					CP_XML_NODE(L"HyperlinkBase")
+					{
+						CP_XML_CONTENT(custom_properties.GetHyperlinkBase());
+					}
+				}
 				prop = GetProperty(HLINKS);
 				if (prop)
 				{
@@ -329,12 +385,14 @@ namespace OLEPS
 #endif				
 					}
 				}
-				prop = GetProperty(DOCVERSION);
-				if ((prop) && (false == prop->IsEmpty()))
+				if (const auto version = boost::dynamic_pointer_cast<PropertyInt>(GetProperty(VERSION)))
 				{
+					std::wstring minor = std::to_wstring(version->value & 0xFFFF);
+					if (minor.length() < 4)
+						minor.insert(0, 4 - minor.length(), L'0');
 					CP_XML_NODE(L"AppVersion")
 					{
-                        CP_XML_STREAM() << prop->toString();
+						CP_XML_STREAM() << (version->value >> 16) << L"." << minor;
 					}
 				}
 				prop = GetProperty(DOC_SECURITY);
@@ -421,13 +479,31 @@ namespace OLEPS
                         CP_XML_STREAM() << value;
 					}
 				}				
-				prop = GetProperty(VERSION);
+				prop = GetProperty(DOCVERSION);
 				value = prop ? prop->toString() : L"";
 				if (!value.empty())
 				{
 					CP_XML_NODE(L"cp:version")
 					{
-                        CP_XML_STREAM() << value;
+						CP_XML_CONTENT(value);
+					}
+				}
+				prop = GetProperty(CONTENTTYPE);
+				value = prop ? prop->toString() : L"";
+				if (!value.empty())
+				{
+					CP_XML_NODE(L"cp:contentType")
+					{
+						CP_XML_CONTENT(value);
+					}
+				}
+				prop = GetProperty(LASTPRINTED);
+				value = prop && !prop->IsEmpty() ? prop->toString() : L"";
+				if (!value.empty())
+				{
+					CP_XML_NODE(L"cp:lastPrinted")
+					{
+						CP_XML_STREAM() << value;
 					}
 				}
 				prop = GetProperty(LASTAUTHOR);
@@ -484,12 +560,10 @@ namespace OLEPS
 				{
 					CP_XML_NODE(L"cp:contentStatus")
 					{
-                        CP_XML_STREAM() << value;
+						CP_XML_CONTENT(value);
 					}
 				}
 				//	BYTECOUNT = 0x1004,
-				//	LINKSDIRTY = 0x1010,
-				//	CONTENTTYPE = 0x101A,
 			}
 		}
 		return output.str();

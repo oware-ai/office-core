@@ -259,6 +259,7 @@ public:
     bool				m_bField;
     std::wstring		m_sField;	// the type of the field if it is one
     bool				m_bBreak;
+    bool				m_bCaps = false;	// shown in capitals
 
     std::vector<CInteractiveInfo>   m_arrInteractive;
 

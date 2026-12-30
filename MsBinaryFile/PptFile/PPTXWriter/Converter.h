@@ -77,6 +77,8 @@ namespace PPT
 		}
 		std::wstring m_xmlApp;
 		std::wstring m_xmlCore;
+		std::wstring m_xmlCustom;
+		std::vector<std::vector<std::wstring>> m_arTitlesOfParts;
 
 	protected:
 		struct CommentAuthor
@@ -107,6 +109,7 @@ namespace PPT
         void WriteSlides		();
         void WriteNotes			();
         void WriteLayout		(CLayoutPtr pLayout, int nIndexLayout, int nStartLayout, int nIndexTheme);
+        void RestoreTitles(); // that are in capitals
         void WriteRoundTripLayout(CStringWriter& oWriter, CRelsGenerator& oRels, CLayoutPtr pLayout, CThemePtr pTheme);
         void SaveLayout			(CStringWriter& oWriter, CRelsGenerator& oRels, int nNumber);
         static std::vector<CElementPtr> GetRootElements(const std::vector<CElementPtr> & arElements);

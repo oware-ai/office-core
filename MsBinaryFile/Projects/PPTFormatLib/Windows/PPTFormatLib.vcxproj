@@ -276,6 +276,7 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPackage.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPicture.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\TitleCase.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\ClassesAtom.h" />

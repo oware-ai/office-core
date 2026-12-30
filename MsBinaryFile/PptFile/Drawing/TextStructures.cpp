@@ -562,6 +562,7 @@ PPT::CSpan& PPT::CSpan::operator=(const CSpan& oSrc)
     m_bField = oSrc.m_bField;
     m_sField = oSrc.m_sField;
     m_bBreak = oSrc.m_bBreak;
+    m_bCaps = oSrc.m_bCaps;
     m_arrInteractive = oSrc.m_arrInteractive;
 
     return *this;

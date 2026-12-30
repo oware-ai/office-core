@@ -26,6 +26,7 @@ endif()
 add_core_gtest(
     NAME    pptfile_test
     SOURCES DiagramWriterTest.cpp
+            DocumentPropertiesTest.cpp
             ExObjStgTest.cpp
             InlineFillPictureTest.cpp
             ModernPictureTest.cpp

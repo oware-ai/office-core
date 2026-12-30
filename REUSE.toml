@@ -2199,6 +2199,7 @@ path = [
     "OOXML/test/ExampleFiles/docx2bin/drawing_ext.docx",
     "OOXML/test/ExampleFiles/docx2bin/comments.docx",
     "OOXML/test/ExampleFiles/docx2bin/links.docx",
+    "OOXML/test/ExampleFiles/docx2bin/properties.docx",
     "OOXML/test/ExampleFiles/docx2bin/page_settings.docx",
     "OOXML/test/ExampleFiles/docx2bin/shape_defaults.docx",
     "OOXML/test/ExampleFiles/docx2bin/symbols.docx",

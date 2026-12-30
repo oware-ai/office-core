@@ -1444,6 +1444,8 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
                     m_oWriter.WriteString(std::wstring(L"<a:r><a:rPr"));
                 }
             }
+            if (pParagraph->m_arSpans[nSpan].m_bCaps)
+                m_oWriter.WriteString(std::wstring(L" cap=\"all\""));
             if (pCF->Language.is_init())
             {
                 std::wstring str_lang = m_lcidConverter.get_wstring(pCF->Language.get());

@@ -263,6 +263,7 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPackage.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPicture.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernShape.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TitleCase.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.h
     ${PPT_FILE_SOURCES_DIR}/Reader/ClassesAtom.h

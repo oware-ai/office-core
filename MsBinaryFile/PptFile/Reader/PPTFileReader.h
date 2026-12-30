@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PPTDocumentInfo.h"
@@ -68,6 +73,7 @@ private:
 
 	XLS::CFStreamPtr			m_pDocumentStream; 
 	XLS::CFStreamPtr			m_pPictureStream; 
+	XLS::CFStreamPtr			m_pSummaryStream;
 	XLS::CFStreamPtr			m_pDocumentSummaryStream;
 	XLS::CFStreamPtr			m_pEncryptedSummaryStream;
 

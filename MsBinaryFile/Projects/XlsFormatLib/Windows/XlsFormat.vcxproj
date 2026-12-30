@@ -849,6 +849,7 @@
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\WorksheetSubstream.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\..\Common\SummaryInformation\CustomProperties.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\CodePageOle.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\Property.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\PropertyFactory.h" />

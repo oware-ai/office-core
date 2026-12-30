@@ -285,6 +285,11 @@ namespace DocFileFormat
 	{
         AddPart( L"docProps", L"app.xml", DocPrContentTypes::App, L"");
         AddPart( L"docProps", L"core.xml", DocPrContentTypes::Core, L"");
+		if (!docFile->m_sXmlCustom.empty())
+		{
+			AddPart( L"docProps", L"custom.xml", DocPrContentTypes::Custom, L"");
+			MainRelationshipsFile.Relationships.push_back( Relationship( std::wstring( L"rId4"), L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties", L"docProps/custom.xml") );
+		}
 	}
 	void OpenXmlPackage::RegisterDocument()
 	{

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -78,6 +83,7 @@ namespace DocPrContentTypes
 {
     static const wchar_t* App			=	L"application/vnd.openxmlformats-officedocument.extended-properties+xml";
     static const wchar_t* Core			=	L"application/vnd.openxmlformats-package.core-properties+xml";
+    static const wchar_t* Custom		=	L"application/vnd.openxmlformats-officedocument.custom-properties+xml";
 }
 namespace WordprocessingMLContentTypes
 {

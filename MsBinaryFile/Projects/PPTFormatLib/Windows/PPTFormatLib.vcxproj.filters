@@ -735,6 +735,9 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\TitleCase.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>

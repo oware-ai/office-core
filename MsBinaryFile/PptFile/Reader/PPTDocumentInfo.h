@@ -59,6 +59,8 @@ public:
 
 	std::wstring					m_app_xml;
 	std::wstring					m_core_xml;
+	std::wstring					m_custom_xml;
+	std::vector<std::vector<std::wstring>>	m_arTitlesOfParts;	// by kind: fonts, themes, slides...
 
     CPPTDocumentInfo();
     ~CPPTDocumentInfo();

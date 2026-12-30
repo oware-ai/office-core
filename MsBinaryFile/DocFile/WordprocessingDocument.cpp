@@ -135,6 +135,8 @@ namespace DocFileFormat
 		{
 			SaveToFile(pathDocProps.GetPath(), L"core.xml", docFile->m_sXmlCore);
 		}
+		if (!docFile->m_sXmlCustom.empty())
+			SaveToFile(pathDocProps.GetPath(), L"custom.xml", docFile->m_sXmlCustom);
 		RegisterDocPr();
 
 		WritePackage();

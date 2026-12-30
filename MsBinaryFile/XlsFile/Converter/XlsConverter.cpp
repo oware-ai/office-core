@@ -224,6 +224,7 @@ XlsConverter::XlsConverter(const std::wstring & xlsFileName, const std::wstring 
 				
 			output_document->get_docProps_files().set_app_content(summary_stream.GetApp());
 			output_document->get_docProps_files().set_core_content(summary_stream.GetCore());
+			output_document->get_docProps_files().set_custom_content(summary_stream.GetCustom());
 //--------------------------------------------------------------------------------------------------------------------
 			if(  0/*error*/ == workbook_code_page)//|| 65001 /*UTF-8*/ == workbook_code_page || 1200/* UTF-16 */ == workbook_code_page
 			{

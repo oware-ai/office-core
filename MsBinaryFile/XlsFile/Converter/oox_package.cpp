@@ -283,6 +283,10 @@ void docProps_files::set_core_content(const std::wstring & content)
 {
 	core_content_ = content;
 }
+void docProps_files::set_custom_content(const std::wstring & content)
+{
+	custom_content_ = content;
+}
 void docProps_files::write(const std::wstring & RootPath)
 {
 	std::wstring path = RootPath + FILE_SEPARATOR_STR + L"docProps";
@@ -293,6 +297,14 @@ void docProps_files::write(const std::wstring & RootPath)
 
 	core->write(path);
 	app->write(path);
+
+	if (!custom_content_.empty())
+	{
+		simple_element::create(L"custom.xml", custom_content_)->write(path);
+
+		this->get_main_document()->content_type().get_content_type().add_override(L"/docProps/custom.xml", L"application/vnd.openxmlformats-officedocument.custom-properties+xml");
+		this->get_main_document()->get_rels_files().add(L"rId4", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties", L"docProps/custom.xml");
+	}
 }
 //----------------------------------------------------------------------------------------------------------------
 media::media(external_items & _items) : items_(_items)

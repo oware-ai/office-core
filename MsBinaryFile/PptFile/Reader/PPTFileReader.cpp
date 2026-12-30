@@ -204,11 +204,11 @@ XLS::CFStreamPtr CPPTFileReader::GetEncryptedSummaryStream()
 }
 XLS::CFStreamPtr CPPTFileReader::GetSummaryStream()
 {
-	if (!m_pDocumentSummaryStream)
+	if (!m_pSummaryStream)
 	{
-		m_pDocumentSummaryStream = GetStreamByName(SUMMARY_STREAM);
+		m_pSummaryStream = GetStreamByName(SUMMARY_STREAM);
 	}
-	return m_pDocumentSummaryStream;
+	return m_pSummaryStream;
 }
 XLS::CFStreamPtr CPPTFileReader::GetDocumentSummaryStream()
 { 
@@ -253,6 +253,8 @@ void CPPTFileReader::ReadDocumentSummary()
 
 	m_oDocumentInfo.m_app_xml = summary_info.GetApp();
 	m_oDocumentInfo.m_core_xml = summary_info.GetCore();
+	m_oDocumentInfo.m_custom_xml = summary_info.GetCustom();
+	m_oDocumentInfo.m_arTitlesOfParts = summary_info.GetTitlesOfParts();
 }
 
 void CPPTFileReader::ReadPictures()

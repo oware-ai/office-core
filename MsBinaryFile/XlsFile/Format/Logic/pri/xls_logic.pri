@@ -1593,6 +1593,7 @@ HEADERS +=  \
 	$$LOGIC_DIR/Biff_unions/XFS.h \
 	$$LOGIC_DIR/Biff_unions/IMDATAOBJECT.h \
 	\
+	../../../Common/SummaryInformation/CustomProperties.h \
 	../../../Common/SummaryInformation/CodePageOle.h \
 	../../../Common/SummaryInformation/Property.h \
 	../../../Common/SummaryInformation/PropertyFactory.h \

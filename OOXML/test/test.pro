@@ -129,6 +129,7 @@ SOURCES += main.cpp\
            docx_lists_and_styles.cpp\
            docx_drawing_ext.cpp\
            docx_comment_text.cpp\
+           document_properties.cpp\
            docx_links.cpp\
            docx_page_settings.cpp\
            docx_shape_defaults.cpp\

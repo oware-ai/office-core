@@ -4866,6 +4866,9 @@
     <ClInclude Include="..\..\..\Common\SummaryInformation\CodePageOle.h">
       <Filter>SummaryInformationStream</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\Common\SummaryInformation\CustomProperties.h">
+      <Filter>SummaryInformationStream</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\Common\SummaryInformation\Property.h">
       <Filter>SummaryInformationStream</Filter>
     </ClInclude>

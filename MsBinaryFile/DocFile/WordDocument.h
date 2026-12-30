@@ -198,6 +198,7 @@ namespace DocFileFormat
 		int						m_nUserLCID;
 		std::wstring			m_sXmlApp;
 		std::wstring			m_sXmlCore;
+		std::wstring			m_sXmlCustom;
 
 		POLE::Stream* WordDocumentStream;	// The stream "WordDocument"		
 		POLE::Stream* TableStream;			// The stream "0Table" or "1Table"	

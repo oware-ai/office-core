@@ -74,6 +74,7 @@ HEADERS += \
 	../../../PptFile/PPTXWriter/ModernPackage.h \
 	../../../PptFile/PPTXWriter/ModernPicture.h \
 	../../../PptFile/PPTXWriter/ModernShape.h \
+	../../../PptFile/PPTXWriter/TitleCase.h \
 	../../../PptFile/PPTXWriter/TableWriter.h \
 	../../../PptFile/PPTXWriter/TxBodyConverter.h \
 	../../../PptFile/Reader/ClassesAtom.h \

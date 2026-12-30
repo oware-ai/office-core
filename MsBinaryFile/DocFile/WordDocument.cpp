@@ -334,6 +334,7 @@ namespace DocFileFormat
 		}
 		m_sXmlApp = summary_info.GetApp();
 		m_sXmlCore = summary_info.GetCore();
+		m_sXmlCustom = summary_info.GetCustom();
 //-------------------------------------------------------------------------------------------------
 		try
 		{
