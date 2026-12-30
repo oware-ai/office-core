@@ -5,7 +5,11 @@
 
 #include "gtest/gtest.h"
 
+#include "../../../DesktopEditor/common/File.h"
+#include "../../Common/SummaryInformation/CodePageOle.h"
 #include "../../Common/SummaryInformation/CustomProperties.h"
+#include "../../Common/SummaryInformation/Property.h"
+#include "../../XlsFile/Format/Binary/CFStream.h"
 #include "../PPTXWriter/TitleCase.h"
 
 namespace
@@ -119,6 +123,46 @@ TEST(CustomProperties, damaged_data)
 	OLEPS::CCustomProperties properties;
 	properties.Read(data, 1000);
 	EXPECT_TRUE(properties.GetXml().empty());
+}
+
+// The length of wide texts counts characters, the one of other texts bytes. A length that goes past the file is wrong.
+TEST(PropertyTexts, lengths)
+{
+	Bytes data;
+	Add<_INT32>(data, 5);
+	for (const wchar_t c : { L'K', L'\u00F8', L'b', L'e', L'\0', L'\0' }) // the last one fills up to four bytes
+		Add<_UINT16>(data, (_UINT16)c);
+	Add<_INT32>(data, 3);
+	for (const char c : { 'a', 'b', '\0' })
+		Add<char>(data, c);
+	Add<_INT32>(data, 0x7FFFFFFF);
+
+	const std::wstring file = NSFile::CFileBinary::CreateTempFileWithUniqueName(NSFile::CFileBinary::GetTempPath(), L"PRP");
+	{
+		POLE::Storage storage(file.c_str());
+		ASSERT_TRUE(storage.open(true, true));
+		POLE::Stream stream(&storage, L"texts", true, data.size());
+		stream.write(data.data(), data.size());
+		stream.flush();
+	}
+	{
+		POLE::Storage storage(file.c_str());
+		ASSERT_TRUE(storage.open());
+		XLS::CFStreamPtr stream(new XLS::CFStream(new POLE::Stream(&storage, L"texts")));
+
+		OLEPS::PropertyWString wide(1, OLEPS::Property::VT_LPWSTR);
+		EXPECT_TRUE(wide.Read(stream));
+		EXPECT_EQ(L"K\u00F8be", wide.toString());
+
+		OLEPS::PropertyString narrow(1, OLEPS::Property::VT_LPSTR, 1252);
+		EXPECT_TRUE(narrow.Read(stream));
+		EXPECT_EQ(L"ab", narrow.toString());
+
+		OLEPS::PropertyWString tooLong(1, OLEPS::Property::VT_LPWSTR);
+		EXPECT_FALSE(tooLong.Read(stream));
+		EXPECT_EQ(L"", tooLong.toString());
+	}
+	NSFile::CFileBinary::Remove(file);
 }
 
 TEST(TitleCase, only_titles_in_capitals)
