@@ -448,4 +448,4 @@
     };
 
 
-})(window);
+})(self); // also runs in a worker, which has no window
