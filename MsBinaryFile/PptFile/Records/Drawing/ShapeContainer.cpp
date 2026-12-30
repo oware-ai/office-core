@@ -327,8 +327,8 @@ void CPPTElement::SetUpProperty(CElementPtr pElement, CTheme* pTheme, CSlideInfo
         std::wstring sLocks;
         for (int i = 0; i < 9; ++i)
         {
-            // cropping is only for pictures
-            if ((i != 4 || bImage) && GETBIT(pProperty->m_lValue, i) && GETBIT(pProperty->m_lValue, 16 + i))
+            // cropping is only for pictures, text only for shapes
+            if (i != (bImage ? 2 : 4) && GETBIT(pProperty->m_lValue, i) && GETBIT(pProperty->m_lValue, 16 + i))
                 sLocks += std::wstring(L" ") + arLocks[i] + L"=\"1\"";
         }
         pElement->m_sLocks = sLocks;

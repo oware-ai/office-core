@@ -107,22 +107,18 @@ PPT::CFontProperty& PPT::CFontProperty::operator=(const CFontProperty& oSrc)
 
 std::wstring PPT::CFontProperty::getXmlArgsStr() const
 {
-    std::wstring str = L" typeface=\"" + Name + L"\"";
+    std::wstring str = L" typeface=\"" + XmlUtils::EncodeXmlString(Name) + L"\"";
     if (IsValidPitchFamily(PitchFamily))
-        str += L" pitchFamily=\"" + std::to_wstring((char)PitchFamily) + L"\"";
+        str += L" pitchFamily=\"" + std::to_wstring((signed char)PitchFamily) + L"\"";
     if (IsValidCharset(Charset))
-        str += L" charset=\"" + std::to_wstring((char)Charset) + L"\"";
+        str += L" charset=\"" + std::to_wstring((signed char)Charset) + L"\"";
 
     return str;
 }
 
 bool PPT::CFontProperty::IsValidCharset(int value)
 {
-    if (value <= 0 || value > 255)
-        return false;
-
-    std::set<int> BLCharset = { 128, 136, 129 };
-    return BLCharset.find(value) == BLCharset.end();
+    return value > 0 && value <= 255;
 }
 
 bool PPT::CFontProperty::IsValidPitchFamily(int value)

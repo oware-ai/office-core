@@ -512,6 +512,8 @@ std::wstring CRelsGenerator::WriteImage(const std::wstring &strImagePath)
 }
 std::wstring  CRelsGenerator::WriteOleObject(const std::wstring& strOleObjectPath)
 {
+    if (strOleObjectPath.empty()) return L""; // its data is missing or damaged
+
     std::wstring strOleObject = m_pManager->GenerateOleObject(strOleObjectPath);
 
     if (strOleObject.empty())	
@@ -530,6 +532,8 @@ std::wstring CRelsGenerator::WriteSlideRef(const std::wstring &strLocation)
 
 std::wstring CRelsGenerator::WriteAudio(const std::wstring &strAudioPath, bool &bExternal)
 {
+    if (strAudioPath.empty()) return L""; // the file doesn't have the sound
+
     std::wstring strAudio = m_pManager->GenerateAudio(strAudioPath);
 
     if (strAudio.empty())

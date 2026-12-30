@@ -142,7 +142,7 @@ void CStylesWriter::ConvertStyleLevel(PPT::CTextStyleLevel& oLevel, PPT::CString
     {
         if ((m_pTheme) && (pCF->fontRef.get() < m_pTheme->m_arFonts.size()))
         {
-            oWriter.WriteString(L"<a:latin typeface=\"" + m_pTheme->m_arFonts[pCF->fontRef.get()].Name + L"\"/>");
+            oWriter.WriteString(L"<a:latin typeface=\"" + XmlUtils::EncodeXmlString(m_pTheme->m_arFonts[pCF->fontRef.get()].Name) + L"\"/>");
         }
         else
         {
@@ -1486,14 +1486,16 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
 
             m_oWriter.WriteString(std::wstring(L">"));
 
+            // The order is important - line, fill, shadow, and the fonts after them
+            std::wstring strEffects;
             if (m_bWordArt)
-            {//The order is important - line, fill, shadow!!!
+            {
                 if (pShapeElement->m_bLine)
                 {
                     m_oWriter.WriteString(ConvertLine(pShapeElement->m_oPen));
                 }
                 m_oWriter.WriteString(ConvertBrush(pShapeElement->m_oBrush));
-                m_oWriter.WriteString(ConvertShadow(pShapeElement->m_oShadow));
+                strEffects = ConvertShadow(pShapeElement->m_oShadow);
             }
             else
             {
@@ -1512,6 +1514,12 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
                 }
             }
 
+            if (strEffects.empty() && pCF->FontShadow.get_value_or(false))
+            {
+                strEffects = L"<a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43137\"/></a:srgbClr></a:outerShdw></a:effectLst>";
+            }
+            m_oWriter.WriteString(strEffects);
+
             if (pCF->font.font.is_init())
             {
                 m_oWriter.WriteString(L"<a:latin");
@@ -1522,7 +1530,7 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
             {
                 if ((m_pTheme) && (pCF->fontRef.get() < m_pTheme->m_arFonts.size()))
                 {
-                    m_oWriter.WriteString(L"<a:latin typeface=\"" + m_pTheme->m_arFonts[pCF->fontRef.get()].Name + L"\"/>");
+                    m_oWriter.WriteString(L"<a:latin typeface=\"" + XmlUtils::EncodeXmlString(m_pTheme->m_arFonts[pCF->fontRef.get()].Name) + L"\"/>");
                 }
                 else
                 {
@@ -1552,11 +1560,6 @@ void PPT::CShapeWriter::WriteTextInfo(PPT::CTextCFRun* pLastCF)
 
             //            WriteHyperlink(nIndexPar);
             WriteHyperlink(pParagraph->m_arSpans[nSpan].m_arrInteractive);
-
-            if (pCF->FontShadow.get_value_or(false))
-            {
-                m_oWriter.WriteString(L"<a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43137\"/></a:srgbClr></a:outerShdw></a:effectLst>");
-            }
 
             m_oWriter.WriteString(std::wstring(L"</a:rPr>"));
 
@@ -1630,15 +1633,15 @@ std::wstring CShapeWriter::WriteBullets(CTextPFRun *pPF, CRelsGenerator* pRels)
             }
             if (pPF->bulletFontProperties.is_init())
             {
-                buWrt.WriteString(std::wstring(L"<a:buFont typeface=\"") + pPF->bulletFontProperties->Name + L"\"");
+                buWrt.WriteString(std::wstring(L"<a:buFont typeface=\"") + XmlUtils::EncodeXmlString(pPF->bulletFontProperties->Name) + L"\"");
 
                 if ( pPF->bulletFontProperties->PitchFamily > 0)
                 {
-                    buWrt.WriteString(std::wstring(L" pitchFamily=\"") + std::to_wstring((char)pPF->bulletFontProperties->PitchFamily) + L"\"");
+                    buWrt.WriteString(std::wstring(L" pitchFamily=\"") + std::to_wstring((signed char)pPF->bulletFontProperties->PitchFamily) + L"\"");
                 }
                 if ( pPF->bulletFontProperties->Charset > 0)
                 {
-                    buWrt.WriteString(std::wstring(L" charset=\"") + std::to_wstring((char)pPF->bulletFontProperties->Charset) + L"\"");
+                    buWrt.WriteString(std::wstring(L" charset=\"") + std::to_wstring((signed char)pPF->bulletFontProperties->Charset) + L"\"");
                 }
                 buWrt.WriteString(std::wstring(L"/>"));
             }

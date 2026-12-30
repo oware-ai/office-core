@@ -775,9 +775,11 @@ namespace PPT
 
             oStringWriter.WriteString(std::wstring(L"<a:minorFont><a:latin typeface=\""));
 
-            if (pTheme->m_arFonts.size() > 1)	oStringWriter.WriteString(pTheme->m_arFonts[1].Name);
+            if (pTheme->m_arFonts.size() > 1)	oStringWriter.WriteStringXML(pTheme->m_arFonts[1].Name);
             else                                oStringWriter.WriteStringXML(pTheme->m_arFonts[0].Name);
         }
+        else
+            oStringWriter.WriteString(L"<a:fontScheme name=\"default\"><a:majorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Arial");
 
         oStringWriter.WriteString(std::wstring(L"\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont>"));
         oStringWriter.WriteString(std::wstring(L"</a:fontScheme>"));

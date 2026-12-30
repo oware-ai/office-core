@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Euro-Office contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt, show.ppt, rules.xls and charts.xls.
+"""Generate the sources of nested_table.doc, wrap_side.doc, bookmarks.doc, freeform.ppt, show.ppt, shadowed_text.ppt, rules.xls and charts.xls.
 
     python3 old_formats.py <folder>
     soffice --headless --convert-to doc nested_table.docx wrap_side.docx bookmarks.docx
-    soffice --headless --convert-to ppt freeform.pptx show.pptx
+    soffice --headless --convert-to ppt freeform.pptx show.pptx shadowed_text.pptx
     soffice --headless --convert-to xls rules.xlsx charts.xlsx
 """
 import os
@@ -174,6 +174,18 @@ save('show.pptx', {
     {'': [('officeDocument', 'ppt/presentation.xml')],
      'ppt/presentation.xml': [('slideMaster', 'slideMasters/slideMaster1.xml')] + [('slide', f'slides/slide{i}.xml') for i in (1, 2, 3)] + [('presProps', 'presProps.xml')],
      **{f'ppt/slides/slide{i}.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml')] for i in (1, 2, 3)}, 'ppt/slideLayouts/slideLayout1.xml': [('slideMaster', '../slideMasters/slideMaster1.xml')],
+     'ppt/slideMasters/slideMaster1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml'), ('theme', '../theme/theme1.xml')]})
+
+# A text with a shadow and a font of its own
+save('shadowed_text.pptx', {
+    'ppt/presentation.xml': ('presentationml.presentation.main', f'<p:presentation xmlns:a="{A}" xmlns:p="{P}" xmlns:r="{OD}"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/>'
+                             '</p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'),
+    'ppt/slides/slide1.xml': ('presentationml.slide', tree('sld', item(2, 'rect', 500000, 500000).replace('<a:rPr lang="en-US"/>', f'<a:rPr lang="en-US">{shadow(38100, 2700000)}<a:latin typeface="This &amp; That"/></a:rPr>'), own)),
+    'ppt/slideLayouts/slideLayout1.xml': ('presentationml.slideLayout', tree('sldLayout', '', own)),
+    'ppt/slideMasters/slideMaster1.xml': ('presentationml.slideMaster', tree('sldMaster', '', mapping)),
+    'ppt/theme/theme1.xml': ('theme', theme)},
+    {'': [('officeDocument', 'ppt/presentation.xml')], 'ppt/presentation.xml': [('slideMaster', 'slideMasters/slideMaster1.xml'), ('slide', 'slides/slide1.xml')],
+     'ppt/slides/slide1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml')], 'ppt/slideLayouts/slideLayout1.xml': [('slideMaster', '../slideMasters/slideMaster1.xml')],
      'ppt/slideMasters/slideMaster1.xml': [('slideLayout', '../slideLayouts/slideLayout1.xml'), ('theme', '../theme/theme1.xml')]})
 
 # LibreOffice writes a record of its own for the colour scale in the middle

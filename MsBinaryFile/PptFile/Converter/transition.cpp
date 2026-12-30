@@ -307,7 +307,7 @@ void Transition::InitSound()
 
 bool Transition::HasAudio() const
 {
-    return oldTransition.m_bAudioPresent && pRels != nullptr;
+    return oldTransition.m_bAudioPresent && pRels != nullptr && !oldTransition.m_oAudio.m_strAudioFileName.empty();
 }
 
 void Transition::WriteSoundName()

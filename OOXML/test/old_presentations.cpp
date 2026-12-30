@@ -250,6 +250,9 @@ TEST(OldPresentations, deck_that_was_saved_twice)
 	EXPECT_EQ(slide.find("Dansk tekst"), std::string::npos);
 	ExpectParts(slide, { "<a:t>Nyere tekst</a:t>", "<a:hlinkClick", "<a:t>link</a:t>" });
 	ExpectParts(presentation.Part({ L"slides", L"_rels", L"slide4.xml.rels" }), { "Target=\"http://www.example.com/outline/new\"", "TargetMode=\"External\"" });
+	// The transition says that it has a sound, but the file has none
+	EXPECT_EQ(slide.find("<p:sndAc>"), std::string::npos);
+	EXPECT_EQ(presentation.Part({ L"slides", L"_rels", L"slide4.xml.rels" }).find("Target=\"\""), std::string::npos);
 }
 
 // Each layout has a copy of the background of the master in the file. Only a different one is its own.
@@ -274,4 +277,10 @@ TEST(OldPresentations, shows_shadows_and_handouts)
 	ExpectParts(presentation.Part({ L"presProps.xml" }), { "loop=\"1\" showNarration=\"0\" useTimings=\"0\"", "<p:custShow id=\"0\"/>", "<a:srgbClr val=\"00B050\"/>" });
 	ExpectParts(Element(presentation.Slide(1), "name=\"Perspective\"", "p:sp"), { "kx=\"800400\"", "sy=\"-23000\"", "algn=\"br\"" });
 	ExpectParts(presentation.Part({ L"handoutMasters", L"handoutMaster1.xml" }), { "<a:t>Handout head</a:t>", "<a:t>Company internal</a:t>" });
+}
+
+// The shadow comes before the fonts, and a name can hold any character
+TEST(OldPresentations, text_with_a_shadow_and_a_font)
+{
+	ExpectParts(Converted(L"shadowed_text").Slide(1), { "</a:outerShdw></a:effectLst><a:latin typeface=\"This &amp; That\"" });
 }
