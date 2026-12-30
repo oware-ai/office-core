@@ -17,8 +17,9 @@
 #include "../../../OfficeUtils/src/OfficeUtils.h"
 
 // Parts of a document that nothing in its content points to: sensitivity labels, panes of add-ins, the data model of
-// a workbook, the keyboard settings of a document. The editor doesn't use them. Like embedded fonts they wait in the
-// media folder next to Editor.bin (one archive for all) and are put into the saved document again.
+// a workbook, the keyboard settings of a document, its own ribbon and toolbars, the signatures of its macros. The
+// editor doesn't use them. Like embedded fonts they wait in the media folder next to Editor.bin (one archive for all)
+// and are put into the saved document again.
 namespace NSKeptPackage
 {
 	const wchar_t* const c_sArchive  = L"keptpackage.zip";
@@ -26,14 +27,20 @@ namespace NSKeptPackage
 	// Where relationships start, besides the names of parts
 	const wchar_t* const c_sPackage  = L"";
 	const wchar_t* const c_sMain     = L"main";
+	const wchar_t* const c_sMacros   = L"macros"; // the macros of the main part. The converter copies them as they are
 
 	const wchar_t* const c_sMainRelation = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+
+	const wchar_t* const c_sMacrosRelation = L"http://schemas.microsoft.com/office/2006/relationships/vbaProject";
 
 	// The converter writes a part for the web settings of a document that has almost nothing in it. This one replaces it
 	const wchar_t* const c_sWebSettings = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings";
 
 	// Nothing in a presentation points to its printer settings. In documents and sheets the pages do, so they go with them
 	const wchar_t* const c_sPrinterSettings = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings";
+
+	// Toolbars from before the ribbon. Workbooks point to them, and the keyboard settings of documents
+	const wchar_t* const c_sToolbars = L"http://schemas.microsoft.com/office/2006/relationships/attachedToolbars";
 
 	struct CRelation
 	{
@@ -56,19 +63,52 @@ namespace NSKeptPackage
 		std::vector<CLink> arLinks;
 	};
 
+	// The ribbon and the quick access toolbar of a document (2007, and since 2010). They only name macros
+	inline bool IsRibbon(const std::wstring& sType)
+	{
+		return L"http://schemas.microsoft.com/office/2006/relationships/ui/extensibility" == sType
+			|| L"http://schemas.microsoft.com/office/2007/relationships/ui/extensibility" == sType
+			|| L"http://schemas.microsoft.com/office/2006/relationships/ui/userCustomization" == sType;
+	}
+
+	// Of workbooks: Python code of formulas (found by its number), forms and data of add-ins. Of documents: tasks given in
+	// comments. The parts of values with a type (stocks, pictures from the web) are kept by OOX::Spreadsheet::CPreservedSheets
+	inline bool IsData(const std::wstring& sType)
+	{
+		static const std::set<std::wstring> arTypes =
+		{
+			L"http://schemas.microsoft.com/office/2023/09/relationships/Python",
+			L"http://schemas.microsoft.com/office/2010/relationships/Survey",
+			L"http://schemas.microsoft.com/office/2007/relationships/customDataProps",
+			L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customDataProps",
+			L"http://schemas.microsoft.com/office/2019/05/relationships/documenttasks"
+		};
+		return arTypes.count(sType);
+	}
+
 	// Only what is known to be data. Never "all others": these could be macros
 	inline bool IsKeptRelation(const std::wstring& sFrom, const std::wstring& sType)
 	{
 		if (c_sPackage == sFrom)
 			return L"http://schemas.microsoft.com/office/2020/02/relationships/classificationlabels" == sType
-				|| L"http://schemas.microsoft.com/office/2011/relationships/webextensiontaskpanes" == sType;
+				|| L"http://schemas.microsoft.com/office/2011/relationships/webextensiontaskpanes" == sType
+				|| IsRibbon(sType);
 		if (c_sMain == sFrom)
 			return L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/powerPivotData" == sType
 				|| L"http://schemas.microsoft.com/office/2006/relationships/keyMapCustomizations" == sType
+				|| IsData(sType)
+				|| c_sToolbars == sType
 				|| c_sWebSettings == sType
 				|| c_sPrinterSettings == sType;
+		if (c_sMacros == sFrom)
+			return L"http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature" == sType
+				|| L"http://schemas.microsoft.com/office/2014/relationships/vbaProjectSignatureAgile" == sType
+				|| L"http://schemas.microsoft.com/office/2020/07/relationships/vbaProjectSignatureV3" == sType;
 		// Of the parts above
-		return L"http://schemas.microsoft.com/office/2011/relationships/webextension" == sType
+		return c_sToolbars == sType
+			|| L"http://schemas.microsoft.com/office/2011/relationships/webextension" == sType
+			|| L"http://schemas.microsoft.com/office/2007/relationships/customData" == sType
+			|| L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customData" == sType
 			|| L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" == sType;
 	}
 
@@ -145,14 +185,27 @@ namespace NSKeptPackage
 		}
 		return arRes;
 	}
-	inline std::wstring FindMainPart(const std::wstring& sDirectory)
+	inline std::wstring FindPart(const std::wstring& sDirectory, const std::wstring& sFrom, const std::wstring& sType)
 	{
-		for (const CRelation& oRelation : ReadRelations(sDirectory, c_sPackage))
+		for (const CRelation& oRelation : ReadRelations(sDirectory, sFrom))
 		{
-			if (c_sMainRelation == oRelation.sType && !oRelation.bExternal)
-				return Resolve(c_sPackage, oRelation.sTarget);
+			if (sType == oRelation.sType && !oRelation.bExternal)
+				return Resolve(sFrom, oRelation.sTarget);
 		}
 		return L"";
+	}
+	// The names of the parts where relationships start
+	inline std::map<std::wstring, std::wstring> FindSources(const std::wstring& sDirectory)
+	{
+		std::map<std::wstring, std::wstring> mapRes = {{c_sPackage, c_sPackage}};
+		const std::wstring sMain = FindPart(sDirectory, c_sPackage, c_sMainRelation);
+		if (sMain.empty())
+			return mapRes;
+		mapRes[c_sMain] = sMain;
+		const std::wstring sMacros = FindPart(sDirectory, sMain, c_sMacrosRelation);
+		if (!sMacros.empty())
+			mapRes[c_sMacros] = sMacros;
+		return mapRes;
 	}
 	class CContentTypes
 	{
@@ -209,17 +262,25 @@ namespace NSKeptPackage
 		return L" " + sName + L"=\"" + XmlUtils::EncodeXmlString(sValue) + L"\"";
 	}
 
+	// The converter numbers pictures from one: a part with such a name would be in the way of the kept one
+	inline std::wstring GetNewName(const std::wstring& sPart, int nIndex)
+	{
+		const std::wstring sMedia = L"/media/";
+		const size_t nPos = sPart.rfind(sMedia);
+		if (std::wstring::npos == nPos || std::wstring::npos == sPart.rfind(L'.') || sPart.rfind(L'.') < nPos)
+			return sPart;
+		return sPart.substr(0, nPos) + sMedia + L"keptpicture" + std::to_wstring(nIndex) + sPart.substr(sPart.rfind(L'.'));
+	}
+
 	// sDirectory: the unpacked document, sBin: the file for the editor, arDamaged: names of parts that are not complete
 	inline void Store(const std::wstring& sDirectory, const std::wstring& sBin, const std::vector<std::wstring>& arDamaged = {})
 	{
 		const CContentTypes oTypes(sDirectory);
-		const std::wstring sMain = FindMainPart(sDirectory);
 		std::vector<CGroup> arGroups;
-		for (const std::wstring& sFrom : {std::wstring(c_sPackage), std::wstring(c_sMain)})
+		for (const auto& oSource : FindSources(sDirectory))
 		{
-			const std::wstring sSource = c_sMain == sFrom ? sMain : sFrom;
-			if (c_sMain == sFrom && sMain.empty())
-				continue;
+			const std::wstring& sFrom   = oSource.first;
+			const std::wstring& sSource = oSource.second;
 			for (const CRelation& oRelation : ReadRelations(sDirectory, sSource))
 			{
 				if (oRelation.bExternal || !IsKeptRelation(sFrom, oRelation.sType))
@@ -252,15 +313,18 @@ namespace NSKeptPackage
 		for (size_t i = 0; i < arGroups.size(); ++i)
 		{
 			const std::wstring sGroup = Attribute(L"group", std::to_wstring(i));
+			std::map<std::wstring, std::wstring> mapNames;
 			for (const CPart& oPart : arGroups[i].arParts)
 			{
+				mapNames[oPart.sName] = GetNewName(oPart.sName, nFile + 1);
 				const std::wstring sFile = std::to_wstring(nFile++);
 				bRes = bRes && NSFile::CFileBinary::Copy(GetPath(sDirectory, oPart.sName), sTemp + sSeparator + sFile);
-				sXml += L"<part" + sGroup + Attribute(L"name", oPart.sName) + Attribute(L"type", oPart.sType) + Attribute(L"file", sFile) + L"/>";
+				sXml += L"<part" + sGroup + Attribute(L"name", mapNames[oPart.sName]) + Attribute(L"type", oPart.sType) + Attribute(L"file", sFile) + L"/>";
 			}
 			for (const CLink& oLink : arGroups[i].arLinks)
 				sXml += L"<link" + sGroup + Attribute(L"from", oLink.sFrom) + Attribute(L"id", oLink.oRelation.sId)
-					+ Attribute(L"type", oLink.oRelation.sType) + Attribute(L"target", oLink.oRelation.sTarget) + L"/>";
+					+ Attribute(L"type", oLink.oRelation.sType)
+					+ Attribute(L"target", mapNames[oLink.oRelation.sTarget]) + L"/>";
 		}
 		sXml += L"</package>";
 		bRes = bRes && NSFile::CFileBinary::SaveToFile(sTemp + sSeparator + c_sManifest, sXml);
@@ -298,7 +362,7 @@ namespace NSKeptPackage
 				++nId;
 			oRelation.sId = L"rIdKept" + std::to_wstring(nId);
 		}
-		else if (!NSFile::CFileBinary::Exists(sFile))
+		if (!NSFile::CFileBinary::Exists(sFile))
 		{
 			NSDirectory::CreateDirectories(NSDirectory::GetFolderPath(sFile));
 			NSFile::CFileBinary::SaveToFile(sFile, L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -308,11 +372,12 @@ namespace NSKeptPackage
 			+ Attribute(L"Target", oRelation.sTarget) + L"/>");
 	}
 	// False if the document doesn't have such a part
-	inline bool ReplacePart(const std::wstring& sTemp, const std::wstring& sDirectory, const std::wstring& sMain, const CGroup& oGroup, const std::vector<std::wstring>& arFiles)
+	inline bool ReplacePart(const std::wstring& sTemp, const std::wstring& sDirectory, const std::map<std::wstring, std::wstring>& mapSources, const CGroup& oGroup, const std::vector<std::wstring>& arFiles)
 	{
 		if (1 != oGroup.arParts.size() || 1 != oGroup.arLinks.size() || c_sMain != oGroup.arLinks[0].sFrom || c_sWebSettings != oGroup.arLinks[0].oRelation.sType
 			|| arFiles[0].empty() || std::wstring::npos != arFiles[0].find_first_not_of(L"0123456789"))
 			return false;
+		const std::wstring& sMain = mapSources.at(c_sMain);
 		for (const CRelation& oRelation : ReadRelations(sDirectory, sMain))
 		{
 			const std::wstring sPart = oRelation.bExternal || c_sWebSettings != oRelation.sType ? L"" : Resolve(sMain, oRelation.sTarget);
@@ -322,9 +387,12 @@ namespace NSKeptPackage
 		}
 		return false;
 	}
-	inline void RestoreGroup(const std::wstring& sTemp, const std::wstring& sDirectory, const std::wstring& sMain, const CGroup& oGroup, const std::vector<std::wstring>& arFiles)
+	inline void RestoreGroup(const std::wstring& sTemp, const std::wstring& sDirectory, const std::map<std::wstring, std::wstring>& mapSources, const CGroup& oGroup, const std::vector<std::wstring>& arFiles)
 	{
-		if (ReplacePart(sTemp, sDirectory, sMain, oGroup, arFiles))
+		if (ReplacePart(sTemp, sDirectory, mapSources, oGroup, arFiles))
+			return;
+		// The signatures go with the macros: a document saved without them has no use for these
+		if (std::any_of(oGroup.arLinks.begin(), oGroup.arLinks.end(), [&](const CLink& oLink) { return c_sMacros == oLink.sFrom && !mapSources.count(c_sMacros); }))
 			return;
 		for (size_t i = 0; i < oGroup.arParts.size(); ++i)
 		{
@@ -346,8 +414,9 @@ namespace NSKeptPackage
 			return;
 		for (const CLink& oLink : oGroup.arLinks)
 		{
-			const bool bPart = c_sPackage != oLink.sFrom && c_sMain != oLink.sFrom;
-			AddRelation(sDirectory, c_sMain == oLink.sFrom ? sMain : oLink.sFrom, oLink.oRelation, !bPart);
+			const auto oSource = mapSources.find(oLink.sFrom);
+			const bool bPart   = mapSources.end() == oSource;
+			AddRelation(sDirectory, bPart ? oLink.sFrom : oSource->second, oLink.oRelation, !bPart);
 		}
 	}
 	// sBin: the file from the editor, sDirectory: the document before it is packed
@@ -357,8 +426,8 @@ namespace NSKeptPackage
 		const std::wstring sArchive   = NSDirectory::GetFolderPath(sBin) + sSeparator + L"media" + sSeparator + c_sArchive;
 		if (!NSFile::CFileBinary::Exists(sArchive))
 			return;
-		const std::wstring sMain = FindMainPart(sDirectory);
-		const std::wstring sTemp = sMain.empty() ? L"" : NSDirectory::CreateDirectoryWithUniqueName(NSDirectory::GetFolderPath(sBin));
+		const std::map<std::wstring, std::wstring> mapSources = FindSources(sDirectory);
+		const std::wstring sTemp = !mapSources.count(c_sMain) ? L"" : NSDirectory::CreateDirectoryWithUniqueName(NSDirectory::GetFolderPath(sBin));
 		if (sTemp.empty())
 			return;
 
@@ -385,7 +454,7 @@ namespace NSKeptPackage
 				}
 			}
 			for (const auto& oGroup : mapGroups)
-				RestoreGroup(sTemp, sDirectory, sMain, oGroup.second.first, oGroup.second.second);
+				RestoreGroup(sTemp, sDirectory, mapSources, oGroup.second.first, oGroup.second.second);
 		}
 		NSDirectory::DeleteDirectory(sTemp);
 	}

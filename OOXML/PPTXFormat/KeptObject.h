@@ -176,6 +176,7 @@ namespace PPTX
 				{L"keptink", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml", L"ink", L"application/inkml+xml"},
 				{L"keptaddin", L"http://schemas.microsoft.com/office/2011/relationships/webextension", L"webextensions", L"application/vnd.ms-office.webextension+xml"},
 				{L"keptimage", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", L"media", L""},
+				{L"kepttrack", L"http://schemas.microsoft.com/office/2017/04/relationships/track", L"media", L"text/vtt"},
 				{L"keptaudio", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio", L"media", L""},
 				{L"keptphoto", L"http://schemas.microsoft.com/office/2007/relationships/hdphoto", L"media", L"image/vnd.ms-photo"},
 				{L"keptcontrol", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/control", L"activeX", L"application/vnd.ms-office.activeX+xml"},
@@ -204,6 +205,7 @@ namespace PPTX
 				{L"aink", L"http://schemas.microsoft.com/office/drawing/2016/ink"},
 				{L"p14", L"http://schemas.microsoft.com/office/powerpoint/2010/main"},
 				{L"p15", L"http://schemas.microsoft.com/office/powerpoint/2012/main"},
+				{L"p173", L"http://schemas.microsoft.com/office/powerpoint/2017/3/main"},
 				{L"p159", L"http://schemas.microsoft.com/office/powerpoint/2015/09/main"},
 				{L"we", L"http://schemas.microsoft.com/office/webextensions/webextension/2010/11"},
 				{L"wetp", L"http://schemas.microsoft.com/office/webextensions/taskpanes/2010/11"}
@@ -305,6 +307,8 @@ namespace PPTX
 		}
 		static std::wstring GetLinkRelation(const std::wstring& sKind)
 		{
+			if (L"track" == sKind)
+				return L"http://schemas.microsoft.com/office/2017/04/relationships/track";
 			return L"audio" == sKind || L"image" == sKind ? L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/" + sKind : L"";
 		}
 		static std::wstring StoreLink(const std::wstring& sRelation, const std::wstring& sTarget)

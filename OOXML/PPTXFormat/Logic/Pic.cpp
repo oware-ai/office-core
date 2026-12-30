@@ -1002,10 +1002,9 @@ namespace PPTX
 					if (!sExt.empty() && !mediaFile->IsExternal())
 						pWriter->WriteString1(0, L"maskFile." + sExt);
 					else
-						pWriter->WriteString1(0, mediaFile->filename().GetPath());
+						pWriter->WriteString1(0, mediaFile->IsExternal() ? CKeptMedia::GetLinkText(mediaFile->filename().GetPath()) : mediaFile->filename().GetPath());
 
 					pWriter->WriteBool1(1, mediaFile->IsExternal());
-				//TODO start, end positions ..
 
 				pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
 				pWriter->EndRecord();
@@ -1034,6 +1033,7 @@ namespace PPTX
 				pWriter->m_sKeptObject.clear();
 				oObject.toPPTY(pWriter, spPr.xfrm, CKeptParts::GetContainer(*this, pWriter));
 			}
+			CKeptMedia::toPPTY(GetMediaExtension(), pWriter, CKeptParts::GetContainer(*this, pWriter));
 			pWriter->EndRecord();
 		}
 		void Pic::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
@@ -1260,6 +1260,8 @@ namespace PPTX
 							else
 								break;
 						}
+						if (CKeptMedia::ReadLinkText(strMediaFileMask))
+							isExternal = true;
 						smart_ptr<OOX::Media> mediaFile = blipFill.additionalFiles.back().smart_dynamic_cast<OOX::Media>();
 						if (mediaFile.IsInit())
 						{
@@ -1275,6 +1277,10 @@ namespace PPTX
 					case CKeptParts::c_nRecord:
 					{
 						keptObject.fromPPTY(pReader);
+					}break;
+					case CKeptMedia::c_nRecord:
+					{
+						keptMedia.fromPPTY(pReader);
 					}break;
 					case c_nOlePropertiesRecord:
 					{
@@ -1318,7 +1324,16 @@ namespace PPTX
 
 						if (bExternal)
 						{
-							strMediaRelsPath = mediaFile->filename().GetFilename();
+							strMediaRelsPath = XmlUtils::EncodeXmlString(mediaFile->filename().GetPath());
+
+							if (keptMedia.IsInit())
+							{
+								PPTX::Logic::Ext ext;
+								ext.media_settings = keptMedia.Restore(pReader);
+								ext.link_outside = true;
+								ext.link_media   = OOX::RId((size_t)pReader->m_pRels->WriteRels(L"http://schemas.microsoft.com/office/2007/relationships/media", strMediaRelsPath, L"External"));
+								nvPicPr.nvPr.extLst.push_back(ext);
+							}
 						}
 						else
 						{
@@ -1329,6 +1344,7 @@ namespace PPTX
 								additionalFile->type() == OOX::FileTypes::Video)
 							{
 								ext.link_media = OOX::RId(blipFill.blip->mediaRid);
+								ext.media_settings = keptMedia.Restore(pReader);
 								nvPicPr.nvPr.extLst.push_back(ext);
 
 								if (nvPicPr.cNvPr.hlinkClick.IsInit() == false)
@@ -1438,6 +1454,15 @@ namespace PPTX
 				return blipFill.blip->GetFullPicName();
 			return _T("");
 		}
+		const Ext* Pic::GetMediaExtension() const
+		{
+			for (const Ext& oExt : nvPicPr.nvPr.extLst)
+			{
+				if (oExt.link_media.IsInit())
+					return &oExt;
+			}
+			return nullptr;
+		}
 		smart_ptr<OOX::File> Pic::GetMediaLink(NSBinPptxRW::CBinaryFileWriter* pWriter)const
 		{
 			smart_ptr<OOX::File>  file;
@@ -1466,8 +1491,9 @@ namespace PPTX
 					
 					if ( (mediaFile.IsInit() == false || mediaFile->filename().GetPath() == L"NULL") && !nvPicPr.nvPr.extLst.empty())
 					{
-						//TODO - why is it zero everywhere? - search all uris
-						file = pRels->Find(nvPicPr.nvPr.extLst[0].link_media.get());
+						const Ext* pExt = GetMediaExtension();
+						if (pExt)
+							file = pRels->Find(pExt->link_media.get());
 					}		
 				}
 

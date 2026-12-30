@@ -111,9 +111,9 @@ TEST(DamagedParts, PartThatIsMissing)
 {
 	const std::string damaged = Damaged(Change(DOCX, [](const std::wstring& dir)
 	{
-		EXPECT_TRUE(NSFile::CFileBinary::Remove(dir + L"word" + SEP + L"media" + SEP + L"pane.png"));
+		EXPECT_TRUE(NSFile::CFileBinary::Remove(dir + L"word" + SEP + L"media" + SEP + L"image1.png"));
 	}));
-	EXPECT_NE(std::string::npos, damaged.find("<part name=\"/word/media/pane.png\"/>")) << damaged;
+	EXPECT_NE(std::string::npos, damaged.find("<part name=\"/word/media/image1.png\"/>")) << damaged;
 }
 TEST(DamagedParts, PartThatIsMadeAgain)
 {

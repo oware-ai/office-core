@@ -239,7 +239,15 @@ namespace NSBinPptxRW
 		if (IsNeedDownload(strInput))
 			return DownloadImage(strInput);
 
-		std::map<std::wstring, _imageManager2Info>::const_iterator pPair = m_mapImages.find((strBase64Image.empty()) ? strInput + oleData : strBase64Image + oleData);
+		// The same picture can stand for different videos
+		std::wstring strKey = (strBase64Image.empty() ? strInput : strBase64Image) + oleData;
+		for (const auto& additionalFile : additionalFiles)
+		{
+			smart_ptr<OOX::Media> mediaFile = additionalFile.smart_dynamic_cast<OOX::Media>();
+			if (mediaFile.IsInit())
+				strKey += L"|" + mediaFile->filename().GetPath();
+		}
+		std::map<std::wstring, _imageManager2Info>::const_iterator pPair = m_mapImages.find(strKey);
 
 		std::wstring strExts = L".jpg";
 		std::wstring strImage = strInput;
@@ -339,6 +347,8 @@ namespace NSBinPptxRW
 							if (!mediaFile->IsExternal())
 							{
 								std::wstring strMedia = strFolder + strFileName + mediaFile->filename().GetExtention();
+								if (!OOX::CSystemUtility::IsFileExist(strMedia)) // it has got another picture, see CImageShape.setBlipFill
+									strMedia = strFolder + mediaFile->filename().GetFilename();
 								if (OOX::CSystemUtility::IsFileExist(strMedia))
 								{
 									m_pContentTypes->AddDefault(mediaFile->filename().GetExtention(false));
@@ -410,10 +420,7 @@ namespace NSBinPptxRW
 			}
 		}
 
-		if (strBase64Image.empty())
-			m_mapImages[strInput + oleData] = oImageManagerInfo;
-		else
-			m_mapImages[strBase64Image + oleData] = oImageManagerInfo;
+		m_mapImages[strKey] = oImageManagerInfo;
 
 		return oImageManagerInfo;
 	}

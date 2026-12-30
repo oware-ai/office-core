@@ -286,3 +286,55 @@ TEST(PptxLinkedPicture, NoRelationToAPictureThatIsNotThere)
 		EXPECT_TRUE(NSFile::CFileBinary::Exists(result + FILE_SEPARATOR_STR L"ppt" FILE_SEPARATOR_STR L"media" FILE_SEPARATOR_STR + std::wstring(name.begin(), name.end()))) << name;
 	}
 }
+
+// Fixture: ExampleFiles/pptx2bin/kept_media.py
+TEST(PptxKeptMedia, SettingsOfVideosAndSounds)
+{
+	const std::wstring SEP = FILE_SEPARATOR_STR;
+	const auto has = [](const std::string& xml, const std::string& text) { return std::string::npos != xml.find(text); };
+	std::wstring file = L"ExampleFiles" + SEP + L"pptx2bin" + SEP + L"kept_media.pptx", dir;
+	std::string error;
+	for (int i = 0; i < 2; ++i)
+	{
+		const std::wstring work = GetWorkDir() + SEP;
+		dir = work + L"result" + SEP + L"ppt" + SEP;
+		ASSERT_TRUE(ConvertTo(file, work + L"Editor.bin", work, error)) << error;
+		ASSERT_TRUE(ConvertTo(work + L"Editor.bin", work + L"saved.pptx", GetWorkDir(), error)) << error;
+		ASSERT_TRUE(Unpack(work + L"saved.pptx", work + L"result", error)) << error;
+		file = work + L"saved.pptx";
+	}
+	const std::string slide = ReadFileBytes(dir + L"slides" + SEP + L"slide1.xml");
+	const std::string rels  = ReadFileBytes(dir + L"slides" + SEP + L"_rels" + SEP + L"slide1.xml.rels");
+
+	const size_t video = slide.find("<p:pic>");
+	const size_t sound = slide.find("<p:pic>", video + 1);
+	const size_t film  = slide.find("<p:pic>", sound + 1);
+	const size_t group = slide.find("<p:pic>", film + 1);
+	ASSERT_NE(std::string::npos, group) << slide;
+
+	const std::string first = slide.substr(video, sound - video);
+	EXPECT_TRUE(has(first, "<p14:trim end=\"1000.5\" st=\"500\">")) << first;
+	EXPECT_TRUE(has(first, "<p14:fade in=\"250\" out=\"750\">")) << first;
+	EXPECT_TRUE(has(first, "<p14:bmk name=\"Bookmark 1\" time=\"800\">")) << first;
+	const std::string media = RelTarget(rels, XmlAttribute(first, "r:embed", first.find("<p14:media")));
+	EXPECT_EQ(ReadFileBytes(dir + L"media" + SEP + std::wstring(media.begin() + media.rfind('/') + 1, media.end())), "the video") << rels;
+	ASSERT_TRUE(has(first, "<p173:track ")) << first;
+	const std::string captions = RelTarget(rels, XmlAttribute(first, "r:embed", first.find("<p173:track ")));
+	EXPECT_TRUE(has(ReadFileBytes(dir + L"media" + SEP + std::wstring(captions.begin() + captions.rfind('/') + 1, captions.end())), "Hej")) << rels;
+
+	const std::string second = slide.substr(sound, film - sound);
+	EXPECT_TRUE(has(second, "<a:audioFile ") && has(second, "<p14:trim st=\"1500\">")) << second;
+
+	const std::string third = slide.substr(film, group - film);
+	EXPECT_TRUE(has(third, "<p14:trim end=\"2500\">")) << third;
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(third, "r:link", third.find("<p14:media"))), "file:///C:/My%20videos/film.mp4") << rels;
+
+	const std::string fourth = slide.substr(group);
+	EXPECT_TRUE(has(fourth, "<p14:fade out=\"3500\">")) << fourth;
+	const std::string other = RelTarget(rels, XmlAttribute(fourth, "r:embed", fourth.find("<p14:media")));
+	EXPECT_EQ(ReadFileBytes(dir + L"media" + SEP + std::wstring(other.begin() + other.rfind('/') + 1, other.end())), "another video") << rels;
+
+	const std::string fifth = slide.substr(slide.find("<p:pic>", group + 1));
+	EXPECT_EQ(RelTarget(rels, XmlAttribute(fifth, "r:link", fifth.find("<a:videoFile"))), "https://www.youtube.com/embed/abc?feature=oembed&amp;start=5") << rels;
+	EXPECT_FALSE(has(fifth, "<p14:media")) << fifth;
+}

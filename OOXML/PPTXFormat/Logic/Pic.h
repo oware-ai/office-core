@@ -44,6 +44,7 @@
 #include "Fills/BlipFill.h"
 #include "SpPr.h"
 #include "ShapeStyle.h"
+#include "../KeptMedia.h"
 #include "../KeptObject.h"
 
 namespace OOX
@@ -143,6 +144,7 @@ namespace PPTX
 			virtual void GetRect(Aggplus::RECT& pRect)const;
 			
 			virtual std::wstring GetFullPicName()const;
+			const Ext* GetMediaExtension() const;
 			smart_ptr<OOX::File> GetMediaLink(NSBinPptxRW::CBinaryFileWriter* pWriter = NULL)const;
 			
 			DWORD GetFill(UniFill& fill)const;
@@ -175,6 +177,7 @@ namespace PPTX
 			//internal
 			nullable<COLEObject>	oleObject; 
 			CKeptObject				keptObject; // what this is the picture of
+			CKeptMedia				keptMedia; // settings of the video or sound
 
 			std::wstring			m_namespace;
 			nullable_string			m_sClientDataXml;
