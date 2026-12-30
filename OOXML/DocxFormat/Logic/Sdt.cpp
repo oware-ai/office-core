@@ -1539,10 +1539,9 @@ namespace OOX
 			WritingElement_WriteNode_1(L"<w15:appearance ", m_oAppearance);
 			WritingElement_WriteNode_1(L"<w15:color ", m_oColor);
 			WritingElement_WriteNode_1(L"<w:id ", m_oId);
-			WritingElement_WriteNode_1(L"<w:label ", m_oLabel);
-			WritingElement_WriteNode_1(L"<w:tabIndex ", m_oTabIndex);
 			WritingElement_WriteNode_1(L"<w:lock ", m_oLock);
 			WritingElement_WriteNode_2(m_oPlaceHolder);
+			WritingElement_WriteNode_1(L"<w:temporary ", m_oTemporary);
 			WritingElement_WriteNode_1(L"<w:showingPlcHdr ", m_oShowingPlcHdr);
 
 			if (m_oDataBinding.IsInit())
@@ -1556,10 +1555,10 @@ namespace OOX
 					WritingElement_WriteNode_1(L"<w:dataBinding", m_oDataBinding);
 				}
 			}
+			WritingElement_WriteNode_1(L"<w:label ", m_oLabel);
+			WritingElement_WriteNode_1(L"<w:tabIndex ", m_oTabIndex);
 			if (m_oRepeatingSection.IsInit()) sResult += L"<w15:repeatingSection/>";
 			else if (m_oRepeatingSectionItem.IsInit()) sResult += L"<w15:repeatingSectionItem/>";
-
-			WritingElement_WriteNode_1(L"<w:temporary ", m_oTemporary);
 
 			switch (m_eType)
 			{

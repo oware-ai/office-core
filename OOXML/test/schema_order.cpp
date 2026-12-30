@@ -6,6 +6,7 @@
 #include "gtest/gtest.h"
 
 #include "../Common/SchemaOrder.h"
+#include "../DocxFormat/Logic/Sdt.h"
 
 using namespace OOX::SchemaOrder;
 
@@ -38,4 +39,24 @@ TEST(SchemaOrder, Equations)
 {
 	EXPECT_EQ(SortAll(L"<m:f><m:fPr><m:ctrlPr/><m:type/></m:fPr><m:den><m:d><m:dPr><m:endChr/><m:begChr/></m:dPr><m:e>1</m:e><m:e>2</m:e></m:d></m:den><m:num/></m:f>"),
 		L"<m:f><m:fPr><m:type/><m:ctrlPr/></m:fPr><m:num/><m:den><m:d><m:dPr><m:begChr/><m:endChr/></m:dPr><m:e>1</m:e><m:e>2</m:e></m:d></m:den></m:f>");
+}
+
+TEST(SchemaOrder, ContentControlProperties)
+{
+	XmlUtils::CXmlLiteReader reader;
+	ASSERT_TRUE(reader.FromString(L"<w:sdtPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:id w:val=\"5\"/><w:lock w:val=\"sdtLocked\"/>"
+		L"<w:temporary/><w:showingPlcHdr/><w:label w:val=\"1\"/><w:tabIndex w:val=\"2\"/><w:equation/></w:sdtPr>"));
+	ASSERT_TRUE(reader.ReadNextNode());
+	OOX::Logic::CSdtPr properties;
+	properties.fromXML(reader);
+
+	const std::wstring xml = properties.toXML();
+	size_t last = 0;
+	for (const wchar_t* name : {L"<w:id", L"<w:lock", L"<w:temporary", L"<w:showingPlcHdr", L"<w:label", L"<w:tabIndex", L"<w:equation"})
+	{
+		const size_t position = xml.find(name);
+		ASSERT_NE(position, std::wstring::npos) << std::string(name, name + wcslen(name));
+		EXPECT_GT(position, last) << std::string(name, name + wcslen(name));
+		last = position;
+	}
 }
