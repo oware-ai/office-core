@@ -1380,6 +1380,9 @@ namespace PPTX
 					}
 				}
 			}
+			if (!nvPicPr.nvPr.media.Media.IsInit() && nvPicPr.cNvPr.hlinkClick.IsInit() && nvPicPr.cNvPr.hlinkClick->action.IsInit() &&
+				nvPicPr.cNvPr.hlinkClick->action.get() == L"ppaction://media")
+				nvPicPr.cNvPr.hlinkClick.reset(); // there is nothing to play
 
 			pReader->Seek(_end_rec);
 		}

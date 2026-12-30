@@ -1876,6 +1876,10 @@ namespace NSBinPptxRW
 			{
 				smart_ptr<OOX::Media> mediaFile = additionalFile.smart_dynamic_cast<OOX::Media>();
 
+				// A copied video whose file could not be fetched: the picture stays, a relationship would lead nowhere
+				if (!mediaFile->IsExternal() && !OOX::CSystemUtility::IsFileExist(mediaFile->filename()))
+					continue;
+
 				std::wstring strMediaRelsPath;
 
 				oRelsGeneratorInfo.nMediaRId = m_lNextRelsID++;

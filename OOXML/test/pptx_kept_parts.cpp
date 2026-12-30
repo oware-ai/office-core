@@ -6,6 +6,7 @@
 // Fixture: ExampleFiles/pptx2bin/kept_parts.py.
 
 #include "common.h"
+#include "../../DesktopEditor/common/Directory.h"
 #include "../../DesktopEditor/common/File.h"
 
 #include <gtest/gtest.h>
@@ -337,4 +338,34 @@ TEST(PptxKeptMedia, SettingsOfVideosAndSounds)
 	const std::string fifth = slide.substr(slide.find("<p:pic>", group + 1));
 	EXPECT_EQ(RelTarget(rels, XmlAttribute(fifth, "r:link", fifth.find("<a:videoFile"))), "https://www.youtube.com/embed/abc?feature=oembed&amp;start=5") << rels;
 	EXPECT_FALSE(has(fifth, "<p14:media")) << fifth;
+}
+
+TEST(PptxKeptMedia, VideoWithoutItsFile)
+{
+	const std::wstring SEP = FILE_SEPARATOR_STR;
+	const std::wstring work = GetWorkDir() + SEP;
+	std::string error;
+	ASSERT_TRUE(ConvertTo(L"ExampleFiles" + SEP + L"pptx2bin" + SEP + L"kept_media.pptx", work + L"Editor.bin", work, error)) << error;
+	for (const std::wstring& media : NSDirectory::GetFiles(work + L"media"))
+	{
+		if (L"mp4" == NSFile::GetFileExtention(media))
+			NSFile::CFileBinary::Remove(media);
+	}
+	ASSERT_TRUE(ConvertTo(work + L"Editor.bin", work + L"saved.pptx", GetWorkDir(), error)) << error;
+	ASSERT_TRUE(Unpack(work + L"saved.pptx", work + L"result", error)) << error;
+	const std::wstring dir   = work + L"result" + SEP + L"ppt" + SEP + L"slides" + SEP;
+	const std::string  slide = ReadFileBytes(dir + L"slide1.xml");
+	const std::string  rels  = ReadFileBytes(dir + L"_rels" + SEP + L"slide1.xml.rels");
+	EXPECT_EQ(std::string::npos, rels.find("maskFile")) << rels;
+
+	const size_t video = slide.find("<p:pic>");
+	const size_t sound = slide.find("<p:pic>", video + 1);
+	ASSERT_NE(std::string::npos, sound) << slide;
+	const std::string first = slide.substr(video, sound - video);
+	EXPECT_NE(std::string::npos, first.find("<a:blip ")) << first;
+	EXPECT_EQ(std::string::npos, first.find("videoFile")) << first;
+	EXPECT_EQ(std::string::npos, first.find("p14:media")) << first;
+	EXPECT_EQ(std::string::npos, first.find("ppaction://media")) << first;
+	EXPECT_NE(std::string::npos, slide.find("audioFile", sound)) << "The sound still has its file";
+	EXPECT_NE(std::string::npos, rels.find("film.mp4")) << "A linked video has no file here: " << rels;
 }
