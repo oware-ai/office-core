@@ -9112,17 +9112,6 @@ namespace
 	// The editor shows only the text of a comment. As long as nobody changes the text, it writes the content back as it
 	// got it. That works for content that refers to nothing the editor may renumber or remove. Lists get new numbers on
 	// saving, so the editor also gets the positions of their ids.
-	bool IsPicture(const OOX::Logic::CDrawing& drawing)
-	{
-		const PPTX::Logic::GraphicFrame* graphic = nullptr;
-		if (drawing.m_bAnchor && drawing.m_oAnchor.IsInit())
-			graphic = &drawing.m_oAnchor->m_oGraphic;
-		else if (drawing.m_oInline.IsInit())
-			graphic = &drawing.m_oInline->m_oGraphic;
-
-		return nullptr != graphic && graphic->element.is_init() && graphic->element.is<PPTX::Logic::Pic>()
-			&& !graphic->element.as<PPTX::Logic::Pic>().oleObject.IsInit();
-	}
 	bool CanKeepRun(const OOX::Logic::CRun& run)
 	{
 		return std::all_of(run.m_arrItems.begin(), run.m_arrItems.end(), [](const OOX::WritingElement* item)
@@ -9147,9 +9136,10 @@ namespace
 			case OOX::et_w_instrText:
 			case OOX::et_w_delInstrText:
 			case OOX::et_w_fldChar:
-				return true;
 			case OOX::et_w_drawing:
-				return IsPicture(*static_cast<const OOX::Logic::CDrawing*>(item));
+			case OOX::et_w_pict:
+			case OOX::et_w_object:
+				return true;
 			default:
 				return false;
 			}

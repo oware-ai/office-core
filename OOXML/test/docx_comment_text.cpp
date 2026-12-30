@@ -77,8 +77,16 @@ TEST(DocxCommentText, ContentIsSavedAgain)
 	ASSERT_TRUE(ConvertTo(bin, saved, work, error)) << error;
 	ASSERT_TRUE(Unpack(saved, result, error)) << error;
 
-	const std::string xml = ReadFileBytes(result + SEP + L"word" + SEP + L"comments.xml");
-	for (const char* part : {"<w:b/>", "<w:i/>", "<w:strike/>", "<w:hyperlink ", "<w:tbl>", "<w:alias w:val=\"Choice\""})
+	std::string xml = ReadFileBytes(result + SEP + L"word" + SEP + L"comments.xml");
+	const std::string fallbackEnd = "</mc:Fallback>";
+	for (size_t start; (start = xml.find("<mc:Fallback>")) != std::string::npos;) // the copy for older versions
+	{
+		const size_t end = xml.find(fallbackEnd, start);
+		ASSERT_NE(end, std::string::npos) << xml;
+		xml.erase(start, end + fallbackEnd.length() - start);
+	}
+	for (const char* part : {"<w:b/>", "<w:i/>", "<w:strike/>", "<w:hyperlink ", "<w:tbl>", "<w:alias w:val=\"Choice\"",
+		"prst=\"wedgeRectCallout\"", "<w:caps/>", "point</w:t>", "<w:numId w:val=\"7\"", "<o:OLEObject ", "prst=\"ellipse\""})
 		EXPECT_EQ(Count(xml, part), 1u) << part << " in " << xml;
 	EXPECT_EQ(Count(xml, "<w:bookmarkStart w:id=\"1000000\" w:name=\"_GoBack\""), 1u) << "Not the id of a bookmark in the document\n" << xml;
 	EXPECT_EQ(Count(xml, "<w:bookmarkEnd w:id=\"1000000\""), 1u) << xml;
