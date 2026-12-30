@@ -136,6 +136,7 @@ SOURCES += main.cpp\
            docx_page_settings.cpp\
            docx_shape_defaults.cpp\
            docx_symbols.cpp\
+           docx_equation_changes.cpp\
            old_formats.cpp\
            old_excel_charts.cpp\
            old_excel_sheets.cpp\

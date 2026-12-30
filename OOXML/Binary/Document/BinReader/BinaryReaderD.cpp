@@ -5396,15 +5396,11 @@ int Binary_DocumentTableReader::ReadParagraphContent(BYTE type, long length, voi
 	}
 	else if ( c_oSerParType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSerParType::MRun == type )
 	{
-		GetCurrentStringWriter().WriteString(std::wstring(_T("<m:r>")));
-		READ1_DEF(length, res, this->ReadMathMRun, poResult);
-		GetCurrentStringWriter().WriteString(std::wstring(_T("</m:r>")));
+		res = ReadMathRun(length);
 	}
 	else if ( c_oSerParType::Hyperlink == type )
 	{
@@ -6173,9 +6169,7 @@ int Binary_DocumentTableReader::ReadMathArg(BYTE type, long length, void* poResu
 	}
 	else if ( c_oSer_OMathContentType::OMath == type )
 	{			
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSer_OMathContentType::OMathPara == type )
 	{			
@@ -6191,9 +6185,7 @@ int Binary_DocumentTableReader::ReadMathArg(BYTE type, long length, void* poResu
 	}
 	else if ( c_oSer_OMathContentType::MRun == type )
 	{			
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:r>")));
-		READ1_DEF(length, res, this->ReadMathMRun, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:r>")));
+		res = ReadMathRun(length);
 	}
 	else if ( c_oSer_OMathContentType::Rad == type )
 	{			
@@ -7539,9 +7531,7 @@ int Binary_DocumentTableReader::ReadMathOMathPara(BYTE type, long length, void* 
 	int res = c_oSerConstants::ReadOk;
 	if ( c_oSer_OMathContentType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSer_OMathContentType::OMathParaPr == type )
 	{
@@ -7697,6 +7687,50 @@ int Binary_DocumentTableReader::ReadMathText(BYTE type, long length, void*  /*po
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+int Binary_DocumentTableReader::ReadMathOMath(long length)
+{
+	int res = c_oSerConstants::ReadOk;
+	NSStringUtils::CStringBuilder oMath;
+	NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
+	m_pCurWriter = &oMath;
+	READ1_DEF(length, res, this->ReadMathArg, nullptr);
+	m_pCurWriter = pPrevWriter;
+
+	// The stream has the parts of an equation in any order
+	GetCurrentStringWriter().WriteString(L"<m:oMath>");
+	GetCurrentStringWriter().WriteString(OOX::SchemaOrder::SortAll(oMath.GetData()));
+	GetCurrentStringWriter().WriteString(L"</m:oMath>");
+	return res;
+}
+// The stream has a tracked change inside of the run, the file has it around the run
+int Binary_DocumentTableReader::ReadMathRun(long length)
+{
+	int res = c_oSerConstants::ReadOk;
+	NSStringUtils::CStringBuilder oRun, oRevisions;
+	NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
+	m_pCurWriter = &oRun;
+	READ1_DEF(length, res, this->ReadMathMRun, &oRevisions);
+	m_pCurWriter = pPrevWriter;
+
+	if (0 != oRun.GetCurSize() || 0 == oRevisions.GetCurSize())
+	{
+		// The properties of the equation come before the ones of the text
+		std::wstring sRun = oRun.GetData();
+		const size_t nMathPr = 0 == sRun.compare(0, 6, L"<w:rPr") ? OOX::SchemaOrder::FindEnd(sRun, 0) : std::wstring::npos;
+		if (std::wstring::npos != nMathPr && 0 == sRun.compare(nMathPr, 6, L"<m:rPr"))
+		{
+			const size_t nEnd = OOX::SchemaOrder::FindEnd(sRun, nMathPr);
+			if (std::wstring::npos != nEnd)
+				std::rotate(sRun.begin(), sRun.begin() + nMathPr, sRun.begin() + nEnd);
+		}
+		GetCurrentStringWriter().WriteString(L"<m:r>");
+		GetCurrentStringWriter().WriteString(sRun);
+		GetCurrentStringWriter().WriteString(L"</m:r>");
+	}
+	GetCurrentStringWriter().Write(oRevisions);
+	return res;
+}
+// poResult: the string builder for tracked changes
 int Binary_DocumentTableReader::ReadMathMRun(BYTE type, long length, void* poResult)
 {
 	int res = c_oSerConstants::ReadOk;
@@ -7749,13 +7783,13 @@ int Binary_DocumentTableReader::ReadMathMRun(BYTE type, long length, void* poRes
 	{
 		TrackRevision oTrackRevision;
 		READ1_DEF(length, res, this->ReadMathInsDel, &oTrackRevision);
-		oTrackRevision.Write(&GetCurrentStringWriter(), _T("w:del"));
+		oTrackRevision.Write(static_cast<NSStringUtils::CStringBuilder*>(poResult), _T("w:del"));
 	}
 	else if (c_oSer_OMathContentType::Ins == type)
 	{
 		TrackRevision oTrackRevision;
 		READ1_DEF(length, res, this->ReadMathInsDel, &oTrackRevision);
-		oTrackRevision.Write(&GetCurrentStringWriter(), _T("w:ins"));
+		oTrackRevision.Write(static_cast<NSStringUtils::CStringBuilder*>(poResult), _T("w:ins"));
 	}
 	else if (c_oSer_OMathContentType::AnnotationRef == type)
 	{
@@ -7840,7 +7874,7 @@ int Binary_DocumentTableReader::ReadMathInsDel(BYTE type, long length, void* poR
 		pTrackRevision->contentRun = new NSStringUtils::CStringBuilder();
 		NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
 		m_pCurWriter = pTrackRevision->contentRun;
-		READ1_DEF(length, res, this->ReadMathMRun, nullptr);
+		res = ReadMathRun(length);
 		m_pCurWriter = pPrevWriter;
 	}
 	else
@@ -8408,7 +8442,7 @@ int Binary_DocumentTableReader::ReadMathZeroDesc(BYTE type, long  /*length*/, vo
 	if ( c_oSer_OMathBottomNodesValType::Val == type )
 	{
 		bool bVal = m_oBufferedStream.GetBool();
-        std::wstring sVal = _T("<m:zaroDesc");
+        std::wstring sVal = _T("<m:zeroDesc");
 		if (bVal)
 			sVal += _T(" m:val=\"on\" />");
 		else
@@ -8815,9 +8849,7 @@ int Binary_DocumentTableReader::ReadObject(BYTE type, long length, void* poResul
 	int res = c_oSerConstants::ReadOk;
 	if ( c_oSerParType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if (c_oSerRunType::pptxDrawing == type) 
 	{

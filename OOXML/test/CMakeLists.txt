@@ -127,6 +127,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_page_settings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_shape_defaults.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_equation_changes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_charts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_sheets.cpp

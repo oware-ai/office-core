@@ -415,6 +415,8 @@ public:
 	int ReadMathPos(BYTE type, long length, void* poResult);
     std::wstring GetMathText (long length);
 	int ReadMathText(BYTE type, long length, void* poResult);
+	int ReadMathOMath(long length);
+	int ReadMathRun(long length);
 	int ReadMathMRun(BYTE type, long length, void* poResult);
 	int ReadMathInsDel(BYTE type, long length, void* poResult);
 	int ReadMathRad(BYTE type, long length, void* poResult);

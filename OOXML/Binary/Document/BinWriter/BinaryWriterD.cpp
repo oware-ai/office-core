@@ -6278,10 +6278,10 @@ void BinaryDocumentTableWriter::WriteMathMcPr(const OOX::Logic::CMcPr &pMcPr)
 {
 	int nCurPos = m_oBcw.WriteItemStart(c_oSer_OMathContentType::McPr);
 
-	if ( pMcPr.m_oMcJc.IsInit() )
-		WriteMathMcJc(pMcPr.m_oMcJc.get());
 	if ( pMcPr.m_oCount.IsInit() )
 		WriteMathCount(pMcPr.m_oCount.get());
+	if ( pMcPr.m_oMcJc.IsInit() )
+		WriteMathMcJc(pMcPr.m_oMcJc.get());
 
 	m_oBcw.WriteItemEnd(nCurPos);
 }

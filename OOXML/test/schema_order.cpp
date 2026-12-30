@@ -33,3 +33,9 @@ TEST(SchemaOrder, AllLevelsAreSorted)
 	EXPECT_EQ(SortAll(L"<c:chart><c:pieChart><c:ser><c:val/><c:explosion/><c:idx/><c:tx><c:v>a</c:v></c:tx></c:ser><c:varyColors/></c:pieChart></c:chart><c:last/>"),
 		L"<c:chart><c:pieChart><c:varyColors/><c:ser><c:idx/><c:tx><c:v>a</c:v></c:tx><c:explosion/><c:val/></c:ser></c:pieChart></c:chart><c:last/>");
 }
+
+TEST(SchemaOrder, Equations)
+{
+	EXPECT_EQ(SortAll(L"<m:f><m:fPr><m:ctrlPr/><m:type/></m:fPr><m:den><m:d><m:dPr><m:endChr/><m:begChr/></m:dPr><m:e>1</m:e><m:e>2</m:e></m:d></m:den><m:num/></m:f>"),
+		L"<m:f><m:fPr><m:type/><m:ctrlPr/></m:fPr><m:num/><m:den><m:d><m:dPr><m:begChr/><m:endChr/></m:dPr><m:e>1</m:e><m:e>2</m:e></m:d></m:den></m:f>");
+}
