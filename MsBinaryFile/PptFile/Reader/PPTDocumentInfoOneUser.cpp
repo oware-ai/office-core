@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include <boost/make_shared.hpp>
+#include <algorithm>
 #include <cwchar>
 #include <set>
 
@@ -591,6 +592,13 @@ void CPPTUserInfo::FromDocument()
 
         TestSlide(pPair->first);
     }
+
+    // slides that a damaged file doesn't have anymore, the positions have to match m_arSlides
+    m_arrSlidesOrder.erase(std::remove_if(m_arrSlidesOrder.begin(), m_arrSlidesOrder.end(), [this](_UINT32 nSlide)
+    {
+        const auto pSlide = m_mapSlides.find(nSlide);
+        return pSlide == m_mapSlides.end() || nullptr == pSlide->second;
+    }), m_arrSlidesOrder.end());
     
     LoadMasters();
 
