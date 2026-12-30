@@ -46,6 +46,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_ole_properties.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_icon_filter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_kept_items.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rare_content.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_macro_sheet_formats.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_phonetic.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_cfvo_formula.cpp

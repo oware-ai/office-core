@@ -12,6 +12,8 @@ namespace PPTX
 	namespace
 	{
 		const std::wstring c_sControlStart = L"<w:kept ";
+		const std::wstring c_sShapeStart = L"<w:shape ";
+		const wchar_t* const c_arShapeAttributes[] = {L"normalEastAsianFlow", L"fPublished"};
 		// The first element with this name in oParent or in its shape
 		bool FindControl(XmlUtils::CXmlNode& oParent, XmlUtils::CXmlNode& oControl, bool bShape)
 		{
@@ -85,6 +87,39 @@ namespace PPTX
 		return L"";
 	}
 
+	void CKeptExtensions::AddShapeAttributes(XmlUtils::CXmlNode& oShape)
+	{
+		for (const wchar_t* sName : c_arShapeAttributes)
+		{
+			const std::wstring sValue = oShape.GetAttribute(sName);
+			if (!sValue.empty())
+				Add(c_sShapeStart + sName + L"=\"" + XmlUtils::EncodeXmlString(sValue) + L"\"/>");
+		}
+	}
+	void CKeptExtensions::AddShapeAttributes(XmlUtils::CXmlLiteReader& oShape)
+	{
+		for (const wchar_t* sName : c_arShapeAttributes)
+		{
+			const std::wstring sValue = OOX::ReadAttribute(oShape, sName);
+			if (!sValue.empty())
+				Add(c_sShapeStart + sName + L"=\"" + XmlUtils::EncodeXmlString(sValue) + L"\"/>");
+		}
+	}
+	void CKeptExtensions::Append(const CKeptExtensions& oOther)
+	{
+		m_arItems.insert(m_arItems.end(), oOther.m_arItems.begin(), oOther.m_arItems.end());
+	}
+	std::wstring CKeptExtensions::GetShapeAttribute(const std::wstring& sName) const
+	{
+		for (const std::wstring& sItem : m_arItems)
+		{
+			const std::wstring sValue = 0 == sItem.find(c_sShapeStart) ? GetValue(sItem, sName) : L"";
+			if (!sValue.empty())
+				return sValue;
+		}
+		return L"";
+	}
+
 	void CKeptExtensions::Read(XmlUtils::CXmlNode& oList)
 	{
 		std::vector<XmlUtils::CXmlNode> arExtensions;
@@ -143,7 +178,7 @@ namespace PPTX
 		std::wstring sXml;
 		for (const std::wstring& sItem : m_arItems)
 		{
-			if (0 != sItem.find(c_sControlStart))
+			if (0 != sItem.find(c_sControlStart) && 0 != sItem.find(c_sShapeStart))
 				sXml += sItem;
 		}
 		return sXml;

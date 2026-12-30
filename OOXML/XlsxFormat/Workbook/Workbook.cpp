@@ -666,8 +666,10 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 			if (m_oWorkbookPr.IsInit())
 				m_oWorkbookPr->toXML(oWorkbookPr);
 			writer.WriteString(m_oKeptItems.MergeWorkbookPr(oWorkbookPr.GetData()));
+			NSStringUtils::CStringBuilder oWorkbookProtection;
 			if (m_oWorkbookProtection.IsInit())
-				m_oWorkbookProtection->toXML(writer);
+				m_oWorkbookProtection->toXML(oWorkbookProtection);
+			writer.WriteString(m_oKeptItems.MergeWorkbookProtection(oWorkbookProtection.GetData()));
 			if (m_oBookViews.IsInit())
 				m_oBookViews->toXML(writer);
 			if (m_oSheets.IsInit())
@@ -689,7 +691,10 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 				writer.WriteString(m_oPivotCachesXml.get());
 			else if (m_oPivotCaches.IsInit())
 				m_oPivotCaches->toXML(writer);
+			writer.WriteString(m_oKeptItems.Get(L"smartTagPr"));
+			writer.WriteString(m_oKeptItems.Get(L"smartTagTypes"));
 			writer.WriteString(m_oKeptItems.Get(L"webPublishing"));
+			writer.WriteString(m_oKeptItems.Get(L"fileRecoveryPr"));
 			writer.WriteString(m_oKeptItems.Get(L"webPublishObjects"));
 			writer.WriteString(GetExtensionsXml());
 			writer.WriteString(L"</workbook>");
@@ -763,7 +768,10 @@ xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\
 						m_oWorkbookPr = oReader;
 					}
 					else if (L"workbookProtection" == sName)
+					{
+						m_oKeptItems.ReadWorkbookProtection(oReader);
 						m_oWorkbookProtection = oReader;
+					}
 					else if (L"externalReferences" == sName)
 						m_oExternalReferences = oReader;
 					else if (L"pivotCaches" == sName)

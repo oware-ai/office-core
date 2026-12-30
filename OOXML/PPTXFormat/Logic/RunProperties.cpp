@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "RunProperties.h"
 
 namespace PPTX
@@ -281,6 +286,10 @@ namespace PPTX
 					latin = oReader;
 				else if ( L"sym" == sName )
 					sym = oReader;
+				else if ( L"uLn" == sName )
+					uLn = oReader;
+				else if ( L"uLnTx" == sName )
+					uLnTx = true;
 				else if ( L"uFill" == sName )
 					uFill = oReader;
 				else if ( L"uFillTx" == sName )
@@ -364,6 +373,10 @@ namespace PPTX
 						hlinkMouseOver = oNode;
 					else if (L"rtl" == strName)
 						rtl = oNode;
+					else if (L"uLn" == strName)
+						uLn = oNode;
+					else if (L"uLnTx" == strName)
+						uLnTx = true;
 					else if (L"uFill" == strName)
 						uFill = oNode;
 					else if (L"uFillTx" == strName)
@@ -449,6 +462,9 @@ namespace PPTX
 			Fill.toXmlWriter(pWriter);
 			EffectList.toXmlWriter(pWriter);
 			pWriter->Write(highlight);
+			pWriter->Write(uLn);
+			if (uLnTx && !uLn.IsInit())
+				pWriter->WriteString(L"<a:uLnTx/>");
 			pWriter->Write(uFill);
 			pWriter->Write(uFillTx);
 			pWriter->Write(latin);
@@ -470,6 +486,10 @@ namespace PPTX
 				ln->Merge(props->ln);
 			if(Fill.is_init())
 				props->Fill = Fill;
+			if(uLn.is_init())
+				props->uLn = uLn;
+			if(uLnTx)
+				props->uLnTx = true;
 			if(uFill.is_init())
 				uFill->Merge(props->uFill);
 			if(uFillTx.is_init())
@@ -553,6 +573,12 @@ namespace PPTX
 			pWriter->WriteRecord2(11, uFillTx);
 
 			pWriter->WriteRecord2(12, highlight);
+			pWriter->WriteRecord2(13, uLn);
+			if (uLnTx)
+			{
+				pWriter->StartRecord(14);
+				pWriter->EndRecord();
+			}
 		}
 		void RunProperties::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -721,6 +747,17 @@ namespace PPTX
 						highlight = new Logic::Highlight();
 						highlight->fromPPTY(pReader);
 					}break;
+					case 13:
+					{
+						uLn = new Logic::Ln();
+						uLn->fromPPTY(pReader);
+						uLn->m_name = L"a:uLn";
+					}break;
+					case 14:
+					{
+						uLnTx = true;
+						pReader->SkipRecord();
+					}break;
 					default:
 					{
 						pReader->SkipRecord();
@@ -750,6 +787,8 @@ namespace PPTX
 				hlinkMouseOver->SetParentPointer(this);
 			if(rtl.is_init())
 				rtl->SetParentPointer(this);
+			if(uLn.is_init())
+				uLn->SetParentPointer(this);
 			if(uFill.is_init())
 				uFill->SetParentPointer(this);
 			if(uFillTx.is_init())

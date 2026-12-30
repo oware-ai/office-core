@@ -35,6 +35,7 @@ namespace KeptXml
 		func(&T::m_oEmboss);
 		func(&T::m_oFitText);
 		func(&T::m_oImprint);
+		func(&T::m_oMath);
 		func(&T::m_oNoProof);
 		func(&T::m_oOutline);
 		func(&T::m_oShadow);
@@ -83,6 +84,7 @@ namespace KeptXml
 		if (std::wstring::npos != pos)
 			xml.insert(pos, L" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
 							L" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
+							L" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\""
 							L" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
 		return xml;
 	}
@@ -122,6 +124,15 @@ namespace KeptXml
 			element.m_oFramePr->m_oAnchorLock = pr.m_oFramePr->m_oAnchorLock;
 			out(element.toXML());
 		}
+	}
+	// The number of the paper goes with the size it is for
+	template<typename TOut> void WriteSpecial(const OOX::Logic::CSectionProperty& pr, TOut out)
+	{
+		if (!pr.m_oPgSz.IsInit() || !pr.m_oPgSz->m_oCode.IsInit())
+			return;
+		OOX::Logic::CSectionProperty element;
+		element.m_oPgSz = pr.m_oPgSz;
+		out(element.toXML());
 	}
 	template<typename TPr, typename TOut> void WriteSpecial(const TPr&, TOut) {}
 
@@ -176,6 +187,21 @@ namespace KeptXml
 	{
 		if (element.m_oFramePr.IsInit() && pr.m_oFramePr.IsInit())
 			pr.m_oFramePr->m_oAnchorLock = element.m_oFramePr->m_oAnchorLock;
+	}
+	inline void ReadSpecial(OOX::Logic::CSectionProperty& pr, const OOX::Logic::CSectionProperty& element)
+	{
+		if (!element.m_oPgSz.IsInit() || !pr.m_oPgSz.IsInit())
+			return;
+
+		// One twentieth of a point is lost when the editor counts in millimeters
+		const auto isSame = [](const auto& side1, const auto& side2)
+		{
+			return side1.IsInit() && side2.IsInit() && std::abs(side1->ToTwips() - side2->ToTwips()) <= 2;
+		};
+		const auto& size = element.m_oPgSz.get();
+		const auto& result = pr.m_oPgSz.get();
+		if ((isSame(size.m_oW, result.m_oW) && isSame(size.m_oH, result.m_oH)) || (isSame(size.m_oW, result.m_oH) && isSame(size.m_oH, result.m_oW)))
+			pr.m_oPgSz->m_oCode = size.m_oCode;
 	}
 	template<typename TPr> void ReadSpecial(TPr&, const TPr&) {}
 

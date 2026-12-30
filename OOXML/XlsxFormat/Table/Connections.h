@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../WritingElement.h"
@@ -368,6 +373,8 @@ namespace OOX
 			nullable_bool		m_oSavePassword;
 			nullable_string		m_oSingleSignOnId;
 			nullable_string		m_oSourceFile;
+
+			nullable_string		m_oKeptXml; // the whole element. The editor changes nothing in it
 		};
 
 		class CConnections : public WritingElementWithChilds<CConnection>

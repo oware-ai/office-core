@@ -340,6 +340,7 @@ namespace OOX
 
 		public:
 			nullable<SimpleTypes::COnOff> m_oBlank;
+			nullable_string m_oCalendarType;
 		};
 
 		class CTop10 : public WritingElement

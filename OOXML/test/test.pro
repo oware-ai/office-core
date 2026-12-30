@@ -65,6 +65,7 @@ SOURCES += main.cpp\
            pptx_ole_properties.cpp\
            xlsx_icon_filter.cpp\
            xlsx_kept_items.cpp\
+           rare_content.cpp\
            xlsx_macro_sheet_formats.cpp\
            xlsx_phonetic.cpp\
            xlsb_cfvo_formula.cpp\

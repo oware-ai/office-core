@@ -4513,6 +4513,42 @@ void BinaryDocumentTableWriter::WriteFldChar(OOX::Logic::CFldChar* pFldChar)
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 }
+// Old programs write a day, a month or a year as an element of its own. A field shows the same
+bool BinaryDocumentTableWriter::WriteDateBlock(OOX::EElementType type)
+{
+	const wchar_t* picture = nullptr;
+	const wchar_t* format  = nullptr;
+	switch (type)
+	{
+		case OOX::et_w_dayShort:	picture = L"dd";	format = L"%d"; break;
+		case OOX::et_w_dayLong:		picture = L"dddd";	format = L"%A"; break;
+		case OOX::et_w_monthShort:	picture = L"MM";	format = L"%m"; break;
+		case OOX::et_w_monthLong:	picture = L"MMMM";	format = L"%B"; break;
+		case OOX::et_w_yearShort:	picture = L"yy";	format = L"%y"; break;
+		case OOX::et_w_yearLong:	picture = L"yyyy";	format = L"%Y"; break;
+		default: return false;
+	}
+	const auto writeChar = [this](SimpleTypes::EFldCharType charType)
+	{
+		OOX::Logic::CFldChar fldChar;
+		fldChar.m_oFldCharType.Init();
+		fldChar.m_oFldCharType->SetValue(charType);
+		const int nCurPos = m_oBcw.WriteItemStart(c_oSerRunType::fldChar);
+		WriteFldChar(&fldChar);
+		m_oBcw.WriteItemEnd(nCurPos);
+	};
+	wchar_t text[64] = {};
+	const time_t now = time(nullptr);
+	if (const tm* local = localtime(&now))
+		wcsftime(text, 64, format, local);
+
+	writeChar(SimpleTypes::fldchartypeBegin);
+	WriteText(std::wstring(L" DATE \\@ \"") + picture + L"\" ", c_oSerRunType::instrText);
+	writeChar(SimpleTypes::fldchartypeSeparate);
+	WriteText(text, c_oSerRunType::run);
+	writeChar(SimpleTypes::fldchartypeEnd);
+	return true;
+}
 void BinaryDocumentTableWriter::WriteFldSimple(OOX::Logic::CFldSimple* pFldSimple)
 {
 	int nCurPos = 0;
@@ -5462,6 +5498,15 @@ void BinaryDocumentTableWriter::WriteMathRunContent(OOX::Logic::CMRun* pMRun)
 			{
 				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::noBreakHyphen);
 				m_oBcw.m_oStream.WriteLONG(c_oSerPropLenType::Null);
+			}break;
+			case OOX::et_w_dayShort:
+			case OOX::et_w_dayLong:
+			case OOX::et_w_monthShort:
+			case OOX::et_w_monthLong:
+			case OOX::et_w_yearShort:
+			case OOX::et_w_yearLong:
+			{
+				WriteDateBlock(item->getType());
 			}break;
 			case OOX::et_w_pgNum:
 			{
@@ -6928,6 +6973,14 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 				m_oBcw.m_oStream.WriteLONG(c_oSerPropLenType::Null);
 				break;
 			}
+			break;
+		case OOX::et_w_dayShort:
+		case OOX::et_w_dayLong:
+		case OOX::et_w_monthShort:
+		case OOX::et_w_monthLong:
+		case OOX::et_w_yearShort:
+		case OOX::et_w_yearLong:
+			WriteDateBlock(item->getType());
 			break;
 		case OOX::et_w_pgNum:
 			{

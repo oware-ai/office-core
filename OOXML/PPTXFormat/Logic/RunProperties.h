@@ -158,6 +158,8 @@ namespace PPTX
 			std::vector<Ext>					extLst;
 
 			nullable<Highlight>					highlight;
+			nullable<Ln>						uLn;
+			bool								uLnTx = false;
 			nullable<UFillTx>					uFill;
 			nullable<UFillTx>					uFillTx;
 			nullable<TextFont>					latin;

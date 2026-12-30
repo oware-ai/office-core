@@ -27,11 +27,12 @@ namespace Spreadsheet
 		{
 			return L"sheetCalcPr" == sName || L"scenarios" == sName || L"dataConsolidate" == sName || L"customSheetViews" == sName ||
 				   L"phoneticPr" == sName || L"ignoredErrors" == sName || L"webPublishItems" == sName ||
-				   L"customProperties" == sName;
+				   L"customProperties" == sName || L"smartTags" == sName;
 		}
 		static bool IsWorkbookItem(const std::wstring& sName)
 		{
-			return L"functionGroups" == sName || L"customWorkbookViews" == sName || L"webPublishing" == sName || L"webPublishObjects" == sName;
+			return L"functionGroups" == sName || L"customWorkbookViews" == sName || L"webPublishing" == sName || L"webPublishObjects" == sName ||
+				   L"smartTagPr" == sName || L"smartTagTypes" == sName || L"fileRecoveryPr" == sName;
 		}
 
 		static bool IsWorkbookPrAttribute(const std::wstring& sName)
@@ -41,6 +42,14 @@ namespace Spreadsheet
 				   L"promptedSolutions" == sName || L"publishItems" == sName || L"refreshAllConnections" == sName ||
 				   L"saveExternalLinkValues" == sName || L"showBorderUnselectedTables" == sName ||
 				   L"showInkAnnotation" == sName || L"showObjects" == sName;
+		}
+
+		// The protection of the list of changes. The editor can only change that of the workbook
+		static bool IsWorkbookProtectionAttribute(const std::wstring& sName)
+		{
+			return L"lockRevision" == sName || L"revisionsPassword" == sName || L"revisionsPasswordCharacterSet" == sName ||
+				   L"revisionsAlgorithmName" == sName || L"revisionsHashValue" == sName || L"revisionsSaltValue" == sName ||
+				   L"revisionsSpinCount" == sName || L"workbookPasswordCharacterSet" == sName;
 		}
 
 		// The x14ac prefix isn't known in an item of its own, so dyDescent comes without it
@@ -92,6 +101,11 @@ namespace Spreadsheet
 				Add(sXml);
 			return sXml;
 		}
+		// Makes xml independent of the part it was in. False if that isn't possible
+		bool Detach(std::wstring& sXml) const
+		{
+			return PPTX::CKeptParts::Detach(sXml, m_arNamespaces);
+		}
 		// Of the page setup of the sheet
 		void ReadPrinterSettings(const std::wstring& sId, const CPath& oPart)
 		{
@@ -114,6 +128,10 @@ namespace Spreadsheet
 		{
 			ReadAttributes(oReader, L"workbookPr", IsWorkbookPrAttribute);
 		}
+		void ReadWorkbookProtection(XmlUtils::CXmlLiteReader& oReader)
+		{
+			ReadAttributes(oReader, L"workbookProtection", IsWorkbookProtectionAttribute);
+		}
 		void ReadSheetFormatPr(XmlUtils::CXmlLiteReader& oReader)
 		{
 			ReadAttributes(oReader, L"sheetFormatPr", IsSheetFormatPrAttribute);
@@ -121,6 +139,13 @@ namespace Spreadsheet
 		std::wstring MergeWorkbookPr(const std::wstring& sXml) const
 		{
 			return MergeAttributes(sXml, L"workbookPr", IsWorkbookPrAttribute);
+		}
+		std::wstring MergeWorkbookProtection(const std::wstring& sXml) const
+		{
+			std::wstring sResult = MergeAttributes(sXml, L"workbookProtection", IsWorkbookProtectionAttribute);
+			if (std::wstring::npos == sResult.find(L" workbookPassword=\""))
+				RemoveAttribute(sResult, L"workbookPasswordCharacterSet");
+			return L"<workbookProtection/>" == sResult ? sXml : sResult;
 		}
 		std::wstring MergeSheetFormatPr(const std::wstring& sXml) const
 		{

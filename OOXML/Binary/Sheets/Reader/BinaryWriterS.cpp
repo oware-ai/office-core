@@ -695,6 +695,12 @@ void BinaryTableWriter::WriteFilters(const OOX::Spreadsheet::CFilters& oFilters)
 		m_oBcw.m_oStream.WriteBOOL(oFilters.m_oBlank->ToBool());
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
+	if(oFilters.m_oCalendarType.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_FilterColumn::FiltersCalendarType);
+		m_oBcw.m_oStream.WriteStringW3(*oFilters.m_oCalendarType);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
 	for(size_t i = 0, length = oFilters.m_arrItems.size(); i < length; ++i)
 	{
 		OOX::Spreadsheet::WritingElement* we = oFilters.m_arrItems[i];
@@ -3282,6 +3288,11 @@ void BinaryWorkbookTableWriter::WriteConnection(const OOX::Spreadsheet::CConnect
 				}
 			}
 		}
+	}
+	if (connection.m_oKeptXml.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerConnectionsTypes::KeptXml);
+		m_oBcw.m_oStream.WriteStringW(*connection.m_oKeptXml);
 	}
 }
 void BinaryWorkbookTableWriter::WriteConnectionDbPr(const OOX::Spreadsheet::CDbPr& dbPr)

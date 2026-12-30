@@ -62,6 +62,9 @@ namespace PPTX
 			virtual void fromXML(XmlUtils::CXmlNode& node);
 			virtual void fromXMLScRgb(XmlUtils::CXmlNode& node);
 			void fromXMLScRgb(XmlUtils::CXmlLiteReader& oReader);
+			void fromXMLHsl(XmlUtils::CXmlNode& node);
+			void fromXMLHsl(XmlUtils::CXmlLiteReader& oReader);
+			void SetHsl(const std::wstring& sHue, const std::wstring& sSaturation, const std::wstring& sLuminance);
 
 			virtual std::wstring toXML() const;
 			virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;

@@ -330,7 +330,7 @@ namespace OOX
 					FROM_XML_ELEM(m_oLang, oReader, pRun)
 				else if ( L"w:noProof" == sName )
 					FROM_XML_ELEM(m_oNoProof, oReader, pRun)
-				else if ( L"m:oMath" == sName )
+				else if ( L"w:oMath" == sName || L"m:oMath" == sName )
 					FROM_XML_ELEM(m_oMath, oReader, pRun)
 				else if ( L"w:moveFrom" == sName )
 					m_oMoveFrom = oReader;
@@ -501,7 +501,7 @@ namespace OOX
 			if ( oNode.GetNode( L"w:noProof", oChild ) )
 				m_oNoProof = oChild;
 
-			if ( oNode.GetNode( L"m:oMath", oChild ) )
+			if ( oNode.GetNode( L"w:oMath", oChild ) || oNode.GetNode( L"m:oMath", oChild ) )
 				m_oMath = oChild;
 
 			if ( oNode.GetNode( L"w:outline", oChild ) )
@@ -628,7 +628,7 @@ namespace OOX
 			if (m_oLang.IsInit())			sResult += m_oLang->ValNode(L"w:lang");
 			if (m_oEastAsianLayout.IsInit())sResult += m_oEastAsianLayout->ValNode(L"w:eastAsianLayout");	
 			if (m_oSpecVanish.IsInit())		sResult += m_oSpecVanish->ValNode(L"w:specVanish");
-			if (m_oMath.IsInit())			sResult += m_oMath->ValNode(L"m:oMath");
+			if (m_oMath.IsInit())			sResult += m_oMath->ValNode(L"w:oMath");
 //---ext----------------------------------------------------------------------------------------------------
 			NSBinPptxRW::CXmlWriter xmlWriter;
 			xmlWriter.m_lDocType = XMLWRITER_DOC_TYPE_WORDART;

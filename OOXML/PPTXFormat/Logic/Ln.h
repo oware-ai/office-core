@@ -84,7 +84,7 @@ namespace PPTX
 			std::vector<Ext>			extLst;
 
 			nullable<PrstDash>			prstDash;
-			//custDash (Custom Dash)  ยง20.1.8.21 
+			std::vector<int>			custDash; // dash, space, dash, space, ... in 1/1000 percent of the width
 			nullable<LineJoin>			join;
 			nullable<LineEnd>			headEnd;
 			nullable<LineEnd>			tailEnd;

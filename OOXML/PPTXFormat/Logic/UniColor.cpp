@@ -90,6 +90,12 @@ namespace PPTX
 				pSrgbClr->fromXMLScRgb(oReader);
 				Color.reset(pSrgbClr);
 			}
+			else if (name == _T("hslClr"))
+			{
+				Logic::SrgbClr* pSrgbClr = new Logic::SrgbClr();
+				pSrgbClr->fromXMLHsl(oReader);
+				Color.reset(pSrgbClr);
+			}
 			else if (name == _T("prstClr"))
 				Color.reset(CreatePtrXmlContent<Logic::PrstClr>(oReader));
 			else if (name == _T("schemeClr"))
@@ -118,6 +124,12 @@ namespace PPTX
 				*pSrgbClr = node;
 
 				pSrgbClr->fromXMLScRgb(node);
+				Color.reset(pSrgbClr);
+			}
+			else if (name == _T("hslClr"))
+			{
+				Logic::SrgbClr* pSrgbClr = new Logic::SrgbClr();
+				pSrgbClr->fromXMLHsl(node);
 				Color.reset(pSrgbClr);
 			}
 			else if (name == _T("prstClr"))
@@ -327,7 +339,16 @@ namespace PPTX
 								Color.reset(pSrgbClr);
 							}
 							else
+							{
 								Color.reset();
+								oNode = element.ReadNodeNoNS(_T("hslClr"));
+								if (oNode.IsValid())
+								{
+									Logic::SrgbClr* pSrgbClr = new Logic::SrgbClr();
+									pSrgbClr->fromXMLHsl(oNode);
+									Color.reset(pSrgbClr);
+								}
+							}
 						}
 					}
 				}

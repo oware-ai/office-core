@@ -162,7 +162,8 @@ namespace PPTX
 				{
 					case 0:
 					{
-						strSoundPath = pReader->GetString2(true);
+						// It comes back from the editor: only a file of the media folder
+						strSoundPath = NSFile::GetFileName(pReader->GetString2(true));
 						break;
 					}
 					case 1:

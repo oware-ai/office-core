@@ -430,7 +430,9 @@ namespace BinXlsxRW
 		WebPr = 24,
 		RangePr = 25,
 		IdExt = 26,
-		UId = 27
+		UId = 27,
+		// Euro-Office extension: the element as it is in the file
+		KeptXml = 200
 	};}
 	namespace c_oSerWorkbookVbaProjectTypes{enum c_oSerWorkbookVbaProjectTypes
 	{
@@ -1251,8 +1253,9 @@ namespace BinXlsxRW
 		HiddenButton = 8,
 		ShowButton = 9,
 		FiltersBlank = 10,
-		// Euro-Office extension: the records of the icon are the ones of a sort condition
-		IconFilter = 200
+		// Euro-Office extensions: the records of the icon are the ones of a sort condition
+		IconFilter = 200,
+		FiltersCalendarType = 201
 	};}
 	namespace c_oSer_Filter{enum c_oSer_Filter
 	{

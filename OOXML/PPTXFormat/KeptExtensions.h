@@ -42,6 +42,12 @@ namespace PPTX
 		// Around the shape sShape. Empty if there is no control
 		std::wstring GetControl(const std::wstring& sShape) const;
 
+		// Attributes of the shape itself, for the same reason in the list
+		void AddShapeAttributes(XmlUtils::CXmlNode& oShape);
+		void AddShapeAttributes(XmlUtils::CXmlLiteReader& oShape);
+		void Append(const CKeptExtensions& oOther);
+		std::wstring GetShapeAttribute(const std::wstring& sName) const;
+
 		// Without extLst
 		std::wstring GetXml() const;
 		std::wstring toXML() const;

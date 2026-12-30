@@ -1424,11 +1424,12 @@ namespace OOX
 			}
 			void CFilters::toXMLWithNS(NSStringUtils::CStringBuilder& writer, const std::wstring &node_ns, const std::wstring &node_name, const std::wstring &child_ns) const
 			{
-				if(!m_arrItems.empty() || m_oBlank.IsInit())
+				if(!m_arrItems.empty() || m_oBlank.IsInit() || m_oCalendarType.IsInit())
 				{
 					writer.StartNodeWithNS(node_ns, node_name);
 					writer.StartAttributes();
 					WritingStringNullableAttrBool(L"blank", m_oBlank);
+					WritingStringNullableAttrEncodeXmlString(L"calendarType", m_oCalendarType, *m_oCalendarType);
 					writer.EndAttributes();
 
 					for ( size_t i = 0; i < m_arrItems.size(); ++i)
@@ -1532,6 +1533,7 @@ namespace OOX
 				WritingElement_ReadAttributes_Start( oReader )
 
 					WritingElement_ReadAttributes_Read_if     ( oReader, _T("blank"),      m_oBlank )
+					WritingElement_ReadAttributes_Read_else_if( oReader, _T("calendarType"), m_oCalendarType )
 
 					WritingElement_ReadAttributes_End( oReader )
 			}

@@ -41,6 +41,9 @@
 #include "SrgbClr.h"
 #include "../../../Common/ReadPart.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace PPTX
 {
 	namespace Logic
@@ -116,6 +119,41 @@ namespace PPTX
 			red		= GetScRgb(node.GetAttribute(L"r"));
 			green	= GetScRgb(node.GetAttribute(L"g"));
 			blue	= GetScRgb(node.GetAttribute(L"b"));
+
+			Modifiers.clear();
+			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);
+		}
+		// Hue in 1/60000 degree, the others in 1/1000 percent
+		void SrgbClr::SetHsl(const std::wstring& sHue, const std::wstring& sSaturation, const std::wstring& sLuminance)
+		{
+			const auto getPart = [](const std::wstring& sValue)
+			{
+				const double part = XmlUtils::GetDouble(sValue) / (std::wstring::npos == sValue.find(L'%') ? 100000.0 : 100.0);
+				return (std::min)(1.0, (std::max)(0.0, part));
+			};
+			const double hue = fmod(fmod(XmlUtils::GetDouble(sHue) / 60000.0, 360.0) + 360.0, 360.0) / 30.0;
+			const double saturation = getPart(sSaturation), luminance = getPart(sLuminance);
+			const double range = saturation * (std::min)(luminance, 1 - luminance);
+			const auto getColor = [&](double n)
+			{
+				const double k = fmod(n + hue, 12.0);
+				const double value = luminance - range * (std::max)(-1.0, (std::min)((std::min)(k - 3, 9 - k), 1.0));
+				return (unsigned char)(255 * value + 0.5);
+			};
+			red		= getColor(0);
+			green	= getColor(8);
+			blue	= getColor(4);
+		}
+		void SrgbClr::fromXMLHsl(XmlUtils::CXmlLiteReader& oReader)
+		{
+			SetHsl(OOX::ReadAttribute(oReader, L"hue"), OOX::ReadAttribute(oReader, L"sat"), OOX::ReadAttribute(oReader, L"lum"));
+
+			Modifiers.clear();
+			fromXML(oReader); // it has no val, so only the modifiers
+		}
+		void SrgbClr::fromXMLHsl(XmlUtils::CXmlNode& node)
+		{
+			SetHsl(node.GetAttribute(L"hue"), node.GetAttribute(L"sat"), node.GetAttribute(L"lum"));
 
 			Modifiers.clear();
 			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);

@@ -833,6 +833,10 @@ int BinaryTableReader::ReadFilterFilters(BYTE type, long length, void* poResult)
 		pFilters->m_oBlank.Init();
 		pFilters->m_oBlank->FromBool(m_oBufferedStream.GetBool());
 	}
+	else if (c_oSer_FilterColumn::FiltersCalendarType == type)
+	{
+		pFilters->m_oCalendarType = m_oBufferedStream.GetString4(length);
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
@@ -2741,6 +2745,10 @@ int BinaryWorkbookTableReader::ReadConnection(BYTE type, long length, void* poRe
 	{
 		pConnection->m_oRangePr.Init();
 		READ1_DEF(length, res, this->ReadConnectionRangePr, pConnection->m_oRangePr.GetPointer());
+	}
+	else if (c_oSerConnectionsTypes::KeptXml == type)
+	{
+		pConnection->m_oKeptXml = m_oBufferedStream.GetString4(length);
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -4962,6 +4970,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
 	oStreamWriter.WriteString(oKeptItems.Get(L"ignoredErrors"));
+	oStreamWriter.WriteString(oKeptItems.Get(L"smartTags"));
 	//important before Drawings
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Comments);
 		BinaryCommentReader oBinaryCommentReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());

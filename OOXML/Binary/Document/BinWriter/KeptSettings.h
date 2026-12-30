@@ -61,17 +61,17 @@ namespace KeptSettings
 	inline bool IsWrittenByEditor(const std::wstring& name)
 	{
 		static const std::set<std::wstring> names = {
-			L"w:writeProtection", L"w:mirrorMargins", L"w:gutterAtTop", L"w:proofState", L"w:revisionView",
+			L"w:mirrorMargins", L"w:gutterAtTop", L"w:proofState",
 			L"w:trackRevisions", L"w:documentProtection", L"w:defaultTabStop", L"w:autoHyphenation",
 			L"w:consecutiveHyphenLimit", L"w:hyphenationZone", L"w:doNotHyphenateCaps", L"w:evenAndOddHeaders",
 			L"w:footnotePr", L"w:endnotePr", L"w:compat", L"w:rsids", L"m:mathPr", L"w:clrSchemeMapping", L"w:decimalSymbol", L"w:listSeparator"};
 		return names.count(name) > 0;
 	}
 	// The first depends on the background of the page, which can be changed. The second is the same for all documents
-	// of the editor, but in a file it says how new shapes look
+	// of the editor, but in a file it says how new shapes look. Of the others it knows only a part
 	inline bool IsAddedByEditor(const std::wstring& name)
 	{
-		return L"w:displayBackgroundShape" == name || L"w:shapeDefaults" == name;
+		return L"w:displayBackgroundShape" == name || L"w:shapeDefaults" == name || L"w:revisionView" == name || L"w:writeProtection" == name;
 	}
 	inline bool HasKnownPrefix(const std::wstring& name)
 	{
