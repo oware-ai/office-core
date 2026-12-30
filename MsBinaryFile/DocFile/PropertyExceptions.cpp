@@ -140,10 +140,12 @@ namespace DocFileFormat
 
 							if ( opSize == 255 )
 							{
-							  unsigned char itbdDelMax = bytes[sprmStart + opCodeSize + 1];
-							  unsigned char itbdAddMax = bytes[sprmStart + opCodeSize + 1 + 2 * itbdDelMax];
+							  const int posDel = sprmStart + opCodeSize + 1;
+							  const int itbdDelMax = posDel < size ? bytes[posDel] : 0;
+							  const int posAdd = posDel + 1 + 4 * itbdDelMax;
+							  const int itbdAddMax = posAdd < size ? bytes[posAdd] : 0;
 							  
-							  opSize = (short)( ( itbdDelMax * 4 + itbdAddMax * 3 ) - 1 );
+							  opSize = (short)( 2 + itbdDelMax * 4 + itbdAddMax * 3 );
 							}
 						}break;	
 

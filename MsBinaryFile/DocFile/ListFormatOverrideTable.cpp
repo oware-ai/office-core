@@ -48,6 +48,8 @@ namespace DocFileFormat
 			//read the count of LFOs
 			int count = reader.ReadInt32();
 
+			if (count < 0 || (unsigned int)count > fib->m_FibWord97.lcbPlfLfo / LFO_LENGTH) return;
+
 			//read the LFOs
 			for ( int i = 0; i < count; i++ )
 			{

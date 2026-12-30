@@ -166,7 +166,7 @@ namespace DocFileFormat
 			int fc = m_document->FindFileCharPos(cp);
 			if (fc < 0) break;
 
-			ParagraphPropertyExceptions* papx = findValidPapx(fc);
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 			if (papx_prev && papx_prev == papx)//file(21).doc
 				break;
 			papx_prev = papx;

@@ -42,13 +42,25 @@
 
 #include "../Common/Base/FormatUtils.h"
 
+#include <algorithm>
+
 namespace DocFileFormat
 {
+	namespace
+	{
+		//what a damaged file doesn't have is 0, also for those who read a number without looking at the size
+		unsigned char* CopyOperand(const unsigned char* data, int size, int length)
+		{
+			unsigned char* result = new unsigned char[(std::max)(length, 4)]();
+			if (data && size > 0) memcpy(result, data, (std::min)(size, length));
+			return result;
+		}
+	}
+
 	SinglePropertyModifier::SinglePropertyModifier(OperationCode opCode, int argumentsSize, unsigned char* arguments) :
 					nWordVersion (2), OpCode(opCode), fSpec(false), Type(PAP), Arguments(nullptr), argumentsSize(argumentsSize)
 	{
-		Arguments = new unsigned char[argumentsSize];
-		memcpy(Arguments, arguments, argumentsSize);
+		Arguments = CopyOperand(arguments, argumentsSize, argumentsSize);
 	}
 
 	SinglePropertyModifier::SinglePropertyModifier(unsigned char* bytes, int size, int nWordVersion_) : 
@@ -96,6 +108,9 @@ namespace DocFileFormat
 			opSize = GetOperandSize( spra );		
 		}
 
+		// where the operand begins, and its size
+		int start = opCodeSize, length = opSize;
+
 		if ( opSize == 255 )
 		{
 			switch ( OpCode )
@@ -104,62 +119,29 @@ namespace DocFileFormat
 			case sprmOldTDefTable10:
 			case sprmTDefTable:
 			case sprmTDefTable10:
-				{
-					//the variable length stand in the bytes 2 and 3
-					short opSizeTable = FormatUtils::BytesToInt16( bytes, opCodeSize, size );
-					argumentsSize = opSizeTable-1;
-					//and the arguments start at the unsigned char after that (byte3)
-					Arguments = new unsigned char[argumentsSize];
-					//Arguments start at unsigned char 4
-					memcpy( Arguments, ( bytes + opCodeSize  + 2 ), argumentsSize );
-				}
+				//the variable length stand in the bytes 2 and 3
+				start += 2;
+				length = FormatUtils::BytesToInt16( bytes, opCodeSize, size ) - 1;
 				break;
-
-			case sprmOldPChgTabs:
-			case sprmPChgTabs:
-				{
-					argumentsSize = bytes[2];
-					Arguments = new unsigned char[argumentsSize];
-					memcpy( Arguments, ( bytes + opCodeSize + 1 ), argumentsSize );
-				}
-				break;
-
 			default:
+				//the variable length stand in the unsigned char after the opcode (byte2)
+				start += 1;
+				length = opCodeSize < size ? bytes[opCodeSize] : 0;
+				if ( length == 255 && ( OpCode == sprmOldPChgTabs || OpCode == sprmPChgTabs ) )
 				{
-					//the variable length stand in the unsigned char after the opcode (byte2)
-					opSize = bytes[opCodeSize];
-					argumentsSize = opSize;
-					//and the arguments start at the unsigned char after that (byte3)
-					Arguments = new unsigned char[argumentsSize];
-					memcpy( Arguments, ( bytes + opCodeSize + 1 ), argumentsSize );
+					length = size - start; //longer than the length can tell
 				}
-
 				break;
 			}
 		}
-		else
-		{
-            argumentsSize = (std::min)(size - opCodeSize, (int)opSize);
-			if (argumentsSize > 0)
-			{
-				Arguments = new unsigned char[argumentsSize];
-				memcpy( Arguments, ( bytes + opCodeSize ), argumentsSize );
-			}
-		}
+
+		argumentsSize = ( std::max )( length, 0 );
+		Arguments = CopyOperand( bytes + start, size - start, argumentsSize );
 	}
 
-	SinglePropertyModifier::SinglePropertyModifier(const SinglePropertyModifier& spm) : OpCode(sprmPIstd), fSpec(false), Type(PAP), Arguments(nullptr), argumentsSize(0)
+	SinglePropertyModifier::SinglePropertyModifier(const SinglePropertyModifier& spm) :
+					nWordVersion (spm.nWordVersion), OpCode(spm.OpCode), fSpec(spm.fSpec), Type(spm.Type), Arguments(CopyOperand( spm.Arguments, spm.argumentsSize, spm.argumentsSize )), argumentsSize(spm.argumentsSize)
 	{
-		if ( spm.Arguments != nullptr )
-		{
-			argumentsSize	= spm.argumentsSize;
-			Arguments		= new unsigned char[argumentsSize];
-			memcpy( Arguments, spm.Arguments, argumentsSize );
-			fSpec			= spm.fSpec;
-			OpCode			= spm.OpCode;
-			Type			= spm.Type;
-			nWordVersion 	= spm.nWordVersion;
-		}
 	}
 
 	bool SinglePropertyModifier::operator == (const SinglePropertyModifier& spm) const
@@ -178,20 +160,14 @@ namespace DocFileFormat
 		if (this == &spm)
 			return *this;
 
-		if ((*this != spm) && (nullptr != spm.Arguments))
-		{
-			RELEASEARRAYOBJECTS(Arguments);
+		RELEASEARRAYOBJECTS(Arguments);
 
-			OpCode			=	spm.OpCode;
-			fSpec			=	spm.fSpec;
-			Type			=	spm.Type;
-			argumentsSize	=	spm.argumentsSize;
-			nWordVersion	=	spm.nWordVersion;
-
-			Arguments		=	new unsigned char[argumentsSize];
-           
-			memcpy(Arguments, spm.Arguments, spm.argumentsSize);
-		}
+		OpCode			=	spm.OpCode;
+		fSpec			=	spm.fSpec;
+		Type			=	spm.Type;
+		argumentsSize	=	spm.argumentsSize;
+		nWordVersion	=	spm.nWordVersion;
+		Arguments		=	CopyOperand(spm.Arguments, spm.argumentsSize, spm.argumentsSize);
 
 		return *this;
 	}

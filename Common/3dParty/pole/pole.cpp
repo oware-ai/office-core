@@ -49,6 +49,8 @@
 #include <string>
 #include <vector>
 #include <queue>
+#include <algorithm>
+#include <cwctype>
 #include <limits>
 #include <map>
 #include <set>
@@ -832,6 +834,14 @@ DirEntry* DirTree::entry( const std::wstring& name, bool create, int64 bigBlockS
 						child = chi[i];
 						break;
 					}
+		}
+		// names are the same in upper and lower case
+		for( size_t i = 0; child == 0 && i < chi.size(); i++ )
+		{
+			DirEntry* ce = entry( chi[i] );
+			if( ce && ce->valid && ce->name.length() == it->length() &&
+				std::equal( it->begin(), it->end(), ce->name.begin(), []( wchar_t a, wchar_t b ) { return towupper( a ) == towupper( b ); } ) )
+				child = chi[i];
 		}
 	}     
 	if( child > 0 )

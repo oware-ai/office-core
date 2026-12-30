@@ -334,7 +334,7 @@ namespace DocFileFormat
 		int fc = documentMapping->m_document->FindFileCharPos(_cp);
 		if (fc < 0) { return false; }
 
-		ParagraphPropertyExceptions* papx = documentMapping->findValidPapx(fc);
+		ParagraphPropertyExceptions* papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -347,8 +347,8 @@ namespace DocFileFormat
 			int fc_1 = documentMapping->m_document->FindFileCharPos(_cp - 1);
 			int fc_2 = documentMapping->m_document->FindFileCharPos(_cp + 1);
 			
-			ParagraphPropertyExceptions* papx_1 = documentMapping->findValidPapx(fc_1);
-			ParagraphPropertyExceptions* papx_2 = documentMapping->findValidPapx(fc_2);
+			ParagraphPropertyExceptions* papx_1 = documentMapping->findValidPapx(fc_1, _cp - 1);
+			ParagraphPropertyExceptions* papx_2 = documentMapping->findValidPapx(fc_2, _cp + 1);
 			
 			if (papx_1 == papx_2)
 			{
@@ -369,7 +369,7 @@ namespace DocFileFormat
 
 		ParagraphPropertyExceptions* papx = nullptr;
 
-		papx = documentMapping->findValidPapx( fc );
+		papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -390,7 +390,7 @@ namespace DocFileFormat
 
 		ParagraphPropertyExceptions* papx = nullptr;
 
-		papx = documentMapping->findValidPapx( fc );
+		papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -406,6 +406,7 @@ namespace DocFileFormat
 		{
 			int paragraphBeginCP = _cp;
 			int lastCellCP = _cp;
+			int rowBeginCP = _cp;
 
 			ParagraphPropertyExceptions* papxBackup = documentMapping->_lastValidPapx;
 			SectionPropertyExceptions* sepxBackup = documentMapping->_lastValidSepx;
@@ -415,7 +416,7 @@ namespace DocFileFormat
 
 			ParagraphPropertyExceptions* papx = nullptr;
 
-			papx = documentMapping->findValidPapx( fc );
+			papx = documentMapping->findValidPapx(fc, _cp);
 
 			TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -429,7 +430,7 @@ namespace DocFileFormat
 				fc = documentMapping->m_document->FindFileCharPos(_cp);
 				if (fc < 0) break;
 
-				papx = documentMapping->findValidPapx( fc );
+				papx = documentMapping->findValidPapx(fc, _cp);
 
 				tai = TableInfo( papx, documentMapping->m_document->nWordVersion );
 
@@ -444,7 +445,7 @@ namespace DocFileFormat
 					fc = documentMapping->m_document->FindFileCharPos(_cp);
 					if (fc < 0) break;
 
-					papx = documentMapping->findValidPapx( fc );
+					papx = documentMapping->findValidPapx(fc, _cp);
 
 					tai = TableInfo( papx, documentMapping->m_document->nWordVersion );
 
@@ -511,6 +512,7 @@ namespace DocFileFormat
 						AddRow( tableRow );
 						tableRow.Clear();
 						paragraphBeginCP++;
+						rowBeginCP = _cp + 1;
 					}
 					else if ( IsParagraphMarker( _cp ) )
 					{
@@ -543,6 +545,10 @@ namespace DocFileFormat
                     AddRow(tableRow);
                 ++_cp;
             }
+			else if (!tableRow.IsEmpty() || !tableCell.IsEmpty())
+			{
+				cpRest = rowBeginCP;
+			}
 
 			cpEnd = ( _cp - 1 );
 
@@ -619,6 +625,18 @@ namespace DocFileFormat
 		if (mapping)
 			documentMapping	= static_cast<DocumentMapping*>(mapping);
 
+		if (rows.empty())
+		{
+			// a table without rows can't be opened, its text are paragraphs
+			for (int cp = cpStart; cp >= cpStart && cp < cpEnd;)
+			{
+				const int next = documentMapping->writeParagraph(cp, 0x7fffffff);
+				if (next <= cp) break;
+				cp = next;
+			}
+			return;
+		}
+
 		ParagraphPropertyExceptions* papxBackup	=	documentMapping->_lastValidPapx;
 		SectionPropertyExceptions* sepxBackup	=	documentMapping->_lastValidSepx;
 
@@ -652,6 +670,12 @@ namespace DocFileFormat
 		//close w:tbl
         documentMapping->GetXMLWriter()->WriteNodeEnd( L"w:tbl" );
 
+		for (int cp = cpRest; cp >= 0 && cp < cpEnd;)
+		{
+			const int next = documentMapping->writeParagraph(cp, 0x7fffffff);
+			if (next <= cp) break;
+			cp = next;
+		}
 	}
 
 }

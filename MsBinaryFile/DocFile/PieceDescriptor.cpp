@@ -33,16 +33,23 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PieceDescriptor.h"
 
 namespace DocFileFormat
 {	
-	PieceDescriptor::PieceDescriptor(unsigned char *bytes, unsigned int size, int code_page_) : fc(0), code_page(code_page_), cpStart(0), cpEnd(0)
+	PieceDescriptor::PieceDescriptor(unsigned char *bytes, unsigned int size, int code_page_) : fc(0), code_page(code_page_), prm(0), cpStart(0), cpEnd(0)
 	{
 		if (8 == size)
 		{
 			//get the fc value
 			unsigned int fcValue = FormatUtils::BytesToUInt32(bytes, 2, size);
+
+			prm = FormatUtils::BytesToUInt16(bytes, 6, size);
 
 			//get the flag
 			bool flag = FormatUtils::BitmaskToBool((int)fcValue, 0x40000000);

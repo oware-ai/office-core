@@ -41,6 +41,10 @@
 
 #include "PieceDescriptor.h"
 #include "FileInformationBlock.h"
+#include "ParagraphPropertyExceptions.h"
+#include "CharacterPropertyExceptions.h"
+
+#include <memory>
 
 namespace DocFileFormat
 {
@@ -68,9 +72,26 @@ namespace DocFileFormat
 
 		int GetCharSize(int cp);
 
+		// The changes of the piece a character is in, 0 if there are none
+		unsigned short GetModifier(int cp) const;
+		// The character at a position in the file, -1 if it isn't part of the text
+		int GetCharacterPosition(int fc) const;
+		// The properties with the changes of a piece. The result belongs to the piece table
+		ParagraphPropertyExceptions* ApplyModifier(ParagraphPropertyExceptions* papx, unsigned short prm);
+		CharacterPropertyExceptions* ApplyModifier(CharacterPropertyExceptions* chpx, unsigned short prm);
+
 	private:
 		bool ReadSymbolsBuffer(int pos, int size, int coding, POLE::Stream* word, std::vector<wchar_t>* encodingChars);
 		void GetCharsFromBytes(std::vector<wchar_t>* encodingChars, unsigned char* bytes, int size, int coding);
+		std::vector<SinglePropertyModifier> GetModifiers(unsigned short prm) const;
+
+		// The lists of changes the pieces refer to
+		std::vector<std::vector<unsigned char>> m_arModifiers;
+		std::map<int, unsigned short> m_mapModifiers; // by the first character
+		int m_nWordVersion = 0;
+
+		std::map<std::pair<ParagraphPropertyExceptions*, unsigned short>, std::unique_ptr<ParagraphPropertyExceptions>> m_mapChangedPapx;
+		std::map<std::pair<CharacterPropertyExceptions*, unsigned short>, std::unique_ptr<CharacterPropertyExceptions>> m_mapChangedChpx;
 
 		bool m_bExtCharWord95; //Word 95
 		

@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 // .doc, .ppt and .xls files keep their content when they become .docx, .pptx and .xlsx.
-// Fixtures: ExampleFiles/old_formats/old_formats.py.
+// Fixtures: ExampleFiles/old_formats/old_formats.py and quick_saved.py.
 
 #include "common.h"
 
 #include <gtest/gtest.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -257,4 +259,58 @@ TEST(OldFormats, MarginsAndBorders)
 	EXPECT_GE(Count(xml, "w:color=\"4f81bd\""), 8u) << xml;
 	EXPECT_EQ(Count(xml, "=\"#"), 0u) << "Colors of borders have no #\n" << xml;
 	EXPECT_LE(Count(xml, "<w:bidi"), Count(xml, "<w:pPr>") + 1u);
+}
+
+// The pieces of the text are in another order than in the file, and have changes of their own
+TEST(OldFormats, QuickSavedText)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"quick_saved.doc", L"docx", L"word" FILE_SEPARATOR_STR L"document.xml", xml));
+
+	std::vector<std::string> paragraphs;
+	std::string content;
+	for (size_t at = xml.find("<w:body>"); at < xml.size(); ++at)
+	{
+		if ('<' == xml[at])
+		{
+			if (0 == xml.compare(at, 6, "</w:p>"))
+			{
+				paragraphs.push_back(content);
+				content.clear();
+			}
+			at = xml.find('>', at);
+		}
+		else
+			content += xml[at];
+	}
+	const std::vector<std::string> expected = {"Begin moved end of it", "moved end of it", "Changed look", "cell words", "Second cell", "Text at the end"};
+	EXPECT_EQ(paragraphs, expected) << xml;
+	EXPECT_EQ(Count(xml, "<w:tbl>"), 0u) << xml;
+
+	// The first paragraph has a bold end, the same text in the second one is not bold
+	const size_t second = xml.find("</w:p>"), third = xml.find("</w:p>", second + 1), look = xml.find("Changed look");
+	ASSERT_NE(look, std::string::npos);
+	EXPECT_EQ(Count(xml.substr(0, second), "<w:b/>") + Count(xml.substr(0, second), "<w:b "), 1u) << xml;
+	EXPECT_EQ(Count(xml.substr(second, third - second), "<w:b/>") + Count(xml.substr(second, third - second), "<w:b "), 0u) << xml;
+	const std::string changed = xml.substr(third, look - third);
+	EXPECT_NE(changed.find("<w:jc w:val=\"center\""), std::string::npos) << changed;
+	const size_t tab = changed.find("<w:tab ");
+	ASSERT_NE(tab, std::string::npos) << changed;
+	EXPECT_EQ(XmlAttribute(changed, "w:val", tab), "center");
+	EXPECT_EQ(XmlAttribute(changed, "w:pos", tab), "2880");
+}
+
+// Merged cells are listed between the cells
+TEST(OldFormats, CellsAfterOtherRecords)
+{
+	std::string xml;
+	ASSERT_NO_FATAL_FAILURE(ReadConverted(L"split_cells.xls", L"xlsx", L"xl" FILE_SEPARATOR_STR L"worksheets" FILE_SEPARATOR_STR L"sheet1.xml", xml));
+	const std::pair<const char*, const char*> cells[] = {{"F1", "7"}, {"G1", "8"}, {"H1", "9"}, {"I1", "10.5"}, {"J1", "1"}, {"K1", "12"}};
+	for (const std::pair<const char*, const char*>& cell : cells)
+	{
+		const size_t at = xml.find("<c r=\"" + std::string(cell.first) + "\"");
+		ASSERT_NE(at, std::string::npos) << cell.first << "\n" << xml;
+		EXPECT_EQ(xml.substr(at, xml.find("</c>", at) - at).find("<v>" + std::string(cell.second) + "</v>") != std::string::npos, true) << cell.first << "\n" << xml;
+	}
+	EXPECT_EQ(Count(xml, "<mergeCell "), 5u) << xml;
 }

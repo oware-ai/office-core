@@ -42,12 +42,14 @@
 
 #include "../../Common/OfficeFileErrorDescription.h"
 
+#include "../Common/Base/TextMark.h"
 #include "../Common/SummaryInformation/PropertySetStream.h"
 #include "../XlsFile/Format/Binary/CFStream.h"
 
 #include "../../DesktopEditor/common/File.h"
 #include "../../DesktopEditor/common/Directory.h"
 
+#include <set>
 #include <unordered_map>
 
 namespace DocFileFormat
@@ -947,6 +949,27 @@ namespace DocFileFormat
 		RELEASEOBJECT(WordDocumentStream);
 	}
 
+	int WordDocument::GetParagraphMark(int cp)
+	{
+		if (!Text || cp < 0 || cp >= (int)Text->size()) return -1;
+
+		if (m_arParagraphMarks.size() != Text->size())
+		{
+			std::set<int> sectionEnds;
+			if (SectionPlex) sectionEnds.insert(SectionPlex->CharacterPositions.begin(), SectionPlex->CharacterPositions.end());
+
+			m_arParagraphMarks.assign(Text->size(), -1);
+			int mark = -1;
+			for (int i = (int)Text->size() - 1; i >= 0; --i)
+			{
+				const wchar_t c = Text->at(i);
+				if (c == TextMark::ParagraphEnd || c == TextMark::CellOrRowMark || (c == TextMark::PageBreakOrSectionMark && sectionEnds.count(i + 1))) mark = i;
+				m_arParagraphMarks[i] = mark;
+			}
+		}
+		return m_arParagraphMarks[cp];
+	}
+
 	// Returns a list of all CHPX which are valid for the given FCs.
 	std::vector<int>* WordDocument::GetFileCharacterPositions(int fcMin, int fcMax)
 	{
@@ -1011,7 +1034,7 @@ namespace DocFileFormat
 
 	// Returns a list of all CharacterPropertyExceptions which correspond to text 
 
-	std::vector<CharacterPropertyExceptions*>* WordDocument::GetCharacterPropertyExceptions(int fcMin, int fcMax)
+	std::vector<CharacterPropertyExceptions*>* WordDocument::GetCharacterPropertyExceptions(int fcMin, int fcMax, int cp)
 	{
 		std::vector<CharacterPropertyExceptions*>* cpeList = new std::vector<CharacterPropertyExceptions*>();
 
@@ -1028,6 +1051,13 @@ namespace DocFileFormat
 					cpeList->push_back( fkp->grpchpx[j] );
 				}
 			}
+		}
+
+		if (FIB->m_FibBase.fComplex && m_PieceTable && !cpeList->empty())
+		{
+			// All of the range is in one piece, see DocumentMapping::get_subsequence
+			const unsigned short prm = m_PieceTable->GetModifier(cp < 0 ? m_PieceTable->GetCharacterPosition(fcMin) : cp);
+			for (CharacterPropertyExceptions*& chpx : *cpeList) chpx = m_PieceTable->ApplyModifier(chpx, prm);
 		}
 
 		if (cpeList->empty())

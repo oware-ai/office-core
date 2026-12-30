@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../Common/Base/FormatUtils.h"
@@ -52,6 +57,8 @@ namespace DocFileFormat
 		unsigned int fc;
 		/// The encoding of the piece
 		int code_page;
+		/// How the properties of the text of this piece were changed after it was written, a Prm of the specification
+		unsigned short prm;
 		int cpStart;
 		int cpEnd;
 	};

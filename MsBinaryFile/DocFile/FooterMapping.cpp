@@ -77,7 +77,7 @@ namespace DocFileFormat
 			int fc =  m_document->FindFileCharPos(cp);
 			if (fc < 0) break;
 
-			ParagraphPropertyExceptions* papx = findValidPapx( fc );
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 			TableInfo tai( papx, m_document->nWordVersion );
 
 			if ( tai.fInTable )

@@ -141,7 +141,7 @@ namespace DocFileFormat
 				
 			if (fc < 0) break;
 
-			papx = findValidPapx(fc);
+			papx = findValidPapx(fc, cp);
 
 			if (papx)
 			{

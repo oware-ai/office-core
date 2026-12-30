@@ -101,7 +101,8 @@ namespace DocFileFormat
 		bool isSectionEnd		( int cp );
 
 		int writeParagraph( int cp, int cpEnd ); 
-		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0 );
+		int writeParagraphParts( int cp, int cpEnd, int cpParagraphEnd, bool sectionEnd );
+		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0, int cpParagraphEnd = -1 );
 		void writeRevisionBegin( const std::wstring& name, const RevisionData& rev );
 		int writeRun( std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp );
 		int	writeText			( std::vector<wchar_t>* chars, int initialCp, CharacterPropertyExceptions* chpx, bool writeDeletedText );
@@ -111,7 +112,7 @@ namespace DocFileFormat
 		void writeTextEnd		( const std::wstring& textType );
 		void writeField			(const std::wstring& sFieldString, int cpFieldStart, int cpFieldEnd);		
 	
-		ParagraphPropertyExceptions* findValidPapx( int fc );
+		ParagraphPropertyExceptions* findValidPapx( int fc, int cp = -1 );
 		std::vector<std::vector<wchar_t> >* splitCharList( std::vector<wchar_t>* chars, std::vector<int>* splitIndices );
 		int writeTable		( int initialCp, unsigned int nestingLevel );
 		bool buildTableGrid( int initialCp, unsigned int nestingLevel, std::vector<short>& grid);
@@ -166,6 +167,10 @@ namespace DocFileFormat
 		
 		ParagraphPropertyExceptions*	_lastValidPapx;
 		SectionPropertyExceptions*		_lastValidSepx;
+
+		// for text the file has no properties for
+		ParagraphPropertyExceptions		_defaultPapx;
+		CharacterPropertyExceptions		_defaultChpx;
 
 		bool							_embeddedObject;
 		int								_skipRuns;

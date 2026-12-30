@@ -312,6 +312,17 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			case rt_Row:
 			case rt_Row_BIFF2:
 			case rt_Blank:
+			case rt_MulBlank:
+			case rt_RK:
+			case rt_MulRk:
+			case rt_Number:
+			case rt_BoolErr:
+			case rt_Formula:
+			case rt_Formula_BIFF3:
+			case rt_Formula_BIFF4:
+			case rt_Blank_BIFF2:
+			case rt_Integer_BIFF2:
+			case rt_Number_BIFF2:
 			{
 				CELLTABLE cell_table_temlate(shared_formulas_locations);
 				if (proc.optional(cell_table_temlate))

@@ -185,7 +185,10 @@ namespace DocFileFormat
 		std::vector<wchar_t>* GetChars(int fcStart, int fcEnd, int cp);
 
 		std::vector<int>* GetFileCharacterPositions(int fcMin, int fcMax);
-		std::vector<CharacterPropertyExceptions*>* GetCharacterPropertyExceptions(int fcMin, int fcMax);
+		std::vector<CharacterPropertyExceptions*>* GetCharacterPropertyExceptions(int fcMin, int fcMax, int cp = -1);
+
+		// The mark at the end of the paragraph a character is in, -1 if there is none
+		int GetParagraphMark(int cp);
 
 		void Clear();
 
@@ -212,6 +215,7 @@ namespace DocFileFormat
 		std::map<int, ParagraphPropertyExceptions*>* AllPapx;		// The value is the PAPX that formats the paragraph.
 		std::map<int, SectionPropertyExceptions*>* AllSepx;		// The value is the SEPX that formats the section.
 		std::vector<int>* AllPapxVector;// A vector to quick find in AllPapx
+		std::vector<int> m_arParagraphMarks;// see GetParagraphMark
 
 		std::map<int, int> PictureBulletsCPsMap;
 

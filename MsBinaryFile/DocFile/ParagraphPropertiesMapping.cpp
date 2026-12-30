@@ -492,7 +492,8 @@ namespace DocFileFormat
 				break;
 
 
-				case sprmOldPChgTabs:	//tabs
+				case sprmOldPChgTabsPapx:	//tabs
+				case sprmOldPChgTabs:
 				case sprmPChgTabsPapx:
 				case sprmPChgTabs:
 				{
@@ -519,15 +520,13 @@ namespace DocFileFormat
 
 						tabs.AppendChild( tab );
 
-						//skip the tolerance array in sprm 0xC615
-						if ( iter->OpCode == sprmPChgTabs )
-						{
-							pos += 4;
-						}
-						else
-						{
-							pos += 2;
-						}
+						pos += 2;
+					}
+
+					//skip the tolerance array in sprm 0xC615
+					if ( iter->OpCode == sprmPChgTabs || iter->OpCode == sprmOldPChgTabs )
+					{
+						pos += itbdDelMax * 2;
 					}
 
 					//read the added tabs

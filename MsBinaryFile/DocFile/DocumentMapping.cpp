@@ -174,7 +174,9 @@ namespace DocFileFormat
 			currentFc = m_document->FindFileCharPos(currentCp);
 
 
-			if (currentFc != oldElem + m_document->GetCharSize(lastCp))
+			const bool bOtherChanges = currentCp < cpEnd && m_document->FIB->m_FibBase.fComplex && m_document->m_PieceTable && m_document->m_PieceTable->GetModifier(currentCp) != m_document->m_PieceTable->GetModifier(lastCp);
+
+			if (bOtherChanges || currentFc != oldElem + m_document->GetCharSize(lastCp))
 			{
 				output.emplace_back(currentStartcp, currentCp);
 				currentStartcp = currentCp;
@@ -225,7 +227,7 @@ namespace DocFileFormat
 				bool sectionEnd = isSectionEnd(cpParaEnd);
 				cpParaEnd++;
 				
-				return writeParagraph(cp, cpParaEnd, sectionEnd, false, START_END_PARAGRAPH);
+				return writeParagraphParts(cp, cpParaEnd, cpParaEnd, sectionEnd);
 			}
 			else
 			{
@@ -238,58 +240,58 @@ namespace DocFileFormat
 				if ( fc < 0 || fcEnd < 0 || fc == fcEnd )
 					return -1;
 
-				std::vector<std::pair<int, int>> cpStartEnd = get_subsequence( cp, inpCpEnd, fc, fcEnd );
-				if (cpStartEnd.empty())
-				{
-					return -1;
-				} 
-				if ( cpStartEnd.size() == 1 )
-				{
-					return writeParagraph(cpStartEnd.front().first, cpStartEnd.front().second, false, false, START_END_PARAGRAPH);
-				}
-
-				int retCp = cpParaEnd;
-				for (auto elem : cpStartEnd)
-				{
-					int curCpStart = elem.first;
-					int curCpEnd  = elem.second;
-
-					if (elem == cpStartEnd.front())
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, START_PARAGRAPH);
-					}
-					else if (elem == cpStartEnd.back())
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, END_PARAGRAPH);
-					}
-					else
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, NOSTART_NOEND_PARAGRAPH);
-					}
-				}
-				return retCp;
+				return writeParagraphParts(cp, inpCpEnd, cpParaEnd, false);
 			}
 		}
 
 		return cpParaEnd;
 	}
 
+	// Writes the parts of a paragraph that are stored at different places or were changed in a different way
+	int DocumentMapping::writeParagraphParts(int cp, int cpEnd, int cpParagraphEnd, bool sectionEnd)
+	{
+		const std::vector<std::pair<int, int>> parts = get_subsequence(cp, cpEnd, m_document->FindFileCharPos(cp), 0);
+
+		int result = cpParagraphEnd;
+		for (size_t i = 0; i < parts.size(); ++i)
+		{
+			const int state = (i == 0 ? START_PARAGRAPH : 0) | (i + 1 == parts.size() ? END_PARAGRAPH : 0);
+			result = writeParagraph(parts[i].first, parts[i].second, sectionEnd && i == 0, false, state, cpParagraphEnd);
+		}
+		return result;
+	}
+
 	// Writes a Paragraph that starts at the given cpStart and 
 	// ends at the given cpEnd
 	
-	int DocumentMapping::writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad, int paragraphState )
+	int DocumentMapping::writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad, int paragraphState, int cpParagraphEnd )
 	{
 		(void)lastBad;
 		int		cp							=	initialCp;
 		int		fc							=	m_document->FindFileCharPos(cp);
 		int		fcEnd						=	(cpEnd > initialCp) ? m_document->FindFileCharPosEnd(cpEnd) : m_document->FindFileCharPos(cpEnd);
 
-		ParagraphPropertyExceptions* papx	=	findValidPapx(fc);
+		ParagraphPropertyExceptions* papx	=	findValidPapx(fc, cp);
 
 		// get all CHPX between these boundaries to determine the count of runs
 
-		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions(fc, fcEnd);
+		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions(fc, fcEnd, cp);
 		std::vector<int>* chpxFcs = m_document->GetFileCharacterPositions(fc, fcEnd);
+
+		if (fcEnd > fc && fc >= 0)
+		{
+			// the text before the first properties
+			if (!chpxs && !chpxFcs)
+			{
+				chpxs = new std::vector<CharacterPropertyExceptions*>(1, &_defaultChpx);
+				chpxFcs = new std::vector<int>({ fc, fcEnd });
+			}
+			else if (chpxs && chpxFcs && chpxFcs->front() > fc)
+			{
+				chpxs->insert(chpxs->begin(), &_defaultChpx);
+				chpxFcs->insert(chpxFcs->begin(), fc);
+			}
+		}
 
 		CharacterPropertyExceptions* paraEndChpx = nullptr;
 
@@ -297,6 +299,13 @@ namespace DocFileFormat
 		{
 			// the last of these CHPX formats the paragraph end mark
 			paraEndChpx = *(chpxs->rbegin());
+		}
+		if (cpParagraphEnd > cpEnd && (paragraphState & START_PARAGRAPH))
+		{
+			// the end mark is in another part
+			const int fcMark = m_document->FindFileCharPos(cpParagraphEnd - 1);
+			std::unique_ptr<std::vector<CharacterPropertyExceptions*>> markChpxs(fcMark < 0 ? nullptr : m_document->GetCharacterPropertyExceptions(fcMark, fcMark + 1, cpParagraphEnd - 1));
+			if (markChpxs && !markChpxs->empty()) paraEndChpx = markChpxs->back();
 		}
 
 		// start paragraph
@@ -321,7 +330,7 @@ namespace DocFileFormat
 		}
 //-----------------------------------------------------------		
 		//_cacheListNum		= getListNumCache(fc, fcEnd);
-		m_context->_docx->_isSectionPageBreak = 0;
+		if (paragraphState & START_PARAGRAPH) m_context->_docx->_isSectionPageBreak = 0;
 		if (sectionEnd)
 		{
 			// this is the last paragraph of this section
@@ -329,7 +338,7 @@ namespace DocFileFormat
 
 			if ( papx && ( paragraphState & START_PARAGRAPH ) )
 			{
-				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi, findValidSepx(cpEnd), _sectionNr);
+				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi, findValidSepx((std::max)(cpEnd, cpParagraphEnd)), _sectionNr);
 				papx->Convert(&oMapping);
 
 				m_context->_docx->_isSectionPageBreak = oMapping.get_section_page_break();
@@ -1361,10 +1370,23 @@ namespace DocFileFormat
 		}
 		return ret;
 	}
-	ParagraphPropertyExceptions* DocumentMapping::findValidPapx(int fc)
+	ParagraphPropertyExceptions* DocumentMapping::findValidPapx(int fc, int cp)
 	{
 		ParagraphPropertyExceptions* ret	= nullptr;
 		std::vector<int>* pVector			= m_document->AllPapxVector;
+		unsigned short prm					= 0;
+
+		if (m_document->FIB->m_FibBase.fComplex && m_document->m_PieceTable)
+		{
+			// The parts of a paragraph can be stored at different places, its properties are the ones of its mark
+			const int cpMark = m_document->GetParagraphMark(cp < 0 ? m_document->m_PieceTable->GetCharacterPosition(fc) : cp);
+			const int fcMark = cpMark < 0 ? -1 : m_document->FindFileCharPos(cpMark);
+			if (fcMark >= 0)
+			{
+				fc = fcMark;
+				prm = m_document->m_PieceTable->GetModifier(cpMark);
+			}
+		}
 		
 		int nMin = 0;
 		int nMax = (int)pVector->size();
@@ -1388,8 +1410,14 @@ namespace DocFileFormat
 			if ( fc >= nMinVal )
 			{
 				ret = m_document->AllPapx->find(nMinVal)->second;
+				if (!ret) return &_defaultPapx;
+				if (prm != 0) ret = m_document->m_PieceTable->ApplyModifier(ret, prm);
 
 				_lastValidPapx = ret;
+			}
+			else
+			{
+				return &_defaultPapx;
 			}
 		}
 		return ret;
@@ -1468,7 +1496,7 @@ namespace DocFileFormat
 				cp = writeTableRow( cp, &grid, nestingLevel );
 				//?fc = m_document->FindFileCharPos(cp );
 				fc = m_document->m_PieceTable->FileCharacterPositions->operator []( cp );
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1481,7 +1509,7 @@ namespace DocFileFormat
 				cp = writeTableRow( cp, &grid, nestingLevel );
 				fc = m_document->FindFileCharPos( cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1502,7 +1530,7 @@ namespace DocFileFormat
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
+		ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 		TableInfo tai( papx, m_document->nWordVersion );
 
 		int fcRowEnd = findRowEndFc( cp, cp, nestingLevel );
@@ -1648,7 +1676,7 @@ namespace DocFileFormat
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		TableInfo tai( findValidPapx( fc ), m_document->nWordVersion );
+		TableInfo tai( findValidPapx(fc, cp), m_document->nWordVersion );
 
 		while ( tai.fInTable && !( bInnerTable ? tai.fInnerTtp : tai.fTtp ) )
 		{
@@ -1660,7 +1688,7 @@ namespace DocFileFormat
 				break;
 
 			fc = m_document->FindFileCharPos( cp );
-			tai = TableInfo( findValidPapx( fc ), m_document->nWordVersion );
+			tai = TableInfo( findValidPapx(fc, cp), m_document->nWordVersion );
 			cp++;
 		}
 
@@ -1684,7 +1712,7 @@ namespace DocFileFormat
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
+		ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 		TableInfo tai( papx, m_document->nWordVersion );
 
 		//start w:tr
@@ -1715,7 +1743,7 @@ namespace DocFileFormat
 				//each cell has it's own PAPX
 				fc = m_document->FindFileCharPos(cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1732,7 +1760,7 @@ namespace DocFileFormat
 				//each cell has it's own PAPX
 				fc = m_document->FindFileCharPos( cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1783,7 +1811,7 @@ namespace DocFileFormat
 			//cp = writeParagraph(cp);
 			int fc = m_document->FindFileCharPos( cp );
 
-			ParagraphPropertyExceptions* papx = findValidPapx( fc );
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 			TableInfo tai( papx, m_document->nWordVersion );
 
 			if ( tai.iTap > nestingLevel )
@@ -1811,7 +1839,7 @@ namespace DocFileFormat
 		{
 			int fc = m_document->FindFileCharPos( initialCp );
 
-			ParagraphPropertyExceptions* papx = findValidPapx( fc );
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, initialCp);
 			TableInfo tai( papx, m_document->nWordVersion );
 
 			while ( static_cast<size_t>(cpCellEnd) < m_document->Text->size() && !tai.fInnerTableCell )
@@ -1820,7 +1848,7 @@ namespace DocFileFormat
 
 				fc = m_document->FindFileCharPos( cpCellEnd );
 				
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cpCellEnd);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 
@@ -1931,7 +1959,7 @@ namespace DocFileFormat
 				const int fc = m_document->FindFileCharPos( cp );
 				if (fc < 0) break;
 
-				ParagraphPropertyExceptions* papx = findValidPapx( fc );
+				ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 				TableInfo tai( papx, m_document->nWordVersion );
 
 				if (tai.fInTable)
