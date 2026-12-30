@@ -61,11 +61,15 @@ TEST(XlsxControlPlacement, SurvivesTheEditor)
 		if ("X_vml" != control.first)
 			continue;
 		EXPECT_EQ(Count(data, "<x:Checked>2</x:Checked>"), 1u) << data;
+		for (const char* setting : {"<x:PrintObject>False</x:PrintObject>", "<x:Locked>False</x:Locked>", "<x:Disabled/>", "<x:RecalcAlways/>",
+									"<x:VTEdit>2</x:VTEdit>", "<x:ListItem>R&amp;D</x:ListItem><x:ListItem>Sales</x:ListItem>"})
+			EXPECT_EQ(Count(data, setting), 1u) << setting << data;
 		EXPECT_EQ(Count(data, "&amp;L"), 1u) << "The name of the sheet stays valid XML\n" << data;
 		const std::string settings = sheet.substr(start, anchor - start);
 		EXPECT_EQ(Count(settings, "macro=\"[0]!Run\""), 1u) << settings;
 		EXPECT_EQ(Count(settings, "locked=\"0\""), 1u) << settings;
 		EXPECT_EQ(Count(settings, "print=\"0\""), 1u) << settings;
+		EXPECT_EQ(Count(settings, "disabled=\"1\""), 1u) << settings;
 	}
 	std::string properties;
 	for (int i = 1; i <= 14; ++i)

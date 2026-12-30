@@ -7856,6 +7856,19 @@ void BinaryWorksheetsTableReader::GetControlVmlShape(void* pC)
 	oClientData.m_oAutoFill = pControl->m_oControlPr->m_oAutoFill;
 	oClientData.m_oCf = pControl->m_oControlPr->m_oCf;
 	oClientData.m_oFmlaMacro = pControl->m_oControlPr->m_oMacro;
+	oClientData.m_oPrintObject = pControl->m_oControlPr->m_oPrint;
+	oClientData.m_oLocked = pControl->m_oControlPr->m_oLocked;
+	oClientData.m_oDisabled = pControl->m_oControlPr->m_oDisabled;
+	oClientData.m_oRecalcAlways = pControl->m_oControlPr->m_oRecalcAlways;
+	oClientData.m_oEditVal = pControl->m_oFormControlPr->m_oEditVal;
+	if (pControl->m_oFormControlPr->m_oItemLst.IsInit())
+	{
+		for (const auto& oItem : pControl->m_oFormControlPr->m_oItemLst->m_arrItems)
+		{
+			if (oItem.IsInit() && oItem->m_oVal.IsInit())
+				oClientData.m_arListItems.push_back(*oItem->m_oVal);
+		}
+	}
 	oClientData.m_oMultiSel = pControl->m_oFormControlPr->m_oMultiSel;
 	
 	oClientData.m_oMin = pControl->m_oFormControlPr->m_oMin;

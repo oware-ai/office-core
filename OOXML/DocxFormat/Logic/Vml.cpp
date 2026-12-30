@@ -1725,6 +1725,15 @@ namespace OOX
 			{
 				sResult += std::wstring(L"<x:SecretEdit>") + (*m_oSecretEdit ? L"True" : L"False") + L"</x:SecretEdit>";
 			}			
+			// Without these a control is printed, locked and enabled.
+			if (m_oPrintObject.IsInit() && !*m_oPrintObject)	sResult += L"<x:PrintObject>False</x:PrintObject>";
+			if (m_oLocked.IsInit() && !*m_oLocked)				sResult += L"<x:Locked>False</x:Locked>";
+			if (m_oDisabled.IsInit() && *m_oDisabled)			sResult += L"<x:Disabled/>";
+			if (m_oRecalcAlways.IsInit() && *m_oRecalcAlways)	sResult += L"<x:RecalcAlways/>";
+			if (m_oEditVal.IsInit())
+				sResult += L"<x:VTEdit>" + std::to_wstring((int)m_oEditVal->GetValue()) + L"</x:VTEdit>";
+			for (const std::wstring& sItem : m_arListItems)
+				sResult += L"<x:ListItem>" + XmlUtils::EncodeXmlString(sItem) + L"</x:ListItem>";
 			sResult += L"</x:ClientData>";
 			return sResult;
 		}
