@@ -59,7 +59,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedXLSX);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedXLSX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedXLSX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			//check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -163,7 +163,8 @@ namespace NExtractTools
 			}
 
 			nRes = oCXlsxSerializer.saveToFile(sTo, sFrom, convertParams.m_bTempIsXmlOptions ? params.getXmlOptionsFrom() : L"");
-			NSKeptPackage::Store(sFrom, sTo);
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";

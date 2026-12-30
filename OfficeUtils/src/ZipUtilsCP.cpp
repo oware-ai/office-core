@@ -199,8 +199,8 @@ namespace ZLibZipUtils
 #endif
 	}
 	static void change_file_date( const wchar_t *filename, uLong dosdate, tm_unz tmu_date );
-	static int do_extract_currentfile( unzFile uf, const wchar_t* unzip_dir, const int* popt_extract_without_path, int* popt_overwrite, const char* password, bool is_replace_slash = false, bool check_escape_path = true );
-	static int do_extract( unzFile uf, const wchar_t* unzip_dir, int opt_extract_without_path, int opt_overwrite, const char* password, const OnProgressCallback* progress, bool check_escape_path = true );
+	static int do_extract_currentfile( unzFile uf, const wchar_t* unzip_dir, const int* popt_extract_without_path, int* popt_overwrite, const char* password, bool is_replace_slash = false, bool check_escape_path = true, std::vector<std::wstring>* damaged = nullptr );
+	static int do_extract( unzFile uf, const wchar_t* unzip_dir, int opt_extract_without_path, int opt_overwrite, const char* password, const OnProgressCallback* progress, bool check_escape_path = true, std::vector<std::wstring>* damaged = nullptr );
 
 	static bool is_file_in_archive(unzFile uf, const wchar_t *filename);
 	static bool current_file_is_find(unzFile uf, const wchar_t *filename);
@@ -324,7 +324,7 @@ namespace ZLibZipUtils
 		return (std::wstring::npos == nPos) ? std::wstring() : strName.substr(nPos);
 	}
 
-	static int do_extract_currentfile( unzFile uf, const wchar_t* unzip_dir, const int* popt_extract_without_path, int* /*popt_overwrite*/, const char* password, bool is_replcace_slash, bool check_escape_path )
+	static int do_extract_currentfile( unzFile uf, const wchar_t* unzip_dir, const int* popt_extract_without_path, int* /*popt_overwrite*/, const char* password, bool is_replcace_slash, bool check_escape_path, std::vector<std::wstring>* damaged )
 	{
 		char filename_inzipA[4096];
 		int err = UNZ_OK;
@@ -473,6 +473,10 @@ namespace ZLibZipUtils
 			else
 				unzCloseCurrentFile(uf); // don't lose the error
 
+			// what could not be unpacked, or has other content than it had when it was packed
+			if (damaged && err != UNZ_OK && fout != nullptr)
+				damaged->push_back(filenameW);
+
 			free(buf);
 		}
 
@@ -481,7 +485,7 @@ namespace ZLibZipUtils
 
 	/*========================================================================================================*/
 
-	static int do_extract( unzFile uf, const wchar_t* unzip_dir, int opt_extract_without_path, int opt_overwrite, const char* password, const OnProgressCallback* progress, bool check_escape_path )
+	static int do_extract( unzFile uf, const wchar_t* unzip_dir, int opt_extract_without_path, int opt_overwrite, const char* password, const OnProgressCallback* progress, bool check_escape_path, std::vector<std::wstring>* damaged )
 	{
 		uLong i, number_extract = 0;
 		unz_global_info gi;
@@ -503,7 +507,7 @@ namespace ZLibZipUtils
 			// skipped - the rest of the archive is extracted as usual
 			if (do_extract_currentfile(uf, unzip_dir, &opt_extract_without_path,
 									   &opt_overwrite,
-									   password, is_office, check_escape_path) == UNZ_OK)
+									   password, is_office, check_escape_path, damaged) == UNZ_OK)
 			{
 				number_extract++;
 			}
@@ -902,11 +906,11 @@ namespace ZLibZipUtils
 
 	/*========================================================================================================*/
 
-	int UnzipToDir( const WCHAR* zipFile, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath )
+	int UnzipToDir( const WCHAR* zipFile, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath, std::vector<std::wstring>* damaged )
 	{
 		CunzFileWrapped ufw;
 		ufw.Open(zipFile);
-		int err = UnzipToDir(ufw.Get(), unzipDir, progress, password, opt_extract_without_path, clearOutputDirectory, checkEscapePath);
+		int err = UnzipToDir(ufw.Get(), unzipDir, progress, password, opt_extract_without_path, clearOutputDirectory, checkEscapePath, damaged);
 
 		// call Close() instead ~...() because of error code
 		if(err == UNZ_OK)
@@ -916,11 +920,11 @@ namespace ZLibZipUtils
 
 	/*========================================================================================================*/
 
-	int UnzipToDir(BYTE* data, size_t len, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath )
+	int UnzipToDir(BYTE* data, size_t len, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath, std::vector<std::wstring>* damaged )
 	{
 		CunzFileWrapped ufw;
 		ufw.Open(data, len);
-		int err = UnzipToDir(ufw.Get(), unzipDir, progress, password, opt_extract_without_path, clearOutputDirectory, checkEscapePath);
+		int err = UnzipToDir(ufw.Get(), unzipDir, progress, password, opt_extract_without_path, clearOutputDirectory, checkEscapePath, damaged);
 
 		// call Close() instead ~...() because of error code
 		if(err == UNZ_OK)
@@ -930,7 +934,7 @@ namespace ZLibZipUtils
 
 	/*========================================================================================================*/
 
-	int UnzipToDir(unzFile uf, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath )
+	int UnzipToDir(unzFile uf, const WCHAR* unzipDir, const OnProgressCallback* progress, const WCHAR* password, bool opt_extract_without_path, bool clearOutputDirectory, bool checkEscapePath, std::vector<std::wstring>* damaged )
 	{
 		int err = -1;
 
@@ -949,10 +953,10 @@ namespace ZLibZipUtils
 				if(nullptr != password)
 				{
 					std::string passwordA = codepage_issue_fixToOEM(password);
-					err = do_extract( uf, unzipDir, opt_extract_without_path, 1, passwordA.c_str(), progress, checkEscapePath );
+					err = do_extract( uf, unzipDir, opt_extract_without_path, 1, passwordA.c_str(), progress, checkEscapePath, damaged );
 				}
 				else
-					err = do_extract( uf, unzipDir, opt_extract_without_path, 1, nullptr, progress, checkEscapePath );
+					err = do_extract( uf, unzipDir, opt_extract_without_path, 1, nullptr, progress, checkEscapePath, damaged );
 			}
 		}
 		return err;

@@ -53,6 +53,7 @@
 #include "../../../DesktopEditor/xmlsec/src/include/OOXMLSigner.h"
 
 #include "kept_package.h"
+#include "damaged_parts.h"
 
 namespace NExtractTools
 {

@@ -53,7 +53,7 @@ namespace NExtractTools
 
 			   // unzip pptx to folder
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedPPTX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedPPTX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			// check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -103,7 +103,8 @@ namespace NExtractTools
 
 				delete pptx_file;
 			}
-			NSKeptPackage::Store(sFrom, sTo);
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";

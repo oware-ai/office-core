@@ -73,7 +73,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedOdf);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK == oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0))
+		if (S_OK == oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			nRes = ConvertODF2OOXml(sTempUnpackedOdf, sTo, params.getFontPath(), convertParams.m_sTempDir, params.getPassword());
 
@@ -100,7 +100,7 @@ namespace NExtractTools
 		_UINT32 nRes = 0;
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK == oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0))
+		if (S_OK == oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			NSDirectory::CreateDirectory(sTempUnpackedOox);
 
@@ -332,7 +332,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedOdf);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedOdf, NULL, 0, true, &convertParams.m_arDamagedParts))
 			return AVS_FILEUTILS_ERROR_CONVERT;
 
 		_UINT32 nRes = ConvertOTF2ODF(sTempUnpackedOdf);

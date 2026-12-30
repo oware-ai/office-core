@@ -60,6 +60,7 @@ SOURCES += main.cpp\
            richvalue.cpp\
            xlsx_picture_in_cell.cpp\
            xlsx_rules_for_all.cpp\
+           damaged_parts.cpp\
            kept_package.cpp\
            pptx_ole_properties.cpp\
            xlsx_icon_filter.cpp\

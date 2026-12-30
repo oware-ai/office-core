@@ -482,6 +482,8 @@ namespace NExtractTools
 
 		// [docx_dir2doct_bin, xlsx_dir2xlst_bin, pptx_dir2pptt_bin] methods
 		std::wstring m_sTempParamOOXMLFile;
+		// the names of parts that could not be unpacked from it
+		std::vector<std::wstring> m_arDamagedParts;
 
 		// for doct_bin2docx_dir, xlst_bin2xlsx_dir, pptt_bin2pptx_dir
 		std::wstring m_sTempResultOOXMLDirectory;

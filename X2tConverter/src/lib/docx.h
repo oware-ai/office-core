@@ -51,7 +51,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedDOCX);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedDOCX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedDOCX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			// check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -95,7 +95,8 @@ namespace NExtractTools
 
 			// bool bRes = m_oCDocxSerializer.saveToFile (sResDoct, sSrcDocx, sTemp);
 			nRes = m_oCDocxSerializer.saveToFile(sTo, sFrom, convertParams.m_sTempDir) ? 0 : AVS_FILEUTILS_ERROR_CONVERT;
-			NSKeptPackage::Store(sFrom, sTo);
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 		// clear tmp param for this method
 		convertParams.m_sTempParamOOXMLFile = L"";

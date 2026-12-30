@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -208,8 +209,8 @@ namespace NSKeptPackage
 		return L" " + sName + L"=\"" + XmlUtils::EncodeXmlString(sValue) + L"\"";
 	}
 
-	// sDirectory: the unpacked document, sBin: the file for the editor
-	inline void Store(const std::wstring& sDirectory, const std::wstring& sBin)
+	// sDirectory: the unpacked document, sBin: the file for the editor, arDamaged: names of parts that are not complete
+	inline void Store(const std::wstring& sDirectory, const std::wstring& sBin, const std::vector<std::wstring>& arDamaged = {})
 	{
 		const CContentTypes oTypes(sDirectory);
 		const std::wstring sMain = FindMainPart(sDirectory);
@@ -229,6 +230,8 @@ namespace NSKeptPackage
 				CLink oLink = {sFrom, oRelation};
 				oLink.oRelation.sTarget = Resolve(sSource, oRelation.sTarget);
 				if (!AddPart(sDirectory, oTypes, oLink.oRelation.sTarget, oGroup))
+					continue;
+				if (std::any_of(oGroup.arParts.begin(), oGroup.arParts.end(), [&](const CPart& oPart) { return arDamaged.end() != std::find(arDamaged.begin(), arDamaged.end(), GetPath(L"", oPart.sName).substr(1)); }))
 					continue;
 				oGroup.arLinks.push_back(oLink);
 				arGroups.push_back(oGroup);
