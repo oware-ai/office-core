@@ -65,6 +65,8 @@ private:
     std::wstring                            m_strDstDiagrams;
     std::wstring                            m_strDiagramTypes;
     int                                     m_nDiagrams = 0;
+    int                                     m_nModernPictures = 0;
+    size_t                                  m_nSlides = 0;
 
 public:
     CMediaManager();
@@ -79,6 +81,9 @@ public:
     const std::wstring& GetTempMedia() const { return m_strTempMedia; }
     const std::wstring& GetDiagramTypes() const { return m_strDiagramTypes; } // for [Content_Types].xml
     int GetNextDiagram() { return ++m_nDiagrams; }
+    int GetNextModernPicture() { return ++m_nModernPictures; }
+    void SetSlides(size_t nSlides) { m_nSlides = nSlides; }
+    size_t GetSlides() const { return m_nSlides; }
     // strRelations: the content of the relations of the part
     void AddDiagramPart(const std::wstring& strName, const std::wstring& strContentType, const std::string& sXml, const std::wstring& strRelations);
 

@@ -150,11 +150,11 @@ void Read(POLE::Stream* pStream, PPT::CTextRuler& oRun)
         for (WORD i = 0; i < tabStopsCount; ++i)
         {
             WORD tabPos = StreamUtils::ReadWORD(pStream);
-            StreamUtils::ReadWORD(pStream);
+            WORD tabType = StreamUtils::ReadWORD(pStream);
 
             if ((tabPos & 0xff00) == 0xff00)
                 break;
-            oRun.tabsStops.push_back(std::pair<int, int>(tabPos * dScaleX, 0));
+            oRun.tabsStops.push_back(std::pair<int, int>(tabPos * dScaleX, tabType));
         }
     }
 

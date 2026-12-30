@@ -154,6 +154,7 @@ namespace PPT
         NSDirectory::CreateDirectory(m_strDestPath + FILE_SEPARATOR_STR + L"ppt");
         WritePresInfo();
 
+        m_oManager.SetSlides(m_pDocument->m_arSlides.size());
         WriteAll();
         WriteDiagramTypes();
     }
@@ -201,6 +202,7 @@ namespace PPT
         NSDirectory::CreateDirectory(m_strDestPath + FILE_SEPARATOR_STR + L"ppt");
         WritePresInfo();
 
+        m_oManager.SetSlides(m_pDocument->m_arSlides.size());
         WriteAll();
         WriteDiagramTypes();
     }

@@ -23,6 +23,8 @@ add_library(PptFormatLib STATIC
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/Converter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ShapeWriter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPackage.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPicture.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernShape.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.cpp
@@ -258,6 +260,8 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Enums/enums.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/BulletsConverter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPackage.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPicture.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernShape.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.h

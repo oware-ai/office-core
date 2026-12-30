@@ -439,4 +439,166 @@ std::wstring CModernShape::RestoreTextColors(const std::wstring& text)
     }
     return result;
 }
+
+namespace
+{
+struct TextRun
+{
+    size_t length = 0;
+    int size = 0;           // 1/100 pt, 0: not known
+};
+struct TextParagraph
+{
+    std::vector<TextRun> runs;
+    int endSize = 0;
+    int lineSpacing = 0;    // 1/1000 %, 0: something else
+};
+int GetInteger(XmlUtils::CXmlNode& node, const std::wstring& name)
+{
+    return (int)std::lround(GetValue(node, name));
+}
+// False if there is something in the text that isn't compared
+bool GetParagraphs(XmlUtils::CXmlNode& body, std::vector<TextParagraph>& paragraphs)
+{
+    std::vector<XmlUtils::CXmlNode> nodes;
+    body.GetNodes(L"a:p", nodes);
+    for (XmlUtils::CXmlNode& node : nodes)
+    {
+        TextParagraph paragraph;
+        std::vector<XmlUtils::CXmlNode> children;
+        node.GetChilds(children);
+        for (XmlUtils::CXmlNode& child : children)
+        {
+            const std::wstring name = child.GetName();
+            XmlUtils::CXmlNode properties, text, percent;
+            if (L"a:r" == name)
+            {
+                TextRun run;
+                if (child.GetNode(L"a:rPr", properties))
+                    run.size = GetInteger(properties, L"sz");
+                if (child.GetNode(L"a:t", text))
+                    run.length = text.GetText().length();
+                paragraph.runs.push_back(run);
+            }
+            else if (L"a:endParaRPr" == name)
+            {
+                paragraph.endSize = GetInteger(child, L"sz");
+            }
+            else if (L"a:pPr" == name)
+            {
+                if (child.GetNode(L"a:lnSpc", properties) && properties.GetNode(L"a:spcPct", percent))
+                    paragraph.lineSpacing = GetInteger(percent, L"val");
+            }
+            else if (L"a:br" != name)
+            {
+                return false;
+            }
+        }
+        paragraphs.push_back(paragraph);
+    }
+    return true;
+}
+// Small sizes are whole points
+bool IsScaled(int size, int original, double scale)
+{
+    return size > 0 && original > 0 && std::abs(size - original * scale) <= 60;
+}
+// The size of the runs with these characters, 0 if there is more than one
+int GetSize(const TextParagraph& paragraph, size_t start, size_t length)
+{
+    int size = 0;
+    size_t position = 0;
+    for (const TextRun& run : paragraph.runs)
+    {
+        if (position < start + length && start < position + run.length)
+        {
+            if (0 != size && run.size != size)
+                return 0;
+            size = run.size;
+        }
+        position += run.length;
+    }
+    return size;
+}
+size_t GetLength(const TextParagraph& paragraph)
+{
+    size_t length = 0;
+    for (const TextRun& run : paragraph.runs)
+        length += run.length;
+    return length;
+}
+// Sets the attribute of the next element with this name
+bool SetNext(std::wstring& xml, size_t& position, const std::wstring& element, const std::wstring& attribute, int value)
+{
+    position = xml.find(L"<" + element + L" ", position);
+    const std::wstring name = L" " + attribute + L"=\"";
+    const size_t start = std::wstring::npos == position ? position : xml.find(name, position);
+    if (std::wstring::npos == start || start > xml.find(L'>', position))
+        return false;
+    const size_t begin = start + name.length();
+    xml.replace(begin, xml.find(L'"', begin) - begin, std::to_wstring(value));
+    ++position;
+    return true;
+}
+}
+
+std::wstring CModernShape::RestoreAutofit(const std::wstring& text)
+{
+    XmlUtils::CXmlNode body, properties, autofit, oldText, oldBody;
+    if (!m_shape.GetNode(L"p:txBody", body) || !body.GetNode(L"a:bodyPr", properties) || !properties.GetNode(L"a:normAutofit", autofit))
+        return text;
+    const int scale = autofit.GetAttribute(L"fontScale").empty() ? 100000 : GetInteger(autofit, L"fontScale");
+    const int reduction = GetInteger(autofit, L"lnSpcReduction");
+    const std::wstring propertiesEnd = L"</a:bodyPr>";
+    const size_t end = text.find(propertiesEnd);
+    if (scale <= 0 || (100000 == scale && 0 == reduction) || std::wstring::npos == end || L'>' != text[end - 1] ||
+        text.find(L'>', text.find(L"<a:bodyPr")) != end - 1) // it has a setting of its own
+        return text;
+
+    std::vector<TextParagraph> original, small;
+    if (!oldText.FromXmlString(L"<p:sp xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+                               L" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" + text.substr(0, text.find(L"</p:txBody>")) + L"</p:txBody></p:sp>") ||
+        !oldText.GetNode(L"p:txBody", oldBody) || !GetParagraphs(body, original) || !GetParagraphs(oldBody, small) || original.size() != small.size())
+        return text;
+
+    std::wstring result = text;
+    size_t paragraph = end;
+    for (size_t i = 0; i < small.size(); ++i)
+    {
+        if (GetLength(small[i]) != GetLength(original[i]))
+            return text;
+        paragraph = result.find(L"<a:p>", paragraph);
+        if (std::wstring::npos == paragraph)
+            return text;
+        size_t position = paragraph;
+        if (0 != original[i].lineSpacing && 0 != reduction)
+        {
+            const size_t spacing = result.find(L"<a:lnSpc>", paragraph);
+            if (std::abs(original[i].lineSpacing - reduction - small[i].lineSpacing) > 1000 || std::wstring::npos == spacing)
+                return text;
+            position = spacing;
+            if (!SetNext(result, position, L"a:spcPct", L"val", original[i].lineSpacing))
+                return text;
+        }
+        size_t start = 0;
+        int size = 0;
+        for (const TextRun& run : small[i].runs)
+        {
+            size = GetSize(original[i], start, run.length);
+            position = result.find(L"<a:r>", position);
+            if (!IsScaled(run.size, size, scale / 100000.) || std::wstring::npos == position || !SetNext(result, position, L"a:rPr", L"sz", size))
+                return text;
+            start += run.length;
+        }
+        if (0 != small[i].endSize)
+        {
+            const int endSize = 0 != original[i].endSize ? original[i].endSize : size;
+            if (!IsScaled(small[i].endSize, endSize, scale / 100000.) || !SetNext(result, position, L"a:endParaRPr", L"sz", endSize))
+                return text;
+        }
+        paragraph = position;
+    }
+    return result.insert(end, L"<a:normAutofit" + (100000 == scale ? std::wstring() : L" fontScale=\"" + std::to_wstring(scale) + L"\"") +
+        (0 == reduction ? std::wstring() : L" lnSpcReduction=\"" + std::to_wstring(reduction) + L"\"") + L"/>");
+}
 }

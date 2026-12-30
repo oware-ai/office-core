@@ -40,6 +40,7 @@
 #include "ShapeWriter.h"
 #include "../../Common/Vml/OldShapes.h"
 #include "DiagramWriter.h"
+#include "ModernPicture.h"
 #include "ModernShape.h"
 #include "StylesWriter.h"
 #include "BulletsConverter.h"
@@ -2282,7 +2283,7 @@ std::wstring PPT::CShapeWriter::ConvertShape()
         const std::wstring strShape = m_oWriter.GetData();
         const size_t nText = strShape.rfind(L"<p:txBody>");
         if (std::wstring::npos != nText)
-            return strShape.substr(0, nText) + oModern.RestoreTextColors(strShape.substr(nText));
+            return strShape.substr(0, nText) + oModern.RestoreAutofit(oModern.RestoreTextColors(strShape.substr(nText)));
     }
 
     pShapeElement = nullptr;
@@ -2342,14 +2343,16 @@ void PPT::CShapeWriter::SetModernTheme(const CTheme* pTheme, const std::wstring&
     m_strModernColorMap = pTheme && std::wstring::npos == strColorMap.find(L" bg1=") ? pTheme->m_sRoundTripClrMap : strColorMap;
 }
 
-bool PPT::CShapeWriter::WriteDiagram(CImageElement* pImageElement)
+bool PPT::CShapeWriter::IsChangedPicture(const CImageElement* pImageElement)
 {
-    // Changed as a picture by an old program
-    const bool bChanged = 0 != pImageElement->m_dRotate || pImageElement->m_bFlipH || pImageElement->m_bFlipV ||
+    return 0 != pImageElement->m_dRotate || pImageElement->m_bFlipH || pImageElement->m_bFlipV ||
         0 != pImageElement->m_lcropFromLeft || 0 != pImageElement->m_lcropFromTop || 0 != pImageElement->m_lcropFromRight || 0 != pImageElement->m_lcropFromBottom ||
         0 != pImageElement->m_lpictureBrightness || 0x10000 != pImageElement->m_lpictureContrast;
+}
+bool PPT::CShapeWriter::WriteDiagram(CImageElement* pImageElement)
+{
     CDiagramWriter oDiagram;
-    if (pImageElement->m_arModernCopy.empty() || bChanged || etPicture != pImageElement->m_etType || !m_pRels ||
+    if (pImageElement->m_arModernCopy.empty() || IsChangedPicture(pImageElement) || etPicture != pImageElement->m_etType || !m_pRels ||
         !(pImageElement->m_bChildAnchorEnabled || pImageElement->m_bAnchorEnabled) || !oDiagram.Load(pImageElement->m_arModernCopy))
         return false;
 
@@ -2384,6 +2387,48 @@ bool PPT::CShapeWriter::WriteDiagram(CImageElement* pImageElement)
     m_oWriter.WriteString(oDiagram.Write(*m_pRels->GetManager(), *m_pRels) + L"</p:graphicFrame>");
     return true;
 }
+bool PPT::CShapeWriter::WriteModernPicture(CImageElement* pImageElement)
+{
+    CModernPicture oModern;
+    if (pImageElement->m_arModernCopy.empty() || IsChangedPicture(pImageElement) || etPicture != pImageElement->m_etType || !m_pRels ||
+        !(pImageElement->m_bChildAnchorEnabled || pImageElement->m_bAnchorEnabled) || !oModern.Load(pImageElement->m_arModernCopy))
+        return false;
+
+    const auto& oAnchor = pImageElement->m_bChildAnchorEnabled ? pImageElement->m_rcChildAnchor : pImageElement->m_rcAnchor;
+    const double dScale = pImageElement->m_bChildAnchorEnabled ? 1 : 1587.5; // groups have their own units
+    ModernPackage::CPosition::Rect oPicture;
+    oPicture.x = oAnchor.left * dScale;
+    oPicture.y = oAnchor.top * dScale;
+    oPicture.cx = oAnchor.GetWidth() * dScale;
+    oPicture.cy = oAnchor.GetHeight() * dScale;
+
+    CModernPicture::Properties oProperties;
+    if (!oModern.GetPosition(oPicture, oProperties.position))
+        return false;
+
+    if (pImageElement->m_lID < 0)
+        pImageElement->m_lID = m_lNextShapeID;
+    ++m_lNextShapeID;
+    oProperties.id = pImageElement->m_lID;
+    oProperties.hidden = pImageElement->m_bHidden;
+
+    WriteHyperlink(pImageElement->m_arrActions);
+    oProperties.actions = m_oWriter.GetData();
+    m_oWriter.ClearNoAttack();
+    WriteImagePlaceholder(pImageElement);
+    oProperties.placeholder = m_oWriter.GetData();
+    m_oWriter.ClearNoAttack();
+
+    const RoundTripPlaceholder* pPlaceholder = pImageElement->m_pRoundTripPlaceholder.get();
+    if (pPlaceholder && pPlaceholder->hasPosition && pPlaceholder->isOnSlide && oModern.IsUpright())
+    {
+        const auto isSame = [](double dFirst, double dSecond) {return std::abs(dFirst - dSecond) <= 1588;};
+        oProperties.hasPosition = !(isSame(oProperties.position.x, pPlaceholder->x) && isSame(oProperties.position.y, pPlaceholder->y) &&
+            isSame(oProperties.position.cx, pPlaceholder->cx) && isSame(oProperties.position.cy, pPlaceholder->cy));
+    }
+    m_oWriter.WriteString(oModern.Write(*m_pRels->GetManager(), *m_pRels, oProperties));
+    return true;
+}
 std::wstring PPT::CShapeWriter::ConvertImage()
 {    
     CImageElement* pImageElement = dynamic_cast<CImageElement*>(m_pElement.get());
@@ -2397,7 +2442,7 @@ std::wstring PPT::CShapeWriter::ConvertImage()
         pImageElement->m_strImageFileName.clear();
         pImageElement->m_bImagePresent = true;
     }
-    if (WriteDiagram(pImageElement)) return m_oWriter.GetData();
+    if (WriteDiagram(pImageElement) || WriteModernPicture(pImageElement)) return m_oWriter.GetData();
 
     std::wstring strRid;
     bool bLink = false; // the picture isn't in the file

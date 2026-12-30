@@ -100,6 +100,32 @@ TEST(ModernShape, text_colors_of_the_theme)
               shape.RestoreTextColors(L"<a:srgbClr val=\"898989\"/>|<a:srgbClr val=\"123456\"/>|<a:srgbClr val=\"FFFFFF\"/>"));
 }
 
+TEST(ModernShape, shrunk_text_gets_its_own_sizes)
+{
+    // 28 and 14 pt with 110 % line spacing, shown at 77.5 % and 20 % less spacing
+    std::wstring source = Shape(L"", L"<a:pPr><a:lnSpc><a:spcPct val=\"110000\"/></a:lnSpc></a:pPr><a:r><a:rPr sz=\"2800\"/><a:t>____</a:t></a:r><a:r><a:rPr sz=\"1400\"/><a:t>___ __</a:t></a:r>");
+    source.replace(source.find(L"<a:bodyPr/>"), 11, L"<a:bodyPr><a:normAutofit fontScale=\"77500\" lnSpcReduction=\"20000\"/></a:bodyPr>");
+    CModernShape shape;
+    ASSERT_TRUE(shape.Load(source, c_sTheme, c_sMap));
+
+    const auto text = [](const std::wstring& spacing, const std::wstring& first, const std::wstring& last, const std::wstring& words, const std::wstring& fit = L"")
+    {
+        return L"<p:txBody><a:bodyPr lIns=\"0\">" + fit + L"</a:bodyPr><a:lstStyle/><a:p><a:pPr lvl=\"0\"><a:lnSpc><a:spcPct val=\"" + spacing + L"\"></a:spcPct></a:lnSpc></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"" + first +
+               L"\"></a:rPr><a:t>Big </a:t></a:r><a:r><a:rPr sz=\"" + last + L"\"></a:rPr><a:t>" + words + L"</a:t></a:r><a:endParaRPr sz=\"" + last + L"\"/></a:p></p:txBody>";
+    };
+    const std::wstring small = text(L"90000", L"2200", L"1100", L"and so");
+    EXPECT_EQ(text(L"110000", L"2800", L"1400", L"and so", L"<a:normAutofit fontScale=\"77500\" lnSpcReduction=\"20000\"/>"), shape.RestoreAutofit(small));
+
+    // changed since by a program that only knows the small sizes
+    for (const std::wstring& changed : {text(L"90000", L"3600", L"1100", L"and so"), text(L"100000", L"2200", L"1100", L"and so"), text(L"90000", L"2200", L"1100", L"and more"),
+                                        text(L"90000", L"2200", L"1100", L"and so", L"<a:spAutoFit/>")})
+        EXPECT_EQ(changed, shape.RestoreAutofit(changed));
+
+    CModernShape other;
+    ASSERT_TRUE(other.Load(Shape(L""), c_sTheme, c_sMap));
+    EXPECT_EQ(small, other.RestoreAutofit(small));
+}
+
 TEST(DefaultStyles, all_levels_and_colors_of_the_master)
 {
     const std::wstring styles = CStylesWriter::CompleteDefaultStyles(

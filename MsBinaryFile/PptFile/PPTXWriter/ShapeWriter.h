@@ -351,6 +351,7 @@ namespace PPT
         HRESULT SetBrush(std::wstring bsXML);
     public:
         // strColorMap: the own mapping of a slide, else that of the theme
+        static bool IsChangedPicture(const CImageElement* pImageElement); // by an old program, as a picture
         void SetModernTheme(const PPT::CTheme* pTheme, const std::wstring& strColorMap = L"");
         void SetRelsGenerator(CRelsGenerator* pGenerator)
 		{
@@ -475,6 +476,7 @@ namespace PPT
 		void WriteImageInfo();
 		void WriteImagePlaceholder(const CImageElement* pImageElement);
 		bool WriteDiagram(CImageElement* pImageElement); // false: write the picture
+		bool WriteModernPicture(CImageElement* pImageElement); // false: write the picture
 		void WriteOleObjectInfo(const std::wstring& strRid, const std::wstring& xfrm);
 		void WriteTextInfo(CTextCFRun *pLastCF = nullptr);
         static std::wstring WriteBullets(CTextPFRun* pPF, CRelsGenerator *pRels);

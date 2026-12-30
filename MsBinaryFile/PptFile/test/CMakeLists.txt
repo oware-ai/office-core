@@ -28,6 +28,7 @@ add_core_gtest(
     SOURCES DiagramWriterTest.cpp
             ExObjStgTest.cpp
             InlineFillPictureTest.cpp
+            ModernPictureTest.cpp
             ModernShapeTest.cpp
             ${CORE_ROOT_DIR}/Common/OfficeFileFormatChecker2.cpp
     GTEST_MAIN

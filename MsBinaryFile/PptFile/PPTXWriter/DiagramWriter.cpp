@@ -20,7 +20,6 @@ namespace
 const std::wstring g_relations = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 const std::wstring g_drawing = L"http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
 const std::wstring g_folder = L"drs/diagrams/";
-const double g_unit = 1587.5; // EMU in a unit of old presentations
 
 struct Kind
 {
@@ -35,32 +34,6 @@ const Kind g_kinds[] = {
     {L"r:qs", L"diagramQuickStyle", L"quickStyle", L"application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml"},
     {L"r:cs", L"diagramColors", L"colors", L"application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml"}};
 
-bool GetFile(const std::vector<unsigned char>& package, const std::wstring& name, std::string& content)
-{
-    COfficeUtils utils(nullptr);
-    BYTE* data = nullptr;
-    ULONG size = 0;
-    const bool found = S_OK == utils.LoadFileFromArchive(const_cast<BYTE*>(package.data()), package.size(), name, &data, size) && data;
-    if (found)
-        content.assign((const char*)data, size);
-    delete[] data;
-    return found;
-}
-bool GetRelations(const std::vector<unsigned char>& package, const std::wstring& name, std::vector<XmlUtils::CXmlNode>& relations)
-{
-    std::string xml;
-    XmlUtils::CXmlNode root;
-    if (!GetFile(package, name, xml))
-        return true; // none
-    if (!root.FromXmlStringA(xml))
-        return false;
-    root.GetNodes(L"Relationship", relations);
-    return true;
-}
-bool EndsWith(const std::wstring& text, const std::wstring& end)
-{
-    return text.length() >= end.length() && 0 == text.compare(text.length() - end.length(), end.length(), end);
-}
 // "../media/image1.png" of drs/diagrams, "" if it is somewhere else
 std::wstring GetMediaName(const std::wstring& target)
 {
@@ -70,23 +43,6 @@ std::wstring GetMediaName(const std::wstring& target)
             return L"drs/media/" + target.substr(folder.length());
     }
     return L"";
-}
-std::wstring GetExtension(const std::wstring& name)
-{
-    const size_t dot = name.rfind(L'.');
-    const std::wstring extension = std::wstring::npos == dot ? L"" : name.substr(dot);
-    // The ones the package of the presentation has a type for
-    for (const wchar_t* known : {L".png", L".jpg", L".jpeg", L".gif", L".bmp", L".wmf", L".emf"})
-    {
-        if (extension == known)
-            return extension;
-    }
-    return L"";
-}
-bool WriteFile(const std::wstring& path, const std::string& content)
-{
-    NSFile::CFileBinary file;
-    return file.CreateFileW(path) && file.WriteFile((const BYTE*)content.data(), (DWORD)content.size());
 }
 // The data names the relation of the drawing
 void SetDrawing(std::string& xml, const std::wstring& id)
@@ -109,7 +65,7 @@ bool CDiagramWriter::LoadPart(const std::vector<unsigned char>& package, Part& p
 
     const std::wstring name = target.substr(folder.length());
     std::vector<XmlUtils::CXmlNode> relations;
-    if (!GetFile(package, g_folder + name, part.xml) || !GetRelations(package, g_folder + L"_rels/" + name + L".rels", relations))
+    if (!ModernPackage::GetFile(package, g_folder + name, part.xml) || !ModernPackage::GetRelations(package, g_folder + L"_rels/" + name + L".rels", relations))
         return false;
 
     for (XmlUtils::CXmlNode& node : relations)
@@ -119,8 +75,8 @@ bool CDiagramWriter::LoadPart(const std::vector<unsigned char>& package, Part& p
         relation.type = node.GetAttribute(L"Type");
         relation.target = node.GetAttribute(L"Target");
         relation.external = L"External" == node.GetAttribute(L"TargetMode");
-        if (!relation.external && (!EndsWith(relation.type, L"/image") || GetExtension(relation.target).empty() ||
-                                   !GetFile(package, GetMediaName(relation.target), relation.image)))
+        if (!relation.external && (!ModernPackage::EndsWith(relation.type, L"/image") || ModernPackage::GetImageExtension(relation.target).empty() ||
+                                   !ModernPackage::GetFile(package, GetMediaName(relation.target), relation.image)))
             return false;
         part.relations.push_back(relation);
     }
@@ -130,7 +86,7 @@ bool CDiagramWriter::LoadFrame(const std::vector<unsigned char>& package, std::m
 {
     std::string xml;
     XmlUtils::CXmlNode frame, properties, node, graphic, data, relations;
-    if (!GetFile(package, L"drs/e2oDoc.xml", xml) || !frame.FromXmlStringA(xml) || !frame.GetNode(L"a:graphic", graphic) ||
+    if (!ModernPackage::GetFile(package, L"drs/e2oDoc.xml", xml) || !frame.FromXmlStringA(xml) || !frame.GetNode(L"a:graphic", graphic) ||
         !graphic.GetNode(L"a:graphicData", data) || !data.GetNode(L"dgm:relIds", relations))
         return false;
     for (const Kind& kind : g_kinds)
@@ -148,34 +104,20 @@ bool CDiagramWriter::LoadFrame(const std::vector<unsigned char>& package, std::m
     }
     if (frame.GetNode(L"p:xfrm", properties))
     {
+        Rect position;
         if (properties.GetNode(L"a:off", node))
         {
-            m_position.x = std::wcstod(node.GetAttribute(L"x").c_str(), nullptr);
-            m_position.y = std::wcstod(node.GetAttribute(L"y").c_str(), nullptr);
+            position.x = std::wcstod(node.GetAttribute(L"x").c_str(), nullptr);
+            position.y = std::wcstod(node.GetAttribute(L"y").c_str(), nullptr);
         }
         if (properties.GetNode(L"a:ext", node))
         {
-            m_position.cx = std::wcstod(node.GetAttribute(L"cx").c_str(), nullptr);
-            m_position.cy = std::wcstod(node.GetAttribute(L"cy").c_str(), nullptr);
+            position.cx = std::wcstod(node.GetAttribute(L"cx").c_str(), nullptr);
+            position.cy = std::wcstod(node.GetAttribute(L"cy").c_str(), nullptr);
         }
+        m_position.SetOriginal(position);
     }
     return true;
-}
-void CDiagramWriter::LoadOffsets(const std::vector<unsigned char>& package)
-{
-    std::string xml;
-    XmlUtils::CXmlNode root, offsets;
-    if (!GetFile(package, L"drs/downrev.xml", xml) || !root.FromXmlStringA(xml) || !root.GetNode(L"a:preciseEffectOffsets", offsets))
-        return;
-
-    const std::pair<const wchar_t*, double*> sides[] = {{L"a:l", &m_left}, {L"a:t", &m_top}, {L"a:r", &m_right}, {L"a:b", &m_bottom}};
-    for (const auto& side : sides)
-    {
-        XmlUtils::CXmlNode node;
-        const double size = offsets.GetNode(side.first, node) ? std::wcstod(node.GetAttribute(L"d").c_str(), nullptr) : 0;
-        if (size > 0)
-            *side.second = std::wcstod(node.GetAttribute(L"n").c_str(), nullptr) / size;
-    }
 }
 bool CDiagramWriter::Load(const std::vector<unsigned char>& package)
 {
@@ -185,9 +127,9 @@ bool CDiagramWriter::Load(const std::vector<unsigned char>& package)
 
     std::map<std::wstring, std::wstring> ids;
     std::vector<XmlUtils::CXmlNode> relations;
-    if (!LoadFrame(package, ids) || !GetRelations(package, L"drs/_rels/e2oDoc.xml.rels", relations))
+    if (!LoadFrame(package, ids) || !ModernPackage::GetRelations(package, L"drs/_rels/e2oDoc.xml.rels", relations))
         return false;
-    LoadOffsets(package);
+    m_position.Load(package);
 
     const auto add = [&](const std::wstring& type, const std::wstring& id, const Kind* kind)
     {
@@ -216,25 +158,6 @@ bool CDiagramWriter::Load(const std::vector<unsigned char>& package)
     return true;
 }
 
-CDiagramWriter::Rect CDiagramWriter::GetPosition(const Rect& picture) const
-{
-    const double width = 1 + m_right - m_left, height = 1 + m_bottom - m_top;
-    if (width <= 0 || height <= 0)
-        return picture;
-
-    Rect result;
-    result.cx = picture.cx / width;
-    result.cy = picture.cy / height;
-    result.x = picture.x - m_left * result.cx;
-    result.y = picture.y - m_top * result.cy;
-
-    // Not moved: the exact position, as old presentations have larger units
-    const auto isNear = [](double first, double second) {return std::abs(first - second) <= 2 * g_unit;};
-    if (m_position.cx > 0 && isNear(result.x, m_position.x) && isNear(result.y, m_position.y) &&
-        isNear(result.cx, m_position.cx) && isNear(result.cy, m_position.cy))
-        return m_position;
-    return result;
-}
 std::wstring CDiagramWriter::GetAttribute(const std::wstring& name) const
 {
     const auto found = m_attributes.find(name);
@@ -262,8 +185,8 @@ std::wstring CDiagramWriter::Write(CMediaManager& media, CRelsGenerator& rels) c
             std::wstring target = relation.target;
             if (!relation.external)
             {
-                const std::wstring image = media.GetTempMedia() + FILE_SEPARATOR_STR + L"diagram_" + part.name + number + L"_" + std::to_wstring(i) + GetExtension(relation.target);
-                WriteFile(image, relation.image);
+                const std::wstring image = media.GetTempMedia() + FILE_SEPARATOR_STR + L"diagram_" + part.name + number + L"_" + std::to_wstring(i) + ModernPackage::GetImageExtension(relation.target);
+                ModernPackage::WriteFile(image, relation.image);
                 target = media.GenerateImage(image);
             }
             relations += L"<Relationship Id=\"" + relation.id + L"\" Type=\"" + relation.type + L"\" Target=\"" + XmlUtils::EncodeXmlString(target) + L"\"" +

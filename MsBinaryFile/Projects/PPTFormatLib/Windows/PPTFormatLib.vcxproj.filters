@@ -726,6 +726,12 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPackage.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPicture.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
@@ -841,6 +847,12 @@
       <Filter>OOXWriter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPackage.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPicture.cpp">
       <Filter>OOXWriter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernShape.cpp">

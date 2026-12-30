@@ -58,6 +58,10 @@ public:
     // Colors of the theme in the text in place of the fixed ones
     std::wstring RestoreTextColors(const std::wstring& text);
 
+    // Text that was made smaller to fit in its shape: old presentations only have the small sizes.
+    // Gives back the text with its own sizes and the setting, or the same text if it was changed since
+    std::wstring RestoreAutofit(const std::wstring& text);
+
 private:
     bool GetColor(XmlUtils::CXmlNode& parent, const Color* placeholder, Color& color);
     bool ReadColor(XmlUtils::CXmlNode& node, const Color* placeholder, Color& color);
