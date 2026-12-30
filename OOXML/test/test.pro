@@ -52,6 +52,7 @@ SOURCES += main.cpp\
            activex_groupname.cpp\
            xlsb_x14_second_formula.cpp\
            common.cpp\
+           measures.cpp\
            filled_heap.cpp\
            xlsb_data_bar_priority.cpp\
            checkbox.cpp\
