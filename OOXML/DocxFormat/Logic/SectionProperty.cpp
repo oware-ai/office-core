@@ -1136,17 +1136,17 @@ namespace OOX
 		{
 			std::wstring sResult = (L"<w:endnotePr>");
 
+			if ( m_oPos.IsInit() )
+			{
+				sResult += (L"<w:pos ");
+				sResult += m_oPos->ToString();
+				sResult += (L"/>");
+			}
+
 			if ( m_oNumFmt.IsInit() )
 			{
 				sResult += (L"<w:numFmt ");
 				sResult += m_oNumFmt->ToString();
-				sResult += (L"/>");
-			}
-
-			if ( m_oNumRestart.IsInit() )
-			{
-				sResult += (L"<w:numRestart ");
-				sResult += m_oNumRestart->ToString();
 				sResult += (L"/>");
 			}
 
@@ -1157,10 +1157,10 @@ namespace OOX
 				sResult += (L"/>");
 			}
 
-			if ( m_oPos.IsInit() )
+			if ( m_oNumRestart.IsInit() )
 			{
-				sResult += (L"<w:pos ");
-				sResult += m_oPos->ToString();
+				sResult += (L"<w:numRestart ");
+				sResult += m_oNumRestart->ToString();
 				sResult += (L"/>");
 			}
 
@@ -1222,17 +1222,17 @@ namespace OOX
 		{
 			std::wstring sResult = (L"<w:footnotePr>");
 
+			if ( m_oPos.IsInit() )
+			{
+				sResult += (L"<w:pos ");
+				sResult += m_oPos->ToString();
+				sResult += (L"/>");
+			}
+
 			if ( m_oNumFmt.IsInit() )
 			{
 				sResult += (L"<w:numFmt ");
 				sResult += m_oNumFmt->ToString();
-				sResult += (L"/>");
-			}
-
-			if ( m_oNumRestart.IsInit() )
-			{
-				sResult += (L"<w:numRestart ");
-				sResult += m_oNumRestart->ToString();
 				sResult += (L"/>");
 			}
 
@@ -1243,10 +1243,10 @@ namespace OOX
 				sResult += (L"/>");
 			}
 
-			if ( m_oPos.IsInit() )
+			if ( m_oNumRestart.IsInit() )
 			{
-				sResult += (L"<w:pos ");
-				sResult += m_oPos->ToString();
+				sResult += (L"<w:numRestart ");
+				sResult += m_oNumRestart->ToString();
 				sResult += (L"/>");
 			}
 

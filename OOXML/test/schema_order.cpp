@@ -7,6 +7,7 @@
 
 #include "../Common/SchemaOrder.h"
 #include "../DocxFormat/Logic/Sdt.h"
+#include "../DocxFormat/Logic/SectionProperty.h"
 
 using namespace OOX::SchemaOrder;
 
@@ -59,4 +60,25 @@ TEST(SchemaOrder, ContentControlProperties)
 		EXPECT_GT(position, last) << std::string(name, name + wcslen(name));
 		last = position;
 	}
+}
+
+TEST(SchemaOrder, NoteProperties)
+{
+	const std::wstring content = L"<w:pos w:val=\"pageBottom\"/><w:numFmt w:val=\"lowerRoman\"/><w:numStart w:val=\"3\"/><w:numRestart w:val=\"eachSect\"/>";
+	auto write = [&content](const std::wstring& name, auto properties)
+	{
+		XmlUtils::CXmlLiteReader reader;
+		EXPECT_TRUE(reader.FromString(L"<w:" + name + L" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" + content + L"</w:" + name + L">"));
+		EXPECT_TRUE(reader.ReadNextNode());
+		properties.fromXML(reader);
+
+		// Attributes may be followed by a space, only the order counts
+		std::wstring order;
+		const std::wstring xml = properties.toXML();
+		for (size_t i = xml.find(L"<w:"); i != std::wstring::npos; i = xml.find(L"<w:", i + 1))
+			order += xml.substr(i + 3, xml.find_first_of(L" >", i) - i - 3) + L" ";
+		return order;
+	};
+	EXPECT_EQ(write(L"footnotePr", OOX::Logic::CFtnProps()), L"footnotePr pos numFmt numStart numRestart ");
+	EXPECT_EQ(write(L"endnotePr", OOX::Logic::CEdnProps()), L"endnotePr pos numFmt numStart numRestart ");
 }
