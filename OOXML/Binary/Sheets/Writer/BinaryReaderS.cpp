@@ -4465,6 +4465,10 @@ int BinaryCommentReader::ReadThreadedComment(BYTE type, long length, void* poRes
 		}
 		pThreadedComment->m_oMentions->m_arrItems.push_back(pMention);
 	}
+	else if ( c_oSer_ThreadedComment::extLst == type )
+	{
+		pThreadedComment->m_sExtLst = m_oBufferedStream.GetString3(length);
+	}
 	else if ( c_oSer_ThreadedComment::reply == type )
 	{
 		OOX::Spreadsheet::CThreadedComment* pReply = new OOX::Spreadsheet::CThreadedComment();

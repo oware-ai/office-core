@@ -8066,6 +8066,12 @@ void BinaryWorksheetTableWriter::WriteThreadedComment(OOX::Spreadsheet::CThreade
 			m_oBcw.WriteItemWithLengthEnd(nCurPos);
 		}
 	}
+	if(!oThreadedComment.m_sExtLst.empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_ThreadedComment::extLst);
+		m_oBcw.m_oStream.WriteStringW3(oThreadedComment.m_sExtLst);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
 	for(size_t i = 0; i < oThreadedComment.m_arrReplies.size(); ++i)
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_ThreadedComment::reply);

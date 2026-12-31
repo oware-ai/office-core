@@ -141,6 +141,7 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_comment_text.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_kept_parts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pptx_modern_comments.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_threaded_comments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_untyped_cell_text.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/x2t_exit_code.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_currency.cpp

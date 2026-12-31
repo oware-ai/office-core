@@ -149,6 +149,7 @@ SOURCES += main.cpp\
            xlsx_control_placement.cpp\
            pptx_kept_parts.cpp\
            pptx_modern_comments.cpp\
+           xlsx_threaded_comments.cpp\
            xlsx_untyped_cell_text.cpp\
            x2t_exit_code.cpp\
            odt_style_growth.cpp\

@@ -1395,7 +1395,8 @@ namespace BinXlsxRW
 		mentionpersonId = 7,
 		mentionId = 8,
 		startIndex = 9,
-		length = 10
+		length = 10,
+		extLst = 11
 	};}
 	namespace c_oSer_Person{enum c_oSer_Person
 	{

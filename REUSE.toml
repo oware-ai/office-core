@@ -2250,6 +2250,7 @@ path = [
     "OOXML/test/ExampleFiles/xlsx2bin/chart_extensions.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/control_placement.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/kept_items.xlsx",
+    "OOXML/test/ExampleFiles/xlsx2bin/threaded_comments.xlsx",
     "OOXML/test/ExampleFiles/xlsx2bin/rare_content.xlsx",
     "OOXML/test/ExampleFiles/docx2bin/rare_content.docx",
     "OOXML/test/ExampleFiles/pptx2bin/rare_content.pptx",
