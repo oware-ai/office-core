@@ -3461,9 +3461,11 @@ namespace
 		if (!oSym.m_oChar.IsInit())
 			return L"";
 		const int nChar = oSym.m_oChar->GetValue();
-		// F000-F0FF are the characters of symbol fonts. 80-9F would be control characters without F000
-		const bool bSymbol = 0xF000 == (nChar & 0xFF00) && 0x80 != (nChar & 0xE0);
-		return std::wstring(1, static_cast<wchar_t>(bSymbol ? nChar & 0xFF : nChar));
+		// F000-F0FF are the characters of symbol fonts. Without F000, 80-9F would be control characters, A0 a space and
+		// AD a soft hyphen
+		const int nCode = nChar & 0xFF;
+		const bool bSymbol = 0xF000 == (nChar & 0xFF00) && !(0x80 <= nCode && nCode <= 0xA0) && 0xAD != nCode;
+		return std::wstring(1, static_cast<wchar_t>(bSymbol ? nCode : nChar));
 	}
 	// Word writes the character at the end of the content
 	bool HasDirectionEnd(const std::vector<OOX::WritingElement*>& arrItems)

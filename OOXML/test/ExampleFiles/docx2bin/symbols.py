@@ -12,6 +12,7 @@ r=lambda x,p='<w:rPr><w:sz w:val="40"/></w:rPr>':f'<w:r>{p}{x}</w:r>'
 t=lambda s:f'<w:t xml:space="preserve">{s}</w:t>'
 P=[r(t('Before ')+sym('Wingdings','F0FC')+t(' after check')),
  r(sym('MS Gothic','2610')+t(' box 2610')), r(sym('Segoe UI Symbol','2612')+t(' box 2612')), r(sym('Wingdings','F09F')+t(' small bullet F09F')), r(sym('Symbol','F0B7')+t(' symbol F0B7')),
+ r(sym('Wingdings','F0A0')+sym('Wingdings','F0AD')+t(' small dot and star')),
  r(t('\uf0fc\uf09f\uf0a8'),'<w:rPr><w:rFonts w:ascii="Wingdings" w:hAnsi="Wingdings"/><w:sz w:val="40"/></w:rPr>')+r(t(' as text')),
  r(t('A '))+'<w:bdo w:val="rtl">'+r(t('bdotext'))+'</w:bdo>'+r(t(' B '))+'<w:dir w:val="rtl">'+r(t('dirtext'))+r(t('\u202c'))+'</w:dir>'+r(t(' C')),
  r(t('A \u202ebdotext\u202c B \u202bdirtext\u202c C'))]

@@ -49,4 +49,6 @@ TEST(DocxSymbols, SymbolsAndDirection)
 	EXPECT_EQ(Count(xml, "\u202E"), 2u) << xml;
 	EXPECT_EQ(Count(xml, "\u202B"), 2u) << xml;
 	EXPECT_EQ(Count(xml, "\u202C"), 4u) << xml;
+	EXPECT_NE(std::string::npos, xml.find("\xEF\x82\xA0</w:t>")) << "not a space";
+	EXPECT_NE(std::string::npos, xml.find("\xEF\x82\xAD</w:t>")) << "not a soft hyphen";
 }

@@ -461,6 +461,9 @@ TEST(CFontListNamePicker, MetricAliasesFindTheirTwin)
 	for (const wchar_t* sRequested : {L"Arial", L"Helvetica", L"Albany", L"Albany AMT", L"Arimo"})
 		EXPECT_TRUE(oPicker.IsLikeFonts(L"Liberation Sans", sRequested)) << sRequested;
 
+	for (const wchar_t* sRequested : {L"Wingdings 2", L"Wingdings 3", L"Webdings"})
+		EXPECT_TRUE(oPicker.IsLikeFonts(L"Symbola", sRequested)) << sRequested;
+
 	// The other clones are offered as twins too, where Liberation is not installed.
 	for (const wchar_t* sCandidate : {L"Tinos", L"Nimbus Roman", L"Nimbus Roman No9 L"})
 		EXPECT_TRUE(oPicker.IsLikeFonts(sCandidate, L"Times New Roman")) << sCandidate;

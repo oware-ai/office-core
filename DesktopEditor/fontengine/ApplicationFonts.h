@@ -205,6 +205,15 @@ public:
 		ar9.push_back(L"Trebuchet MS");
 		ar9.push_back(L"DejaVu Sans Condensed");
 		m_listLikes.push_back(ar9);
+
+		// 10 [Wingdings 2]: Symbola has the signs of all of them, OpenSymbol only some
+		m_mapNamesToIndex.insert(std::pair<std::wstring, int>(L"Wingdings 2", 10));
+		m_mapNamesToIndex.insert(std::pair<std::wstring, int>(L"Wingdings 3", 10));
+		m_mapNamesToIndex.insert(std::pair<std::wstring, int>(L"Webdings", 10));
+
+		std::vector<std::wstring> ar10;
+		ar10.push_back(L"Symbola");
+		m_listLikes.push_back(ar10);
 	}
 
 	bool IsLikeFonts(const std::wstring& name, const std::wstring& req)
