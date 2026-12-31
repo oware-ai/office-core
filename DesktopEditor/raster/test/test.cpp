@@ -16,9 +16,11 @@
 #include "../BgraFrame.h"
 #include "../ImageFileFormatChecker.h"
 #include "../Metafile/MetaFile.h"
+#include "../Metafile/Common/SymbolFonts.h"
 #include "../../common/File.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1881,4 +1883,152 @@ TEST(CSvgUseOnlyTest, DrawsTheShape)
 	// inside the filled shape, and the empty background above it
 	EXPECT_EQ(c_oBlack, Pixel(oFrame, 50, 40));
 	EXPECT_EQ(0, Alpha(oFrame, 50, 5));
+}
+
+// Text in the fonts Symbol and MT Extra has codes of its own
+TEST(CMetafileSymbolFontsTest, CodesBecomeUnicodeWithoutTheFont)
+{
+	EXPECT_EQ(L"\x222B\x2211\x221E\x2192\x03B1", MetaFile::SymbolFontToUnicode(L"\xF2\xE5\xA5\xAE\x61", L"Symbol", L"OpenSymbol"));
+	EXPECT_EQ(L"\x222B(\x2212", MetaFile::SymbolFontToUnicode(L"\xF0F2\xF028\xF02D", L"SYMBOL", L"DejaVu Sans"));
+	EXPECT_EQ(L"\x2210\x22C2\x22C3\x210F\x2113\x22F1", MetaFile::SymbolFontToUnicode(L"CIUhlO", L"MT Extra", L"Liberation Sans"));
+}
+
+TEST(CMetafileSymbolFontsTest, OtherTextStaysAsItIs)
+{
+	const std::wstring wsText = L"\xF2\xE5 a\xF0F2\x222B";
+	EXPECT_EQ(wsText, MetaFile::SymbolFontToUnicode(wsText, L"Symbol", L"Symbol")) << "the font itself is there";
+	EXPECT_FALSE(MetaFile::IsReplacedSymbolFont(L"Symbol", L"symbol"));
+	EXPECT_FALSE(MetaFile::IsReplacedSymbolFont(L"Arial", L"Liberation Sans"));
+	EXPECT_TRUE(MetaFile::IsReplacedSymbolFont(L"Symbol", L"OpenSymbol")) << "also for a text that is the same, such as a bracket";
+	EXPECT_EQ(wsText, MetaFile::SymbolFontToUnicode(wsText, L"Times New Roman", L"Liberation Serif"));
+	EXPECT_EQ(L"\x222B\x19", MetaFile::SymbolFontToUnicode(L"\x222B\x19", L"Symbol", L"OpenSymbol")) << "no code of the font";
+	EXPECT_EQ(L"\x7F\x54", MetaFile::SymbolFontToUnicode(L"\x7F\x54", L"MT Extra", L"OpenSymbol")) << "the font has nothing there";
+}
+
+TEST(CMetafileSymbolFontsTest, CharactersGetTheSizeAndPlaceOfTheOriginal)
+{
+	// The arrow above a letter: 410 wide and at the line, where the arrow of another font is 840 wide and higher
+	const MetaFile::TSymbolFontChar* pArrow = MetaFile::FindSymbolFontChar(L"MT Extra", L'r');
+	ASSERT_NE(nullptr, pArrow);
+	const MetaFile::TSymbolFit oFit = MetaFile::FitSymbol(*pArrow, 30, 52, 870, 462);
+	EXPECT_NEAR(pArrow->shLeft / 1000.0, 0.030 * oFit.dScaleX + oFit.dShiftX, 1e-9);
+	EXPECT_NEAR(pArrow->shRight / 1000.0, 0.870 * oFit.dScaleX + oFit.dShiftX, 1e-9);
+	EXPECT_EQ(oFit.dScaleX, oFit.dScaleY) << "a flatter arrow would have a very thin line";
+	EXPECT_NEAR(-(pArrow->shTop + pArrow->shBottom) / 2000.0, -0.257 * oFit.dScaleY + oFit.dShiftY, 1e-9) << "the middle";
+
+	// A piece of a bracket reaches from the bottom to the top of the original
+	const MetaFile::TSymbolFontChar* pPiece = MetaFile::FindSymbolFontChar(L"Symbol", L'\xEF');
+	ASSERT_NE(nullptr, pPiece);
+	const MetaFile::TSymbolFit oPiece = MetaFile::FitSymbol(*pPiece, 201, -200, 283, 800);
+	EXPECT_NEAR(-pPiece->shTop / 1000.0, -0.800 * oPiece.dScaleY + oPiece.dShiftY, 0.01);
+	EXPECT_NEAR(-pPiece->shBottom / 1000.0, 0.200 * oPiece.dScaleY + oPiece.dShiftY, 0.01);
+
+	// The corner of a bracket keeps the thickness of its line, and starts where the bracket does
+	const MetaFile::TSymbolFontChar* pCorner = MetaFile::FindSymbolFontChar(L"Symbol", L'\xE9');
+	ASSERT_NE(nullptr, pCorner);
+	const MetaFile::TSymbolFit oCorner = MetaFile::FitSymbol(*pCorner, 88, -200, 333, 662);
+	EXPECT_EQ(1, oCorner.dScaleX);
+	EXPECT_NEAR(pCorner->shLeft / 1000.0, 0.088 + oCorner.dShiftX, 1e-9);
+
+	// Nothing to fit: a space
+	const MetaFile::TSymbolFontChar* pSpace = MetaFile::FindSymbolFontChar(L"Symbol", L' ');
+	ASSERT_NE(nullptr, pSpace);
+	EXPECT_EQ(250, pSpace->shAdvance);
+	EXPECT_EQ(1, MetaFile::FitSymbol(*pSpace, 0, 0, 0, 0).dScaleX);
+	EXPECT_EQ(nullptr, MetaFile::FindSymbolFontChar(L"Symbol", L'\x7F'));
+	EXPECT_EQ(nullptr, MetaFile::FindSymbolFontChar(L"Arial", L'a'));
+}
+
+// The brace over a sum is one wide character, and a picture that is made wider has wider text
+TEST(CMetafileSymbolFontsTest, TextGetsTheWidthOfThePicture)
+{
+	const double dUsual = MetaFile::SymbolFontAverageWidth(L"MT Extra");
+	EXPECT_NEAR(1.512, MetaFile::TextStretch(-384, 392, dUsual, 1), 0.001);
+	EXPECT_NEAR(3.025, MetaFile::TextStretch(-384, 392, dUsual, 2), 0.001);
+	EXPECT_NEAR(1.4, MetaFile::TextStretch(-384, 0, 0, 1.4), 1e-9);
+	EXPECT_EQ(1, MetaFile::TextStretch(-384, 0, 0, 1.01)) << "rounded sizes";
+	EXPECT_EQ(1, MetaFile::TextStretch(-384, 9999, dUsual, 1)) << "a broken width";
+	EXPECT_EQ(1, MetaFile::TextStretch(384, 392, dUsual, 1)) << "a height with the space above the letters";
+	EXPECT_EQ(1, MetaFile::TextStretch(-384, 0, 0, NAN));
+}
+
+namespace
+{
+	void AddWord(std::string& sWmf, int nValue)
+	{
+		sWmf += (char)(nValue & 0xFF);
+		sWmf += (char)((nValue >> 8) & 0xFF);
+	}
+
+	void AddWmfRecord(std::string& sWmf, int nFunction, const std::string& sParams)
+	{
+		const size_t unWords = 3 + sParams.size() / 2;
+		AddWord(sWmf, (int)(unWords & 0xFFFF));
+		AddWord(sWmf, (int)(unWords >> 16));
+		AddWord(sWmf, nFunction);
+		sWmf += sParams;
+	}
+
+	std::string Words(const std::vector<int>& arWords)
+	{
+		std::string sRes;
+		for (int nWord : arWords)
+			AddWord(sRes, nWord);
+		return sRes;
+	}
+
+	// A picture with a text of two characters
+	std::string WmfWithText(const std::string& sFont, const std::string& sText)
+	{
+		std::string sWmf = Words({0xCDD7, 0x9AC6, 0, 0, 0, 1000, 1000, 1440, 0, 0});
+		int nChecksum = 0;
+		for (size_t i = 0; i < sWmf.size(); i += 2)
+			nChecksum ^= (unsigned char)sWmf[i] | ((unsigned char)sWmf[i + 1] << 8);
+		AddWord(sWmf, nChecksum);
+
+		std::string sRecords;
+		AddWmfRecord(sRecords, 0x020B, Words({0, 0}));       // the origin of the window
+		AddWmfRecord(sRecords, 0x020C, Words({1000, 1000})); // its size
+		AddWmfRecord(sRecords, 0x012E, Words({24, 0}));      // text on the baseline
+		std::string sFace = sFont;
+		sFace.resize(32, '\0');
+		AddWmfRecord(sRecords, 0x02FB, Words({-400, 0, 0, 0, 400, 0, 0x0200, 0, 0}) + sFace); // the font
+		AddWmfRecord(sRecords, 0x012D, Words({0}));
+		AddWmfRecord(sRecords, 0x0A32, Words({500, 100, 2, 0}) + sText);
+		AddWmfRecord(sRecords, 0, "");
+
+		const int nWords = (int)(9 + sRecords.size() / 2);
+		sWmf += Words({1, 9, 0x0300, nWords & 0xFFFF, nWords >> 16, 1, 25, 0, 0});
+		return sWmf + sRecords;
+	}
+
+	std::wstring WmfToSvg(const std::string& sWmf)
+	{
+		const std::wstring sPath = NSFile::CFileBinary::CreateTempFileWithUniqueName(NSFile::CFileBinary::GetTempPath(), L"WMF");
+		NSFile::CFileBinary oFile;
+		if (!oFile.CreateFileW(sPath))
+			return L"";
+		oFile.WriteFile((BYTE*)sWmf.data(), (DWORD)sWmf.size());
+		oFile.CloseFile();
+
+		NSFonts::IApplicationFonts* pFonts = NSFonts::NSApplication::Create();
+		MetaFile::IMetaFile* pMetafile = MetaFile::Create(pFonts);
+		const std::wstring sSvg = pMetafile->LoadFromFile(sPath.c_str()) ? pMetafile->ConvertToSvg() : L"";
+		pMetafile->Release();
+		pFonts->Release();
+		NSFile::CFileBinary::Remove(sPath);
+		return sSvg;
+	}
+}
+
+// Without any font there are no outlines: the picture has the right characters, at the places of the original font
+TEST(CMetafileSymbolFontsTest, SvgHasUnicodeCharacters)
+{
+	const std::wstring sSvg = WmfToSvg(WmfWithText("Symbol", "\xF2\xE5"));
+	EXPECT_NE(std::wstring::npos, sSvg.find(L"\x222B\x2211")) << "an integral and a sum";
+	EXPECT_NE(std::wstring::npos, sSvg.find(L"100 209")) << "an integral is 0.274 of the font size wide";
+	EXPECT_EQ(std::wstring::npos, sSvg.find(L"\xF2"));
+
+	const std::wstring sOther = WmfToSvg(WmfWithText("Arial", "ab"));
+	EXPECT_NE(std::wstring::npos, sOther.find(L"ab"));
 }

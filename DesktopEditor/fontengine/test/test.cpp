@@ -247,6 +247,20 @@ INSTANTIATE_TEST_SUITE_P(Formats, CSfntFontTest, ::testing::Values(
 		return sName;
 	});
 
+// Text in a small scale, such as the text of a picture in a document, stays at its place
+TEST_F(CFontEngineTest, SmallScaleKeepsThePlaceOfText)
+{
+	CPtr<NSFonts::IFontManager> pManager = LoadFont(FontPath("EOTestTrueType.ttf"));
+	ASSERT_NE(nullptr, pManager);
+
+	pManager->SetTextMatrix(0.04, 0, 0, 0.02, 500, 300);
+	pManager->LoadString1(L"A", 0, 0);
+	const TBBox oBox = pManager->MeasureString2();
+	// before the scale
+	EXPECT_NEAR(500, oBox.fMinX * 0.04, 5);
+	EXPECT_NEAR(300, oBox.fMaxY * 0.02, 5);
+}
+
 TEST_F(CFontEngineTest, LoadsType1Font)
 {
 	CPtr<NSFonts::IFontManager> pManager = LoadFont(Type1Path());

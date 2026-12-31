@@ -112,6 +112,8 @@ namespace MetaFile
 
 		// IFont
 		double       GetHeight()      const override;
+		double       GetWidth()       const override;
+		bool         IsStretchedWithPicture() const override;
 		std::wstring GetFaceName()    const override;
 		int          GetWeight()      const override;
 		bool         IsItalic()       const override;

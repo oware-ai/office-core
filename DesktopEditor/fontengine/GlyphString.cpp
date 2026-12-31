@@ -39,6 +39,7 @@
  */
 #include "GlyphString.h"
 #include <stdlib.h>
+#include <math.h>
 
 #ifndef max
 #define max(a,b)            (((a) > (b)) ? (a) : (b))
@@ -477,10 +478,9 @@ void CGlyphString::SetCTM(float fA, float fB, float fC, float fD, float fE ,floa
 
 	double dDet      = fA * fD - fB * fC;
 
-	if ( dDet < 0.001 && dDet >= 0 )
-		dDet =  0.001;
-	else if ( dDet > - 0.001 && dDet < 0 )
-		dDet = -0.001;
+	// Only against a division by zero: a small determinant is right for a small scale (0.04 x 0.02)
+	if ( fabs( dDet ) < 1e-12 )
+		dDet = dDet < 0 ? -1e-12 : 1e-12;
 
 	m_dIDet = 1 / dDet;
 

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #ifndef _METAFILE_COMMON_METAFILEOBJECTS_H
 #define _METAFILE_COMMON_METAFILEOBJECTS_H
 
@@ -55,6 +60,10 @@ namespace MetaFile
 		virtual int          GetEscapement()  const = 0;
 		virtual int          GetCharSet()     const = 0;
 		virtual int          GetOrientation() const = 0;
+		// The average width of a character, 0 for the one that belongs to the height
+		virtual double       GetWidth()       const { return 0; }
+		// Is the text as wide as the picture is made, if that has another width than its height asks for?
+		virtual bool         IsStretchedWithPicture() const { return false; }
 	};
 
 	class IBrush

@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #ifndef CINTERPRETATORSVGBASE_H
 #define CINTERPRETATORSVGBASE_H
 
@@ -142,6 +147,9 @@ namespace MetaFile
 		void WriteNodeBegin(const std::wstring& wsNodeName, const NodeAttributes& arAttributes);
 		void WriteNodeEnd(const std::wstring& wsNodeName);
 		void WriteText(const std::wstring& wsText, const TPointD& oCoord, const TRectL& oBounds = TRectL(), const TPointD& oScale = TPointD(1, 1), const std::vector<double>& arDx = {}, bool bUseGID = false);
+		// The outlines of a text in the font Symbol or MT Extra as the data of a path, for a baseline that starts at (dX, dY).
+		// Empty, if that is not possible.
+		std::wstring CreateSymbolPath(const std::wstring& wsText, double dX, double dY, double dFontHeight, double dStretch, const std::vector<double>& arDx) const;
 
 		void DrawBitmap(double dX, double dY, double dW, double dH, BYTE* pBuffer, unsigned int unWidth, unsigned int unHeight, unsigned int unBlendMode) override;
 
