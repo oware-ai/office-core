@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "IMapping.h"
@@ -56,7 +61,12 @@ namespace DocFileFormat
 
 		int get_section_page_break();
 
+		void SetInPositionedTable(bool value) { _isInPositionedTable = value; }
+
 	private:
+		// isOld: the properties before a tracked change
+		void convert(ParagraphPropertyExceptions* papx, bool isOld);
+
 		WordDocument*					m_document;
 		ConversionContext*				m_context;
 	
@@ -69,5 +79,7 @@ namespace DocFileFormat
 		bool							_isParagraphStyleNeeded;
 		bool							_isBidi;
 		int								_isSectionPageBreak;
+		bool							_isInPositionedTable = false;
+		std::wstring					_markProperties; // of the text of the paragraph mark, without tracked changes
 	};
 }

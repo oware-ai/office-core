@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include "Structures.h"
 #include "../Enums/enums.h"
@@ -156,7 +161,9 @@ public:
     NSCommon::nullable_base<WORD>			fontAlign;
     NSCommon::nullable_base<WORD>			textDirection;
 
-    NSCommon::nullable_base<WORD>			wrapFlags;
+    NSCommon::nullable_base<bool>			charWrap;	// East Asian text may be broken at any character
+    NSCommon::nullable_base<bool>			wordWrap;	// Latin text is only broken between words
+    NSCommon::nullable_base<bool>			overflow;	// hanging punctuation
 
     CTextPFRun();
 
@@ -250,7 +257,9 @@ public:
     CTextCFRun			m_oRun;
     std::wstring		m_strText;
     bool				m_bField;
+    std::wstring		m_sField;	// the type of the field if it is one
     bool				m_bBreak;
+    bool				m_bCaps = false;	// shown in capitals
 
     std::vector<CInteractiveInfo>   m_arrInteractive;
 

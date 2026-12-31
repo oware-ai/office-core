@@ -766,6 +766,7 @@
 #include "../Biff_unions/SERIESDATA.cpp"
 #include "../Biff_unions/SERIESFORMAT.cpp"
 #include "../Biff_unions/SHAPEPROPS.cpp"
+#include "../Biff_unions/ChartStreams.cpp"
 #include "../Biff_unions/SHAREDSTRINGS.cpp"
 #include "../Biff_unions/SHFMLA_SET.cpp"
 #include "../Biff_unions/SORT_bu.cpp"

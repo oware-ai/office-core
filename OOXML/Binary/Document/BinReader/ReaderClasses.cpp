@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "ReaderClasses.h"
+#include "../BinWriter/KeptXml.h"
 
 namespace BinDocxRW {
 
@@ -169,7 +170,9 @@ namespace BinDocxRW {
 		}
 		sBackground += L">";
 
-		sBackground += sObject;
+		std::wstring sDrawing = sObject;
+		BinDocxRW::KeptXml::RestoreBackground(sDrawing, sKept);
+		sBackground += sDrawing;
 
 		sBackground += L"</w:background>";
 		return sBackground;
@@ -252,14 +255,14 @@ namespace BinDocxRW {
 				if (autoRedefine)
 					pCStringWriter->WriteString(L"<w:autoRedefine/>");
 				else
-					pCStringWriter->WriteString(L"<w:autoRedefine val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:autoRedefine w:val=\"false\"/>");
 			}
 			if (bhidden)
 			{
 				if (hidden)
 					pCStringWriter->WriteString(L"<w:hidden/>");
 				else
-					pCStringWriter->WriteString(L"<w:hidden val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:hidden w:val=\"false\"/>");
 			}
 			if (buiPriority)
 			{
@@ -270,49 +273,49 @@ namespace BinDocxRW {
 				if (semiHidden)
 					pCStringWriter->WriteString(L"<w:semiHidden/>");
 				else
-					pCStringWriter->WriteString(L"<w:semiHidden val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:semiHidden w:val=\"false\"/>");
 			}
 			if (bunhideWhenUsed)
 			{
 				if (unhideWhenUsed)
 					pCStringWriter->WriteString(L"<w:unhideWhenUsed/>");
 				else
-					pCStringWriter->WriteString(L"<w:unhideWhenUsed val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:unhideWhenUsed w:val=\"false\"/>");
 			}
 			if (bqFormat)
 			{
 				if (qFormat)
 					pCStringWriter->WriteString(L"<w:qFormat/>");
 				else
-					pCStringWriter->WriteString(L"<w:qFormat val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:qFormat w:val=\"false\"/>");
 			}
 			if (blocked)
 			{
 				if (locked)
 					pCStringWriter->WriteString(L"<w:locked/>");
 				else
-					pCStringWriter->WriteString(L"<w:locked val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:locked w:val=\"false\"/>");
 			}
 			if (bpersonal)
 			{
 				if (personal)
 					pCStringWriter->WriteString(L"<w:personal/>");
 				else
-					pCStringWriter->WriteString(L"<w:personal val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:personal w:val=\"false\"/>");
 			}
 			if (bpersonalCompose)
 			{
 				if (personalCompose)
 					pCStringWriter->WriteString(L"<w:personalCompose/>");
 				else
-					pCStringWriter->WriteString(L"<w:personalCompose val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:personalCompose w:val=\"false\"/>");
 			}
 			if (bpersonalReply)
 			{
 				if (personalReply)
 					pCStringWriter->WriteString(L"<w:personalReply/>");
 				else
-					pCStringWriter->WriteString(L"<w:personalReply val=\"false\"/>");
+					pCStringWriter->WriteString(L"<w:personalReply w:val=\"false\"/>");
 			}
 			if (!ParaPr.empty())
 			{
@@ -335,7 +338,7 @@ namespace BinDocxRW {
 			if (!CellPr.empty())
 			{
 				pCStringWriter->WriteString(L"<w:tcPr>");
-				pCStringWriter->WriteString(CellPr);
+				pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", CellPr));
 				pCStringWriter->WriteString(L"</w:tcPr>");
 			}
 			for(_INT32 i = 0, length = (_INT32)TblStylePr.size(); i < length; ++i)
@@ -674,9 +677,21 @@ namespace BinDocxRW {
 
 		pComment->sParaId = XmlUtils::ToString(nId, L"%08X");
 		sRes += L"<w:p w14:paraId=\"" + pComment->sParaId + L"\" w14:textId=\"" + pComment->sParaId + L"\">";
+		if (!pComment->sTextStyleId.empty())
+		{
+			sRes += L"<w:pPr><w:pStyle w:val=\"" + pComment->sTextStyleId + L"\"/></w:pPr>";
+			if (0 == nPrevIndex)
+				sRes += L"<w:r>" + pComment->writeReferenceStyle() + L"<w:annotationRef/></w:r>";
+			sRes += L"<w:r><w:t xml:space=\"preserve\">" + sPart + L"</w:t></w:r></w:p>";
+			return;
+		}
 		sRes += L"<w:pPr><w:spacing w:line=\"240\" w:after=\"0\" w:lineRule=\"auto\" w:before=\"0\"/><w:ind w:firstLine=\"0\" w:left=\"0\" w:right=\"0\"/><w:jc w:val=\"left\"/></w:pPr><w:r><w:rPr><w:rFonts w:eastAsia=\"Arial\" w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/><w:sz w:val=\"22\"/></w:rPr><w:t xml:space=\"preserve\">";
 		sRes += sPart;
 		sRes += L"</w:t></w:r></w:p>";
+	}
+	std::wstring CComment::writeReferenceStyle() const
+	{
+		return sReferenceStyleId.empty() ? L"" : L"<w:rPr><w:rStyle w:val=\"" + sReferenceStyleId + L"\"/></w:rPr>";
 	}
 	std::wstring CComment::writeContent(CComment* pComment)
 	{
@@ -689,9 +704,8 @@ namespace BinDocxRW {
 		sRes += L"<w:comment w:id=\"" + std::to_wstring(pComment->IdFormat) + L"\"";
 		if (!pComment->UserName.empty())
 		{
-			std::wstring sUserName = XmlUtils::EncodeXmlString(pComment->UserName);
 			sRes += L" w:author=\"";
-			sRes += XmlUtils::EncodeXmlString(sUserName);
+			sRes += XmlUtils::EncodeXmlString(pComment->UserName);
 			sRes += L"\"";
 		}
 		if (!pComment->Date.empty())
@@ -919,6 +933,7 @@ w15:paraIdParent=\"" + pComment->sParaIdParent + L"\" w15:done=\"" + sDone + L"\
 		bWrappingType = false;
 		bEdited = false;
 		bStart = false;
+		WrapText.SetValue(SimpleTypes::wraptextBothSides);
 	}
 	CDrawingPropertyWrap::~CDrawingPropertyWrap()
 	{
@@ -1069,9 +1084,9 @@ distR=\"" + std::to_wstring(emuDistR) + L"\" \
 simplePos=\"" + std::to_wstring(nSimplePos) + L"\" \
 relativeHeight=\"" + std::to_wstring(nRelativeHeight) + L"\" \
 behindDoc=\"" + std::to_wstring(nBehindDoc) + L"\" \
-locked=\"0\" \
+locked=\"" + (Locked ? L"1" : L"0") + L"\" \
 layoutInCell=\"" + std::to_wstring(nLayoutInCell) + L"\" \
-allowOverlap=\"1\">";
+allowOverlap=\"" + (AllowOverlap ? L"1" : L"0") + L"\">";
 
 				_INT64 emuX = 0;
 				if (bSimplePosX)
@@ -1190,7 +1205,7 @@ allowOverlap=\"1\">";
 							c_oSerImageType2::WrapThrough	== DrawingPropertyWrap.WrappingType		||
 							c_oSerImageType2::WrapTight		== DrawingPropertyWrap.WrappingType)
 						{
-							sXml += L"<wp:" + sTagName + L" wrapText=\"bothSides\">";
+							sXml += L"<wp:" + sTagName + L" wrapText=\"" + DrawingPropertyWrap.WrapText.ToString() + L"\">";
 						}
 						else
 							sXml += L"<wp:" + sTagName + L">";
@@ -1223,7 +1238,7 @@ allowOverlap=\"1\">";
 								c_oSerImageType2::WrapThrough	== DrawingPropertyWrap.WrappingType		||
 								c_oSerImageType2::WrapTight		== DrawingPropertyWrap.WrappingType)
 						{
-							sXml += L"<wp:wrapSquare wrapText=\"bothSides\"/>";
+							sXml += L"<wp:wrapSquare wrapText=\"" + DrawingPropertyWrap.WrapText.ToString() + L"\"/>";
 						}
 						else
 							sXml += L"<wp:" + sTagName + L"/>";
@@ -1281,7 +1296,7 @@ allowOverlap=\"1\">";
 		sRes += L"<w:tblPr>";
 		
 		sRes += Style; // first
-		sRes += Props;
+		sRes += OOX::SchemaOrder::Sort(L"w:tblPr", Props);
 
 		if (!Caption.empty())
 		{
@@ -1307,6 +1322,11 @@ allowOverlap=\"1\">";
 	}
 	void CHyperlink::Write(NSStringUtils::CStringBuilder& wr)
 	{
+		if (bSubDocument && !rId.empty())
+		{
+			wr.WriteString(L"<w:subDoc r:id=\"" + rId + L"\"/>");
+			return;
+		}
 		wr.WriteString(L"<w:hyperlink");
 		if (!rId.empty())
 		{
@@ -1454,7 +1474,7 @@ allowOverlap=\"1\">";
 				if (nullptr != tcPr)
 				{
 					pCStringWriter->WriteString(L"<w:tcPr>");
-					pCStringWriter->Write(*tcPr);
+					pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", tcPr->GetData()));
 					pCStringWriter->WriteString(L"</w:tcPr>");
 				}
 				if (nullptr != content)

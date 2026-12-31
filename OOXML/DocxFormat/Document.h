@@ -135,7 +135,7 @@ namespace OOX
 	//--------------------------------------------------------------------------------
 	// CDocument 17.2.3 (Part 1)
 	//--------------------------------------------------------------------------------
-	class CDocument : public OOX::File, public IFileContainer, public WritingElement
+	class CDocument : public OOX::File, public IFileContainer, public WritingElementWithChilds<>
 	{
 	public:
 		CDocument(OOX::Document *pMain = nullptr, OOX::FileType type = OOX::FileTypes::Document);
@@ -171,7 +171,7 @@ namespace OOX
 //---------------------------------------------------------------------------------------------
 		bool									m_bMacroEnabled = false;
 		CPath									m_oReadPath;
-		unsigned int							m_nDrawingMaxZIndex = 0;
+		std::map<std::wstring, std::wstring>	m_mapNextTextBoxes; // VML text boxes: name of a shape -> name of the shape where its text goes on
 
 		SimpleTypes::CConformanceClass			m_oConformance;
 
@@ -179,8 +179,6 @@ namespace OOX
 
 		nullable<OOX::Logic::CSectionProperty>	m_oSectPr;
 		nullable<OOX::Logic::CBackground>		m_oBackground;
-
-        std::vector<WritingElement*>			m_arrItems; 
 //---------------------------------------------------------------------------------------------
 		struct _section
 		{

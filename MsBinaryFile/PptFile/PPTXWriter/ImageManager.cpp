@@ -56,6 +56,35 @@ void CMediaManager::Clear()
     m_lIndexNextAudio = 0;
     m_lIndexNextVideo = 0;
     m_lIndexNextOleObject = 0;
+
+    m_nDiagrams = 0;
+    m_strDiagramTypes.clear();
+}
+void CMediaManager::SetDstDiagrams(const std::wstring& strDst)
+{
+    m_strDstDiagrams = strDst;
+}
+void CMediaManager::AddDiagramPart(const std::wstring& strName, const std::wstring& strContentType, const std::string& sXml, const std::wstring& strRelations)
+{
+    NSDirectory::CreateDirectory(m_strDstDiagrams);
+    NSFile::CFileBinary oFile;
+    if (oFile.CreateFileW(m_strDstDiagrams + strName))
+    {
+        oFile.WriteFile((const BYTE*)sXml.data(), (DWORD)sXml.size());
+        oFile.CloseFile();
+    }
+    if (!strRelations.empty())
+    {
+        const std::wstring strRels = m_strDstDiagrams + L"_rels" + FILE_SEPARATOR_STR;
+        NSDirectory::CreateDirectory(strRels);
+        if (oFile.CreateFileW(strRels + strName + L".rels"))
+        {
+            oFile.WriteStringUTF8(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                L"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + strRelations + L"</Relationships>");
+            oFile.CloseFile();
+        }
+    }
+    m_strDiagramTypes += L"<Override PartName=\"/ppt/diagrams/" + strName + L"\" ContentType=\"" + strContentType + L"\"/>";
 }
 
 std::wstring CMediaManager::FindMedia(const std::wstring &strInput)
@@ -310,6 +339,11 @@ void CRelsGenerator::StartLayout(int nIndexTheme)
     m_oWriter.WriteString(str);
 }
 
+void CRelsGenerator::StartTheme()
+{
+    m_oWriter.WriteString(std::wstring(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"));
+}
+
 void CRelsGenerator::StartNotes(int nIndexSlide, bool bMaster)
 {
     m_oWriter.WriteString(L"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\
@@ -341,6 +375,13 @@ void CRelsGenerator::StartSlide(int nIndexLayout, int nIndexNotes)
                               L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide"
                               + std::to_wstring(nIndexNotes + 1) + L".xml\"/>");
     }
+}
+
+void CRelsGenerator::WriteComments(int nIndexSlide)
+{
+    m_oWriter.WriteString(L"<Relationship Id=\"rId" + std::to_wstring(m_lNextRelsID++) +
+                          L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments/comment"
+                          + std::to_wstring(nIndexSlide + 1) + L".xml\"/>");
 }
 
 void CRelsGenerator::CloseRels()
@@ -471,6 +512,8 @@ std::wstring CRelsGenerator::WriteImage(const std::wstring &strImagePath)
 }
 std::wstring  CRelsGenerator::WriteOleObject(const std::wstring& strOleObjectPath)
 {
+    if (strOleObjectPath.empty()) return L""; // its data is missing or damaged
+
     std::wstring strOleObject = m_pManager->GenerateOleObject(strOleObjectPath);
 
     if (strOleObject.empty())	
@@ -489,6 +532,8 @@ std::wstring CRelsGenerator::WriteSlideRef(const std::wstring &strLocation)
 
 std::wstring CRelsGenerator::WriteAudio(const std::wstring &strAudioPath, bool &bExternal)
 {
+    if (strAudioPath.empty()) return L""; // the file doesn't have the sound
+
     std::wstring strAudio = m_pManager->GenerateAudio(strAudioPath);
 
     if (strAudio.empty())

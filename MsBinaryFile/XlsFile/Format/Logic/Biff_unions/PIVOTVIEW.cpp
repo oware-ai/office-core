@@ -63,6 +63,9 @@
 #include "../Biff_records/SXViewEx9.h"
 #include "../Biff_records/SXStreamID.h"
 #include "../Biff_records/QsiSXTag.h"
+#include "PIVOTCACHE.h"
+#include "FDB.h"
+#include "../Biff_records/SXFDB.h"
 
 namespace XLS
 {
@@ -155,6 +158,49 @@ const bool PIVOTVIEW::saveContent(BinProcessor& proc)
     return true;
 }
 
+// newer programs keep more about a field in records with the name it has in the cache
+void PIVOTVIEW::add_field_info(PIVOTCORE* core, PIVOTADDL* added)
+{
+	if (!added) return;
+
+	std::map<int, BaseObjectPtr>::iterator found = global_info_->mapPivotCacheStream.find(indexStream);
+	PIVOTCACHE* cache = found != global_info_->mapPivotCacheStream.end() ? dynamic_cast<PIVOTCACHE*>(found->second.get()) : NULL;
+	if (!cache) return;
+
+	for (size_t i = 0; i < core->m_arPIVOTVD.size() && i < cache->m_arFDB.size(); ++i)
+	{
+		PIVOTVD*	field	= dynamic_cast<PIVOTVD*>(core->m_arPIVOTVD[i].get());
+		FDB*		source	= dynamic_cast<FDB*>(cache->m_arFDB[i].get());
+		SXFDB*		names	= source ? dynamic_cast<SXFDB*>(source->m_SXFDB.get()) : NULL;
+		if (!field || !names) continue;
+
+		const std::wstring name = names->stFieldName.value();
+
+		for (const PIVOTADDL::_sxAddl& info : added->m_arSXADDLFIELD)
+		{
+			bool same = false;
+			for (const BaseObjectPtr& element : info.elements)
+			{
+				SXAddl* record = dynamic_cast<SXAddl*>(element.get());
+				if (!record || !record->content) continue;
+
+				if (SXAddl_SXCField_SXDId* id = dynamic_cast<SXAddl_SXCField_SXDId*>(record->content.get()))
+					same = id->stName.string.value() == name;
+				else if (SXAddl_SXCField12_SXDId* id = dynamic_cast<SXAddl_SXCField12_SXDId*>(record->content.get()))
+					same = id->stName.string.value() == name;
+				else if (!same)
+					break;
+				else if (dynamic_cast<SXAddl_SXCField_SXDVer10Info*>(record->content.get()))
+					field->m_info10 = record->content;
+				else if (dynamic_cast<SXAddl_SXCField12_SXDVer12Info*>(record->content.get()))
+					field->m_info12 = record->content;
+				else if (dynamic_cast<SXAddl_SXCField12_SXDAutoshow*>(record->content.get()))
+					field->m_autoshow12 = record->content;
+			}
+		}
+	}
+}
+
 int PIVOTVIEW::serialize(std::wostream & strm)
 {
 	PIVOTCORE* core = dynamic_cast<PIVOTCORE*>(m_PIVOTCORE.get());
@@ -205,38 +251,113 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 			{
 				CP_XML_ATTR(L"dataCaption",			view->stData.value()); 
 			}
-			CP_XML_ATTR(L"showMemberPropertyTips",	0);
-			CP_XML_ATTR(L"useAutoFormatting",		view->fAutoFormat); 
-            CP_XML_ATTR(L"autoFormatId",			view->itblAutoFmt);
+			if (view->ipos4Data >= 0)
+				CP_XML_ATTR(L"dataPosition", view->ipos4Data);
+
+			CP_XML_ATTR(L"useAutoFormatting",		view->fAutoFormat);
+
+			const int auto_format = (view_ex9 && view_ex9->itblAutoFmt != 1) ? view_ex9->itblAutoFmt : view->itblAutoFmt;
+			if (auto_format != 1)
+				CP_XML_ATTR(L"autoFormatId",		auto_format);
+
+			if (!view->fRwGrand)	CP_XML_ATTR(L"rowGrandTotals", 0);
+			if (!view->fColGrand)	CP_XML_ATTR(L"colGrandTotals", 0);
+
+			QsiSXTag* tag = frt9 ? dynamic_cast<QsiSXTag*>(frt9->m_QsiSXTag.get()) : NULL;
+			if (tag)
+			{
+				if (tag->verSxLastUpdated > 0)	CP_XML_ATTR(L"updatedVersion", (int)tag->verSxLastUpdated);
+				if (tag->verSxUpdatableMin > 0)	CP_XML_ATTR(L"minRefreshableVersion", (int)tag->verSxUpdatableMin);
+
+				if (tag->fNoStencil && *tag->fNoStencil)				CP_XML_ATTR(L"showDropZones", 0);
+				if (tag->fIncludeEmptyRw && *tag->fIncludeEmptyRw)		CP_XML_ATTR(L"showEmptyRow", 1);
+				if (tag->fIncludeEmptyCol && *tag->fIncludeEmptyCol)	CP_XML_ATTR(L"showEmptyCol", 1);
+			}
 			if (view_ex9)
 			{
-				CP_XML_ATTR(L"itemPrintTitles",		view_ex9->fPrintTitles);
-				CP_XML_ATTR(L"outline",				view_ex9->fLineMode);
-
-                CP_XML_ATTR(L"outlineData",			view_ex12 ? view_ex12->fOutlineData : view_ex9->fLineMode);
+				if (view_ex9->fPrintTitles)						CP_XML_ATTR(L"fieldPrintTitles", 1);
+				if (view_ex9->fRepeatItemsOnEachPrintedPage)	CP_XML_ATTR(L"itemPrintTitles", 1);
+				if (!view_ex9->chGrand.value().empty())			CP_XML_ATTR(L"grandTotalCaption", view_ex9->chGrand.value());
 			}
-            CP_XML_ATTR(L"asteriskTotals",          view_ex10 ? view_ex10->fNotVisualTotals : 0);
+			if (view_ex10)
+			{
+				CP_XML_ATTR(L"createdVersion", (int)view_ex10->bVerSxMacro);
 
-            if (view_ex12)
-            {
-                CP_XML_ATTR(L"indent",				view_ex12->cIndentInc );
-                CP_XML_ATTR(L"published",			view_ex12->fPublished);
-                CP_XML_ATTR(L"compact",				view_ex12->fCompactData);
-                CP_XML_ATTR(L"compactData",			view_ex12->fCompactData);
+				if (view_ex10->fNotVisualTotals)			CP_XML_ATTR(L"visualTotals", 0);
+				if (view_ex10->fEnableDataEd)				CP_XML_ATTR(L"editData", 1);
+				if (view_ex10->fDisableFList)				CP_XML_ATTR(L"disableFieldList", 1);
+				if (view_ex10->fNotViewCalculatedMembers)	CP_XML_ATTR(L"showCalcMbrs", 0);
+				if (view_ex10->fHideDDData)					CP_XML_ATTR(L"showDataDropDown", 0);
+			}
+			if (tag && tag->fHideTotAnnotation && *tag->fHideTotAnnotation) // set by Excel when they are shown
+				CP_XML_ATTR(L"asteriskTotals", 1);
 
-                CP_XML_ATTR(L"gridDropZones",		!view_ex12->fNewDropZones);
-                CP_XML_ATTR(L"showDrill",           !view_ex12->fHideDrillIndicators);
-                CP_XML_ATTR(L"printDrill",          view_ex12->fPrintDrillIndicators);
-            }
+			if (!view_ex10 || !view_ex10->fDisplayImmediateItems)	CP_XML_ATTR(L"showItems", 0);
+			if (!view_ex10 || !view_ex10->fPageMultipleItemLabel)	CP_XML_ATTR(L"showMultipleLabel", 0);
 
+			if (view_ex12)
+			{
+				CP_XML_ATTR(L"indent", (int)view_ex12->cIndentInc);
+
+				if (view_ex12->fPublished)				CP_XML_ATTR(L"published", 1);
+				if (!view_ex12->fDefaultCompact)		CP_XML_ATTR(L"compact", 0);
+				if (!view_ex12->fCompactData)			CP_XML_ATTR(L"compactData", 0);
+				if (view_ex12->fDefaultOutline)			CP_XML_ATTR(L"outline", 1);
+				if (view_ex12->fOutlineData)			CP_XML_ATTR(L"outlineData", 1);
+				if (!view_ex12->fNewDropZones)			CP_XML_ATTR(L"gridDropZones", 1);
+				if (view_ex12->fTurnOffImmersive)		CP_XML_ATTR(L"immersive", 0);
+				if (view_ex12->fSingleFilterPerField)	CP_XML_ATTR(L"multipleFieldFilters", 0);
+				if (view_ex12->fNonDefaultSortInFlist)	CP_XML_ATTR(L"fieldListSortAscending", 1);
+				if (view_ex12->fDontUseCustomLists)		CP_XML_ATTR(L"customListSort", 0);
+				if (view_ex12->fHideDrillIndicators)	CP_XML_ATTR(L"showDrill", 0);
+				if (view_ex12->fPrintDrillIndicators)	CP_XML_ATTR(L"printDrill", 1);
+				if (!view_ex12->fMemPropsInTips)		CP_XML_ATTR(L"showMemberPropertyTips", 0);
+				if (view_ex12->fNoPivotTips)			CP_XML_ATTR(L"showDataTips", 0);
+				if (view_ex12->fNoHeaders)				CP_XML_ATTR(L"showHeaders", 0);
+			}
+			else
+			{
+				// a table of an older program, with the layout those had
+				CP_XML_ATTR(L"showMemberPropertyTips", 0);
+				CP_XML_ATTR(L"indent", 0);
+				CP_XML_ATTR(L"compact", 0);
+				CP_XML_ATTR(L"compactData", 0);
+				CP_XML_ATTR(L"gridDropZones", 1);
+				if (view_ex9 && view_ex9->fLineMode)
+				{
+					CP_XML_ATTR(L"outline", 1);
+					CP_XML_ATTR(L"outlineData", 1);
+				}
+			}
+			if (addls)
+			{
+				SXAddl_SXCView_SXDId* rows		= dynamic_cast<SXAddl_SXCView_SXDId*>(addls->m_SXAddl_SXCView_SXDCompactRwHdr.get());
+				SXAddl_SXCView_SXDId* columns	= dynamic_cast<SXAddl_SXCView_SXDId*>(addls->m_SXAddl_SXCView_SXDCompactColHdr.get());
+
+				if (rows && !rows->stName.string.value().empty())
+					CP_XML_ATTR(L"rowHeaderCaption", rows->stName.string.value());
+				if (columns && !columns->stName.string.value().empty())
+					CP_XML_ATTR(L"colHeaderCaption", columns->stName.string.value());
+			}
 			if (view_ex)
 			{
-                if (!view_ex->fEnableWizard)	CP_XML_ATTR(L"enableWizard", 0);
-				if (!view_ex->fEnableDrilldown)	CP_XML_ATTR(L"enableDrill",	0);
-				//CP_XML_ATTR(L"disableFieldList",	!view_ex->fEnableFieldDialog);//enableFieldPropert
-				
-				if (!view_ex->stError.value().empty())
-					CP_XML_ATTR(L"errorCaption",	view_ex->stError.value());
+				if (!view_ex->fEnableWizard)			CP_XML_ATTR(L"enableWizard", 0);
+				if (!view_ex->fEnableDrilldown)			CP_XML_ATTR(L"enableDrill",	0);
+				if (!view_ex->fEnableFieldDialog)		CP_XML_ATTR(L"enableFieldProperties", 0);
+				if (!view_ex->fPreserveFormatting)		CP_XML_ATTR(L"preserveFormatting", 0);
+				if (view_ex->fMergeLabels)				CP_XML_ATTR(L"mergeItem", 1);
+				if (view_ex->fSubtotalHiddenPageItems)	CP_XML_ATTR(L"subtotalHiddenItems", 1);
+				if (view_ex->fAcrossPageLay)			CP_XML_ATTR(L"pageOverThenDown", 1);
+				if (view_ex->cWrapPage > 0)				CP_XML_ATTR(L"pageWrap", (int)view_ex->cWrapPage);
+				if (view_ex->fDisplayErrorString)		CP_XML_ATTR(L"showError", 1);
+				if (!view_ex->fDisplayNullString)		CP_XML_ATTR(L"showMissing", 0);
+
+				if (!view_ex->stError.value().empty())			CP_XML_ATTR(L"errorCaption",	view_ex->stError.value());
+				if (!view_ex->stDisplayNull.value().empty())	CP_XML_ATTR(L"missingCaption",	view_ex->stDisplayNull.value());
+				if (!view_ex->stTag.value().empty())			CP_XML_ATTR(L"tag",				view_ex->stTag.value());
+				if (!view_ex->stPageFieldStyle.value().empty())	CP_XML_ATTR(L"pageStyle",		view_ex->stPageFieldStyle.value());
+				if (!view_ex->stTableStyle.value().empty())		CP_XML_ATTR(L"pivotTableStyle",	view_ex->stTableStyle.value());
+				if (!view_ex->stVacateStyle.value().empty())	CP_XML_ATTR(L"vacatedStyle",	view_ex->stVacateStyle.value());
 			}
 
 			CP_XML_NODE(L"location")
@@ -248,10 +369,11 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 
 				if (view->cDimPg > 0)
 				{
-					CP_XML_ATTR(L"rowPageCount", view->cDimPg); 
-					CP_XML_ATTR(L"colPageCount", 1);
+					CP_XML_ATTR(L"rowPageCount", view_ex && view_ex->crwPage > 0 ? (int)view_ex->crwPage : (int)view->cDimPg);
+					CP_XML_ATTR(L"colPageCount", view_ex && view_ex->ccolPage > 0 ? (int)view_ex->ccolPage : 1);
 				}
 			}
+			add_field_info(core, addls);
 			if (!core->m_arPIVOTVD.empty())
 			{
 				CP_XML_NODE(L"pivotFields")
@@ -329,24 +451,32 @@ int PIVOTVIEW::serialize(std::wostream & strm)
 				}
 			}
 
+			if (pivot_ex && !pivot_ex->m_arPIVOTFORMAT.empty())
+			{
+				CP_XML_NODE(L"formats")
+				{
+					CP_XML_ATTR(L"count", pivot_ex->m_arPIVOTFORMAT.size());
+					for (const BaseObjectPtr& format : pivot_ex->m_arPIVOTFORMAT)
+						format->serialize(CP_XML_STREAM());
+				}
+			}
 			if (ex)
 				ex->serialize_table_view(CP_XML_STREAM());
 			
-			if ((addls) && (addls->m_SXAddl_SXCView_SXDTableStyleClient))
+			SXAddl_SXCView_SXDTableStyleClient* table_style = addls ? dynamic_cast<SXAddl_SXCView_SXDTableStyleClient*>(addls->m_SXAddl_SXCView_SXDTableStyleClient.get()) : NULL;
+			CP_XML_NODE(L"pivotTableStyleInfo")
 			{
-				SXAddl_SXCView_SXDTableStyleClient* table_style = dynamic_cast<SXAddl_SXCView_SXDTableStyleClient*>(addls->m_SXAddl_SXCView_SXDTableStyleClient.get());
-				CP_XML_NODE(L"pivotTableStyleInfo")
-				{
-					if (!table_style->stName.value().empty())
-						CP_XML_ATTR(L"name", table_style->stName.value()); 
-					
-					CP_XML_ATTR(L"showRowHeaders", table_style->fRowHeaders); 
-					CP_XML_ATTR(L"showColHeaders", table_style->fColumnHeaders);
-					CP_XML_ATTR(L"showRowStripes", table_style->fRowStrips);
-					CP_XML_ATTR(L"showColStripes", table_style->fColumnStrips);
-					CP_XML_ATTR(L"showLastColumn", table_style->fLastColumn);
-				}
+				if (table_style && !table_style->stName.value().empty())
+					CP_XML_ATTR(L"name", table_style->stName.value());
+
+				CP_XML_ATTR(L"showRowHeaders", table_style ? table_style->fRowHeaders : true);
+				CP_XML_ATTR(L"showColHeaders", table_style ? table_style->fColumnHeaders : true);
+				CP_XML_ATTR(L"showRowStripes", table_style ? table_style->fRowStrips : false);
+				CP_XML_ATTR(L"showColStripes", table_style ? table_style->fColumnStrips : false);
+				CP_XML_ATTR(L"showLastColumn", table_style ? table_style->fLastColumn : true);
 			}
+			if (addls)
+				addls->serialize_filters(CP_XML_STREAM());
 		}
 	}
 

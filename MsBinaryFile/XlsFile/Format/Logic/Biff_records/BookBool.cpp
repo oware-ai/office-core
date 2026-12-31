@@ -85,7 +85,7 @@ void BookBool::readFields(CFRecord& record)
 			break;
 	}
 	
-	fHideBorderUnselLists = GETBIT(flags, 8);
+	fHideBorderUnselLists = GETBIT(flags, 7); // where Excel has it, [MS-XLS] says the next one
 }
 
 void BookBool::writeFields(CFRecord& record)
@@ -101,7 +101,7 @@ void BookBool::writeFields(CFRecord& record)
     else if(grUpdateLinks == L"always")
         grUpdateLinks_num = 2;
     SETBITS(flags, 5, 6, grUpdateLinks_num)
-    SETBIT(flags, 8, fHideBorderUnselLists)
+    SETBIT(flags, 7, fHideBorderUnselLists)
     record << flags;
 }
 

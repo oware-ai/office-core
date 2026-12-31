@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -59,6 +64,7 @@ public:
 	BaseObjectPtr				m_AxesUsed;
 	BaseObjectPtr				m_ShtProps;
 	BaseObjectPtr				m_TEXTPROPS;
+	std::vector<BaseObjectPtr>	m_arCRTMLFRT;
 	BaseObjectPtr				m_DAT;
 	BaseObjectPtr				m_CrtLayout12A;
 

@@ -100,10 +100,10 @@ namespace OOX
 			XLS::BiffStructurePtr toXLS();
 			virtual EElementType getType () const;
 
-		private:
 			virtual std::wstring toXML() const;
 			virtual void toXML(NSStringUtils::CStringBuilder& writer) const;
 
+		private:
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
 
 		public:

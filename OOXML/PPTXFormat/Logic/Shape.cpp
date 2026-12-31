@@ -94,6 +94,8 @@ namespace PPTX
 			m_name = oReader.GetName();
 
 			ReadAttributes(oReader);
+			CKeptExtensions oAttributes;
+			oAttributes.AddShapeAttributes(oReader);
 
 			if (oReader.IsEmptyNode())
 				return;
@@ -106,7 +108,10 @@ namespace PPTX
 				if (L"nvSpPr" == strName)
 					nvSpPr = oReader;
 				else if (L"spPr" == strName)
+				{
 					spPr = oReader;
+					spPr.keptExt.Append(oAttributes);
+				}
 				else if (L"style" == strName)
 					style = oReader;
 				else if (L"txBody" == strName)
@@ -196,7 +201,10 @@ namespace PPTX
 					if (L"nvSpPr" == strName)
 						nvSpPr = oNode;
 					else if (L"spPr" == strName)
+					{
 						spPr = oNode;
+						spPr.keptExt.AddShapeAttributes(node);
+					}
 					else if (L"style" == strName)
 						style = oNode;
 					else if (L"txBody" == strName)
@@ -260,6 +268,15 @@ namespace PPTX
 			pWriter->WriteAttribute2(L"macro", macro);
 			pWriter->WriteAttribute(L"modelId", modelId);
 			pWriter->WriteAttribute(L"fLocksText", fLocksText);
+			const bool bWord = pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DOCX || pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DOCX_GLOSSARY;
+			const bool bSheet = pWriter->m_lDocType == XMLWRITER_DOC_TYPE_XLSX || pWriter->m_lDocType == XMLWRITER_DOC_TYPE_CHART_DRAWING;
+			if (bWord || bSheet)
+			{
+				const std::wstring sName = bWord ? L"normalEastAsianFlow" : L"fPublished";
+				const std::wstring sValue = spPr.keptExt.GetShapeAttribute(sName);
+				if (!sValue.empty())
+					pWriter->WriteAttribute(sName, sValue);
+			}
 			pWriter->EndAttributes();
 
 			if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DOCX ||
@@ -694,6 +711,21 @@ namespace PPTX
 			}
 		}
 
+		// The margins of a text box, in the order left, top, right, bottom
+		static std::wstring GetVmlInset(const nullable<BodyPr>& bodyPr)
+		{
+			if (!bodyPr.is_init())
+				return L"0,0,0,0";
+
+			auto toPt = [](const nullable_int& value, int byDefault)
+			{
+				std::wstringstream stream;
+				stream << Emu_To_Pt(value.get_value_or(byDefault)) << L"pt";
+				return stream.str();
+			};
+			return toPt(bodyPr->lIns, 91440) + L"," + toPt(bodyPr->tIns, 45720) + L"," + toPt(bodyPr->rIns, 91440) + L"," + toPt(bodyPr->bIns, 45720);
+		}
+
 		void Shape::toXmlWriterVML(NSBinPptxRW::CXmlWriter *pWriter, NSCommon::smart_ptr<PPTX::Theme>& oTheme, NSCommon::smart_ptr<PPTX::Logic::ClrMap>& oClrMap
 									, OOX::IFileContainer* pContainer, bool in_group, bool bSignature)
 		{
@@ -895,7 +927,7 @@ namespace PPTX
 			{
 				pWriter->StartNode(L"v:textbox");
 				pWriter->StartAttributes();
-					pWriter->WriteAttribute(L"inset", L"0,0,0,0");
+					pWriter->WriteAttribute(L"inset", GetVmlInset(oTextBoxBodyPr));
 				pWriter->EndAttributes();
 				pWriter->WriteString(*strTextBoxShape); //??? TODO -> oTextBoxShape
 				pWriter->EndNode(L"v:textbox");

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "File.h"
@@ -215,6 +220,7 @@ namespace OOX
 			nullable<ComplexTypes::Word::String>			m_oNumStyleLink;
 			nullable<ComplexTypes::Word::String>			m_oStyleLink;
 			nullable<ComplexTypes::Word::CLongHexNumber>	m_oTmpl;
+			nullable<SimpleTypes::COnOff>					m_oRestartAfterBreak;
 			
 			std::map<int, size_t>							m_mapLvl; //ilvl, index m_arrLvl
 		};

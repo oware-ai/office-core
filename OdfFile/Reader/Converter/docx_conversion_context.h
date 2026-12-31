@@ -47,6 +47,7 @@
 #include <unordered_map>
 #include <boost/shared_ptr.hpp>
 #include <list>
+#include <algorithm>
 
 #include "docx_table_context.h"
 #include "oox_conversion_context.h"
@@ -573,11 +574,18 @@ public:
 		bool						in_drawing = false;
 		bool						out_active = false;
 		bool						in_para = false;
+		bool						continued = false;	// an insertion that started inside an earlier paragraph
+		bool						split = false;		// written per run since a link boundary in this paragraph
+		// the text it started in: 0 = body, else one footnote, endnote or comment
+		_UINT32						stream = 0;
 		_UINT32						oox_id = 0;
 
 		void clear()
 		{
 			out_active = false;
+			continued = false;
+			split = false;
+			stream = 0;
 			type = 0;
 			id.clear();
 			author.clear();
@@ -784,6 +792,14 @@ private:
 	std::vector<std::wstring>		sequences;
 };
 //---------------------------------------------------------------------------------------------------------
+// ODF outline levels start at 1 (0 = body text) and go up to 10; w:outlineLvl starts at 0, has 9
+// levels and uses 9 for body text. Levels 9 and 10 both become Word's last level, as in LibreOffice.
+inline int docx_outline_level(int odf_level)
+{
+	if (odf_level <= 0) { return 9; }
+	return (std::min)(odf_level, 9) - 1;
+}
+//---------------------------------------------------------------------------------------------------------
 class docx_conversion_context : boost::noncopyable
 {
 public:
@@ -830,11 +846,20 @@ public:
 	bool get_paragraph_keep		()					{ return state_.is_paragraph_keep_;}
 	void set_paragraph_keep		(bool val)			{ state_.is_paragraph_keep_ = val;	}
 
+	void push_open_hyperlink(const std::wstring & start_tag)	{ state_.open_hyperlinks_.push_back(start_tag); }
+	void pop_open_hyperlink()
+	{
+		if (!state_.open_hyperlinks_.empty()) state_.open_hyperlinks_.pop_back();
+	}
+	const std::vector<std::wstring> & get_open_hyperlinks() const	{ return state_.open_hyperlinks_; }
+
 	bool get_delete_text_state	()					{ return is_delete_text_;	}
 	void set_delete_text_state	(bool Val)			{ is_delete_text_ = Val;	}
 	// true while a table inside deleted content writes only the text of its cells (see table_table::docx_convert)
 	bool get_table_text_only	()					{ return table_text_only_;	}
 	void set_table_text_only	(bool Val)			{ table_text_only_ = Val;	}
+
+	void set_record_changes		(bool Val)			{ record_changes_ = Val;	}
 
 	bool get_drawing_state_content()			{ return in_drawing_content_;	}
 	void set_drawing_state_content(bool val)	{ in_drawing_content_ = val;	}
@@ -955,6 +980,8 @@ public:
 	bool get_first_element_list_item() const { return first_element_list_item_; }
 
 	void serialize_list_properties(std::wostream & strm);
+	// True while serialize_list_properties will still write the list's w:numPr for the current paragraph.
+	bool list_properties_pending() const { return !list_style_stack_.empty() && first_element_list_item_; }
 	void serialize_paragraph_style(std::wostream & strm, const std::wstring & ParentId, bool in_styles = false);
    
 	std::wstring find_list_rename(const std::wstring & ListStyleName) const;
@@ -994,7 +1021,12 @@ public:
 	void set_outline_level(int val)	{current_outline_level_ = val;}
 	int get_outline_level()			{return current_outline_level_;}
 
-	void set_process_note		(NoteType Val) { current_process_note_ = Val; }
+	void set_process_note		(NoteType Val)
+	{
+		if (Val == noNote)	end_changes_stream();
+		else				start_changes_stream();
+		current_process_note_ = Val;
+	}
 	NoteType get_process_note	() const		{ return current_process_note_; }
 	void add_note_reference		();
 
@@ -1015,8 +1047,14 @@ public:
     void start_chart(std::wstring name);
     void end_chart	();
 
-	void start_comment_content	()	{current_process_comment_ = true;}
-	void end_comment_content	()	{current_process_comment_ = false;}
+	void start_comment_content	()	{current_process_comment_ = true; start_changes_stream();}
+	void end_comment_content	()	{current_process_comment_ = false; end_changes_stream();}
+
+	// The text whose tracked changes are being written: 0 = body, else one footnote, endnote or comment body (a comment
+	// inside a footnote has its own), so that each closes only its own changes.
+	_UINT32 current_changes_stream() const	{ return changes_streams_.empty() ? 0 : changes_streams_.back(); }
+	void start_changes_stream()				{ changes_streams_.push_back(++changes_streams_count_); }
+	void end_changes_stream()				{ if (!changes_streams_.empty()) changes_streams_.pop_back(); }
    
 	void start_comment(const std::wstring & content, const std::wstring & author, const std::wstring & date, _CP_OPT(std::wstring) name);
 	void end_comment(const std::wstring & name);
@@ -1033,6 +1071,9 @@ public:
 	void start_alphabetical_index (const std::wstring &id);
 	void end_alphabetical_index	(const std::wstring &id);
 	void add_alphabetical_index_text (odf_reader::office_element_ptr & elem);
+	// The paragraph whose content is being converted; returns the previous one. Index marks belong to it.
+	const void* set_alphabetical_index_paragraph (const void* paragraph);
+	void drop_alphabetical_index_marks (const void* paragraph);
 
 	void set_process_headers_footers(bool Val)				{ process_headers_footers_ = Val; }
 
@@ -1057,6 +1098,7 @@ public:
 
 	void		start_changes(bool in_para);
 	void		end_changes(bool in_para);
+	void		split_changes_at_hyperlink();
 
 	void		add_jsaProject(const std::string &content);
 
@@ -1095,6 +1137,10 @@ private:
 		std::wstring drawing_text_props_;
 
 		std::vector< const odf_reader::style_text_properties*> text_properties_stack_;
+
+		// start tags of the links (text:a) open in the current paragraph, outermost first; only the last one is open
+		// in the output: w:hyperlink elements are not nested
+		std::vector<std::wstring> open_hyperlinks_;
 	}state_;
 	std::vector<_context_state> keep_state_;
 //---------------------------------------------------------	
@@ -1160,12 +1206,15 @@ private:
 	bool in_header_;
 	bool is_delete_text_;
 	bool table_text_only_;
+	_CP_OPT(bool) record_changes_; // text:track-changes of the body; empty when the body has no text:tracked-changes
     bool is_rtl_; // right-to-left
  
 	NoteType			current_process_note_;
 	bool				current_process_comment_;
+	std::vector<_UINT32>	changes_streams_;
+	_UINT32				changes_streams_count_ = 0;
 	std::vector<double> current_fontSize;
-	std::wstring		current_alphabetic_index_;
+	const void*			alphabetical_index_paragraph_ = NULL;
 	int					current_margin_left_;
 	int					current_outline_level_;
     int					new_list_style_number_;	// counter for numbering the names of styles created during the conversion process
@@ -1177,7 +1226,8 @@ private:
 	
 	std::map<std::wstring, std::wstring>								map_user_fields;
 	std::map<std::wstring, int>											mapBookmarks;
-	std::map<std::wstring, std::vector<odf_reader::office_element_ptr>> mapAlphabeticals;
+	std::map<std::wstring, std::pair<const void*, size_t>>				mapAlphabeticals; // id -> (paragraph, start of the entry in its text)
+	std::map<const void*, std::pair<size_t, std::wstring>>				alphabetical_index_texts_; // paragraph -> (open marks, text since the first)
 
 	std::vector<std::wstring>											arBibliography;
 

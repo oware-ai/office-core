@@ -33,13 +33,39 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 
 #include "HeadingVariant.h"
+#include <locale>
+#include <sstream>
 
 namespace PPTX
 {
 	namespace Logic
 	{
+		// All digits of a number, without the ones that only come from its binary form
+		static std::wstring GetShortestText(double value)
+		{
+			for (int precision = 15; ; ++precision)
+			{
+				std::wostringstream text;
+				text.imbue(std::locale::classic());
+				text.precision(precision);
+				text << value;
+
+				double check = 0;
+				std::wistringstream reader(text.str());
+				reader.imbue(std::locale::classic());
+				reader >> check;
+				if (check == value || precision >= 17)
+					return text.str();
+			}
+		}
+
 		void HeadingVariant::fromXML(XmlUtils::CXmlNode& node)
 		{
 			XmlUtils::CXmlNode oNode = node.ReadNodeNoNS(L"i4");
@@ -223,7 +249,8 @@ namespace PPTX
 			pWriter->WriteNodeValue2(strNodeName, m_strContent);
 			pWriter->WriteNodeValue(strNodeName, m_iContent);
 			pWriter->WriteNodeValue(strNodeName, m_uContent);
-			pWriter->WriteNodeValue(strNodeName, m_dContent);
+			if (m_dContent.IsInit())
+				pWriter->WriteNodeValue(strNodeName, GetShortestText(*m_dContent));
 			if (m_bContent.IsInit())
 			{
 				pWriter->StartNode(strNodeName);

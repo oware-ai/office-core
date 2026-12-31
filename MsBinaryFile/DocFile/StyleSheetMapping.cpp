@@ -40,6 +40,8 @@
 
 
 #include "StyleSheetMapping.h"
+#include "BuiltInStyleNames.h"
+#include "TableStyleCellMapping.h"
 
 namespace DocFileFormat
 {
@@ -83,6 +85,8 @@ namespace DocFileFormat
 		writeParagraphDefaults( sheet );
         m_pXmlWriter->WriteNodeEnd( L"w:docDefaults" );
 
+		writeLatentStyles( sheet );
+
 		//write the default styles
 		if ( (sheet->Styles->size() < 12) || (sheet->Styles->at( 11 ) == nullptr ))
 		{
@@ -104,13 +108,16 @@ namespace DocFileFormat
 
 			m_pXmlWriter->WriteAttribute(L"w:type", FormatUtils::MapValueToWideString(style->stk, &StyleKindMap[0][0], 5, 10));
 
-			//!!!TODO: There is NO default styles in DOC file. So, we can't choose one of them!!!
-			/*if ( ( style->sti != Null ) && ( style->sti != User ) )
+			// the default styles have fixed numbers: Normal, Default Paragraph Font, Normal Table and No List
+			const int sti = (int)style->sti;
+			if (sti == 0 || sti == 65 || sti == 105 || sti == 107)
 			{
-			//it's a default style
-			m_pXmlWriter->WriteAttribute( L"w:default", L"1" );
-			}*/
-
+				m_pXmlWriter->WriteAttribute(L"w:default", L"1");
+			}
+			else if (style->sti == User)
+			{
+				m_pXmlWriter->WriteAttribute(L"w:customStyle", L"1");
+			}
 			m_pXmlWriter->WriteAttribute(L"w:styleId", FormatUtils::XmlEncode(MakeStyleId(style)));
 			m_pXmlWriter->WriteNodeEnd(L"", true, false);
 
@@ -138,7 +145,7 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
 			else
-			if (style->sti == StyleIdentifier::Normal) // ??? < sti < 159
+			if (style->sti == StyleIdentifier::Normal && sName != L"Normal") // ??? < sti < 159
 			{
 				m_pXmlWriter->WriteNodeBegin(L"w:aliases", true);
 				m_pXmlWriter->WriteAttribute(L"w:val", sName);
@@ -159,7 +166,7 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
 
-			if (style->istdLink < sheet->Styles->size())
+			if (style->istdLink != 0 && style->istdLink < sheet->Styles->size()) // 0: not linked
 			{
 				m_pXmlWriter->WriteNodeBegin(L"w:link", true);
 				m_pXmlWriter->WriteAttribute(L"w:val", FormatUtils::XmlEncode(MakeStyleId(sheet->Styles->at(style->istdLink))));
@@ -181,19 +188,21 @@ namespace DocFileFormat
 				m_pXmlWriter->WriteAttribute(L"w:val", std::to_wstring(style->uiPriority));
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
-			if (style->fQFormat)
-			{
-				m_pXmlWriter->WriteNodeBegin(L"w:qFormat", true);
-				m_pXmlWriter->WriteNodeEnd(L"", true);
-			}
-			if (style->fSemiHidden)
+			const bool bOnlyOldHidden = style->fSemiHidden && style->fUnhideWhenUsed && IsHiddenForOldVersions(sti);
+
+			if (style->fSemiHidden && !bOnlyOldHidden)
 			{
 				m_pXmlWriter->WriteNodeBegin(L"w:semiHidden", true);
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
-			if (style->fUnhideWhenUsed)
+			if (style->fUnhideWhenUsed && !bOnlyOldHidden)
 			{
 				m_pXmlWriter->WriteNodeBegin(L"w:unhideWhenUsed", true);
+				m_pXmlWriter->WriteNodeEnd(L"", true);
+			}
+			if (style->fQFormat)
+			{
+				m_pXmlWriter->WriteNodeBegin(L"w:qFormat", true);
 				m_pXmlWriter->WriteNodeEnd(L"", true);
 			}
 			if (style->fLocked)
@@ -232,6 +241,10 @@ namespace DocFileFormat
 				TablePropertiesMapping* tpMapping = new TablePropertiesMapping(m_pXmlWriter, sheet, &tableGrid, false);
 				style->tapx->Convert(tpMapping);
 				RELEASEOBJECT(tpMapping);
+			}
+			if (style->stk == table_style)
+			{
+				writeConditionalFormatting(sheet, style);
 			}
 			m_pXmlWriter->WriteNodeEnd(L"w:style");
 		}
@@ -331,6 +344,115 @@ namespace DocFileFormat
 
 	/*========================================================================================================*/
 
+	void StyleSheetMapping::writeLatentStyles( StyleSheet* sheet )
+	{
+		if ( !sheet->stshi || sheet->stshi->mpstilsd.empty() ) return;
+
+		const std::vector<LSD>& arStyles = sheet->stshi->mpstilsd;
+
+		m_pXmlWriter->WriteNodeBegin( L"w:latentStyles", TRUE );
+		m_pXmlWriter->WriteAttribute( L"w:defLockedState", L"0" );
+		m_pXmlWriter->WriteAttribute( L"w:defUIPriority", L"99" );
+		m_pXmlWriter->WriteAttribute( L"w:defSemiHidden", L"0" );
+		m_pXmlWriter->WriteAttribute( L"w:defUnhideWhenUsed", L"0" );
+		m_pXmlWriter->WriteAttribute( L"w:defQFormat", L"0" );
+		m_pXmlWriter->WriteAttribute( L"w:count", FormatUtils::IntToWideString( (int)arStyles.size() ) );
+		m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
+
+		for ( int sti = 0; sti < (int)arStyles.size() && sti < BuiltInStyleCount; ++sti )
+		{
+			const LSD& style = arStyles[sti];
+			const bool bOnlyOldHidden = style.fSemiHidden && style.fUnhideWhenUsed && IsHiddenForOldVersions( sti );
+			const bool bSemiHidden = style.fSemiHidden && !bOnlyOldHidden;
+			const bool bUnhideWhenUsed = style.fUnhideWhenUsed && !bOnlyOldHidden;
+
+			if ( !style.fLocked && !bSemiHidden && !bUnhideWhenUsed && !style.fQFormat && style.iPriority == 99 ) continue;
+
+			m_pXmlWriter->WriteNodeBegin( L"w:lsdException", TRUE );
+			m_pXmlWriter->WriteAttribute( L"w:name", BuiltInStyleNames[sti] );
+			if ( style.fLocked )		m_pXmlWriter->WriteAttribute( L"w:locked", L"1" );
+			if ( style.iPriority != 99 )	m_pXmlWriter->WriteAttribute( L"w:uiPriority", FormatUtils::IntToWideString( style.iPriority ) );
+			if ( bSemiHidden )			m_pXmlWriter->WriteAttribute( L"w:semiHidden", L"1" );
+			if ( bUnhideWhenUsed )		m_pXmlWriter->WriteAttribute( L"w:unhideWhenUsed", L"1" );
+			if ( style.fQFormat )		m_pXmlWriter->WriteAttribute( L"w:qFormat", L"1" );
+			m_pXmlWriter->WriteNodeEnd( L"", TRUE );
+		}
+		m_pXmlWriter->WriteNodeEnd( L"w:latentStyles" );
+	}
+
+	void StyleSheetMapping::writeConditionalFormatting( StyleSheet* sheet, StyleSheetDescription* style )
+	{
+		static const std::pair<int, const wchar_t*> arConditions[] =
+		{
+			{ 0x0001, L"firstRow" },	{ 0x0002, L"lastRow" },		{ 0x0004, L"firstCol" },	{ 0x0008, L"lastCol" },
+			{ 0x0010, L"band1Vert" },	{ 0x0020, L"band2Vert" },	{ 0x0040, L"band1Horz" },	{ 0x0080, L"band2Horz" },
+			{ 0x0100, L"neCell" },		{ 0x0200, L"nwCell" },		{ 0x0400, L"seCell" },		{ 0x0800, L"swCell" }
+		};
+		// the properties for one condition are in one property that has the condition and a list of properties
+		auto collect = []( const PropertyExceptions* pProps, int nCode, int nCondition )
+		{
+			std::vector<SinglePropertyModifier> arResult;
+			if ( !pProps || !pProps->grpprl ) return arResult;
+
+			for ( const SinglePropertyModifier& prop : *pProps->grpprl )
+			{
+				if ( (int)prop.OpCode != nCode || prop.argumentsSize <= 2 ) continue;
+				if ( FormatUtils::BytesToUInt16( prop.Arguments, 0, prop.argumentsSize ) != nCondition ) continue;
+
+				PropertyExceptions oInner( prop.Arguments + 2, prop.argumentsSize - 2, 0 );
+				if ( oInner.grpprl ) arResult.insert( arResult.end(), oInner.grpprl->begin(), oInner.grpprl->end() );
+			}
+			return arResult;
+		};
+		if ( style->tapx && style->tapx->grpprl )
+		{
+			TableStyleCellMapping oCell( m_pXmlWriter );
+			oCell.Write( *style->tapx->grpprl );
+		}
+		for ( const auto& condition : arConditions )
+		{
+			const std::vector<SinglePropertyModifier> arTable		= collect( style->tapx, sprmTCnf, condition.first );
+			const std::vector<SinglePropertyModifier> arParagraph	= collect( style->papx, sprmPCnf, condition.first );
+			const std::vector<SinglePropertyModifier> arCharacter	= collect( style->chpx, sprmCCnf, condition.first );
+
+			if ( arTable.empty() && arParagraph.empty() && arCharacter.empty() ) continue;
+
+			m_pXmlWriter->WriteNodeBegin( L"w:tblStylePr", TRUE );
+			m_pXmlWriter->WriteAttribute( L"w:type", condition.second );
+			m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
+
+			if ( !arParagraph.empty() )
+			{
+				ParagraphPropertyExceptions oProps( arParagraph );
+				ParagraphPropertiesMapping oMapping( m_pXmlWriter, _ctx, m_document, nullptr, false, false );
+				oProps.Convert( &oMapping );
+			}
+			if ( !arCharacter.empty() )
+			{
+				RevisionData oRevision;
+				oRevision.Type = NoRevision;
+				CharacterPropertyExceptions oProps( nullptr, 0, 0 );
+				*oProps.grpprl = arCharacter;
+				CharacterPropertiesMapping oMapping( m_pXmlWriter, m_document, &oRevision, nullptr, true, false );
+				oProps.Convert( &oMapping );
+			}
+			if ( !arTable.empty() )
+			{
+				std::vector<short> arGrid;
+				TablePropertyExceptions oProps( nullptr, 0, 0 );
+				*oProps.grpprl = arTable;
+				TablePropertiesMapping oMapping( m_pXmlWriter, sheet, &arGrid, false );
+				oProps.Convert( &oMapping );
+
+				TableStyleCellMapping oCell( m_pXmlWriter );
+				oCell.Write( arTable );
+			}
+			m_pXmlWriter->WriteNodeEnd( L"w:tblStylePr" );
+		}
+	}
+
+	/*========================================================================================================*/
+
 	void StyleSheetMapping::writeParagraphDefaults( StyleSheet* sheet )
 	{
 		(void)sheet;
@@ -353,6 +475,13 @@ namespace DocFileFormat
 		if ( std != nullptr )
 		{
 			name =  std->xstzName;
+
+			if ( (int)std->sti >= 0 && (int)std->sti < BuiltInStyleCount )
+			{
+				// what follows the first comma are other names the user gave the style
+				const size_t pos = name.find( L"," );
+				name = BuiltInStyleNames[(int)std->sti] + ( pos != std::wstring::npos ? name.substr( pos ) : std::wstring() );
+			}
 
 			if ( ( std->sti != User ) && ( std->sti != Null ) )
 			{

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "./../WrapperWritingElement.h"
@@ -44,6 +49,7 @@
 #include "Sp3d.h"
 #include "Geometry.h"
 #include "ExtP.h"
+#include "../KeptExtensions.h"
 
 #include "../../../DesktopEditor/graphics/aggplustypes.h" //for RECT
 
@@ -89,7 +95,7 @@ namespace PPTX
 
 			nullable_limit<Limit::BWMode> bwMode;
 
-			std::vector<Ext>			extLst;
+			CKeptExtensions				keptExt;
 
 			std::wstring				m_namespace;
 

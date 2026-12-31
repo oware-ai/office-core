@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include <boost/unordered_map.hpp> 
@@ -61,6 +66,7 @@ namespace XLS
 {
 
 class BaseObject;
+class CellRef;
 typedef boost::shared_ptr<BaseObject> BaseObjectPtr;
 
 static const std::wstring DefaultPalette[] = {
@@ -90,9 +96,14 @@ public:
 	const size_t	RegisterBorderId	(const BorderInfo& border);
 	const size_t	RegisterFillId		(const FillInfo& fill);	
 	const size_t	RegisterFontId		(const FontInfo& font);
+	// By the number in the file, where 4 is never used. Null if there is no such font
+	BaseObjectPtr	GetFont				(int ifnt) const;
+	// If the cell of the current sheet shows how its text is read (furigana)
+	bool			ShowsPhonetic		(const CellRef& cell) const;
 	const int		RegistrDxfn			(const std::wstring& dx_style);
 	_UINT16			RegisterNumFormat	(_UINT16 ifmt, const std::wstring & format_code);
 	void			RegisterNumFormat	(BaseObjectPtr element);
+	std::wstring	GetNumFormat		(_UINT16 ifmt) const; // the format code; "General" if the file does not have it
 	void			RegisterPaletteColor(int id, const std::wstring & argb);
     
 	void			GetDigitFontSizePixels();
@@ -102,6 +113,14 @@ public:
 	bool									bVbaProjectExist;
 	bool									bMacrosExist;
 	bool									bWorkbookProtectExist;
+	bool									bDate1904 = false;
+
+	_UINT32									nCalcId = 0;
+	bool									bUncalced = false;	// saved with formulas that weren't calculated
+	bool									bFullPrecision = true;
+	bool									bConcurrentCalc = true;
+	_UINT32									nCalcThreads = 0; // set by the user
+	bool									bForceFullCalc = false;
 
 	std::string								sTheme;
 
@@ -118,6 +137,7 @@ public:
 	std::map<int,  std::wstring>			colors_palette;
 
 	std::vector<BaseObjectPtr>				m_arFonts;
+	BaseObjectPtr							m_PhoneticInfo; // of the current sheet
 	PPTX::ThemePtr							m_pTheme;
 	
 	_UINT32									current_sheet;
@@ -161,10 +181,22 @@ public:
         _INT32                      itabLast; //lastSheet in biff12
 		std::wstring				link;
 		std::vector<std::wstring>*	pNames = NULL;
+		// XLSB write path only: a reference to sheet extSheet of external book extBook (the [n] of a formula,
+		// 0 = this workbook); CWorkbook::WriteXtiRefs turns them into the SUP index and the sheet index.
+		int							extBook = 0;
+		std::wstring				extSheet;
 	};
 	std::vector<_xti>				arXti;
 	std::vector<_xti>				arXti_External;
 	static std::vector<_xti>		arXti_External_static;
+	// XLSB write path only: the defined names of external book n at [n - 1], in the order the external link part
+	// writes them (the name index of a PtgNameX); sheetScoped = the name has a sheetId.
+	struct _externalName
+	{
+		std::wstring	name;
+		bool			sheetScoped = false;
+	};
+	static std::vector<std::vector<_externalName>>	arExternalNames_static;
 	
 	_UINT32							startAddedSharedStrings;
 	std::vector<std::wstring>		arAddedSharedStrings;
@@ -183,13 +215,17 @@ public:
 		std::map<int, double>		customColumnsWidth;
 		std::map<int, double>		customRowsHeight;
 		
-		double						defaultColumnWidth = 8.0;
+		double						defaultColumnWidth = 8.0;		// in characters
+		bool						defaultColumnPadded = false;	// it has the space around the text in it, like those of the columns
 		double						defaultRowHeight = 14.4;
 		std::map<int, _row_info>	mapRows;
 		size_t						StreamPos = 0; // pose in stream for writing
 		size_t						BoundSheetPos = 0; // pose of related BoundSheet8's lbPlyPos field
 	};
 	std::vector<_sheet_info>		sheets_info;
+	_sheet_info*		CurrentSheetInfo();											// nullptr if there is none
+	double				ColumnWidth(const _sheet_info& sheet, int column);			// in EMU, 0 if it is hidden
+	double				RowHeight(const _sheet_info& sheet, int row) const;			// in EMU, 0 if it is hidden
 	std::vector<std::wstring>		external_sheets_info; //current
 
 	std::pair<float, float>			defaultDigitFontSize;
@@ -207,12 +243,16 @@ public:
 
 	std::map<std::wstring, _UINT16>	mapDefaultFormatCode;
 	std::map<_UINT16, std::wstring>	mapDefaultFormatCodeNum;
+	std::vector<std::wstring>		styleNames; // of the cell styles, in the order of the file
 
 	std::map<_UINT16, _UINT16>		mapUsedFormatCode; //original, used
 	std::map<_UINT16, BaseObjectPtr> m_mapNumFormats;
 
 	std::map<std::wstring, int>		mapUserDxfs;
 	std::vector<std::wstring>		arrUserDxfs;
+
+	std::string						xfsData;		// the cell formats as they were read, for their checksum
+	std::wstring					richTextFont;	// <rPr> of text in the font of the workbook
 
 	std::wstringstream				connections_stream;
 	

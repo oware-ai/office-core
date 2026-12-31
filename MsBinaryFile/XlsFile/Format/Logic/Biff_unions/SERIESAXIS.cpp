@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SERIESAXIS.h"
 #include "AXS.h"
 #include "CRTMLFRT.h"
@@ -122,7 +127,11 @@ const bool SERIESAXIS::loadContent(BinProcessor& proc)
 			}break;
 			case rt_CrtMlFrt:		
 			{
-				proc.optional<CRTMLFRT>();		
+				if (proc.optional<CRTMLFRT>())
+				{
+					m_arCRTMLFRT.push_back(elements_.back());
+					elements_.pop_back();
+				}		
 			}break;
 			default:
 			{
@@ -151,6 +160,7 @@ int SERIESAXIS::serialize(std::wostream & _stream)
 {
 	CatSerRange * cat_ser_range = dynamic_cast<CatSerRange*>(m_CatSerRange.get());
 	Axis		* axis			= dynamic_cast<Axis*>		(m_Axis.get());
+	AXS			*axs			= dynamic_cast<AXS*>		(m_AXS.get());
 
 	int axes_type = axis ? axis->wType + 1 : 0;
 
@@ -171,27 +181,10 @@ int SERIESAXIS::serialize(std::wostream & _stream)
 				CP_XML_NODE(L"c:orientation"){  CP_XML_ATTR(L"val", L"minMax"); }
 			}
 		}
-		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", 0); }
+		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", axs && axs->is_deleted() ? 1 : 0); }
 		
 //-------------------------------------------------------------------------------
-		CP_XML_NODE(L"c:axPos")
-		{
-			if (axes_type == 1)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-			else if (axes_type == 2)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"r");
-				else				CP_XML_ATTR(L"val", L"l");
-			}
-			else
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-		}
+		CP_XML_NODE(L"c:axPos") { CP_XML_ATTR(L"val", m_sPosition); }
 //-----------------------------------------------------------------------------------
 		if (m_AXS)
 		{
@@ -204,14 +197,14 @@ int SERIESAXIS::serialize(std::wostream & _stream)
 				if (cat_ser_range->fMaxCross == true)	CP_XML_ATTR(L"val", L"max");
 				else									CP_XML_ATTR(L"val", L"autoZero");
 			}	
-			if (cat_ser_range->catLabel > 1 && cat_ser_range->catLabel < 32000)
+			if (cat_ser_range->catLabel > 0 && cat_ser_range->catLabel < 32000)
 			{
 				CP_XML_NODE(L"c:tickLblSkip")
 				{
 					CP_XML_ATTR(L"val", cat_ser_range->catLabel);
 				}
 			}
-			if (cat_ser_range->catMark > 1 && cat_ser_range->catMark < 32000)
+			if (cat_ser_range->catMark > 0 && cat_ser_range->catMark < 32000)
 			{
 				CP_XML_NODE(L"c:tickMarkSkip")
 				{

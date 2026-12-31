@@ -792,6 +792,7 @@
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SERIESDATA.cpp" />
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SERIESFORMAT.cpp" />
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAPEPROPS.cpp" />
+    <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\ChartStreams.cpp" />
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAREDSTRINGS.cpp" />
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHFMLA_SET.cpp" />
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SORTANDFILTER.cpp" />
@@ -848,6 +849,7 @@
     <ClCompile Include="..\..\..\XlsFile\Format\Logic\WorksheetSubstream.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\..\Common\SummaryInformation\CustomProperties.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\CodePageOle.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\Property.h" />
     <ClInclude Include="..\..\..\Common\SummaryInformation\PropertyFactory.h" />
@@ -1639,6 +1641,7 @@
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SERIESDATA.h" />
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SERIESFORMAT.h" />
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAPEPROPS.h" />
+    <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\ChartStreams.h" />
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHAREDSTRINGS.h" />
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SHFMLA_SET.h" />
     <ClInclude Include="..\..\..\XlsFile\Format\Logic\Biff_unions\SORT.h" />

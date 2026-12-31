@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SlideLayout.h"
 
 #include "Logic/ClrMapOvr.h"
@@ -64,6 +69,7 @@ namespace PPTX
 
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename);
+		kept.Read(filename.m_strFilename, {});
 
 		cSld = oNode.ReadNode(_T("p:cSld"));
 		cSld.SetParentFilePointer(this);
@@ -72,7 +78,7 @@ namespace PPTX
 		if(clrMapOvr.is_init())
 			clrMapOvr->SetParentFilePointer(this);
 
-		transition = oNode.ReadNode(_T("p:transition"));
+		Logic::Transition::Read(oNode, transition);
 		if(transition.is_init())
 			transition->SetParentFilePointer(this);
 
@@ -219,6 +225,7 @@ namespace PPTX
 		pWriter->WriteRecord2(2, transition);
 		pWriter->WriteRecord2(3, timing);
 		pWriter->WriteRecord2(4, hf);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -292,6 +299,23 @@ namespace PPTX
 					clrMapOvr->fromPPTY(pReader);
 					break;
 				}
+				case 2:
+				{
+					transition = new Logic::Transition();
+					transition->fromPPTY(pReader);
+					break;
+				}
+				case 3:
+				{
+					timing = new Logic::Timing();
+					timing->fromPPTY(pReader);
+					break;
+				}
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					break;
+				}
 				case 4:
 				{
 					hf = new Logic::HF();
@@ -337,6 +361,7 @@ namespace PPTX
 		pWriter->Write(transition);
 		pWriter->Write(timing);
 		pWriter->Write(hf);
+		kept.WriteExtLst(pWriter);
 
 		pWriter->EndNode(_T("p:sldLayout"));
 	}

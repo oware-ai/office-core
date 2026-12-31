@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "StructuredStorageReader.h"
@@ -62,6 +67,7 @@
 #include "FieldCharacter.h"
 #include "IVisitable.h"
 
+#include "../Common/Base/XmlTools.h"
 #include "../../Common/MS-LCID.h"
 #include "../../Common/cfcpp/compoundfile.h"
 
@@ -94,6 +100,7 @@ namespace DocFileFormat
 		friend class OpenXmlPackage;
 		friend class TextboxMapping;
 		friend class SettingsMapping;
+		friend class ExtraPartsMapping;
 		friend class WordprocessingDocument;
 	public:
 
@@ -109,6 +116,9 @@ namespace DocFileFormat
 		int		nDocumentCodePageInfo;
 
 		bool bErrorFile = false;
+
+		// The id, author and date of a tracked change
+		void AppendRevision(XMLTools::XMLElement& element, short author, const DateAndTime& date);
 
 		inline StructuredStorageReader* GetStorage() const
 		{
@@ -149,6 +159,13 @@ namespace DocFileFormat
 				return fc;
 			}
 		}
+		/// The bytes of a part of the table stream, false if the file doesn't have it
+		bool ReadTableData(unsigned int nOffset, unsigned int nSize, std::vector<unsigned char>& arData) const;
+
+		inline bool HasEndnotesPart() const
+		{
+			return FIB->m_RgLw97.ccpEdn > 0 || (headerAndFooterTable && (headerAndFooterTable->GetNoteStory(3) || headerAndFooterTable->GetNoteStory(4)));
+		}
 		inline int GetCharSize(int cp)
 		{
 			if (!FIB->m_FibBase.fComplex || !m_PieceTable) return 1;
@@ -172,7 +189,10 @@ namespace DocFileFormat
 		std::vector<wchar_t>* GetChars(int fcStart, int fcEnd, int cp);
 
 		std::vector<int>* GetFileCharacterPositions(int fcMin, int fcMax);
-		std::vector<CharacterPropertyExceptions*>* GetCharacterPropertyExceptions(int fcMin, int fcMax);
+		std::vector<CharacterPropertyExceptions*>* GetCharacterPropertyExceptions(int fcMin, int fcMax, int cp = -1);
+
+		// The mark at the end of the paragraph a character is in, -1 if there is none
+		int GetParagraphMark(int cp);
 
 		void Clear();
 
@@ -185,6 +205,7 @@ namespace DocFileFormat
 		int						m_nUserLCID;
 		std::wstring			m_sXmlApp;
 		std::wstring			m_sXmlCore;
+		std::wstring			m_sXmlCustom;
 
 		POLE::Stream* WordDocumentStream;	// The stream "WordDocument"		
 		POLE::Stream* TableStream;			// The stream "0Table" or "1Table"	
@@ -198,6 +219,7 @@ namespace DocFileFormat
 		std::map<int, ParagraphPropertyExceptions*>* AllPapx;		// The value is the PAPX that formats the paragraph.
 		std::map<int, SectionPropertyExceptions*>* AllSepx;		// The value is the SEPX that formats the section.
 		std::vector<int>* AllPapxVector;// A vector to quick find in AllPapx
+		std::vector<int> m_arParagraphMarks;// see GetParagraphMark
 
 		std::map<int, int> PictureBulletsCPsMap;
 
@@ -228,6 +250,7 @@ namespace DocFileFormat
 		OfficeArtContent* officeArtContent;		// info about the drawings in the document.
 
 		StringTable<WideString>* RevisionAuthorTable;
+		int RevisionId = 0; // of the last tracked change that was written
 		StringTable<FontFamilyName>* FontTable;		// A list of all font names, used in the doucument
 		StringTable<WideString>* BookmarkNames;
 		StringTable<WideString>* AutoTextNames;

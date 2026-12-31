@@ -246,6 +246,7 @@ public:
 
 	void set_app_content(const std::wstring & content);
 	void set_core_content(const std::wstring & content);
+	void set_custom_content(const std::wstring & content);
 
 	virtual void write(const std::wstring & RootPath);
 
@@ -255,6 +256,7 @@ private:
 
 	std::wstring core_content_;
 	std::wstring app_content_;
+	std::wstring custom_content_;
 };
 class document : public element
 {

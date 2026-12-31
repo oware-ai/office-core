@@ -33,9 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PIVOTCACHEDEFINITION.h"
 #include "PIVOTCACHE.h"
 #include "SXSRC.h"
+#include "../Biff_records/SXAddl.h"
+#include "../../Auxiliary/HelpFunc.h"
 #include "SXADDLCACHE.h"
 #include "FDB.h"
 #include "DBQUERY.h"
@@ -116,6 +123,16 @@ const bool PIVOTCACHEDEFINITION::saveContent(BinProcessor& proc)
     return true;
 }
 
+// a cache can be kept without the values, they are then read from the source again
+static bool without_records(PIVOTCACHE* cache, bool sql)
+{
+	if (!cache->m_arDBB.empty()) return false;
+	if (sql) return true;
+
+	SXDB* db = dynamic_cast<SXDB*>(cache->m_SXDB.get());
+	return db && !db->fSaveData;
+}
+
 int PIVOTCACHEDEFINITION::serialize_definitions(std::wostream & strm)
 {
 	SXStreamID* streamId = dynamic_cast<SXStreamID*>(m_SXStreamID.get());
@@ -158,7 +175,7 @@ int PIVOTCACHEDEFINITION::serialize_definitions(std::wostream & strm)
 			CP_XML_ATTR(L"xmlns", L"http://schemas.openxmlformats.org/spreadsheetml/2006/main");
             CP_XML_ATTR(L"xmlns:r", L"http://schemas.openxmlformats.org/officeDocument/2006/relationships");
 		
-			if (pivot_cache->m_arDBB.empty() && bSql)
+			if (without_records(pivot_cache, bSql))
 			{
 				CP_XML_ATTR(L"saveData", 0);
 			}
@@ -166,9 +183,57 @@ int PIVOTCACHEDEFINITION::serialize_definitions(std::wostream & strm)
 			{
 				CP_XML_ATTR(L"r:id", L"rId1" );
 			}
-			CP_XML_ATTR(L"enableRefresh",	1);
-			CP_XML_ATTR(L"refreshedBy",		db->rgb.value());
-			CP_XML_ATTR(L"refreshedDate",	db_ex->numDate.data.value);
+
+			SXAddl_SXCCache_SXDVer10Info*		info10 = NULL;
+			SXAddl_SXCCache_SXDVerSXMacro*		created = NULL;
+			SXAddl_SXCCache_SXDInvRefreshReal*	refresh = NULL;
+			SXAddl_SXCCache_SXDInfo12*			info12 = NULL;
+
+			SXADDLCACHE* added = dynamic_cast<SXADDLCACHE*>(m_SXADDLCACHE.get());
+			if (added && !added->content.empty())
+			{
+				for (const BiffStructurePtr& element : added->content.front().elements)
+				{
+					if (!info10)	info10	= dynamic_cast<SXAddl_SXCCache_SXDVer10Info*>(element.get());
+					if (!created)	created	= dynamic_cast<SXAddl_SXCCache_SXDVerSXMacro*>(element.get());
+					if (!refresh)	refresh	= dynamic_cast<SXAddl_SXCCache_SXDInvRefreshReal*>(element.get());
+					if (!info12)	info12	= dynamic_cast<SXAddl_SXCCache_SXDInfo12*>(element.get());
+				}
+			}
+			// newer programs keep both here, and mark the cache as damaged for older ones
+			if (refresh ? refresh->fInvalid : (db->fInvalid && !(created && created->dwVer >= 3)))
+				CP_XML_ATTR(L"invalid", 1);
+			if (!(refresh ? refresh->fEnableRefresh : db->fEnableRefresh))
+				CP_XML_ATTR(L"enableRefresh", 0);
+
+			if (db->fRefreshOnLoad)		CP_XML_ATTR(L"refreshOnLoad", 1);
+			if (db->fOptimizeCache)		CP_XML_ATTR(L"optimizeMemory", 1);
+			if (db->fBackgroundQuery)	CP_XML_ATTR(L"backgroundQuery", 1);
+
+			if (!db->rgb.value().empty())
+				CP_XML_ATTR(L"refreshedBy",		db->rgb.value());
+			CP_XML_ATTR(L"refreshedDate",	STR::double2short(db_ex->numDate.data.value));
+
+			if (created)
+			{
+				CP_XML_ATTR(L"createdVersion", (int)created->dwVer);
+				if (created->dwVer < 3)
+					CP_XML_ATTR(L"upgradeOnRefresh", 1);
+			}
+			if (info10)
+			{
+				if (info10->bVerCacheLastRefresh != 0xff)
+					CP_XML_ATTR(L"refreshedVersion", (int)info10->bVerCacheLastRefresh);
+				if (info10->bVerCacheRefreshableMin != 0 && info10->bVerCacheRefreshableMin != 0xff)
+					CP_XML_ATTR(L"minRefreshableVersion", (int)info10->bVerCacheRefreshableMin);
+				if (info10->citmGhostMax >= 0)
+					CP_XML_ATTR(L"missingItemsLimit", info10->citmGhostMax);
+			}
+			if (bOLAP && info12)
+			{
+				if (info12->fSrvSupportSubQuery)	CP_XML_ATTR(L"supportSubquery", 1);
+				if (info12->fSrvSupportAttribDrill)	CP_XML_ATTR(L"supportAdvancedDrill", 1);
+			}
 			CP_XML_ATTR(L"recordCount",		db->crdbdb);
 
 			if (src)
@@ -237,7 +302,7 @@ int PIVOTCACHEDEFINITION::serialize_records(std::wostream & strm)
 	SXSRC* src = dynamic_cast<SXSRC*>(m_SXSRC.get());
 	bool bSql = src ? src->bSql : false;
 
-	if (pivot_cache->m_arDBB.empty() && bSql) return 0;
+	if (without_records(pivot_cache, bSql)) return 0;
 
 	CP_XML_WRITER(strm)
 	{

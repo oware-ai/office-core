@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include "Structures.h"
 #include "Layout.h"
@@ -84,8 +89,15 @@ public:
     bool							m_bHasFooter;
 
     int								m_nFormatDate;//1- current, 2 - user
+    int								m_nDateFormat = 0; // of a current date
 
     vector_string					m_PlaceholdersReplaceString[3]; //0-dates, 1 - headers, 2 - footers
+
+    // the parts of a newer PowerPoint, only if they still match the old records
+    RoundTripPart                   m_oRoundTripTheme;
+    RoundTripPart                   m_oRoundTripStyles;
+    std::wstring                    m_sRoundTripClrMap;
+    int                             m_nHeaderFooterDefaults = -1; // 1: date, 2: footer, 4: header, 8: slide number, -1: unknown
 
     std::vector<CBulletAutoNum>     m_arBullet;
     bool m_wasBulletStart;

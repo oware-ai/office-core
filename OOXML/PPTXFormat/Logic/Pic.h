@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "./../WrapperWritingElement.h"
@@ -39,6 +44,8 @@
 #include "Fills/BlipFill.h"
 #include "SpPr.h"
 #include "ShapeStyle.h"
+#include "../KeptMedia.h"
+#include "../KeptObject.h"
 
 namespace OOX
 {
@@ -77,6 +84,10 @@ namespace PPTX
 			virtual void FillParentPointersForChilds();
 			
 			bool isValid();
+			void setLink(bool bAutoUpdate);
+			// What only presentations have. The editor keeps it with the picture
+			void PropertiesToPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
+			void PropertiesFromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 			
 			smart_ptr<OOX::OleObject>	GetOleObject(const OOX::RId& oRId, OOX::IFileContainer* pRels)const;
 			std::wstring				GetOleData	(const std::wstring& sFilePath)const;
@@ -98,6 +109,9 @@ namespace PPTX
 			nullable_int						m_oDyaOrig;
 			nullable_bool						m_oShowAsIcon;
 			nullable_string						m_oName;
+			nullable_string						m_oFollowColorScheme;
+			nullable_int						m_oImgW; // m_oDxaOrig and m_oDyaOrig in EMU
+			nullable_int						m_oImgH;
 			nullable_bool						m_oMoveWithCells;
 			nullable_bool						m_oSizeWithCells;
 
@@ -130,6 +144,7 @@ namespace PPTX
 			virtual void GetRect(Aggplus::RECT& pRect)const;
 			
 			virtual std::wstring GetFullPicName()const;
+			const Ext* GetMediaExtension() const;
 			smart_ptr<OOX::File> GetMediaLink(NSBinPptxRW::CBinaryFileWriter* pWriter = NULL)const;
 			
 			DWORD GetFill(UniFill& fill)const;
@@ -161,6 +176,8 @@ namespace PPTX
 			nullable_string			macro;
 			//internal
 			nullable<COLEObject>	oleObject; 
+			CKeptObject				keptObject; // what this is the picture of
+			CKeptMedia				keptMedia; // settings of the video or sound
 
 			std::wstring			m_namespace;
 			nullable_string			m_sClientDataXml;

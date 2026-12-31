@@ -38,7 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
-#include "math.h"
+#include <cmath>
 #include "../Base/Unit.h"
 #include "./SimpleTypes_Base.h"
 #include <boost/lexical_cast.hpp>
@@ -309,11 +309,11 @@ namespace SimpleTypes
 	}
 	__int64 CEmu::ToEmu()
 	{
-		return  (__int64)Pt_To_Emu(m_dValue);
+		return  std::llround(Pt_To_Emu(m_dValue));
 	}
 	long CEmu::ToPx()
 	{
-		return  (long)Pt_To_Px(m_dValue);
+		return  std::lround(Pt_To_Px(m_dValue));
 	}
 
 	double CEmu::GetValue () const

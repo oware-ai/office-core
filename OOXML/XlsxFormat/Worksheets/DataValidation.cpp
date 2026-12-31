@@ -199,30 +199,38 @@ xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">");
 			}
 			writer.WriteString(L"</" + node_name + L">");
 		}
+		// True if the formula refers to a sheet by its name. Text and errors like #REF! can have the same character
+		static bool HasSheetName(const std::wstring& sFormula)
+		{
+			wchar_t nQuote = 0; // of text or of the name of a sheet
+			bool bError = false;
+			for (const wchar_t c : sFormula)
+			{
+				if (0 != nQuote)
+				{
+					if (c == nQuote)
+						nQuote = 0;
+				}
+				else if (L'"' == c || L'\'' == c)
+					nQuote = c;
+				else if (L'!' == c)
+				{
+					if (!bError)
+						return true;
+					bError = false;
+				}
+				else
+					bError = L'#' == c || (bError && (L'/' == c || L'0' == c || (L'A' <= c && c <= L'Z')));
+			}
+			return false;
+		}
+		// Only references to other sheets need the extension of the sheet, which many programs don't read
 		bool CDataValidation::IsExtended()
 		{
 			if (m_oList.IsInit()) return false;
 
-			bool result1 = true, result2 = true;
-			if (m_oFormula1.IsInit())
-			{
-				if (m_oFormula1->m_sText.find(L"!") != std::wstring::npos && m_oFormula1->m_sText != L"#REF!")
-					result1 = false;
-
-				//if ((m_oFormula1->m_sText.size() > 2) && (m_oFormula1->m_sText[0] == L'\"' && m_oFormula1->m_sText.back() == L'\"'))
-				//	result1 = false;
-			}else result1 = false;
-
-			if (m_oFormula2.IsInit())
-			{
-				if (m_oFormula2->m_sText.find(L"!") != std::wstring::npos && m_oFormula2->m_sText != L"#REF!")
-					result2 = false;
-
-				//if ((m_oFormula2->m_sText.size() > 2) && (m_oFormula2->m_sText[0] == L'\"' && m_oFormula2->m_sText.back() == L'\"'))
-				//	result2 = false;
-			}else result2 = false;
-
-			return result1 || result2;
+			return (m_oFormula1.IsInit() && HasSheetName(m_oFormula1->m_sText))
+				|| (m_oFormula2.IsInit() && HasSheetName(m_oFormula2->m_sText));
 		}
 		XLS::BaseObjectPtr CDataValidation::toBin()
 		{

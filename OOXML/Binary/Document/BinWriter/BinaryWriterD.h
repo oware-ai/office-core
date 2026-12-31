@@ -109,6 +109,9 @@ namespace BinDocxRW
 		std::wstring AddEmbeddedStyle(const std::wstring & styleId);
 
 		bool bWriteAlternative = false;
+
+		// If set, gets the stream position of every numbering id that is written
+		std::vector<_UINT32>*	m_pNumIdPositions = nullptr;
 	};
 	class ParamsDocumentWriter
 	{
@@ -352,6 +355,7 @@ namespace BinDocxRW
 		template<typename T> void WriteMoveRangeEnd(const T& elem);
 		void WriteComment(OOX::EElementType eType, nullable<SimpleTypes::CDecimalNumber>& oId);
 		void WriteFldChar(OOX::Logic::CFldChar* pFldChar);
+	bool WriteDateBlock(OOX::EElementType type);
 		void WritePermission(unsigned char type, OOX::Logic::CPermStart* pPerm);
 		void WritePermission(unsigned char type, OOX::Logic::CPermEnd* pPerm);
 		void WriteFldSimple(OOX::Logic::CFldSimple* pFldSimple);
@@ -365,8 +369,11 @@ namespace BinDocxRW
 		void WriteBookmarkStart(const OOX::Logic::CBookmarkStart& oBookmarkStart);
 		void WriteBookmarkEnd(const OOX::Logic::CBookmarkEnd& oBookmarkEnd);
 		void WriteHyperlink(OOX::Logic::CHyperlink* pHyperlink);
-		void WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink);
+		void WriteSubDocument(const OOX::Logic::CSubDoc& oSubDoc);
+	void WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink);
 		void WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink = false, bool bMathRun = false);
+		void WriteDirection(const std::vector<OOX::WritingElement*>& arrItems, wchar_t cStart, bool bHyperlink);
+		void WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink);
 		void WriteMathArgNodes(const std::vector<OOX::WritingElement*>& arrItems);
 		void WriteMathRunContent(OOX::Logic::CMRun* pMRun);
 		void WriteMathAccPr(const OOX::Logic::CAccPr &pAccPr);

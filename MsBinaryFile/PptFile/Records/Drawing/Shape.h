@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../Reader/Records.h"
@@ -39,6 +44,19 @@
 
 namespace PPT
 {
+// The shapes that a connector is glued to
+class CRecordConnectorRule : public CUnknownRecord
+{
+public:
+	UINT m_nStartID     = 0;
+	UINT m_nEndID       = 0;
+	UINT m_nConnectorID = 0;
+	UINT m_nStartSite   = 0xFFFFFFFF;
+	UINT m_nEndSite     = 0xFFFFFFFF;
+
+	virtual void ReadFromStream(SRecordHeader & oHeader, POLE::Stream* pStream);
+};
+
 class CRecordShape : public CUnknownRecord
 {
 public:

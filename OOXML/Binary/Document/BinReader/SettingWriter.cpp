@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SettingWriter.h"
+#include "../BinWriter/KeptSettings.h"
 
 namespace Writers
 {
@@ -42,15 +48,27 @@ namespace Writers
 	}
 	void SettingWriter::Write(bool bGlossary)
 	{
-		OOX::CPath filePath = m_sDir + FILE_SEPARATOR_STR + L"word" + (bGlossary ? (FILE_SEPARATOR_STR + std::wstring(L"glossary")) : L"") + FILE_SEPARATOR_STR + L"settings.xml";
-
 		NSFile::CFileBinary oFile;
-		oFile.CreateFileW(filePath.GetPath());
-		oFile.WriteStringUTF8(m_oSettingWriter.GetData());
+		oFile.CreateFileW(GetPath(bGlossary));
+		oFile.WriteStringUTF8(BinDocxRW::KeptSettings::MergeSettings(m_oSettingWriter.GetData(), m_sKept));
 		oFile.CloseFile();
 	}
 	void SettingWriter::AddSetting(std::wstring sSetting)
 	{
 		m_oSettingWriter.WriteString(sSetting);
+	}
+	void SettingWriter::SetKept(const std::wstring& sKept, const std::wstring& sMediaDir)
+	{
+		m_sMediaDir = sMediaDir;
+		m_sKept = sKept;
+	}
+	std::vector<std::wstring> SettingWriter::WriteRels(bool bGlossary)
+	{
+		return BinDocxRW::KeptSettings::WriteRels(GetPath(bGlossary), m_sKept, m_sMediaDir);
+	}
+	std::wstring SettingWriter::GetPath(bool bGlossary) const
+	{
+		OOX::CPath filePath = m_sDir + FILE_SEPARATOR_STR + L"word" + (bGlossary ? (FILE_SEPARATOR_STR + std::wstring(L"glossary")) : L"") + FILE_SEPARATOR_STR + L"settings.xml";
+		return filePath.GetPath();
 	}
 }

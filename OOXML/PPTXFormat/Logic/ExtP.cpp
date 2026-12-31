@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "ExtP.h"
 
 namespace PPTX
@@ -112,6 +117,15 @@ namespace PPTX
 					if (L"media" == strName)
 					{
 						link_media = oNode.GetAttribute(L"r:embed");
+						if (link_media->get().empty())
+						{
+							link_media = oNode.GetAttribute(L"r:link");
+							link_outside = true;
+						}
+						std::vector<XmlUtils::CXmlNode> oSettings;
+						oNode.GetNodes(L"*", oSettings);
+						for (XmlUtils::CXmlNode& oSetting : oSettings)
+							media_settings += oSetting.GetXml();
 
 						XmlUtils::CXmlNode trim = oNode.ReadNodeNoNS(L"trim");
 						if (trim.IsValid())
@@ -171,8 +185,10 @@ namespace PPTX
 							pWriter->WriteAttribute(L"xmlns:wp15", std::wstring(L"http://schemas.microsoft.com/office/word/2012/wordprocessingDrawing"));
 						else
 							pWriter->WriteAttribute(L"xmlns:p14", std::wstring(L"http://schemas.microsoft.com/office/powerpoint/2010/main"));
-						pWriter->WriteAttribute(L"r:embed", link_media->get());
+						pWriter->WriteAttribute(link_outside ? L"r:link" : L"r:embed", link_media->get());
 						pWriter->EndAttributes();
+						if (L"p14" == namespace_link)
+							pWriter->WriteString(media_settings);
 					pWriter->EndNode(namespace_link + L":media");
 				pWriter->EndNode(namespace_ext + L":ext");
 			}

@@ -92,6 +92,7 @@ int RK::serialize(std::wostream & stream)
 		CP_XML_NODE(L"c")
 		{
 			CP_XML_ATTR(L"r", ref);
+			if (global_info_->ShowsPhonetic(cell.getLocation())) CP_XML_ATTR(L"ph", true);
 
 			if (cell.ixfe >= global_info_->cellStyleXfs_count)
 			{

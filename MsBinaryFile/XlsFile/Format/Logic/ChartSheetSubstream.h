@@ -32,11 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "CommonSubstream.h"
 
-#include <unordered_map>
+#include <map>
 
 namespace XLS
 {;
@@ -44,6 +49,9 @@ namespace XLS
 class CHARTFORMATS;
 class SERIESDATA;
 class CRT;
+class SERIESFORMAT;
+class AXISPARENT;
+class ATTACHEDLABEL;
 
 class ChartSheetSubstream;
 typedef boost::shared_ptr<ChartSheetSubstream>	ChartSheetSubstreamPtr;
@@ -70,6 +78,12 @@ public:
 	int serialize_3D		(std::wostream & _stream);
 	
 	int serialize_scatter_style(std::wostream & _stream, CRT *crt);
+	void serialize_radar_style(std::wostream & _stream, CRT *crt, const std::vector<int> & series);
+
+	void serialize_trendlines	(std::wostream & _stream, SERIESFORMAT* series);
+	void serialize_err_bars		(std::wostream & _stream, SERIESFORMAT* series);
+	void serialize_no_labels	(std::wostream & _stream);
+	void serialize_label		(std::wostream & _stream, ATTACHEDLABEL* label, CRT *crt, bool point);
 
 	static const ElementType	type = typeChartSheetSubstream;
 
@@ -91,7 +105,12 @@ private:
 	void recalc(CHARTFORMATS*	charts);
 	void recalc(SERIESDATA*		data);
 
-	std::unordered_map<int, std::vector<int>> m_mapTypeChart;
+	// The axes need to know what they show
+	void set_axes_data(AXISPARENT* parent, AXISPARENT* owner);
+	// The shape of the bars of the whole group, and of its series
+	std::wstring get_bar_shapes(CRT* crt, const std::vector<int> & series, std::vector<std::wstring> & series_shapes);
+
+	std::map<int, std::vector<int>> m_mapTypeChart;
 };
 
 } // namespace XLS

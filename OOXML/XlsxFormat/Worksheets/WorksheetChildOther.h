@@ -448,6 +448,7 @@ namespace OOX
 				nullable<SimpleTypes::COnOff>						m_oShowRuler;
 				nullable<SimpleTypes::COnOff>						m_oShowWhiteSpace;
 				nullable<SimpleTypes::COnOff>						m_oShowZeros;
+				nullable<SimpleTypes::COnOff>						m_oZoomToFit; // only read, see ChartSheetXml.h
 				nullable<SimpleTypes::COnOff>						m_oTabSelected;
 				nullable_string										m_oTopLeftCell;
 				nullable<SimpleTypes::Spreadsheet::CSheetViewType>	m_oView;

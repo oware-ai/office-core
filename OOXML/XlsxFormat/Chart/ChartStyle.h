@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 //Generated code
 #pragma once
 
@@ -100,7 +105,15 @@ namespace ChartEx
 
 		nullable<OOX::Drawing::COfficeArtExtensionList> m_extLst;
 
+		// The attributes mods of the entry and of lnRef, fillRef, effectRef and fontRef, one line for each. Empty if there are none
+		std::wstring getMods() const;
+		void setMods(const std::wstring& mods);
+
 	private:
+		void readMods(XmlUtils::CXmlLiteReader& oReader, size_t index);
+		std::wstring addMods(const std::wstring& xml, size_t index) const;
+
+		std::vector<std::wstring> m_mods = std::vector<std::wstring>(5);
 		std::wstring m_name;
 	};
 

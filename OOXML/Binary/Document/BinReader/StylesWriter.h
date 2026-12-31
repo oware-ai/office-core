@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../Sheets/Common/Common.h"
@@ -53,6 +58,11 @@ namespace Writers
 		NSStringUtils::CStringBuilder	m_rPrDefault;
 		NSStringUtils::CStringBuilder	m_pPrDefault;
 		int								m_nVersion;
+		// The styles Word uses for comments, empty when the document doesn't have them
+		std::wstring					m_sCommentTextId;
+		std::wstring					m_sCommentReferenceId;
+		// See KeptSettings.h
+		std::wstring					m_sKept;
 
 		StylesWriter(std::wstring sDir, int nVersion);
 

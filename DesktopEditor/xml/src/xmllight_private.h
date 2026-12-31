@@ -129,6 +129,10 @@ namespace XmlUtils
         {
             return (NULL != reader);
         }
+        inline bool HasError()
+        {
+            return IsValid() && XML_TEXTREADER_MODE_ERROR == xmlTextReaderReadState(reader);
+        }
 
         inline bool FromFile(const wchar_t* sFilePath)
         {

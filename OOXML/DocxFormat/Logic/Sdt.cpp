@@ -455,8 +455,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CCommentRangeEnd, oItem)
 						else if ( L"w:commentRangeStart" == sName )
 							AssignPtrXmlContent(pItem, CCommentRangeStart, oItem)
-						//else if ( L"w:customXml" == sName )
-						//	pItem = new CCustomXml( oItem );
+						else if ( L"w:customXml" == sName )
+							AssignPtrXmlContent(pItem, CSmartTag, oItem)
 						else if ( L"w:customXmlDelRangeEnd" == sName )
 							AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oItem)
 						else if ( L"w:customXmlDelRangeStart" == sName )
@@ -513,8 +513,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CSdt, oItem)
 						else if ( L"w:smartTag" == sName )
 							AssignPtrXmlContent(pItem, CSmartTag, oItem)
-						//else if ( L"w:subDoc" == sName )
-						//	pItem = new CSubDoc( oItem );
+						else if ( L"w:subDoc" == sName )
+							AssignPtrXmlContent(pItem, CSubDoc, oItem)
 						else if ( L"w:tbl" == sName )
 							AssignPtrXmlContent(pItem, CTbl, oItem)
 						else if ( L"w:tc" == sName )
@@ -553,8 +553,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( L"w:commentRangeStart" == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( L"w:customXml" == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( L"w:customXml" == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( L"w:customXmlDelRangeEnd" == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( L"w:customXmlDelRangeStart" == sName )
@@ -617,8 +617,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( L"w:smartTag" == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( L"w:subDoc" == sName )
-				//	pItem = new CSubDoc( document );
+				else if ( L"w:subDoc" == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 				else if ( L"w:tbl" == sName )
 					AssignPtrXmlContent(pItem, CTbl, oReader)
 				else if ( L"w:tc" == sName )
@@ -964,7 +964,7 @@ namespace OOX
 			WritingElement_ReadNode( oNode, oChild, L"w:calendar",          m_oCalendar );
 			WritingElement_ReadNode( oNode, oChild, L"w:dateFormat",        m_oDateFormat );
 			WritingElement_ReadNode( oNode, oChild, L"w:lid",               m_oLid );
-			WritingElement_ReadNode( oNode, oChild, L"w:storeMappedDateAs", m_oStoreMappedDateAs );
+			WritingElement_ReadNode( oNode, oChild, L"w:storeMappedDataAs", m_oStoreMappedDateAs );
 		}
 		void CDate::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -983,7 +983,7 @@ namespace OOX
 					m_oDateFormat = oReader;
 				else if ( L"w:lid" == sName )
 					m_oLid = oReader;
-				else if ( L"w:storeMappedDateAs" == sName )
+				else if ( L"w:storeMappedDataAs" == sName )
 					m_oStoreMappedDateAs = oReader;
 			}
 		}
@@ -1000,10 +1000,10 @@ namespace OOX
 			else
 				sResult = L"<w:date>";
 
-			WritingElement_WriteNode_1( L"<w:calendar ",          m_oCalendar );
 			WritingElement_WriteNode_1( L"<w:dateFormat ",        m_oDateFormat );
 			WritingElement_WriteNode_1( L"<w:lid ",               m_oLid );
-			WritingElement_WriteNode_1( L"<w:storeMappedDateAs ", m_oStoreMappedDateAs );
+			WritingElement_WriteNode_1( L"<w:storeMappedDataAs ", m_oStoreMappedDateAs );
+			WritingElement_WriteNode_1( L"<w:calendar ",          m_oCalendar );
 
 			sResult += L"</w:date>";
 
@@ -1539,10 +1539,9 @@ namespace OOX
 			WritingElement_WriteNode_1(L"<w15:appearance ", m_oAppearance);
 			WritingElement_WriteNode_1(L"<w15:color ", m_oColor);
 			WritingElement_WriteNode_1(L"<w:id ", m_oId);
-			WritingElement_WriteNode_1(L"<w:label ", m_oLabel);
-			WritingElement_WriteNode_1(L"<w:tabIndex ", m_oTabIndex);
 			WritingElement_WriteNode_1(L"<w:lock ", m_oLock);
 			WritingElement_WriteNode_2(m_oPlaceHolder);
+			WritingElement_WriteNode_1(L"<w:temporary ", m_oTemporary);
 			WritingElement_WriteNode_1(L"<w:showingPlcHdr ", m_oShowingPlcHdr);
 
 			if (m_oDataBinding.IsInit())
@@ -1556,10 +1555,10 @@ namespace OOX
 					WritingElement_WriteNode_1(L"<w:dataBinding", m_oDataBinding);
 				}
 			}
+			WritingElement_WriteNode_1(L"<w:label ", m_oLabel);
+			WritingElement_WriteNode_1(L"<w:tabIndex ", m_oTabIndex);
 			if (m_oRepeatingSection.IsInit()) sResult += L"<w15:repeatingSection/>";
 			else if (m_oRepeatingSectionItem.IsInit()) sResult += L"<w15:repeatingSectionItem/>";
-
-			WritingElement_WriteNode_1(L"<w:temporary ", m_oTemporary);
 
 			switch (m_eType)
 			{

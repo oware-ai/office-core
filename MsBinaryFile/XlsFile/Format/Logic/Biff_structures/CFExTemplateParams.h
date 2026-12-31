@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -123,6 +128,15 @@ public:
 		CFExAveragesTemplateParams averages;
 		CFExDefaultTemplateParams defaults;
 	} data;
+
+	// The rule as it was chosen, which its formula is only a stand-in for
+	struct Rule
+	{
+		std::wstring										type;
+		std::vector<std::pair<std::wstring, std::wstring>>	attributes;
+		bool												withFormula = true;
+	};
+	bool getRule(_UINT16 icfTemplate, const std::wstring & formula, Rule & rule) const;
 };
 #pragma pack()
 

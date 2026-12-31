@@ -80,6 +80,7 @@
 #include "../Format/odt_conversion_context.h"
 
 #include "../Format/odf_text_context.h"
+#include "../Format/paragraph_elements.h"
 #include "../Format/odf_drawing_context.h"
 #include "../Format/draw_frame.h"
 
@@ -100,6 +101,33 @@ using namespace cpdoccore;
 
 namespace Oox2Odf
 {
+
+	// Adds to refs a copy of each reference in from whose type (default, even or first page) refs does not have yet.
+	// A section may list a type twice; the last one counts (as in set_hdr_ftr_ref), so walk from the end.
+	void add_missing_hf_refs(std::vector<nullable<ComplexTypes::Word::CHdrFtrRef>>& refs,
+		const std::vector<nullable<ComplexTypes::Word::CHdrFtrRef>>& from)
+	{
+		for (size_t i = from.size(); i-- > 0;)
+		{
+			if (false == from[i].IsInit()) continue;
+
+			const int type = from[i]->m_oType.IsInit() ? from[i]->m_oType->GetValue() : 0;
+
+			bool present = false;
+			for (size_t j = 0; j < refs.size() && !present; j++)
+			{
+				present = refs[j].IsInit() && (refs[j]->m_oType.IsInit() ? refs[j]->m_oType->GetValue() : 0) == type;
+			}
+			if (present) continue;
+
+			nullable<ComplexTypes::Word::CHdrFtrRef> ref; ref.Init();
+
+			ref->m_oId = from[i]->m_oId;
+			ref->m_oType = from[i]->m_oType;
+
+			refs.push_back(ref);
+		}
+	}
 
 	bool compare (OOX::Logic::CSectionProperty* props1, OOX::Logic::CSectionProperty* props2)
 	{
@@ -267,6 +295,18 @@ bool DocxConverter::convertDocument()
 	convert_lists_styles();
 	convert_styles();
 
+	// Text boxes and pictures name "Frame" and "Graphics" as their parent styles. Both are written with the
+	// document defaults; a document without styles or defaults needs them too, or a reader falls back to its own
+	// "Frame" style (LibreOffice's has a border).
+	for (const wchar_t* name : {L"Frame", L"Graphics"})
+	{
+		odf_writer::style* existing = nullptr;
+		if (odt_context->styles_context()->find_odf_style(name, odf_types::style_family::Graphic, existing))
+			continue;
+		odt_context->styles_context()->create_style(name, odf_types::style_family::Graphic, false, true);
+		odt_context->styles_context()->last_state()->get_graphic_properties();
+	}
+
 	convert_settings(); 
 	convert_meta(app, core);
 	convert_customs(docx_document);
@@ -348,6 +388,26 @@ void DocxConverter::convert_document()
 
 		sections.push_back(section);
 	}					
+	// Decide which continuous sections keep the page before the body section borrows headers and footers below:
+	// keeps_page() looks at the section's own references, and borrowed ones must not start a new page.
+	for (size_t i = 1; i < sections.size(); ++i)
+	{
+		sections[i].bKeepPage = sections[i].bContinue && keeps_page(sections[i - 1].props, sections[i].props);
+	}
+	// The body section is converted first, as the Standard page. Where it has no header or footer of a type, Word
+	// uses the one of the closest earlier section that has it (ECMA-376 17.10.5). Add those for this conversion only,
+	// so the sections keep their own references for the rest of the document.
+	OOX::Logic::CSectionProperty* body_props = doc->m_oSectPr.GetPointer();
+	const size_t body_headers = body_props ? body_props->m_arrHeaderReference.size() : 0;
+	const size_t body_footers = body_props ? body_props->m_arrFooterReference.size() : 0;
+
+	for (size_t sect = sections.size(); body_props && sect-- > 0;)
+	{
+		if (sections[sect].props == NULL || sections[sect].props == body_props) continue;
+
+		add_missing_hf_refs(body_props->m_arrHeaderReference, sections[sect].props->m_arrHeaderReference);
+		add_missing_hf_refs(body_props->m_arrFooterReference, sections[sect].props->m_arrFooterReference);
+	}
 //----------------------------------------------------------------------------------------------------------
 
 	for (size_t i = 0; i < sections.size(); ++i)
@@ -355,10 +415,17 @@ void DocxConverter::convert_document()
 		sections[i].bFirst = (i == 0);
 		sections[i].bTurnsPage = i > 0 && sections[i - 1].props && sections[i].props
 			&& is_landscape(sections[i - 1].props) != is_landscape(sections[i].props);
-		sections[i].bKeepPage = i > 0 && sections[i].bContinue && keeps_page(sections[i - 1].props, sections[i].props);
 	}
 
 	convert(doc->m_oSectPr.GetPointer(), false, L"Standard", true);
+
+	if (body_props)
+	{
+		body_props->m_arrHeaderReference.erase(body_props->m_arrHeaderReference.begin() + body_headers,
+			body_props->m_arrHeaderReference.end());
+		body_props->m_arrFooterReference.erase(body_props->m_arrFooterReference.begin() + body_footers,
+			body_props->m_arrFooterReference.end());
+	}
 
 	odt_context->text_context()->clear_params();
 
@@ -752,6 +819,139 @@ void DocxConverter::convert(OOX::WritingElement  *oox_unknown)
 	}
 }
 
+// True if a content control holds only run-level content (no paragraph, table, row or cell), so it sits inside a
+// paragraph.
+static bool sdt_content_is_inline(OOX::Logic::CSdtContent *oox_content)
+{
+	if (oox_content == nullptr) return true;
+
+	for (size_t i = 0; i < oox_content->m_arrItems.size(); ++i)
+	{
+		OOX::WritingElement *item = oox_content->m_arrItems[i];
+		if (item == nullptr) continue;
+
+		const OOX::EElementType type = item->getType();
+		if (type == OOX::et_w_p || type == OOX::et_w_tbl || type == OOX::et_w_tr || type == OOX::et_w_tc) return false;
+
+		if (type == OOX::et_w_sdt)
+		{
+			OOX::Logic::CSdt *sdt = dynamic_cast<OOX::Logic::CSdt*>(item);
+			if (sdt && false == sdt_content_is_inline(sdt->m_oSdtContent.GetPointer())) return false;
+		}
+	}
+	return true;
+}
+// The date of a date content control (w:fullDate, an xsd:dateTime) for text:date-value (an xsd:date or
+// xsd:dateTime): kept if it starts with YYYY-MM-DD and has only date and time characters after it, else empty.
+static std::wstring sdt_date_value(OOX::Logic::CSdtPr *oox_sdt_pr)
+{
+	if (oox_sdt_pr == nullptr || false == oox_sdt_pr->m_oDate.IsInit() ||
+		false == oox_sdt_pr->m_oDate->m_oFullDate.IsInit())
+		return L"";
+
+	const std::wstring value = oox_sdt_pr->m_oDate->m_oFullDate->ToString();
+	if (value.size() < 10 || value.size() > 64) return L"";
+
+	for (size_t i = 0; i < value.size(); ++i)
+	{
+		const wchar_t c = value[i];
+		const bool digit = (c >= L'0' && c <= L'9');
+
+		if (i == 4 || i == 7)
+		{
+			if (c != L'-') return L"";
+		}
+		else if (i < 10)
+		{
+			if (false == digit) return L"";
+		}
+		else if (false == digit && c != L'T' && c != L':' && c != L'.' && c != L'+' && c != L'-' && c != L'Z')
+		{
+			return L"";
+		}
+	}
+	return value;
+}
+// The text of the runs of an inline content control, also in nested controls, hyperlinks and tracked insertions, and
+// the properties of its first run that has some.
+static void sdt_inline_text(OOX::WritingElement *item, std::wstring &text, OOX::Logic::CRunProperty *&run_pr)
+{
+	if (item == nullptr) return;
+
+	switch (item->getType())
+	{
+		case OOX::et_w_t:
+		{
+			OOX::Logic::CText *t = dynamic_cast<OOX::Logic::CText*>(item);
+			if (t) text += t->m_sText;
+		}break;
+		case OOX::et_w_tab:
+		{
+			text += L"\t";
+		}break;
+		case OOX::et_w_r:
+		{
+			OOX::Logic::CRun *run = dynamic_cast<OOX::Logic::CRun*>(item);
+			if (run == nullptr) break;
+			if (run_pr == nullptr) run_pr = run->m_oRunProperty;
+			for (size_t i = 0; i < run->m_arrItems.size(); ++i)
+				sdt_inline_text(run->m_arrItems[i], text, run_pr);
+		}break;
+		case OOX::et_w_hyperlink:
+		{
+			OOX::Logic::CHyperlink *link = dynamic_cast<OOX::Logic::CHyperlink*>(item);
+			for (size_t i = 0; link && i < link->m_arrItems.size(); ++i)
+				sdt_inline_text(link->m_arrItems[i], text, run_pr);
+		}break;
+		case OOX::et_w_ins:	// a date picked with track changes on; deleted runs (w:del) are left out
+		{
+			OOX::Logic::CIns *ins = dynamic_cast<OOX::Logic::CIns*>(item);
+			for (size_t i = 0; ins && i < ins->m_arrItems.size(); ++i)
+				sdt_inline_text(ins->m_arrItems[i], text, run_pr);
+		}break;
+		case OOX::et_w_sdt:
+		{
+			OOX::Logic::CSdt *sdt = dynamic_cast<OOX::Logic::CSdt*>(item);
+			if (sdt == nullptr || false == sdt->m_oSdtContent.IsInit()) break;
+			for (size_t i = 0; i < sdt->m_oSdtContent->m_arrItems.size(); ++i)
+				sdt_inline_text(sdt->m_oSdtContent->m_arrItems[i], text, run_pr);
+		}break;
+		default:
+			break;
+	}
+}
+// A date control inside a paragraph as a fixed text:date with the control's text. ODF gives text:date text content
+// only, so the text goes straight into it, and the formatting of the first run goes on a span around it.
+void DocxConverter::convert_date_field(OOX::Logic::CSdt *oox_sdt)
+{
+	std::wstring text;
+	OOX::Logic::CRunProperty *run_pr = nullptr;
+	if (oox_sdt->m_oSdtContent.IsInit())
+	{
+		for (size_t i = 0; i < oox_sdt->m_oSdtContent->m_arrItems.size(); ++i)
+			sdt_inline_text(oox_sdt->m_oSdtContent->m_arrItems[i], text, run_pr);
+	}
+	if (run_pr)
+	{
+		odt_context->styles_context()->create_style(L"", odf_types::style_family::Text, true, false, -1);
+		convert(run_pr, odt_context->styles_context()->last_state()->get_text_properties());
+	}
+	odt_context->start_run(run_pr != nullptr);
+
+	odf_writer::odf_text_context *text_context = odt_context->text_context();
+	const bool in_field = text_context->in_field_;	// an outer field that writes no element keeps its state
+
+	odf_writer::office_element_ptr elm = text_context->start_field(odf_writer::fieldDateTime,
+		sdt_date_value(oox_sdt->m_oSdtPr.GetPointer()), L"");
+	odf_writer::text_date *date = dynamic_cast<odf_writer::text_date*>(elm.get());
+	if (date) date->common_field_fixed_attlist_.text_fixed_ = odf_types::Bool(true);	// the chosen date, not today's
+
+	odt_context->add_text_content(text);
+	if (elm) text_context->end_field();
+
+	text_context->in_field_ = in_field;
+	odt_context->end_run();
+}
 void DocxConverter::convert(OOX::Logic::CSdt *oox_sdt)
 {
 	if (oox_sdt == nullptr) return;
@@ -774,9 +974,23 @@ void DocxConverter::convert(OOX::Logic::CSdt *oox_sdt)
 				bField = true;
 				odt_context->start_field(false);
 			}break;
+			case OOX::Logic::sdttypeDate:
+			{
+				// A date control inside a paragraph without a w:id (what an ODF text:date is read as) becomes a fixed
+				// date field with the chosen date. As a form control its value would only be the display text, and
+				// in a header or footer the form would land in content.xml, away from its control in styles.xml, so
+				// the date would be lost. A date control with a w:id (an ODF form:date, or a Word date picker) stays
+				// a form control, so that it keeps its name and stays a control.
+				if (false == oox_sdt->m_oSdtPr->m_oId.IsInit() &&
+					sdt_content_is_inline(oox_sdt->m_oSdtContent.GetPointer()))
+				{
+					convert_date_field(oox_sdt);
+					return;
+				}
+			}
+			// fall through: a date control with a w:id or around paragraphs or table cells stays a form control
 			case OOX::Logic::sdttypeComboBox:
 			case OOX::Logic::sdttypeDropDownList:
-			case OOX::Logic::sdttypeDate:
 			case OOX::Logic::sdttypeCheckBox:
 			//case OOX::Logic::sdttypePicture:
 			//case OOX::Logic::sdttypeEquation:
@@ -1359,18 +1573,11 @@ void DocxConverter::convert(OOX::Logic::CRun *oox_run)//wordprocessing 22.1.2.87
 				OOX::Logic::CBr* pBr= dynamic_cast<OOX::Logic::CBr*>(oox_run->m_arrItems[i]);
 				if (pBr)
 				{
-					int type = pBr->m_oType.m_eValue != 0 ? pBr->m_oType.GetValue() : 2;
+					// brtypeColumn is 0; a w:br without w:type is already read as brtypeTextWrapping
+					int type = pBr->m_oType.GetValue();
 
-					// check bug 55175
-					bool beforeAnyText = true; // check, maybe text was there already before break?
-					for (size_t j = 0; j < i; ++j)
-					{
-						if (oox_run->m_arrItems[j]->getType() == OOX::et_w_t)
-						{
-							beforeAnyText = false;
-							break;
-						}
-					}
+					// check bug 55175: was there text before the break, in this run or an earlier run of the paragraph?
+					const bool beforeAnyText = !odt_context->text_context()->paragraph_has_content();
 
 					if (beforeAnyText) // if there was no text, insert break
 					{
@@ -1384,7 +1591,9 @@ void DocxConverter::convert(OOX::Logic::CRun *oox_run)//wordprocessing 22.1.2.87
 						// a line break after text in the same run belongs where it is, not before the next paragraph
 						odt_context->text_context()->set_type_break(type, pBr->m_oClear.GetValue());
 					}
-					else
+					// a break in a header, note or text box is not carried to the body; a break after text in a table cell
+					// is dropped, as in LibreOffice, instead of moving to the next cell or past the table
+					else if (!odt_context->is_child_text_context() && !in_table())
 					{
 						if( !odt_context->pendingBreakType ) // for bug when we have text and after conversion we have early break column (check bug 73365)
 						{
@@ -4018,6 +4227,9 @@ void DocxConverter::convert_settings()
 	odt_context->settings_context()->add_config_content_item(L"AddParaTableSpacing", L"boolean",
 		bAddParaTableSpacing ? L"true" : L"false");
 
+	// Always set: tracked changes with no text:track-changes attribute mean "recording on" in ODF.
+	odt_context->set_record_changes(settings && settings->m_oTrackRevisions.IsInit() && settings->m_oTrackRevisions->m_oVal.ToBool());
+
 	if (!settings) return;
 
 	// w:revisionView w:insDel="0": shown without the markup of tracked insertions and deletions
@@ -4853,6 +5065,15 @@ void DocxConverter::convert(OOX::CStyle	*oox_style)
 //-------------------------------------------------------------------------------------------------------------------------
 	if (style_name == L"Hyperlink")
 	{
+		// A DOCX opened from an ODT that x2t saved has "Internet link" already: it was made from this "Hyperlink" then.
+		// Making it again would add one more copy on each save. (This is the end of the function: return skips only that.)
+		OOX::CStyles* styles = docx_document ? docx_document->m_oMain.styles : (docx_flat_document ? docx_flat_document->m_pStyles.GetPointer() : nullptr);
+		for (size_t i = 0; styles && i < styles->m_arrStyle.size(); i++)
+		{
+			OOX::CStyle* style = styles->m_arrStyle[i];
+			if (style && style->m_oName.IsInit() && style->m_oName->m_sVal.IsInit() && *style->m_oName->m_sVal == L"Internet link")
+				return;
+		}
 		odt_context->styles_context()->create_style(L"Internet_20_link", family, false, true, -1); 
 		//odt_context->styles_context()->last_state()->set_parent_style_name(oox_name_id);
 		odt_context->styles_context()->last_state()->set_display_name(L"Internet link");
@@ -5292,6 +5513,16 @@ void DocxConverter::convert(OOX::Logic::CTbl *oox_table)
 			table_page_break_paragraph_pr_ = paragraph_pr;
 			table_page_break = true;
 		}
+		// The same for a column or page break that followed text in the paragraph before the table; a page break
+		// of the first paragraph wins.
+		if (odt_context->pendingBreakType && table_properties && !odt_context->is_child_text_context())
+		{
+			if (!table_page_break && (odt_context->m_pendingBreakType == 0 || odt_context->m_pendingBreakType == 1))
+				table_properties->content_.common_break_attlist_.fo_break_before_ = odf_types::fo_break(
+					odt_context->m_pendingBreakType == 0 ? odf_types::fo_break::Column : odf_types::fo_break::Page);
+			odt_context->pendingBreakType = false;
+			odt_context->m_pendingBreakType = -1;
+		}
 	}
 
 	if (in_frame)
@@ -5377,7 +5608,6 @@ void DocxConverter::convert(OOX::Logic::CTbl *oox_table)
 					odt_context->drawing_context()->set_text_box_tableframe(true);
 					odt_context->drawing_context()->set_text_box_min_size(0, 1.);
 					odt_context->drawing_context()->set_z_order(0x7fffffff - 1024/* + id_tables*/);
-					odt_context->drawing_context()->set_parent_style(L"Frame");
 					odt_context->drawing_context()->set_name(L"TableFrame");
 				odt_context->start_text_context();
 	}

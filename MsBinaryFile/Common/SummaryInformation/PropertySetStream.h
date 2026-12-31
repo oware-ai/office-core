@@ -32,10 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../XlsFile/Format/Binary/BinSmartPointers.h"
 #include "PropertySet.h"
+#include "CustomProperties.h"
 
 namespace OLEPS
 {
@@ -50,9 +56,14 @@ public:
 	
 	std::wstring GetCore();
 	std::wstring GetApp();
+	std::wstring GetCustom(); // empty if there are no custom properties
+
+	// The titles of the parts of the document (fonts, themes, slides...), by kind
+	std::vector<std::vector<std::wstring>> GetTitlesOfParts();
 
 private:
 	std::vector<PropertySetPtr> property_sets;
+	CCustomProperties custom_properties;
 	PropertyPtr GetProperty(unsigned int id);
 };
 

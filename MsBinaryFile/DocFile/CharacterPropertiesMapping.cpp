@@ -79,33 +79,41 @@ namespace DocFileFormat
 {
 	void CharacterPropertiesMapping::Apply( IVisitable* chpx )
 	{
-		//convert the normal SPRMS
-		convertSprms( dynamic_cast<CharacterPropertyExceptions*>( chpx )->grpprl, _rPr );
+		std::vector<SinglePropertyModifier>* properties = dynamic_cast<CharacterPropertyExceptions*>( chpx )->grpprl;
 
-		// append revision changes
-		if ((_revisionData) && (_revisionData->Type == Changed))
+		std::vector<SinglePropertyModifier> before, after;
+		RevisionMark mark;
+		if ( RevisionData::Split( *properties, before, after, mark ) )
 		{
-            XMLTools::XMLElement rPrChange( L"w:rPrChange");
+			// the properties of a tracked change replace the ones before it
+			CharacterPropertyExceptions current;
+			*current.grpprl = before;
+			PieceTable::Change( current, after );
+			convertSprms( current.grpprl, _rPr );
 
-			//TODO date - _revisionData->Dttm.Convert( new DateMapping( rPrChange ) );
-
-			WideString* author_str = static_cast<WideString*>( _doc->RevisionAuthorTable->operator []( _revisionData->Isbt ));
-			
-			if (author_str)
+			if ( _revisionData && _revisionData->IsChanged )
 			{
-				XMLTools::XMLAttribute author( L"w:author", FormatUtils::XmlEncode(*author_str));
-				rPrChange.AppendAttribute( author );
+				XMLTools::XMLElement rPrChange( L"w:rPrChange" ), rPr( L"w:rPr" );
+				_doc->AppendRevision( rPrChange, mark.Isbt, mark.Dttm );
+
+				// the fonts of the text are the current ones
+				const std::wstring fonts[] = { m_sAsciiFont, m_sEastAsiaFont, m_shAnsiFont, m_sCsFont };
+				const bool isRTL = _isRTL;
+				_currentIstd = USHRT_MAX;
+				convertSprms( &before, &rPr );
+				m_sAsciiFont = fonts[0];
+				m_sEastAsiaFont = fonts[1];
+				m_shAnsiFont = fonts[2];
+				m_sCsFont = fonts[3];
+				_isRTL = isRTL;
+
+				rPrChange.AppendChild( rPr );
+				_rPr->AppendChild( rPrChange );
 			}
-			XMLTools::XMLAttribute date( L"w:date", _revisionData->Dttm.getString());
-			rPrChange.AppendAttribute( date );
-
-			XMLTools::XMLElement rPr(L"w:rPr");
-			//convert revision stack
-			convertSprms( _revisionData->Changes, &rPr);
-
-			rPrChange.AppendChild(rPr);
-
-			_rPr->AppendChild( rPrChange );
+		}
+		else
+		{
+			convertSprms( properties, _rPr );
 		}
 
 		//write properties
@@ -171,6 +179,7 @@ namespace DocFileFormat
         XMLTools::XMLElement	* color		= new XMLTools::XMLElement		( L"w:color" );
         XMLTools::XMLAttribute	* colorVal	= new XMLTools::XMLAttribute	( L"w:val" );
         XMLTools::XMLElement	* lang		= new XMLTools::XMLElement		( L"w:lang" );
+		std::wstring underline, underlineColor;
 
 		if (_webHidden)
 		{
@@ -345,11 +354,11 @@ namespace DocFileFormat
 					}break;
 					case sprmCOldHighlight:
 					{
-						appendValueElement(parent, L"highlight", FormatUtils::MapValueToWideString(iter->Arguments[1], &Global::ColorNameIdentifier[0][0], 17, 12), true);
+						appendValueElement(parent, L"highlight", iter->Arguments[1] == 0 ? std::wstring(L"none") : FormatUtils::MapValueToWideString(iter->Arguments[1], &Global::ColorNameIdentifier[0][0], 17, 12), true);
 					}break;
 					case sprmCHighlight:
 					{
-						appendValueElement(parent, L"highlight", FormatUtils::MapValueToWideString(iter->Arguments[0], &Global::ColorNameIdentifier[0][0], 17, 12), true);
+						appendValueElement(parent, L"highlight", iter->Arguments[0] == 0 ? std::wstring(L"none") : FormatUtils::MapValueToWideString(iter->Arguments[0], &Global::ColorNameIdentifier[0][0], 17, 12), true);
 					}break;
 					case sprmOldCDxaSpace:
 					case sprmCDxaSpace:
@@ -456,9 +465,52 @@ namespace DocFileFormat
 					case sprmOldCKul:
 					case sprmCKul:
 					{	//Underlining
-						appendValueElement(parent, L"u", FormatUtils::MapValueToWideString(iter->Arguments[0], &Global::UnderlineCode[0][0], 56, 16), true);
+						underline = FormatUtils::MapValueToWideString(iter->Arguments[0], &Global::UnderlineCode[0][0], 56, 16);
 					}
 					break;
+					case sprmCCvUl:
+					{
+						if (iter->argumentsSize < 4) break;
+						const bool isAuto = iter->Arguments[3] != 0;
+						underlineColor = isAuto ? std::wstring(L"auto") : (boost::wformat(L"%02X%02X%02X") % iter->Arguments[0] % iter->Arguments[1] % iter->Arguments[2]).str();
+					}break;
+					case sprmCFitText:
+					{	// the width the text is stretched or squeezed to
+						if (iter->argumentsSize < 8) break;
+						XMLTools::XMLElement fitText(L"w:fitText");
+						fitText.AppendAttribute(L"w:val", FormatUtils::IntToWideString(FormatUtils::BytesToInt32(iter->Arguments, 0, iter->argumentsSize)));
+						fitText.AppendAttribute(L"w:id", FormatUtils::IntToWideString(FormatUtils::BytesToInt32(iter->Arguments, 4, iter->argumentsSize)));
+						parent->RemoveChildByName(L"w:fitText");
+						if (FormatUtils::BytesToInt32(iter->Arguments, 0, iter->argumentsSize) > 0) parent->AppendChild(fitText);
+					}break;
+					case sprmCFELayout:
+					{	// two lines in one, or letters that stand upright in vertical text
+						if (iter->argumentsSize < 6) break;
+						static const wchar_t* brackets[] = { L"none", L"round", L"square", L"angle", L"curly" };
+						const unsigned short layout = FormatUtils::BytesToUInt16(iter->Arguments, 0, iter->argumentsSize);
+						const int bracket = (layout >> 8) & 7;
+
+						XMLTools::XMLElement eastAsianLayout(L"w:eastAsianLayout");
+						eastAsianLayout.AppendAttribute(L"w:id", FormatUtils::IntToWideString(FormatUtils::BytesToInt32(iter->Arguments, 2, iter->argumentsSize)));
+						if (layout & 0x0002)
+						{
+							eastAsianLayout.AppendAttribute(L"w:combine", L"1");
+							if (bracket > 0 && bracket < 5) eastAsianLayout.AppendAttribute(L"w:combineBrackets", brackets[bracket]);
+						}
+						if (layout & 0x0001)
+						{
+							eastAsianLayout.AppendAttribute(L"w:vert", L"1");
+							if (layout & 0x1000) eastAsianLayout.AppendAttribute(L"w:vertCompress", L"1");
+						}
+						parent->RemoveChildByName(L"w:eastAsianLayout");
+						if (layout & 0x0003) parent->AppendChild(eastAsianLayout);
+					}break;
+					case sprmCKcd:
+					{	// emphasis marks
+						static const wchar_t* marks[] = { L"none", L"dot", L"comma", L"circle", L"underDot" };
+						if (iter->argumentsSize > 0 && iter->Arguments[0] < 5)
+							appendValueElement(parent, L"em", std::wstring(marks[iter->Arguments[0]]), true);
+					}break;
 					case sprmCCharScale:
 					{	//char width
 						appendValueElement(parent, L"w", FormatUtils::IntToWideString(FormatUtils::BytesToInt16(iter->Arguments, 0, iter->argumentsSize)), true);
@@ -482,7 +534,11 @@ namespace DocFileFormat
 							hint.SetValue(L"cs");
 							rFonts->AppendAttribute(hint);
 						}break;
-						case 0:					// default
+						case 0:
+						{
+							hint.SetValue(L"default");
+							rFonts->AppendAttribute(hint);
+						}break;
 						case 0xFF:				//No ST_Hint equivalent
 						default: break;
 						}
@@ -579,6 +635,14 @@ namespace DocFileFormat
 			parent->AppendChild( *color );
 		}
 
+		if ( !underline.empty() || ( !underlineColor.empty() && underlineColor != L"auto" ) )
+		{
+			XMLTools::XMLElement u( L"w:u" );
+			if ( !underline.empty() ) u.AppendAttribute( L"w:val", underline );
+			if ( !underlineColor.empty() ) u.AppendAttribute( L"w:color", underlineColor );
+			parent->AppendChild( u );
+		}
+
 		RELEASEOBJECT( lang );
 		RELEASEOBJECT( colorVal );
 		RELEASEOBJECT( color );
@@ -600,7 +664,7 @@ namespace DocFileFormat
 
 			if ( unique )
 			{
-				node->RemoveChild( *ele );
+				node->RemoveChildByName( ele->GetName() );
 			}
 
 			if ( flag == 0 )

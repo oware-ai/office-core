@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "ListTable.h"
 
 #include <algorithm>
@@ -70,6 +75,33 @@ namespace DocFileFormat
 				for ( size_t j = 0; j < listData[i]->rglvl->size(); j++ )
 				{
 					listData[i]->rglvl->operator []( j ) = new ListLevel( &reader, ListData::VARIABLE_LENGTH );
+				}
+			}
+
+			// the template codes of the levels: a text of 18 characters for each list that has them
+			const unsigned int nTemplates = fib->m_nWordVersion > 0 ? 0 : fib->m_FibWord2000.lcbSttbRgtplc;
+			const unsigned int nBegin = fib->m_FibWord2000.fcSttbRgtplc;
+			if ( nTemplates > 6 && nBegin < reader.GetSize() && nTemplates <= reader.GetSize() - nBegin )
+			{
+				VirtualStreamReader templates( tableStream, nBegin, fib->m_nWordVersion );
+				if ( templates.ReadUInt16() == 0xFFFF )
+				{
+					const size_t nCount = templates.ReadUInt16();
+					const int nExtra = templates.ReadUInt16();
+
+					for ( size_t i = 0; i < nCount && i < listData.size() && templates.GetPosition() + 2 <= nBegin + nTemplates; ++i )
+					{
+						const int nLength = templates.ReadUInt16();
+						if ( nLength == 18 && templates.GetPosition() + 36 <= nBegin + nTemplates )
+						{
+							for ( int j = 0; j < 9; ++j ) listData[i]->levelTemplates.push_back( templates.ReadInt32() );
+							templates.Seek( templates.GetPosition() + nExtra, 0 );
+						}
+						else
+						{
+							templates.Seek( templates.GetPosition() + nLength * 2 + nExtra, 0 );
+						}
+					}
 				}
 			}
 		}

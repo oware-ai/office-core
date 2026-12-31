@@ -119,6 +119,7 @@ void odf_text_context::set_single_object(bool bSingle, paragraph_format_properti
 void odf_text_context::add_text_content(const std::wstring & text)
 {
 	if (current_level_.empty()) return;
+	if (false == text.empty()) paragraph_has_content_ = true;
 
 	//boost::wregex re(L"?:([ ]{2,})|(.+)");//(L"(\\w+)");
 	//std::list<std::wstring> result;
@@ -178,6 +179,7 @@ void odf_text_context::add_text_content(const std::wstring & text)
 }
 void odf_text_context::add_text_date(const std::wstring & text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"date", s_elm, odf_context_);
 	
@@ -189,6 +191,7 @@ void odf_text_context::add_text_date(const std::wstring & text)
 }
 void odf_text_context::add_text_time(const std::wstring & text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"time", s_elm, odf_context_);
 	
@@ -200,6 +203,7 @@ void odf_text_context::add_text_time(const std::wstring & text)
 }
 void odf_text_context::add_text_page_number(const std::wstring & text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"page-number", s_elm, odf_context_);
 	
@@ -211,6 +215,7 @@ void odf_text_context::add_text_page_number(const std::wstring & text)
 }
 void odf_text_context::add_text_page_count(const std::wstring & text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"page-count", s_elm, odf_context_);
 	
@@ -222,6 +227,7 @@ void odf_text_context::add_text_page_count(const std::wstring & text)
 }
 void odf_text_context::add_text_file_name(const std::wstring &text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"file-name", s_elm, odf_context_);
 	
@@ -233,6 +239,7 @@ void odf_text_context::add_text_file_name(const std::wstring &text)
 }
 void odf_text_context::add_text_sheet_name(const std::wstring &text)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"sheet-name", s_elm, odf_context_);
 	
@@ -245,6 +252,7 @@ void odf_text_context::add_text_sheet_name(const std::wstring &text)
 
 void odf_text_context::add_text_space(int count)
 {
+	paragraph_has_content_ = true;
 	office_element_ptr s_elm;
 	create_element(L"text", L"s", s_elm, odf_context_);
 
@@ -310,6 +318,7 @@ void odf_text_context::start_paragraph(office_element_ptr & elm, bool styled)
 		add_text_content(str_enter);
 		return;
 	}
+	paragraph_has_content_ = false;
 	
 	std::wstring		style_name;
 	office_element_ptr	style_elm;
@@ -578,8 +587,11 @@ office_element_ptr odf_text_context::start_field(int type, const std::wstring& v
 			text_alphabetical_index_mark *index = dynamic_cast<text_alphabetical_index_mark*>(elm.get());
 			if (index)
 			{
-				index->key1_ = value;
-				index->string_value_ = value;
+				// A Word entry is the main key of the mark; the text:string-value that ODF requires
+				// for a mark without a text span is a blank, as LibreOffice writes it. The ODT
+				// reader maps that form back to the same Word entry.
+				if (false == value.empty()) index->key1_ = value;
+				index->string_value_ = L" ";
 			}
 		}break;
 		case fieldPage:
@@ -650,6 +662,41 @@ office_element_ptr odf_text_context::start_field(int type, const std::wstring& v
 
 			}
 		}break;
+		case fieldTitle:
+		{
+			create_element(L"text", L"title", elm, odf_context_);
+			text_title* title = dynamic_cast<text_title*>(elm.get());
+			if (title && false == value.empty())
+				title->common_field_fixed_attlist_.text_fixed_ = odf_types::Bool(true);
+		}break;
+		case fieldSubject:
+		{
+			create_element(L"text", L"subject", elm, odf_context_);
+			text_subject* subject = dynamic_cast<text_subject*>(elm.get());
+			if (subject && false == value.empty())
+				subject->common_field_fixed_attlist_.text_fixed_ = odf_types::Bool(true);
+		}break;
+		case fieldFileName:
+		{
+			create_element(L"text", L"file-name", elm, odf_context_);
+			text_file_name* file_name = dynamic_cast<text_file_name*>(elm.get());
+			if (file_name && false == format.empty())
+				file_name->text_display_ = format;
+		}break;
+		case fieldAuthorName:
+		{
+			create_element(L"text", L"author-name", elm, odf_context_);
+			text_author_name* author = dynamic_cast<text_author_name*>(elm.get());
+			if (author)
+				author->common_field_fixed_attlist_.text_fixed_ = odf_types::Bool(true);
+		}break;
+		case fieldAuthorInitials:
+		{
+			create_element(L"text", L"author-initials", elm, odf_context_);
+			text_author_initials* initials = dynamic_cast<text_author_initials*>(elm.get());
+			if (initials)
+				initials->common_field_fixed_attlist_.text_fixed_ = odf_types::Bool(true);
+		}break;
 		case fieldUserDefined:
 		{
 			create_element(L"text", L"user-defined", elm, odf_context_);
@@ -677,6 +724,16 @@ void odf_text_context::end_field()
 	if (in_field_ == false) return;
 	
 	if (current_level_.empty() )return;
+
+	// Close nothing when no field is open: the loop below would close the span and the paragraph.
+	bool bFieldOpen = false;
+	for (size_t i = 0; i < current_level_.size() && !bFieldOpen; i++)
+		bFieldOpen = (current_level_[i].type == 3);
+	if (!bFieldOpen)
+	{
+		in_field_ = false;
+		return;
+	}
 
 	while ((false == current_level_.empty()) && (current_level_.back().type != 3))
 	{
@@ -744,6 +801,7 @@ void odf_text_context::add_hyperlink (const std::wstring & link, const std::wstr
 
 void odf_text_context::add_tab(_CP_OPT(int) ref)
 {
+	paragraph_has_content_ = true;
  	office_element_ptr elm;
 	create_element(L"text", L"tab", elm, odf_context_);
 	
@@ -826,6 +884,16 @@ bool odf_text_context::set_type_break(int type, int clear)//TODO clear ???
 	}
 
 	return need_restart;
+}
+
+void odf_text_context::set_break_before(int type)
+{
+	// applied as fo:break-before to the next paragraph that starts; no line break or soft page break here
+	// a page break already set for the paragraph (w:pageBreakBefore) wins over a column break, as in LibreOffice
+	if (type == 0 && !(need_break_ && need_break_->get_type() == fo_break::Page))//brtypeColumn
+		need_break_ = fo_break(fo_break::Column);
+	else if (type == 1)//brtypePage
+		need_break_ = fo_break(fo_break::Page);
 }
 
 bool odf_text_context::set_master_page_name (std::wstring & master_page_name)

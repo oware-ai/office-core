@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TableCellProperties.h"
 
 namespace PPTX
@@ -165,8 +170,8 @@ namespace PPTX
 			pWriter->Write(LnB);
 			pWriter->Write(LnTlToBr);
 			pWriter->Write(LnBlToTr);
-			Fill.toXmlWriter(pWriter);
 			pWriter->Write(cell3D);
+			Fill.toXmlWriter(pWriter);
 
 			pWriter->EndNode(_T("a:tcPr"));
 		}

@@ -141,8 +141,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CCommentRangeEnd, oItem)
 						else if (L"w:commentRangeStart" == sName )
 							AssignPtrXmlContent(pItem, CCommentRangeStart, oItem)
-						//else if (L"w:customXml" == sName )
-						//	pItem = new CCustomXml( oItem );
+						else if (L"w:customXml" == sName )
+							AssignPtrXmlContent(pItem, CSmartTag, oItem)
 						else if (L"w:customXmlDelRangeEnd" == sName )
 							AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oItem)
 						else if (L"w:customXmlDelRangeStart" == sName )
@@ -193,10 +193,10 @@ namespace OOX
 						{
 							if (m_oParagraphProperty)
 							{
-								CParagraphProperty prop2(oItem);
-								CParagraphProperty newProp = CParagraphProperty::Merge(*m_oParagraphProperty, prop2);
-
-								pItem = m_oParagraphProperty = new CParagraphProperty(newProp);
+								pItem = new CParagraphProperty(*m_oParagraphProperty);
+								pItem->fromXML(oItem);
+								
+								m_oParagraphProperty = dynamic_cast<CParagraphProperty*>(pItem);
 							}
 							else
 							{
@@ -211,8 +211,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CSdt, oItem)
 						else if (L"w:smartTag" == sName )
 							AssignPtrXmlContent(pItem, CSmartTag, oItem)
-						//else if (L"w:subDoc" == sName )
-						//	pItem = new CSubDoc( oItem );
+						else if ( L"w:subDoc" == sName )
+							AssignPtrXmlContent(pItem, CSubDoc, oItem)
 
 						if ( pItem )
 							m_arrItems.push_back( pItem );
@@ -287,8 +287,8 @@ namespace OOX
 						}
 					}
 				}
-				//else if (L"customXml" == sName )
-				//	pItem = new CCustomXml( document );
+				else if (L"customXml" == sName )
+					pItem = new CSmartTag( document );
 				else if (L"customXmlDelRangeEnd" == sName )
 					pItem = new CCustomXmlDelRangeEnd( document );
 				else if (L"customXmlDelRangeStart" == sName )
@@ -339,12 +339,10 @@ namespace OOX
 				{// with a copy .. for quick access/analysis
 					if (m_oParagraphProperty)
 					{
-						CParagraphProperty prop2(document);
-						prop2.fromXML(oReader);
+						pItem = new CParagraphProperty(*m_oParagraphProperty);
+						pItem->m_pMainDocument = document;
 
-						pItem = m_oParagraphProperty = new CParagraphProperty(CParagraphProperty::Merge(*m_oParagraphProperty, prop2));
-						m_arrItems.push_back( pItem );
-						continue;
+						m_oParagraphProperty = dynamic_cast<CParagraphProperty*>(pItem);
 					}
 					else
 					{
@@ -359,8 +357,8 @@ namespace OOX
 					pItem = new CSdt( document );
 				else if (L"smartTag" == sName )
 					pItem = new CSmartTag( document );
-				//else if (L"subDoc" == sName )
-				//	pItem = new CSubDoc( document );
+				else if ( L"subDoc" == sName )
+					pItem = new CSubDoc( document );
 				else if (L"sdtContent" == sName)
 				{
 					int nDepthChild = oReader.GetDepth();
@@ -391,9 +389,21 @@ namespace OOX
 				}
 				else if (L"p" == sName)
 				{
-					int nDepthChild = oReader.GetDepth();
-
-					fromXML(nDepthChild, oReader);
+					WritingElementWithChilds* parent = dynamic_cast<WritingElementWithChilds*>(m_oParent);
+					if (parent)
+					{
+						WritingElement* pItemUpper = new CParagraph(document, parent);
+						if (pItemUpper)
+						{
+							pItemUpper->fromXML(oReader);
+							parent->m_arrItems.push_back(pItemUpper);
+						}
+					}
+					else
+					{
+						int nDepthChild = oReader.GetDepth();
+						fromXML(nDepthChild, oReader);
+					}
 				}
 				if ( pItem )
 				{

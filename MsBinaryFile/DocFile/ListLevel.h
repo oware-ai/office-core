@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "ParagraphPropertyExceptions.h"
@@ -71,6 +76,8 @@ namespace DocFileFormat
 		/// True if the level‘s number sequence is not restarted by 
 		/// higher (more significant) levels in the list
 		bool fNoRestart;
+		/// True if the user hasn't changed the level yet
+		bool fTentative;
 		/// Word 6.0 compatibility option: equivalent to anld.fPrev (see ANLD)
 		bool fPrev;
 		/// Word 6.0 compatibility option: equivalent to anld.fPrevSpace (see ANLD)

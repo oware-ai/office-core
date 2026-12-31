@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "ContentTypes.h"
@@ -96,7 +101,9 @@ namespace DocFileFormat
 		bool isSectionEnd		( int cp );
 
 		int writeParagraph( int cp, int cpEnd ); 
-		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0 );
+		int writeParagraphParts( int cp, int cpEnd, int cpParagraphEnd, bool sectionEnd );
+		int writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad = false, int paragraphState = 0, int cpParagraphEnd = -1 );
+		void writeRevisionBegin( const std::wstring& name, short author, const DateAndTime& date );
 		int writeRun( std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp );
 		int	writeText			( std::vector<wchar_t>* chars, int initialCp, CharacterPropertyExceptions* chpx, bool writeDeletedText );
 		void writeParagraphRsid	( const ParagraphPropertyExceptions* papx );
@@ -105,7 +112,7 @@ namespace DocFileFormat
 		void writeTextEnd		( const std::wstring& textType );
 		void writeField			(const std::wstring& sFieldString, int cpFieldStart, int cpFieldEnd);		
 	
-		ParagraphPropertyExceptions* findValidPapx( int fc );
+		ParagraphPropertyExceptions* findValidPapx( int fc, int cp = -1 );
 		std::vector<std::vector<wchar_t> >* splitCharList( std::vector<wchar_t>* chars, std::vector<int>* splitIndices );
 		int writeTable		( int initialCp, unsigned int nestingLevel );
 		bool buildTableGrid( int initialCp, unsigned int nestingLevel, std::vector<short>& grid);
@@ -121,11 +128,18 @@ namespace DocFileFormat
 		std::vector<int> searchAnnotation(std::vector<wchar_t>* chars, int initialCp);
 		std::vector<int> searchPermission(std::vector<wchar_t>* chars, int initialCp);
 
-        bool writeBookmarks		( int cp, bool para );
-		bool writeBookmarkStart	( short id );
-		bool writeBookmarkEnd	( short id );
+		std::vector<std::vector<wchar_t>> splitAtBookmarks( std::vector<wchar_t>* chars, int initialCp );
+        bool writeBookmarks		( int cp );
+		void writeOpenBookmarks	();
+		bool writeBookmarkStart	( size_t index );
+		bool writeBookmarkEnd	( size_t index );
 
 		bool writeNotesReferences(int cp);
+		// Writes the separators of the footnotes or endnotes as the file has them
+		void writeNoteSeparators(const std::wstring& sNode, bool bEndnotes);
+		bool isInlineShapeField(int cpFieldStart, int cpFieldEnd);
+		bool isEquationField(int cpFieldStart, int cpFieldEnd);
+		bool isOnlyTextOfParagraph(int cp);
 
 		bool writeAnnotations	( int cp );
 		bool writeAnnotationStart( short id );
@@ -154,6 +168,10 @@ namespace DocFileFormat
 		ParagraphPropertyExceptions*	_lastValidPapx;
 		SectionPropertyExceptions*		_lastValidSepx;
 
+		// for text the file has no properties for
+		ParagraphPropertyExceptions		_defaultPapx;
+		CharacterPropertyExceptions		_defaultChpx;
+
 		bool							_embeddedObject;
 		int								_skipRuns;
 		int								_sectionNr;
@@ -161,6 +179,8 @@ namespace DocFileFormat
 		int								_endnoteNr;
 		int								_commentNr;
 		int								_permissionNr;
+		int								_bookmarkCp = -1; // all starts and ends of bookmarks up to here are written
+		std::set<size_t>				_openBookmarks;
 		bool							_isTextBoxContent;
 //		int								_isSectionPageBreak; //0 - not set, 1 -page break, 2 - continues, -1 - already
 		bool							_writeWebHidden;
@@ -170,6 +190,7 @@ namespace DocFileFormat
 		int								_cacheListNum;
 
 		std::wstring					_paraId;
+		bool							_inPositionedTable = false; // the paragraphs of such a table repeat its position
 		
 		struct fieldLevels
 		{
@@ -178,6 +199,8 @@ namespace DocFileFormat
 			bool bResult = false;
 			//bool bInstrText = false;
 			bool bEnd = false;
+			bool bEquation = false; // the field only wraps an equation: its instruction repeats the equation
+			bool bInlineShape = false; // the field only places a shape in the line of text
 		};
 		std::vector<fieldLevels> _fieldLevels;
 		bool _bContentWrite;

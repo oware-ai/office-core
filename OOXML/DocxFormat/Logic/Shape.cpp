@@ -52,6 +52,7 @@
 
 #include "../Math/oMathPara.h"
 #include "../Math/OMath.h"
+#include "SmartTag.h"
 
 namespace OOX
 {
@@ -107,8 +108,8 @@ namespace OOX
 					pItem = new CCommentRangeEnd( document );
 				else if (L"w:commentRangeStart" == sName )
 					pItem = new CCommentRangeStart( document );
-				//else if (L"w:customXml" == sName )
-				//	pItem = new CCustomXml( document );
+				else if (L"w:customXml" == sName )
+					pItem = new CSmartTag( document );
 				else if (L"w:customXmlDelRangeEnd" == sName )
 					pItem = new CCustomXmlDelRangeEnd( document );
 				else if (L"w:customXmlDelRangeStart" == sName )

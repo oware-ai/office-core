@@ -103,7 +103,8 @@ namespace DocFileFormat
 
 				if ((m_document->AnnotationsReferencesEx) && (index < m_document->AnnotationsReferencesEx->m_ReferencesEx.size()))
 				{
-					m_pXmlWriter->WriteAttribute( L"w:date", m_document->AnnotationsReferencesEx->m_ReferencesEx[index].nDTTM.getString());
+					if (m_document->AnnotationsReferencesEx->m_ReferencesEx[index].nDTTM.isSet())
+						m_pXmlWriter->WriteAttribute( L"w:date", m_document->AnnotationsReferencesEx->m_ReferencesEx[index].nDTTM.getString());
 				}
 
 				m_pXmlWriter->WriteAttribute( L"w:initials", FormatUtils::XmlEncode(atrdPre10->m_UserInitials));
@@ -115,7 +116,7 @@ namespace DocFileFormat
 					int fc = m_document->FindFileCharPos(cp);
 					if (fc < 0) break;
 
-					ParagraphPropertyExceptions* papx = findValidPapx(fc);
+					ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 					TableInfo tai(papx, m_document->nWordVersion);
 
 					if ( tai.fInTable )

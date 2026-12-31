@@ -375,7 +375,22 @@ namespace OOX
 			{
 				m_oMentions->toXML(writer);
 			}
+			writer.WriteString(m_sExtLst);
 			writer.WriteString(L"</threadedComment>");
+		}
+		// Prefixes that are declared in the xml itself, or by toXML of the part
+		static bool HasOnlyKnownPrefixes(const std::wstring& sXml)
+		{
+			for (size_t nPos = sXml.find(L'<'); std::wstring::npos != nPos; nPos = sXml.find(L'<', nPos + 1))
+			{
+				const size_t nEnd = sXml.find_first_of(L" \t\r\n:/>", nPos + 1);
+				if (std::wstring::npos == nEnd || L':' != sXml[nEnd])
+					continue;
+				const std::wstring sPrefix = sXml.substr(nPos + 1, nEnd - nPos - 1);
+				if (L"x" != sPrefix && std::wstring::npos == sXml.find(L"xmlns:" + sPrefix + L"="))
+					return false;
+			}
+			return true;
 		}
 		void CThreadedComment::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -393,6 +408,12 @@ namespace OOX
 					m_oText = oReader;
 				else if ( _T("mentions") == sName )
 					m_oMentions = oReader;
+				else if ( _T("extLst") == sName )
+				{
+					m_sExtLst = oReader.GetOuterXml();
+					if (!HasOnlyKnownPrefixes(m_sExtLst))
+						m_sExtLst.clear();
+				}
 			}
 			PrepareText();
 		}

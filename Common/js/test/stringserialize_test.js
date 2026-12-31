@@ -41,6 +41,13 @@ test("hexadecimal encoding preserves all byte values and case", () => {
 	assert.equal(context.AscCommon.Hex["encode"], encode);
 });
 
+test("loads in a worker, which has no window", () => {
+	const context = vm.createContext({});
+	vm.runInContext("self = globalThis;", context);
+	vm.runInContext(fs.readFileSync(source, "utf8"), context, { filename: source });
+	assert.equal(context.AscCommon.Base64.encode([1, 2, 3]), "AQID");
+});
+
 test("truthy case flags and out-of-range bytes keep current behavior", () => {
 	const encode = load().AscCommon.Hex.encode;
 

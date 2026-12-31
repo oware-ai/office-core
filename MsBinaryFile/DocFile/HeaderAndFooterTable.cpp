@@ -72,6 +72,15 @@ namespace DocFileFormat
 		int pos		= (fib->m_FibBase.fComplex || fib->m_nWordVersion == 0) ? 6 : 0;
 				//the first 6 _entries are about footnote and endnote formatting -Word97 so skip these		
 
+		if (pos == 6)
+		{
+			for (int i = 0; i < 6 && i + 1 < (int)tableSize; ++i)
+			{
+				const int nLength = table[i + 1] - table[i];
+				m_arNoteStories.push_back( nLength > 0 && table[i] >= 0 ? new CharacterRange( initialPos + table[i], nLength ) : nullptr );
+			}
+		}
+
 		std::vector<std::vector<CharacterRange*>*> arHeadersFooters;
 		
 		if (fib->m_nWordVersion == 2)
@@ -138,6 +147,7 @@ namespace DocFileFormat
 		for_each (m_arOddFooters.begin(),   m_arOddFooters.end(),   DeleteDynamicObject());
 		for_each (m_arOddHeaders.begin(),   m_arOddHeaders.end(),   DeleteDynamicObject());
 
+		for_each (m_arNoteStories.begin(), m_arNoteStories.end(), DeleteDynamicObject());
 		for_each (m_arCommonHeadersFooters.begin(), m_arCommonHeadersFooters.end(), DeleteDynamicObject());		
 	}
 }

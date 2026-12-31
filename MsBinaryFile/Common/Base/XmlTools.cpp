@@ -39,6 +39,7 @@
  */
 
 #include "XmlTools.h"
+#include "../../../OOXML/Common/SchemaOrder.h"
 
 namespace XMLTools
 {
@@ -275,10 +276,12 @@ namespace XMLTools
 				xmlString += std::wstring(L">");
 			}
 
+			std::wstring sChildren;
 			for (ElementsIterator iter = m_Elements.begin(); iter != m_Elements.end(); iter++)
 			{
-				xmlString += iter->GetXMLString();
+				sChildren += iter->GetXMLString();
 			}
+			xmlString += OOX::SchemaOrder::Sort(m_Name, sChildren);
 
 			if (bIsTextExists)
 			{
@@ -315,6 +318,10 @@ namespace XMLTools
 	std::wstring CStringXmlWriter::GetXmlString()
 	{
 		return m_str;
+	}
+	size_t CStringXmlWriter::GetLength() const
+	{
+		return m_str.length();
 	}
 	void CStringXmlWriter::SetXmlString(const std::wstring& strValue)
 	{

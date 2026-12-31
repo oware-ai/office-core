@@ -93,11 +93,7 @@ void CRecordDateTimeMetaAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Strea
 
     CRecordGenericDateMetaAtom::ReadFromStream(oHeader, pStream);
 
-    if (oHeader.RecLen == 8)
-    {
-        m_FormatID =  StreamUtils::ReadDWORD(pStream);
-    }
-    else if (oHeader.RecLen >4)
+    if (oHeader.RecLen > 4) // one byte, the rest is undefined
     {
         m_FormatID = StreamUtils::ReadBYTE(pStream);
         StreamUtils::StreamSeek((long)(lPosition + m_oHeader.RecLen), pStream);

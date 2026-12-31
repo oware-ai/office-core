@@ -300,6 +300,10 @@ namespace OOX
 			{
 				WritingStringAttrString(L"diagonalUp", m_oDiagonalUp->ToString3(SimpleTypes::onofftostring1));
 			}
+			if (m_oOutline.IsInit())
+			{
+				WritingStringAttrString(L"outline", m_oOutline->ToString3(SimpleTypes::onofftostring1));
+			}
 			writer.EndAttributes();
 			if(m_oStart.IsInit() && !m_oStart->IsEmpty())
 				m_oStart->toXMLWithNS(writer, child_ns, _T("left"), child_ns);

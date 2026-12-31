@@ -81,6 +81,8 @@ namespace OOX
 			nullable<SimpleTypes::Spreadsheet::CPhoneticAlignment>		m_oAlignment;
 			nullable<SimpleTypes::CUnsignedDecimalNumber>				m_oFontId;
 			nullable<SimpleTypes::Spreadsheet::CPhoneticType>			m_oType;
+			// The font itself, see KeptPhonetic.h
+			std::wstring												m_sFont;
 		};
 
 		class CRPh : public WritingElementWithChilds<CText>

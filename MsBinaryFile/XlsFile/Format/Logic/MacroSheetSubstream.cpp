@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "MacroSheetSubstream.h"
 
 #include "Biff_records/BOF.h"
@@ -214,7 +219,11 @@ const bool MacroSheetSubstream::loadContent(BinProcessor& proc)
 		elements_.pop_back(); 
 		
 		DxGCol* dx = dynamic_cast<DxGCol*>(m_DxGCol.get());
-		global_info_->sheets_info.back().defaultColumnWidth = dx->dxgCol / 256.;
+		if (GlobalWorkbookInfo::_sheet_info* sheet = global_info_->CurrentSheetInfo())
+		{
+			sheet->defaultColumnWidth = dx->dxgCol / 256.;
+			sheet->defaultColumnPadded = true;
+		}
 	}
 	
 	proc.optional<PHONETICINFO>();

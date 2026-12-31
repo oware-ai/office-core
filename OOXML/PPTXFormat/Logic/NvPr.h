@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #ifndef PPTX_LOGIC_NV_PROPERTIES_INCLUDE_H_
 #define PPTX_LOGIC_NV_PROPERTIES_INCLUDE_H_
 
@@ -39,6 +44,7 @@
 #include "Ph.h"
 #include "UniMedia.h"
 #include "ExtP.h"
+#include "../KeptTags.h"
 
 namespace PPTX
 {
@@ -72,7 +78,7 @@ namespace PPTX
 	//Childs
 			nullable<Ph>		ph;
 			UniMedia			media;
-	//custDataLst
+			CKeptTags			tags;
 			std::vector<Ext>	extLst;
 
 		protected:

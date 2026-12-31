@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SimpleOfficeArtContainers.h"
 
 namespace ODRAW
@@ -76,7 +81,25 @@ void OfficeArtClientData::save(XLS::CFRecord& record)
 }
 void OfficeArtSolverContainer::loadFields(XLS::CFRecord& record)
 {
+	const size_t end = (std::min)(record.getRdPtr() + (size_t)rh_own.recLen, record.getDataSize());
+
 	//array of OfficeArtSolverContainerFileBlock
+	while (record.getRdPtr() + 8 <= end)
+	{
+		OfficeArtRecordHeader header;
+		record >> header;
+
+		const size_t start = record.getRdPtr();
+		if (header.recLen > end - start) break;
+
+		if (header.recType == FConnectorRule && header.recLen >= 24)
+		{
+			OfficeArtFConnectorRule rule;
+			rule.loadFields(record);
+			connectors.push_back(rule);
+		}
+		record.skipNunBytes(start + header.recLen - record.getRdPtr());
+	}
 }
 
 void OfficeArtDggContainer::loadFields(XLS::CFRecord& record)

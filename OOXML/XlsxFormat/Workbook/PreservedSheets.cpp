@@ -5,6 +5,7 @@
 #include "PreservedSheets.h"
 
 #include "Workbook.h"
+#include "../Styles/KeptStyles.h"
 
 #include "../../Common/SimpleTypes_Shared.h"
 #include "../../Common/SimpleTypes_Spreadsheet.h"
@@ -298,6 +299,7 @@ namespace
 
 	struct CRelationship
 	{
+		std::string sId;
 		std::string sTarget; // decoded
 		bool bExternal = false;
 	};
@@ -317,6 +319,7 @@ namespace
 			if (!GetAttr(sTag, "Target", oRel.sTarget))
 				continue;
 			oRel.sTarget = DecodeXml(oRel.sTarget);
+			GetAttr(sTag, "Id", oRel.sId);
 			oRel.bExternal = GetAttr(sTag, "TargetMode", sMode) && sMode == "External";
 			arRels.push_back(oRel);
 		}
@@ -476,10 +479,81 @@ namespace
 		return arItems;
 	}
 
+	// Replaces the number of a format by its number in the other style sheet. Without that format, the attribute goes.
+	bool RenumberFormat(std::string& sTag, const std::string& sName, const bool bDifferential, CStylesCopy* pCopy)
+	{
+		std::string sValue;
+		if (!GetAttr(sTag, sName, sValue))
+			return false;
+		const bool bNumber = !sValue.empty() && sValue.size() < 10 && std::string::npos == sValue.find_first_not_of("0123456789");
+		int nFormat = -1;
+		if (pCopy && bNumber)
+			nFormat = bDifferential ? pCopy->CopyDifferentialFormat(std::stoul(sValue)) : pCopy->CopyCellFormat(std::stoul(sValue));
+		if (nFormat < 0)
+			RemoveAttr(sTag, sName);
+		else
+			SetAttrValue(sTag, sName, std::to_string(nFormat));
+		return nFormat >= 0;
+	}
+	// The sheet uses the formats of the other style sheet then. Without pCopy it has none.
+	void RenumberFormats(std::string& sXml, CStylesCopy* pCopy)
+	{
+		std::string sResult;
+		sResult.reserve(sXml.size());
+		size_t nCopied = 0;
+		CTag oTag;
+		size_t nPos = 0;
+		while (NextStartTag(sXml, nPos, oTag))
+		{
+			nPos = oTag.nEnd;
+			std::string sTag = sXml.substr(oTag.nStart, oTag.nEnd - oTag.nStart);
+			if (oTag.sName == "c")
+				RenumberFormat(sTag, "s", false, pCopy);
+			else if (oTag.sName == "row")
+			{
+				if (!RenumberFormat(sTag, "s", false, pCopy))
+					RemoveAttr(sTag, "customFormat");
+			}
+			else if (oTag.sName == "col")
+				RenumberFormat(sTag, "style", false, pCopy);
+			else if (oTag.sName == "cfRule" || oTag.sName == "sortCondition" || oTag.sName == "colorFilter")
+				RenumberFormat(sTag, "dxfId", true, pCopy);
+			else
+				continue;
+			sResult.append(sXml, nCopied, oTag.nStart - nCopied);
+			sResult += sTag;
+			nCopied = oTag.nEnd;
+		}
+		sResult.append(sXml, nCopied, std::string::npos);
+		sXml.swap(sResult);
+	}
+	std::wstring TakeFormats(std::string& sXml, const CStyles* pStyles)
+	{
+		if (!pStyles)
+		{
+			RenumberFormats(sXml, NULL);
+			return L"";
+		}
+		CStyles oUsed(NULL);
+		CStylesCopy oCopy(*pStyles, oUsed);
+		RenumberFormats(sXml, &oCopy);
+		return oUsed.m_oCellXfs.IsInit() || oUsed.m_oDxfs.IsInit() ? CStylesCopy::ToXml(oUsed) : L"";
+	}
+	void PutFormats(CPreservedSheet& oSheet, CStyles* pStyles)
+	{
+		CStyles oUsed(NULL);
+		if (!pStyles || !CStylesCopy::FromXml(oSheet.sStyles, oUsed))
+		{
+			RenumberFormats(oSheet.arParts[0].sData, NULL);
+			return;
+		}
+		CStylesCopy oCopy(oUsed, *pStyles);
+		RenumberFormats(oSheet.arParts[0].sData, &oCopy);
+	}
+
 	// Makes the sheet part independent of workbook-level tables the editor rewrites on
-	// save: shared-string cells become inline strings, style indices are dropped (they
-	// would point at different or missing formats), and the tab is no longer selected
-	// (Excel would otherwise open with two sheets grouped).
+	// save: shared-string cells become inline strings, and the tab is no longer selected
+	// (Excel would otherwise open with two sheets grouped). For the style indices, see RenumberFormats.
 	void DetachSheetXml(std::string& sXml, const std::vector<CSharedString>& arSharedStrings)
 	{
 		std::string sResult;
@@ -490,23 +564,15 @@ namespace
 		while (NextStartTag(sXml, nPos, oTag))
 		{
 			nPos = oTag.nEnd;
-			if (oTag.sName != "c" && oTag.sName != "row" && oTag.sName != "col" && oTag.sName != "sheetView")
+			if (oTag.sName != "c" && oTag.sName != "sheetView")
 				continue;
 
 			std::string sTag = sXml.substr(oTag.nStart, oTag.nEnd - oTag.nStart);
 			size_t nReplaceEnd = oTag.nEnd;
-			if (oTag.sName == "row")
-			{
-				RemoveAttr(sTag, "s");
-				RemoveAttr(sTag, "customFormat");
-			}
-			else if (oTag.sName == "col")
-				RemoveAttr(sTag, "style");
-			else if (oTag.sName == "sheetView")
+			if (oTag.sName == "sheetView")
 				RemoveAttr(sTag, "tabSelected");
 			else
 			{
-				RemoveAttr(sTag, "s");
 				std::string sType;
 				if (!oTag.bSelfClosing && GetAttr(sTag, "t", sType) && sType == "s")
 				{
@@ -642,6 +708,11 @@ namespace
 			bool bIntl = std::wstring::npos != m_oSheet.sRelType.find(L"xlIntlMacrosheet");
 			m_sDirectory = IsDialogSheetRelType(m_oSheet.sRelType) ? L"dialogsheets" : L"macrosheets";
 			m_sFileName = (bIntl ? L"intlsheet" : L"sheet") + std::to_wstring(nNumber) + L".xml";
+			if (IsPreservedPartRelType(m_oSheet.sRelType) && !m_oSheet.arParts.empty())
+			{
+				m_sDirectory = L"richData";
+				m_sFileName = FileName(m_oSheet.arParts[0].sName);
+			}
 		}
 		virtual void read(const CPath&) {}
 		virtual void write(const CPath& oPath, const CPath& oDirectory, CContentTypes& oContent) const
@@ -773,11 +844,66 @@ namespace
 			return false;
 		return sName == JoinParts(SplitPath(sName));
 	}
+	// oList: richValueRel.xml or rdRichValueWebImage.xml with its parts. There is one element for each picture, in the
+	// first <rel r:id=""/>, in the second <webImageSrd><address r:id=""/><blip r:id=""/></webImageSrd>
+	void CollectCellPictures(const CPreservedSheet& oList, const std::wstring& sPackageRoot, std::vector<CCellPicture>& arPictures)
+	{
+		const std::wstring sType = oList.sRelType.substr(oList.sRelType.rfind(L'/') + 1);
+		const bool bWeb = sType == L"rdRichValueWebImage";
+		if ((!bWeb && sType != L"richValueRel") || oList.arParts.empty())
+			return;
+
+		const CPreservedPart& oRoot = oList.arParts[0];
+		std::map<std::string, std::wstring> mapFiles;
+		for (const CPreservedPart& oPart : oList.arParts)
+		{
+			if (oPart.sName != RelsPartName(oRoot.sName))
+				continue;
+			for (const CRelationship& oRel : ParseRelationships(oPart.sData))
+			{
+				if (!oRel.bExternal)
+					mapFiles[oRel.sId] = sPackageRoot + L"/" + ResolvePart(DirName(oRoot.sName), Utf8ToW(oRel.sTarget));
+			}
+		}
+
+		CTag oTag;
+		for (size_t nPos = 0; NextStartTag(oRoot.sData, nPos, oTag); nPos = oTag.nEnd)
+		{
+			const std::string& sName = oTag.sName;
+			if (sName == (bWeb ? "webImageSrd" : "rel"))
+			{
+				arPictures.emplace_back();
+				arPictures.back().bWeb = bWeb;
+			}
+			if (sName != (bWeb ? "blip" : "rel") || arPictures.empty())
+				continue;
+			std::string sId;
+			GetAttr(oRoot.sData.substr(oTag.nStart, oTag.nEnd - oTag.nStart), "r:id", sId);
+			const auto itFile = mapFiles.find(sId);
+			if (itFile != mapFiles.end())
+				arPictures.back().sFile = itFile->second;
+		}
+	}
+	// The folder of the unpacked file and the folder of the workbook part in it. False if there is nothing to preserve.
+	bool FindWorkbook(CWorkbook& workbook, const std::wstring& sPackageDir, std::wstring& sPackageRoot, std::wstring& sWorkbookDir)
+	{
+		sPackageRoot = JoinParts(SplitPath(NormalizeSlashes(sPackageDir)));
+		std::wstring sReadPath = JoinParts(SplitPath(NormalizeSlashes(workbook.m_oReadPath.GetPath())));
+		if (sReadPath.size() <= sPackageRoot.size() || 0 != sReadPath.compare(0, sPackageRoot.size(), sPackageRoot))
+			return false;
+		std::wstring sWorkbookPart = sReadPath.substr(sPackageRoot.size() + 1);
+		if (ToLower(sWorkbookPart.substr(sWorkbookPart.size() > 4 ? sWorkbookPart.size() - 4 : 0)) != L".xml")
+			return false; // xlsb: parts are binary records, nothing to preserve here
+		sWorkbookDir = DirName(sWorkbookPart);
+		if (!sPackageDir.empty() && (sPackageDir[0] == L'/' || sPackageDir[0] == L'\\'))
+			sPackageRoot = L"/" + sPackageRoot;
+		return true;
+	}
 	// Editor.bin can be built by the client ("Download as"), so a preserved sheet is
 	// written only if it looks like one CollectPreservedSheets made.
 	bool IsValidPreservedSheet(const CPreservedSheet& oSheet)
 	{
-		if (oSheet.arParts.empty() || !IsPreservedSheetRelType(oSheet.sRelType))
+		if (oSheet.arParts.empty() || !(IsPreservedSheetRelType(oSheet.sRelType) || IsPreservedPartRelType(oSheet.sRelType)))
 			return false;
 		for (const CPreservedPart& oPart : oSheet.arParts)
 		{
@@ -795,22 +921,47 @@ bool IsPreservedSheetRelType(const std::wstring& sRelType)
 		   IsDialogSheetRelType(sRelType);
 }
 
-void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir)
+bool IsPreservedPartRelType(const std::wstring& sRelType)
+{
+	const std::wstring sMicrosoft = L"http://schemas.microsoft.com/office/";
+	if (0 != sRelType.compare(0, sMicrosoft.size(), sMicrosoft))
+		return false;
+	const std::wstring sName = sRelType.substr(sRelType.rfind(L'/') + 1);
+	return sName == L"richValueRel" || sName == L"rdRichValueWebImage" || sName == L"rdArray" || sName == L"richStyles" ||
+		   sName == L"rdSupportingPropertyBag" || sName == L"rdSupportingPropertyBagStructure";
+}
+
+void CollectPreservedParts(CWorkbook& workbook, const std::wstring& sPackageDir)
+{
+	std::wstring sPackageRoot, sWorkbookDir;
+	if (!workbook.m_pCurRels.IsInit() || !FindWorkbook(workbook, sPackageDir, sPackageRoot, sWorkbookDir))
+		return;
+
+	std::vector<CPreservedSheet> arParts;
+	for (OOX::Rels::CRelationShip* pRel : workbook.m_pCurRels->m_arRelations)
+	{
+		if (!pRel || pRel->IsExternal() || !IsPreservedPartRelType(pRel->Type()))
+			continue;
+		CPreservedSheet oPart;
+		oPart.sRelType = pRel->Type();
+		if (CollectParts(sPackageRoot, ResolvePart(sWorkbookDir, pRel->Target().GetPath()), CContentTypeMap(sPackageRoot), oPart.arParts))
+		{
+			CollectCellPictures(oPart, sPackageRoot, workbook.m_arCellPictures);
+			arParts.push_back(oPart);
+		}
+	}
+	workbook.m_arPreservedSheets.insert(workbook.m_arPreservedSheets.end(), arParts.begin(), arParts.end());
+}
+
+void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir, const CStyles* pStyles)
 {
 	workbook.m_arPreservedSheets.clear();
 	if (!workbook.m_oSheets.IsInit() || !workbook.m_pCurRels.IsInit())
 		return;
 
-	std::wstring sPackageRoot = JoinParts(SplitPath(NormalizeSlashes(sPackageDir)));
-	std::wstring sReadPath = JoinParts(SplitPath(NormalizeSlashes(workbook.m_oReadPath.GetPath())));
-	if (sReadPath.size() <= sPackageRoot.size() || 0 != sReadPath.compare(0, sPackageRoot.size(), sPackageRoot))
+	std::wstring sPackageRoot, sWorkbookDir;
+	if (!FindWorkbook(workbook, sPackageDir, sPackageRoot, sWorkbookDir))
 		return;
-	std::wstring sWorkbookPart = sReadPath.substr(sPackageRoot.size() + 1);
-	if (ToLower(sWorkbookPart.substr(sWorkbookPart.size() > 4 ? sWorkbookPart.size() - 4 : 0)) != L".xml")
-		return; // xlsb: parts are binary records, nothing to preserve here
-	std::wstring sWorkbookDir = DirName(sWorkbookPart);
-	if (!sPackageDir.empty() && (sPackageDir[0] == L'/' || sPackageDir[0] == L'\\'))
-		sPackageRoot = L"/" + sPackageRoot;
 
 	std::map<std::wstring, OOX::Rels::CRelationShip*> mapRels;
 	std::wstring sSharedStringsPart;
@@ -851,6 +1002,7 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 			arSharedStrings = ReadSharedStrings(sPackageRoot, sSharedStringsPart);
 			bSharedStringsRead = true;
 		}
+		oSheet.sStyles = TakeFormats(oSheet.arParts[0].sData, pStyles);
 		DetachSheetXml(oSheet.arParts[0].sData, arSharedStrings);
 		workbook.m_arPreservedSheets.push_back(oSheet);
 	}
@@ -924,14 +1076,25 @@ void CollectPreservedSheets(CWorkbook& workbook, const std::wstring& sPackageDir
 	}
 }
 
-void RestorePreservedSheets(CWorkbook& workbook)
+void RestorePreservedSheets(CWorkbook& workbook, bool bMacroSheets, CStyles* pStyles)
 {
 	std::vector<CPreservedSheet> arSheets;
 	arSheets.swap(workbook.m_arPreservedSheets);
 	arSheets.erase(std::remove_if(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return !IsValidPreservedSheet(oSheet); }),
 				   arSheets.end());
+	auto itParts = std::stable_partition(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return IsPreservedSheetRelType(oSheet.sRelType); });
+	for (auto it = itParts; it != arSheets.end(); ++it)
+	{
+		smart_ptr<OOX::File> pFile(new CPreservedSheetFile(workbook.OOX::File::m_pMainDocument, *it, (int)(it - arSheets.begin()) + 1));
+		workbook.Add(pFile);
+	}
+	arSheets.erase(itParts, arSheets.end());
+	if (!bMacroSheets)
+		arSheets.erase(std::remove_if(arSheets.begin(), arSheets.end(), [](const CPreservedSheet& oSheet) { return !IsDialogSheetRelType(oSheet.sRelType); }), arSheets.end());
 	if (arSheets.empty())
 		return;
+	for (CPreservedSheet& oSheet : arSheets)
+		PutFormats(oSheet, pStyles);
 	if (!workbook.m_oSheets.IsInit())
 		workbook.m_oSheets.Init();
 

@@ -203,6 +203,16 @@ namespace MetaFile
 		return (double)shHeight;
 	}
 
+	double CWmfFont::GetWidth() const
+	{
+		return (double)shWidth;
+	}
+
+	bool CWmfFont::IsStretchedWithPicture() const
+	{
+		return true;
+	}
+
 	std::wstring CWmfFont::GetFaceName() const
 	{
 		const std::wstring wsFontName(ConvertToUnicode((const unsigned char*)uchFacename, 32, uchCharSet));
@@ -211,7 +221,7 @@ namespace MetaFile
 
 	int CWmfFont::GetWeight() const
 	{
-		return (int)shWidth;
+		return (int)shWeight;
 	}
 
 	bool CWmfFont::IsItalic() const

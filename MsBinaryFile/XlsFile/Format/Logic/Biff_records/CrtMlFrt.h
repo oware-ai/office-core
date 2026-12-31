@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../Biff_structures/FrtHeader.h"
@@ -55,13 +60,8 @@ public:
 	static const ElementType	type = typeCrtMlFrt;
 
 	FrtHeader	frtHeader;
-	_UINT32		cbXmltkChain;
-
-	//XmlTkChain	xmltkChain;
-
-//-----------------------------
-
-	_UINT32	cb;
+	_UINT32		cbXmltkChain = 0;
+	std::string	chain_;					// XmlTkChain; the rest of a long one is in the CrtMlFrtContinue records
 
 };
 

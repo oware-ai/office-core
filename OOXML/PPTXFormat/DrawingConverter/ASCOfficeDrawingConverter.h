@@ -262,7 +262,8 @@ namespace NSBinPptxRW
 		NSBinPptxRW::CBinaryFileReader* m_pBinaryReader;
 
 		int m_lNextId;
-		unsigned int m_nDrawingMaxZIndex = 0; // for mixed pict & drawing entries
+		int m_nTextWidth = 5943600; // in EMU, for horizontal lines
+		const std::map<std::wstring, std::wstring>* m_pNextTextBoxes = nullptr; // name of a shape -> name of the shape where its text goes on
 
 		int m_lCurrentObjectTop;
 
@@ -303,6 +304,7 @@ namespace NSBinPptxRW
 		std::wstring GetDrawingMainProps(XmlUtils::CXmlNode& oNode, PPTX::CCSS& oCssStyles, CSpTreeElemProps& oProps);
 
 		void ConvertMainPropsToVML(const std::wstring& sMainProps, NSBinPptxRW::CXmlWriter& oWriter, PPTX::Logic::SpTreeElem& oElem);
+		std::wstring GetControl(PPTX::Logic::SpTreeElem& oElem, const std::wstring& sMainProps, NSBinPptxRW::CXmlWriter& oWriter);
 		void ConvertPicVML(PPTX::Logic::SpTreeElem& oElem, const std::wstring& sMainProps, NSBinPptxRW::CXmlWriter& oWriter);
 		void ConvertShapeVML(PPTX::Logic::SpTreeElem& oShape, const std::wstring& sMainProps, NSBinPptxRW::CXmlWriter& oWriter, bool bSignature = false);
 		void ConvertGroupVML(PPTX::Logic::SpTreeElem& oGroup, const std::wstring& sMainProps, NSBinPptxRW::CXmlWriter& oWriter);

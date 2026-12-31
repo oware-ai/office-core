@@ -58,14 +58,17 @@
 #include "../../../PPTXFormat/Logic/HeadingVariant.h"
 #include "../../../PPTXFormat/Logic/Shape.h"
 
+#include "../../../XlsxFormat/Worksheets/ChartSheetXml.h"
 #include "../../../XlsxFormat/Worksheets/Sparkline.h"
 #include "../../../XlsxFormat/Drawing/Drawing.h"
 #include "../../../XlsxFormat/Drawing/Pos.h"
 #include "../../../XlsxFormat/Comments/Comments.h"
 #include "../../../XlsxFormat/SharedStrings/SharedStrings.h"
+#include "../../../XlsxFormat/SharedStrings/KeptPhonetic.h"
 #include "../../../XlsxFormat/Styles/Styles.h"
 #include "../../../XlsxFormat/Styles/Borders.h"
 #include "../../../XlsxFormat/Styles/Fills.h"
+#include "../../../XlsxFormat/Styles/Colors.h"
 #include "../../../XlsxFormat/Styles/Fonts.h"
 #include "../../../XlsxFormat/Styles/NumFmts.h"
 #include "../../../XlsxFormat/Styles/Xfs.h"
@@ -770,6 +773,11 @@ int BinaryTableReader::ReadFilterColumn(BYTE type, long length, void* poResult)
 		pFilterColumn->m_oTop10.Init();
 		READ2_DEF_SPREADSHEET(length, res, this->ReadTop10, pFilterColumn->m_oTop10.GetPointer());
 	}
+	else if (c_oSer_FilterColumn::IconFilter == type)
+	{
+		pFilterColumn->m_oIconFilter.Init();
+		READ2_DEF_SPREADSHEET(length, res, this->ReadIconFilter, pFilterColumn->m_oIconFilter.GetPointer());
+	}
 	else if (c_oSer_FilterColumn::HiddenButton == type)
 	{
 		pFilterColumn->m_oHiddenButton.Init();
@@ -783,6 +791,26 @@ int BinaryTableReader::ReadFilterColumn(BYTE type, long length, void* poResult)
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryTableReader::ReadIconFilter(BYTE type, long length, void* poResult)
+{
+	OOX::Spreadsheet::CIconFilter* pIconFilter = static_cast<OOX::Spreadsheet::CIconFilter*>(poResult);
+	return ReadIcon(type, length, pIconFilter->m_oIconSet, pIconFilter->m_oIconId, pIconFilter->m_sExtUri);
+}
+int BinaryTableReader::ReadIcon(BYTE type, long length, nullable_string& oIconSet, nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, std::wstring& sExtUri)
+{
+	if (c_oSer_SortState::ConditionIconSet == type)
+		oIconSet = m_oBufferedStream.GetString3(length);
+	else if (c_oSer_SortState::ConditionIconId == type)
+	{
+		oIconId.Init();
+		oIconId->SetValue(m_oBufferedStream.GetLong());
+	}
+	else if (c_oSer_SortState::ConditionExtUri == type)
+		sExtUri = m_oBufferedStream.GetString3(length);
+	else
+		return c_oSerConstants::ReadUnknown;
+	return c_oSerConstants::ReadOk;
 }
 int BinaryTableReader::ReadFilterFilters(BYTE type, long length, void* poResult)
 {
@@ -804,6 +832,10 @@ int BinaryTableReader::ReadFilterFilters(BYTE type, long length, void* poResult)
 	{
 		pFilters->m_oBlank.Init();
 		pFilters->m_oBlank->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (c_oSer_FilterColumn::FiltersCalendarType == type)
+	{
+		pFilters->m_oCalendarType = m_oBufferedStream.GetString4(length);
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -1060,8 +1092,10 @@ int BinaryTableReader::ReadSortCondition(BYTE type, long length, void* poResult)
 		pSortCondition->m_oDxfId.Init();
 		pSortCondition->m_oDxfId->SetValue(m_oBufferedStream.GetLong());
 	}
+	else if (c_oSer_SortState::ConditionCustomList == type)
+		pSortCondition->m_oCustomList = m_oBufferedStream.GetString3(length);
 	else
-		res = c_oSerConstants::ReadUnknown;
+		res = ReadIcon(type, length, pSortCondition->m_oIconSet, pSortCondition->m_oIconId, pSortCondition->m_sExtUri);
 	return res;
 }
 int BinaryTableReader::ReadTableColumns(BYTE type, long length, void* poResult)
@@ -1140,6 +1174,14 @@ int BinaryTableReader::ReadTableColumn(BYTE type, long length, void* poResult)
 	else if (c_oSer_TableColumns::CalculatedColumnFormula == type)
 	{
 		pTableColumn->m_oCalculatedColumnFormula = m_oBufferedStream.GetString4(length);
+	}
+	else if (c_oSer_TableColumns::CalculatedColumnFormulaArray == type)
+	{
+		pTableColumn->m_oCalculatedColumnFormulaArray = m_oBufferedStream.GetBool();
+	}
+	else if (c_oSer_TableColumns::TotalsRowFormulaArray == type)
+	{
+		pTableColumn->m_oTotalsRowFormulaArray = m_oBufferedStream.GetBool();
 	}
 	else if (c_oSer_TableColumns::DataCellStyle == type)
 	{
@@ -1270,6 +1312,8 @@ int BinarySharedStringTableReader::ReadSi(BYTE type, long length, void* poResult
 		}
 		pSi->m_arrItems.push_back(pText);
 	}
+	else if (c_oSerSharedStringTypes::Phonetic == type)
+		OOX::Spreadsheet::CKeptPhonetic::Restore(m_oBufferedStream.GetString4(length), *pSi);
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
@@ -1301,6 +1345,33 @@ int BinarySharedStringTableReader::ReadRun(BYTE type, long length, void* poResul
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
+// Properties of a font that the editor only keeps
+template<typename TFont> bool ReadKeptFontProp(NSBinPptxRW::CBinaryFileReader& oStream, BYTE type, TFont& font)
+{
+	const auto readFlag = [&oStream](nullable<ComplexTypes::Spreadsheet::COnOff2>& oFlag)
+	{
+		oFlag.Init();
+		oFlag->FromBool(0 != oStream.GetUChar());
+	};
+	switch (type)
+	{
+	case c_oSerFontTypes::Family:
+		font.m_oFamily.Init();
+		font.m_oFamily->m_oFontFamily.Init();
+		font.m_oFamily->m_oFontFamily->SetValue((SimpleTypes::Spreadsheet::EFontFamily)oStream.GetUChar());
+		return true;
+	case c_oSerFontTypes::Charset:
+		font.m_oCharset.Init();
+		font.m_oCharset->m_oCharset.Init();
+		font.m_oCharset->m_oCharset->SetValue((SimpleTypes::Spreadsheet::EFontCharset)oStream.GetUChar());
+		return true;
+	case c_oSerFontTypes::Condense: readFlag(font.m_oCondense); return true;
+	case c_oSerFontTypes::Extend: readFlag(font.m_oExtend); return true;
+	case c_oSerFontTypes::Outline: readFlag(font.m_oOutline); return true;
+	case c_oSerFontTypes::Shadow: readFlag(font.m_oShadow); return true;
+	default: return false;
+	}
+}
 int BinarySharedStringTableReader::ReadRPr(BYTE type, long length, void* poResult)
 {
 	OOX::Spreadsheet::CRPr* pFont = static_cast<OOX::Spreadsheet::CRPr* >(poResult);
@@ -1354,7 +1425,7 @@ int BinarySharedStringTableReader::ReadRPr(BYTE type, long length, void* poResul
 		pFont->m_oVertAlign->m_oVerticalAlign.Init();
 		pFont->m_oVertAlign->m_oVerticalAlign->SetValue((SimpleTypes::EVerticalAlignRun)m_oBufferedStream.GetUChar());
 	}
-	else
+	else if (!ReadKeptFontProp(m_oBufferedStream, type, *pFont))
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
@@ -1448,6 +1519,12 @@ int BinaryStyleTableReader::ReadStyleTableContent(BYTE type, long length, void* 
 			m_oStyles.m_oTableStyles->m_oCount.Init();
 			m_oStyles.m_oTableStyles->m_oCount->SetValue(0);
 		}
+	}
+	else if (c_oSerStylesTypes::Colors == type)
+	{
+		XmlUtils::CXmlLiteReader oReader;
+		if (oReader.FromString(m_oBufferedStream.GetString4(length)) && oReader.ReadNextNode())
+			m_oStyles.m_oColors = oReader;
 	}
 	else if (c_oSerStylesTypes::ExtDxfs == type)
 	{
@@ -1616,6 +1693,11 @@ int BinaryStyleTableReader::ReadBorder(BYTE type, long length, void* poResult)
 		pBorder->m_oDiagonalUp.Init();
 		bool bDU = m_oBufferedStream.GetBool();
 		pBorder->m_oDiagonalUp->SetValue((bDU) ? SimpleTypes::onoffTrue : SimpleTypes::onoffFalse);
+	}
+	else if (c_oSerBorderTypes::Outline == type)
+	{
+		pBorder->m_oOutline.Init();
+		pBorder->m_oOutline->FromBool(m_oBufferedStream.GetBool());
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -1839,7 +1921,7 @@ int BinaryStyleTableReader::ReadFont(BYTE type, long length, void* poResult)
 		pFont->m_oVertAlign->m_oVerticalAlign.Init();
 		pFont->m_oVertAlign->m_oVerticalAlign->SetValue((SimpleTypes::EVerticalAlignRun)m_oBufferedStream.GetUChar());
 	}
-	else
+	else if (!ReadKeptFontProp(m_oBufferedStream, type, *pFont))
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 };
@@ -2373,6 +2455,10 @@ int BinaryWorkbookTableReader::ReadWorkbookTableContent(BYTE type, long length, 
 			m_oBufferedStream.SkipRecord();
 		}
     }
+	else if (c_oSerWorkbookTypes::KeptItems == type)
+	{
+		READ1_DEF(length, res, this->ReadKeptItems, &m_oWorkbook.m_oKeptItems);
+	}
 	else if (c_oSerWorkbookTypes::PreservedSheets == type)
 	{
 		// macro and dialog sheets are macro content: keep the workbook macro-enabled even without VBA
@@ -2424,6 +2510,9 @@ int BinaryWorkbookTableReader::ReadWorkbookTableContent(BYTE type, long length, 
 	}
 	else if (c_oSerWorkbookTypes::TimelineCaches == type)
 	{
+		if (0 == length) // written by older editors for every workbook; an extension without contents is not valid
+			return res;
+
 		OOX::Drawing::COfficeArtExtension* pOfficeArtExtension = new OOX::Drawing::COfficeArtExtension();
 		pOfficeArtExtension->m_oTimelineCacheRefs.Init();
 
@@ -2656,6 +2745,10 @@ int BinaryWorkbookTableReader::ReadConnection(BYTE type, long length, void* poRe
 	{
 		pConnection->m_oRangePr.Init();
 		READ1_DEF(length, res, this->ReadConnectionRangePr, pConnection->m_oRangePr.GetPointer());
+	}
+	else if (c_oSerConnectionsTypes::KeptXml == type)
+	{
+		pConnection->m_oKeptXml = m_oBufferedStream.GetString4(length);
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -3042,7 +3135,7 @@ int BinaryWorkbookTableReader::ReadWorkbookView(BYTE type, long  /*length*/, voi
 	OOX::Spreadsheet::CWorkbookView* pWorkbookView = static_cast<OOX::Spreadsheet::CWorkbookView*>(poResult);
 	int res = c_oSerConstants::ReadOk;
 	if (c_oSerWorkbookViewTypes::ActiveTab == type)
-	{ // NOLINT(bugprone-branch-clone): FirstSheet below repeats this body on purpose; kept to preserve the serialized result
+	{
 		pWorkbookView->m_oActiveTab.Init();
 		pWorkbookView->m_oActiveTab->SetValue(m_oBufferedStream.GetLong());
 	}
@@ -3053,8 +3146,8 @@ int BinaryWorkbookTableReader::ReadWorkbookView(BYTE type, long  /*length*/, voi
 	}
 	else if (c_oSerWorkbookViewTypes::FirstSheet == type)
 	{
-		pWorkbookView->m_oActiveTab.Init();
-		pWorkbookView->m_oActiveTab->SetValue(m_oBufferedStream.GetLong());
+		pWorkbookView->m_oFirstSheet.Init();
+		pWorkbookView->m_oFirstSheet->SetValue(m_oBufferedStream.GetLong());
 	}
 	else if (c_oSerWorkbookViewTypes::Minimized == type)
 	{
@@ -3149,6 +3242,9 @@ int BinaryWorkbookTableReader::ReadExternalReferences(BYTE type, long length, vo
 	if (c_oSerWorkbookTypes::ExternalReference == type)
 	{
 		OOX::Spreadsheet::CExternalLink *extLink = new OOX::Spreadsheet::CExternalLink(nullptr);
+		// Saved as xlsb, the link is a binary part like the connections and the pivot caches.
+		if (m_pXlsb)
+			extLink->OOX::File::m_pMainDocument = m_pXlsb;
 		READ1_DEF(length, res, this->ReadExternalReference, extLink);
 
 		smart_ptr<OOX::File> oCurFile(extLink);
@@ -3177,6 +3273,14 @@ int BinaryWorkbookTableReader::ReadDefinedNames(BYTE type, long length, void*  /
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryWorkbookTableReader::ReadKeptItems(BYTE type, long length, void* poResult)
+{
+	if (0 != type)
+		return c_oSerConstants::ReadUnknown;
+
+	static_cast<OOX::Spreadsheet::CKeptItems*>(poResult)->Add(m_oBufferedStream.GetString4(length));
+	return c_oSerConstants::ReadOk;
 }
 int BinaryWorkbookTableReader::ReadPreservedSheets(BYTE type, long length, void* poResult)
 {
@@ -3220,6 +3324,8 @@ int BinaryWorkbookTableReader::ReadPreservedSheet(BYTE type, long length, void* 
 		if (!oName.sXml.empty())
 			pSheet->arDefinedNames.push_back(oName);
 	}
+	else if (c_oSerPreservedSheetTypes::Styles == type)
+		pSheet->sStyles = m_oBufferedStream.GetString4(length);
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
@@ -4165,9 +4271,89 @@ int BinaryCommentReader::ReadComment(BYTE type, long length, void* poResult)
 		pNewComment->m_pThreadedComment = new OOX::Spreadsheet::CThreadedComment();
 		READ1_DEF(length, res, this->ReadThreadedComment, pNewComment->m_pThreadedComment);
 	}
+	else if ( c_oSer_Comments::Note == type )
+	{
+		pNewComment->m_oNote.Init();
+		READ1_DEF(length, res, this->ReadNote, pNewComment->m_oNote.GetPointer());
+		applyNote(*pNewComment);
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+int BinaryCommentReader::ReadNote(BYTE type, long length, void* poResult)
+{
+	int res = c_oSerConstants::ReadOk;
+	OOX::Spreadsheet::CKeptNote* pNote = static_cast<OOX::Spreadsheet::CKeptNote*>(poResult);
+	if ( c_oSer_Note::Text == type )
+		pNote->sText = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Shape == type )
+		pNote->sShape = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Image == type )
+		pNote->sImage = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::ImageExt == type )
+		pNote->sImageExt = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::Author == type )
+		pNote->sAuthor = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_Note::TextChanged == type )
+		pNote->bTextChanged = m_oBufferedStream.GetBool();
+	else
+		res = c_oSerConstants::ReadUnknown;
+	return res;
+}
+// The text of a note as it was in the file. A changed text gets the formatting of the old one
+void BinaryCommentReader::applyNote(OOX::Spreadsheet::CCommentItem& oComment)
+{
+	const OOX::Spreadsheet::CKeptNote& oNote = *oComment.m_oNote;
+	oComment.m_sAuthor = oNote.sAuthor;
+	oComment.m_sGfxdata.reset();
+
+	XmlUtils::CXmlLiteReader oReader;
+	if (oNote.sText.empty() || !oReader.FromString(oNote.sText) || !oReader.ReadNextNode())
+		return;
+
+	nullable<OOX::Spreadsheet::CSi> oOldText;
+	oOldText.Init();
+	oOldText->fromXML(oReader);
+	OOX::Spreadsheet::CKeptPhonetic(m_pFonts).RestoreFonts(*oOldText);
+
+	if (oNote.bTextChanged)
+	{
+		std::wstring sPrefix = oNote.sAuthor + L":";
+		OOX::Spreadsheet::CRun* pFirst = nullptr;
+		OOX::Spreadsheet::CRun* pLast = nullptr;
+		for (auto pItem : oOldText->m_arrItems)
+		{
+			if (nullptr == pItem || OOX::et_x_r != pItem->getType()) continue;
+			pLast = static_cast<OOX::Spreadsheet::CRun*>(pItem);
+			if (nullptr == pFirst) pFirst = pLast;
+		}
+		const bool bPrefix = 0 == oOldText->ToString().compare(0, sPrefix.length() + 1, sPrefix + L"\n");
+		const bool bPrefixRun = bPrefix && nullptr != pFirst && pFirst != pLast && 1 == pFirst->m_arrItems.size() &&
+			nullptr != pFirst->m_arrItems[0] && sPrefix == pFirst->m_arrItems[0]->ToString();
+
+		std::wstring sText = m_sCommentText;
+		if (bPrefix)
+			sText = (bPrefixRun ? L"" : sPrefix) + L"\n" + sText;
+
+		OOX::Spreadsheet::CRun* pRun = new OOX::Spreadsheet::CRun();
+		if (nullptr != pLast && pLast->m_oRPr.IsInit())
+			pRun->m_oRPr = pLast->m_oRPr;
+		OOX::Spreadsheet::CText* pText = new OOX::Spreadsheet::CText();
+		pText->m_sText.append(sText, 0, OOX::Spreadsheet::SpreadsheetCommon::MAX_STRING_LEN);
+		pRun->m_arrItems.push_back(pText);
+
+		for (auto& pItem : oOldText->m_arrItems)
+		{
+			if (!bPrefixRun || pItem != pFirst)
+				RELEASEOBJECT(pItem);
+		}
+		oOldText->m_arrItems.clear();
+		if (bPrefixRun)
+			oOldText->m_arrItems.push_back(pFirst);
+		oOldText->m_arrItems.push_back(pRun);
+	}
+	oComment.m_oText.reset(oOldText.GetPointerEmptyNullable());
 }
 int BinaryCommentReader::ReadCommentDatas(BYTE type, long length, void* poResult)
 {
@@ -4179,6 +4365,7 @@ int BinaryCommentReader::ReadCommentDatas(BYTE type, long length, void* poResult
 		{
 			SerializeCommon::CommentData oCommentData;
 			READ1_DEF(length, res, this->ReadCommentData, &oCommentData);
+			m_sCommentText = oCommentData.sText;
 			pNewComment->m_sAuthor = oCommentData.sUserName;
 			pNewComment->m_oText.Init();
 			parseCommentData(&oCommentData, pNewComment->m_oText.get2());
@@ -4277,6 +4464,10 @@ int BinaryCommentReader::ReadThreadedComment(BYTE type, long length, void* poRes
 			pThreadedComment->m_oMentions.Init();
 		}
 		pThreadedComment->m_oMentions->m_arrItems.push_back(pMention);
+	}
+	else if ( c_oSer_ThreadedComment::extLst == type )
+	{
+		pThreadedComment->m_sExtLst = m_oBufferedStream.GetString3(length);
 	}
 	else if ( c_oSer_ThreadedComment::reply == type )
 	{
@@ -4449,7 +4640,20 @@ int BinaryWorksheetsTableReader::ReadWorksheetsTableContent(BYTE type, long leng
 		boost::unordered_map<BYTE, std::vector<unsigned int>> mapPos;
 		READ1_DEF(length, res, this->ReadWorksheetSeekPositions, &mapPos);
         m_pCurWorksheet->m_bWriteDirectlyToFile = true;
-		
+
+		BYTE nChartSheetFlags = 0;
+		const auto pProp = mapPos.find(c_oSerWorksheetsTypes::WorksheetProp);
+		if (!m_bWriteToXlsb && nullptr == m_oSaveParams.pCSVWriter && pProp != mapPos.end())
+		{
+			const LONG nPos = m_oBufferedStream.GetPos();
+			m_oBufferedStream.Seek(pProp->second[0]);
+			length = pProp->second[1];
+			READ2_DEF_SPREADSHEET(length, res, this->ReadChartSheetFlags, &nChartSheetFlags);
+			m_oBufferedStream.Seek(nPos);
+			// The type gives the folder and the content type
+			m_pCurWorksheet->m_bIsChartSheet = 0 != (nChartSheetFlags & OOX::Spreadsheet::ChartSheetXml::flagChartSheet);
+		}
+
 		smart_ptr<OOX::File> oCurWorksheetFile = m_pCurWorksheet.smart_dynamic_cast<OOX::File>();
         //for correct file extension
         if(m_bWriteToXlsb)
@@ -4469,6 +4673,8 @@ int BinaryWorksheetsTableReader::ReadWorksheetsTableContent(BYTE type, long leng
             m_pCurStreamWriter = &oStreamWriter;
             res = ReadWorksheet(mapPos, oStreamWriter, poResult);
             oStreamWriter.CloseFile();
+			if (m_pCurWorksheet->m_bIsChartSheet)
+				OOX::Spreadsheet::ChartSheetXml::ConvertFile(sWsPath, 0 != (nChartSheetFlags & OOX::Spreadsheet::ChartSheetXml::flagZoomToFit));
         }
         else
         {
@@ -4528,6 +4734,14 @@ int BinaryWorksheetsTableReader::ReadWorksheetSeekPositions(BYTE type, long leng
 	}
 	return c_oSerConstants::ReadUnknown;
 }
+int BinaryWorksheetsTableReader::ReadKeptItems(BYTE type, long length, void* poResult)
+{
+	if (0 != type)
+		return c_oSerConstants::ReadUnknown;
+
+	static_cast<OOX::Spreadsheet::CKeptItems*>(poResult)->Add(m_oBufferedStream.GetString4(length));
+	return c_oSerConstants::ReadOk;
+}
 int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::vector<unsigned int>>& mapPos, NSFile::CStreamWriter& oStreamWriter, void* poResult)
 {
 	m_pCurWorksheet->toXMLStart(oStreamWriter);
@@ -4537,6 +4751,10 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	boost::unordered_map<BYTE, std::vector<unsigned int>>::iterator pFind;
 	LONG nPos;
 	LONG length;
+	OOX::Spreadsheet::CKeptItems oKeptItems;
+	SEEK_TO_POS_START(c_oSerWorksheetsTypes::KeptItems);
+		READ1_DEF(length, res, this->ReadKeptItems, &oKeptItems);
+	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::SheetPr);
 		OOX::Spreadsheet::CSheetPr oSheetPr;
@@ -4565,7 +4783,9 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	{
 		oSheetFormatPr.m_oDefaultRowHeight = 15.;
 	}
-	oSheetFormatPr.toXML(oStreamWriter);
+	NSStringUtils::CStringBuilder oSheetFormatPrXml;
+	oSheetFormatPr.toXML(oSheetFormatPrXml);
+	oStreamWriter.WriteString(oKeptItems.MergeSheetFormatPr(oSheetFormatPrXml.GetData()));
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Cols);
 		OOX::Spreadsheet::CCols oCols;
@@ -4593,6 +4813,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oSheetData.toXMLEnd(oStreamWriter);
 	SEEK_TO_POS_ELSE_END()
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"sheetCalcPr"));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Protection);
 	OOX::Spreadsheet::CSheetProtection oProtection;
 	READ2_DEF_SPREADSHEET(length, res, this->ReadProtection, &oProtection);
@@ -4603,6 +4824,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	READ1_DEF(length, res, this->ReadProtectedRanges, &oProtectedRanges);
 	SEEK_TO_POS_END(oProtectedRanges);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"scenarios"));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Autofilter);
 		OOX::Spreadsheet::CAutofilter oAutofilter;
 		BinaryTableReader oBinaryTableReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());
@@ -4615,6 +4837,9 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		READ1_DEF(length, res, oBinaryTableReader.ReadSortState, &oSortState);
 	SEEK_TO_POS_END(oSortState);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"dataConsolidate"));
+	oStreamWriter.WriteString(OOX::Spreadsheet::KeptProperties::Restore(oKeptItems.Get(L"customSheetViews"), *m_pCurWorksheet,
+		m_pCurWorksheet->OOX::File::m_pMainDocument, OOX::Spreadsheet::KeptProperties::PrinterSettings()));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::MergeCells);
 		OOX::Spreadsheet::CMergeCells oMergeCells;
 		READ1_DEF(length, res, this->ReadMergeCells, &oMergeCells);
@@ -4622,6 +4847,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oMergeCells.m_oCount->SetValue((unsigned int)oMergeCells.m_arrItems.size());
 	SEEK_TO_POS_END(oMergeCells);
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(OOX::Spreadsheet::CKeptPhonetic(m_pFonts).Restore(oKeptItems.Get(L"phoneticPr")));
 	OOX::Drawing::COfficeArtExtension* pOfficeArtExtensionCF = new OOX::Drawing::COfficeArtExtension();
 
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::ConditionalFormatting);
@@ -4630,6 +4856,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 
 		if (pConditionalFormatting->IsExtended())
 		{
+			pConditionalFormatting->SplitDataBar(oStreamWriter);
 			pOfficeArtExtensionCF->m_arrConditionalFormatting.push_back(pConditionalFormatting); 
 		}
 		else
@@ -4719,6 +4946,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::PageSetup);
 		OOX::Spreadsheet::CPageSetup oPageSetup;
 		READ2_DEF_SPREADSHEET(length, res, this->ReadPageSetup, &oPageSetup);
+		oKeptItems.RestorePrinterSettings(oPageSetup.m_oRId, *m_pCurWorksheet, m_pCurWorksheet->OOX::File::m_pMainDocument);
 	SEEK_TO_POS_END(oPageSetup);
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::HeaderFooter);
@@ -4738,15 +4966,19 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 		oColBreaks.toXML2(oStreamWriter, L"colBreaks");
 	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(OOX::Spreadsheet::KeptProperties::Restore(oKeptItems.Get(L"customProperties"), *m_pCurWorksheet, m_pCurWorksheet->OOX::File::m_pMainDocument));
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::CellWatches);
 	OOX::Spreadsheet::CCellWatches oCellWatches;
 	READ1_DEF(length, res, this->ReadCellWatches, &oCellWatches);
 	oCellWatches.toXML(oStreamWriter);
 	SEEK_TO_POS_END2();
 //-------------------------------------------------------------------------------------------------------------
+	oStreamWriter.WriteString(oKeptItems.Get(L"ignoredErrors"));
+	oStreamWriter.WriteString(oKeptItems.Get(L"smartTags"));
 	//important before Drawings
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::Comments);
 		BinaryCommentReader oBinaryCommentReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());
+		oBinaryCommentReader.m_pFonts = m_pFonts;
 		oBinaryCommentReader.Read(length, poResult);
 		WriteComments();
 	SEEK_TO_POS_END2();
@@ -4848,6 +5080,7 @@ int BinaryWorksheetsTableReader::ReadWorksheet(boost::unordered_map<BYTE, std::v
 	}
 
 	oControls.toXML(oStreamWriter);
+	oStreamWriter.WriteString(oKeptItems.Get(L"webPublishItems"));
 //-------------------------------------------------------------------------------------------------------------
 	SEEK_TO_POS_START(c_oSerWorksheetsTypes::TableParts);
 		BinaryTableReader oBinaryTableReader(m_oBufferedStream, m_pCurWorksheet.GetPointer());
@@ -5339,11 +5572,43 @@ int BinaryWorksheetsTableReader::ReadSheetCache(boost::unordered_map<BYTE, std::
     m_oBufferedStream.Seek(nOldPos);
     return res;
 }
+// The picture that fills a note becomes a part of the vml drawing
+void BinaryWorksheetsTableReader::AddNoteImage(OOX::Spreadsheet::CKeptNote& oNote)
+{
+	if (std::wstring::npos == oNote.sShape.find(L"o:relid=\"")) return;
+
+	std::wstring sRelId;
+	const std::string sImage(oNote.sImage.begin(), oNote.sImage.end());
+	BYTE* pData = nullptr;
+	int nSize = 0;
+	if (!sImage.empty() && !oNote.sImageExt.empty() && NSFile::CBase64Converter::Decode(sImage.c_str(), (int)sImage.length(), pData, nSize) && nSize > 0)
+	{
+		OOX::Image* pImage = new OOX::Image(nullptr, false);
+		pImage->m_Data.assign(pData, pData + nSize);
+		// not the names of the pictures that the drawings have
+		pImage->m_sOutputFilename = L"noteImage" + std::to_wstring(++m_nNoteImages) + oNote.sImageExt;
+
+		NSCommon::smart_ptr<OOX::File> pImageFile(pImage);
+		sRelId = m_pCurVmlDrawing->Add(pImageFile).get();
+	}
+	RELEASEARRAYOBJECTS(pData);
+
+	if (!sRelId.empty())
+		OOX::Spreadsheet::KeptNote::ReplaceBetween(oNote.sShape, L"o:relid=\"", L"\"", sRelId);
+	else
+		XmlUtils::replace_all(oNote.sShape, L"o:relid=\"" + OOX::Spreadsheet::KeptNote::GetBetween(oNote.sShape, L"o:relid=\"", L"\"") + L"\"", L"");
+}
 void BinaryWorksheetsTableReader::WriteComments()
 {
 	if (m_pCurWorksheet->m_mapComments.empty()) return;
 
 	m_pCurVmlDrawing->m_mapComments = &m_pCurWorksheet->m_mapComments;
+
+	for (const auto& oItem : m_pCurWorksheet->m_mapComments)
+	{
+		if (nullptr != oItem.second && oItem.second->m_oNote.IsInit())
+			AddNoteImage(*oItem.second->m_oNote);
+	}
 
 	boost::unordered_map<std::wstring, unsigned int> mapByAuthors;
 	OOX::Spreadsheet::CComments* pComments = new OOX::Spreadsheet::CComments(nullptr);
@@ -5484,6 +5749,13 @@ int BinaryWorksheetsTableReader::ReadWorksheetProp(BYTE type, long length, void*
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+int BinaryWorksheetsTableReader::ReadChartSheetFlags(BYTE type, long length, void* poResult)
+{
+	if (c_oSerWorksheetPropTypes::ChartSheet != type)
+		return c_oSerConstants::ReadUnknown;
+	*static_cast<BYTE*>(poResult) = m_oBufferedStream.GetUChar();
+	return c_oSerConstants::ReadOk;
+}
 int BinaryWorksheetsTableReader::ReadWorksheetCols(BYTE type, long length, void* poResult)
 {
 	OOX::Spreadsheet::CCols* pCols = static_cast<OOX::Spreadsheet::CCols*>(poResult);
@@ -5551,6 +5823,11 @@ int BinaryWorksheetsTableReader::ReadWorksheetCol(BYTE type, long  /*length*/, v
 	{
 		pCol->m_oCollapsed.Init();
 		pCol->m_oCollapsed->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (c_oSerWorksheetColTypes::Phonetic == type)
+	{
+		pCol->m_oPhonetic.Init();
+		pCol->m_oPhonetic->FromBool(m_oBufferedStream.GetBool());
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -6480,8 +6757,7 @@ int BinaryWorksheetsTableReader::ReadDrawings(BYTE type, long length, void* poRe
 					pOleObject->m_oObjectPr.Init();
 					pOleObject->m_oObjectPr->m_oAnchor.Init();
 
-					pOleObject->m_oObjectPr->m_oAnchor->m_oSizeWithCells = oPic.oleObject->m_oSizeWithCells;
-					pOleObject->m_oObjectPr->m_oAnchor->m_oMoveWithCells = oPic.oleObject->m_oMoveWithCells;
+					pOleObject->m_oObjectPr->m_oAnchor->SetPlacement(pCellAnchor->GetPlacement());
 
 					pOleObject->m_OleObjectFile	= oPic.oleObject->m_OleObjectFile;
 
@@ -6492,9 +6768,7 @@ int BinaryWorksheetsTableReader::ReadDrawings(BYTE type, long length, void* poRe
 						oClientData.m_oObjectType.Init();
 						oClientData.m_oObjectType->SetValue(SimpleTypes::Vml::vmlclientdataobjecttypePict);
 
-						oClientData.m_oSizeWithCells = pOleObject->m_oObjectPr->m_oAnchor->m_oSizeWithCells;
-						oClientData.m_oMoveWithCells = pOleObject->m_oObjectPr->m_oAnchor->m_oMoveWithCells;
-
+						oClientData.SetPlacement(*pCellAnchor);
 						oClientData.m_oAnchor = pCellAnchor->toVmlXML();
 						
 						oPic.m_sClientDataXml = oClientData.toXML();
@@ -6554,15 +6828,6 @@ int BinaryWorksheetsTableReader::ReadDrawings(BYTE type, long length, void* poRe
 						if (oRIdImg.IsInit())
 							pOleObject->m_oObjectPr->m_oRid->SetValue(oRIdImg->get());
 
-						//SimpleTypes::Spreadsheet::ECellAnchorType eAnchorType = pCellAnchor->m_oAnchorType.GetValue();
-						//if (SimpleTypes::Spreadsheet::cellanchorOneCell == eAnchorType)
-						//{
-						//	pOleObject->m_oObjectPr->m_oAnchor->m_oMoveWithCells = true;
-						//}
-						//else if (SimpleTypes::Spreadsheet::cellanchorTwoCell == eAnchorType)
-						//{
-						//	pOleObject->m_oObjectPr->m_oAnchor->m_oSizeWithCells = true;
-						//}
 						pOleObject->m_oObjectPr->m_oAnchor->m_oFrom = pCellAnchor->m_oFrom;
 						pOleObject->m_oObjectPr->m_oAnchor->m_oTo	= pCellAnchor->m_oTo;
 
@@ -6586,7 +6851,7 @@ int BinaryWorksheetsTableReader::ReadDrawings(BYTE type, long length, void* poRe
 				OOX::Vml::CClientData oClientData;
 				oClientData.m_oObjectType.Init();
 				oClientData.m_oObjectType->SetValue(SimpleTypes::Vml::vmlclientdataobjecttypePict);
-				oClientData.m_oSizeWithCells = true;
+				oClientData.SetPlacement(*pCellAnchor);
 				oClientData.m_oAnchor = pCellAnchor->toVmlXML();
 
 				oShape.m_sClientDataXml = oClientData.toXML();
@@ -7310,15 +7575,7 @@ int BinaryWorksheetsTableReader::ReadControl(BYTE type, long length, void* poRes
 
 		pControl->m_oControlPr->m_oAnchor.Init();
 		
-		SimpleTypes::Spreadsheet::ECellAnchorType eAnchorType = pCellAnchor->m_oAnchorType.GetValue();
-		if (SimpleTypes::Spreadsheet::cellanchorOneCell == eAnchorType)
-		{
-			pControl->m_oControlPr->m_oAnchor->m_oMoveWithCells = true;
-		}
-		else if (SimpleTypes::Spreadsheet::cellanchorTwoCell == eAnchorType)
-		{
-			pControl->m_oControlPr->m_oAnchor->m_oSizeWithCells = true;
-		}
+		pControl->m_oControlPr->m_oAnchor->SetPlacement(pCellAnchor->GetPlacement());
 		pControl->m_oControlPr->m_oAnchor->m_oFrom = pCellAnchor->m_oFrom;
 		pControl->m_oControlPr->m_oAnchor->m_oTo = pCellAnchor->m_oTo;
 
@@ -7371,6 +7628,26 @@ int BinaryWorksheetsTableReader::ReadControl(BYTE type, long length, void* poRes
 	else if (c_oSerControlTypes::RecalcAlways == type)
 	{
 		pControl->m_oControlPr->m_oRecalcAlways = m_oBufferedStream.GetBool();
+	}
+	else if (c_oSerControlTypes::Dde == type)
+	{
+		pControl->m_oControlPr->m_oDde = m_oBufferedStream.GetBool();
+	}
+	else if (c_oSerControlTypes::UiObject == type)
+	{
+		pControl->m_oControlPr->m_oUiObject = m_oBufferedStream.GetBool();
+	}
+	else if (c_oSerControlTypes::Cf == type)
+	{
+		pControl->m_oControlPr->m_oCf = m_oBufferedStream.GetString4(length);
+	}
+	else if (c_oSerControlTypes::LinkedCell == type)
+	{
+		pControl->m_oControlPr->m_oLinkedCell = m_oBufferedStream.GetString4(length);
+	}
+	else if (c_oSerControlTypes::ListFillRange == type)
+	{
+		pControl->m_oControlPr->m_oListFillRange = m_oBufferedStream.GetString4(length);
 	}
 	else if (c_oSerControlTypes::Checked == type)
 	{
@@ -7547,7 +7824,9 @@ void BinaryWorksheetsTableReader::GetControlVmlShape(void* pC)
 		
 	OOX::Vml::CClientData oClientData;
 		
-	oClientData.m_oSizeWithCells = true;
+	OOX::Spreadsheet::CCellAnchor oPlacement;
+	oPlacement.SetPlacement(pControl->m_oControlPr->m_oAnchor->GetPlacement());
+	oClientData.SetPlacement(oPlacement);
 	oClientData.m_oAnchor = sAnchor;
 	
 	SimpleTypes::Vml::EVmlClientDataObjectType objectType = SimpleTypes::Vml::vmlclientdataobjecttypePict;
@@ -7572,16 +7851,29 @@ void BinaryWorksheetsTableReader::GetControlVmlShape(void* pC)
 	oClientData.m_oObjectType.Init();
 	oClientData.m_oObjectType->SetValue(objectType);
 
-	if (pControl->m_oFormControlPr->m_oChecked.IsInit())
-		oClientData.m_oChecked = pControl->m_oFormControlPr->m_oChecked->ToString();
-	
 	if (pControl->m_oFormControlPr->m_oDropStyle.IsInit())
 		oClientData.m_oDropStyle = pControl->m_oFormControlPr->m_oDropStyle->ToVmlString();
 
 	oClientData.m_oDefaultSize = pControl->m_oControlPr->m_oDefaultSize;
 	oClientData.m_oAutoLine = pControl->m_oControlPr->m_oAutoLine;
 	oClientData.m_oAutoPict = pControl->m_oControlPr->m_oAutoPict;	
+	oClientData.m_oAutoFill = pControl->m_oControlPr->m_oAutoFill;
 	oClientData.m_oCf = pControl->m_oControlPr->m_oCf;
+	oClientData.m_oFmlaMacro = pControl->m_oControlPr->m_oMacro;
+	oClientData.m_oPrintObject = pControl->m_oControlPr->m_oPrint;
+	oClientData.m_oLocked = pControl->m_oControlPr->m_oLocked;
+	oClientData.m_oDisabled = pControl->m_oControlPr->m_oDisabled;
+	oClientData.m_oRecalcAlways = pControl->m_oControlPr->m_oRecalcAlways;
+	oClientData.m_oEditVal = pControl->m_oFormControlPr->m_oEditVal;
+	if (pControl->m_oFormControlPr->m_oItemLst.IsInit())
+	{
+		for (const auto& oItem : pControl->m_oFormControlPr->m_oItemLst->m_arrItems)
+		{
+			if (oItem.IsInit() && oItem->m_oVal.IsInit())
+				oClientData.m_arListItems.push_back(*oItem->m_oVal);
+		}
+	}
+	oClientData.m_oMultiSel = pControl->m_oFormControlPr->m_oMultiSel;
 	
 	oClientData.m_oMin = pControl->m_oFormControlPr->m_oMin;
 	oClientData.m_oMax = pControl->m_oFormControlPr->m_oMax;
@@ -10031,14 +10323,18 @@ int BinaryFileReader::ReadMainTable(OOX::Spreadsheet::CXlsx& oXlsx, NSBinPptxRW:
 			{
 				oXlsx.CreateStyles();
 				res = BinaryStyleTableReader(oBufferedStream, *oXlsx.m_pStyles).Read();
+				if (nullptr != oXlsx.m_pSharedStrings)
+					OOX::Spreadsheet::CKeptPhonetic(oXlsx.m_pStyles->m_oFonts.GetPointer()).RestoreFonts(*oXlsx.m_pSharedStrings);
 			}break;			
 			case c_oSerTableTypes::Worksheets:
 			{
                 auto sheetreader = BinaryWorksheetsTableReader(oBufferedStream, *oXlsx.m_pWorkbook, oXlsx.m_pSharedStrings, oXlsx.m_arWorksheets, oXlsx.m_mapWorksheets, mapMedia, sOutDir, sMediaDir, oSaveParams, pOfficeDrawingConverter, m_mapPivotCacheDefinitions);
+                sheetreader.m_pFonts = nullptr != oXlsx.m_pStyles ? oXlsx.m_pStyles->m_oFonts.GetPointer() : nullptr;
                 OOX::Spreadsheet::CXlsb* xlsb = dynamic_cast<OOX::Spreadsheet::CXlsb*>(&oXlsx);
                 if ((xlsb) && (xlsb->m_bWriteToXlsb))
                 {
                     sheetreader.m_bWriteToXlsb = true;
+                    oXlsx.m_pWorkbook->PrepareExternalNames();
                     res = sheetreader.Read2xlsb(*xlsb);
                 }
                 else
@@ -10089,8 +10385,8 @@ int BinaryFileReader::ReadMainTable(OOX::Spreadsheet::CXlsx& oXlsx, NSBinPptxRW:
 	if (oXlsx.m_pWorkbook)
 	{
 		// macro sheets go back only into a macro-enabled xlsx/xlsm, like the VBA project
-		if (oXlsx.m_pWorkbook->m_bMacroEnabled && !(pXlsb && pXlsb->m_bWriteToXlsb))
-			OOX::Spreadsheet::RestorePreservedSheets(*oXlsx.m_pWorkbook);
+		if (!(pXlsb && pXlsb->m_bWriteToXlsb))
+			OOX::Spreadsheet::RestorePreservedSheets(*oXlsx.m_pWorkbook, oXlsx.m_pWorkbook->m_bMacroEnabled, oXlsx.m_pStyles);
 		else
 			oXlsx.m_pWorkbook->m_arPreservedSheets.clear();
 	}

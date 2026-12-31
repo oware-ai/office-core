@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FootnotesMapping.h"
 #include "TableMapping.h"
 
@@ -73,21 +78,7 @@ namespace DocFileFormat
 			m_pXmlWriter->WriteAttribute( L"mc:Ignorable", L"w14 wp14" );
 			m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
-            m_pXmlWriter->WriteNodeBegin( L"w:footnote", TRUE );
-            m_pXmlWriter->WriteAttribute( L"w:type", L"separator");
-            m_pXmlWriter->WriteAttribute( L"w:id", L"-1");
-            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
-
-            m_pXmlWriter->WriteString(L"<w:p><w:pPr><w:pBdr/><w:spacing/><w:ind/><w:rPr/></w:pPr><w:r><w:separator/></w:r><w:r/></w:p>");
-            m_pXmlWriter->WriteNodeEnd( L"w:footnote");
-
-            m_pXmlWriter->WriteNodeBegin( L"w:footnote", TRUE );
-            m_pXmlWriter->WriteAttribute( L"w:type", L"continuationSeparator");
-            m_pXmlWriter->WriteAttribute( L"w:id", L"0");
-            m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
-
-            m_pXmlWriter->WriteString(L"<w:p><w:pPr><w:pBdr/><w:spacing/><w:ind/><w:rPr/></w:pPr><w:r><w:continuationSeparator/></w:r><w:r/></w:p>");
-            m_pXmlWriter->WriteNodeEnd( L"w:footnote");
+			writeNoteSeparators( L"w:footnote", false );
 
 			int cp = m_document->FIB->m_RgLw97.ccpText;
 
@@ -104,7 +95,7 @@ namespace DocFileFormat
 					int fc =  m_document->FindFileCharPos(cp);
 					if (fc < 0) break;
 
-					ParagraphPropertyExceptions* papx = findValidPapx( fc );
+					ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 					TableInfo tai( papx, m_document->nWordVersion );
 
 					if ( tai.fInTable )

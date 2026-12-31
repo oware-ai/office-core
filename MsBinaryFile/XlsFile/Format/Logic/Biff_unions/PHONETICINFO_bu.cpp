@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PHONETICINFO.h"
 #include "../Biff_records/PhoneticInfo.h"
 #include "../Biff_records/Continue.h"
@@ -64,6 +69,8 @@ const bool PHONETICINFO::loadContent(BinProcessor& proc)
 	{
 		return false;
 	}
+	m_PhoneticInfo = elements_.back();
+	elements_.pop_back();
 	proc.repeated<Continue>(0, 0);
 
 	return true;

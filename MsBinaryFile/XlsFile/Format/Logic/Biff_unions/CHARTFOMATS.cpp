@@ -249,8 +249,9 @@ const bool CHARTFORMATS::loadContent(BinProcessor& proc)
 	{
 		m_CrtLayout12A = elements_.back();		elements_.pop_back();
 	}
-	if (proc.optional<CRTMLFRT>())
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
 	{
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
 		elements_.pop_back();
 	}
 	
@@ -278,6 +279,7 @@ const bool CHARTFORMATS::loadContent(BinProcessor& proc)
 				cf.dataLabExt = XLS::BaseObjectPtr();
 			}
 			cf.attachedLABEL = elements_.front();
+			m_arATTACHEDLABEL.push_back(elements_.front());
 		}
 		else
 		{
@@ -289,7 +291,11 @@ const bool CHARTFORMATS::loadContent(BinProcessor& proc)
 	{
 		m_TEXTPROPS = elements_.back();		elements_.pop_back(); 
 	}
-	count = proc.repeated<CRTMLFRT>(0, 2);
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
+	{
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
+		elements_.pop_back();
+	}
 
 	if(proc.mandatory<End>())				elements_.pop_back();
 

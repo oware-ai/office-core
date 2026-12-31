@@ -39,8 +39,11 @@
  */
 
 #include "BinaryReaderD.h"
+#include "CommentText.h"
 
 #include "../BinWriter/BinReaderWriterDefines.h"
+#include "../BinWriter/KeptXml.h"
+#include "../BinWriter/KeptSettings.h"
 #include "../../Sheets/Writer/BinaryReaderS.h"
 
 #include "../../../PPTXFormat/Logic/HeadingVariant.h"
@@ -894,6 +897,10 @@ int Binary_rPrReader::ReadContent(BYTE type, long length, void* poResult)
 			pRPr->m_oKern.Init(); pRPr->m_oKern->m_oVal.Init();
 			pRPr->m_oKern->m_oVal->FromHps(m_oBufferedStream.GetLong());
 		}break;
+		case KeptXml::c_nType:
+		{
+			KeptXml::Read(*pRPr, m_oBufferedStream.GetString3(length));
+		}break;
 		
 		default:
 		res = c_oSerConstants::ReadUnknown;
@@ -965,10 +972,11 @@ int Binary_pPrReader::ReadContent(BYTE type, long length, void* poResult)
 
 		switch (jc)
 		{
-			case align_Right: pPPr->m_oJc->m_oVal->SetValueFromByte(3); break;
-			case align_Left: pPPr->m_oJc->m_oVal->SetValueFromByte(8); break;
-			case align_Center: pPPr->m_oJc->m_oVal->SetValueFromByte(1); break;
-			case align_Justify: pPPr->m_oJc->m_oVal->SetValueFromByte(0); break;
+			case align_Right: pPPr->m_oJc->m_oVal->SetValueFromByte(3); break;       // jcEnd
+			case align_Left: pPPr->m_oJc->m_oVal->SetValueFromByte(8); break;        // jcStart
+			case align_Center: pPPr->m_oJc->m_oVal->SetValueFromByte(1); break;      // jcCenter
+			case align_Justify: pPPr->m_oJc->m_oVal->SetValueFromByte(0); break;     // jcBoth
+			case align_Distributed: pPPr->m_oJc->m_oVal->SetValueFromByte(2); break; // jcDistribute
 		default:
 			break;
 		}
@@ -1067,6 +1075,10 @@ int Binary_pPrReader::ReadContent(BYTE type, long length, void* poResult)
 	{
 		pPPr->m_oBidi.Init();
 		pPPr->m_oBidi->m_oVal.FromBool(m_oBufferedStream.GetBool());
+	}break;
+	case KeptXml::c_nType:
+	{
+		KeptXml::Read(*pPPr, m_oBufferedStream.GetString3(length));
 	}break;
 	default:
 		res = c_oSerConstants::ReadUnknown;
@@ -1392,6 +1404,16 @@ int Binary_pPrReader::ReadBorder(BYTE type, long length, void* poResult)
 		pBorder->m_oVal.Init();
 		pBorder->m_oVal->SetValue((SimpleTypes::EBorder)m_oBufferedStream.GetLong());
 	}
+	else if ( c_oSerBorderType::Frame == type )
+	{
+		pBorder->m_oFrame.Init();
+		pBorder->m_oFrame->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if ( c_oSerBorderType::Shadow == type )
+	{
+		pBorder->m_oShadow.Init();
+		pBorder->m_oShadow->FromBool(m_oBufferedStream.GetBool());
+	}
 	else if ( c_oSerBorderType::ColorTheme == type )
 	{
 		CThemeColor ThemeColor;
@@ -1585,6 +1607,10 @@ int Binary_pPrReader::Read_SecPr(BYTE type, long length, void* poResult)
 		pSectPr->m_oBidi.Init();
 		pSectPr->m_oBidi->m_oVal.FromBool(m_oBufferedStream.GetBool());
 	}
+	else if (KeptXml::c_nType == type)
+	{
+		ReadKeptSection(*pSectPr, m_oBufferedStream.GetString3(length));
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
@@ -1705,6 +1731,38 @@ int Binary_pPrReader::ReadSectPrChange(BYTE type, long length, void* poResult)
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
+}
+void Binary_pPrReader::ReadKeptSection(OOX::Logic::CSectionProperty& sectPr, const std::wstring& xml)
+{
+	std::vector<BYTE> data;
+	if (!KeptXml::ReadPrinterSettings(xml, data))
+	{
+		KeptXml::Read(sectPr, xml);
+		return;
+	}
+
+	const std::wstring folder = m_oFileWriter.get_document_writer().m_sDir + FILE_SEPARATOR_STR + L"word" + FILE_SEPARATOR_STR + L"printerSettings";
+	NSDirectory::CreateDirectory(folder);
+	std::wstring name;
+	int index = 0;
+	do
+	{
+		name = L"printerSettings" + std::to_wstring(++index) + L".bin";
+	}
+	while (NSFile::CFileBinary::Exists(folder + FILE_SEPARATOR_STR + name));
+
+	NSFile::CFileBinary file;
+	if (!file.CreateFileW(folder + FILE_SEPARATOR_STR + name))
+		return;
+	if (!data.empty())
+		file.WriteFile(data.data(), (DWORD)data.size());
+	file.CloseFile();
+
+	m_oFileWriter.m_pDrawingConverter->GetContentTypes()->Registration(L"application/vnd.openxmlformats-officedocument.wordprocessingml.printerSettings", L"/word/printerSettings", name);
+	unsigned int id = 0;
+	m_oFileWriter.m_pDrawingConverter->WriteRels(OOX::Spreadsheet::KeptProperties::PrinterSettings().RelationType(), L"/word/printerSettings/" + name, L"", &id);
+	sectPr.m_oPrinterSettings.Init();
+	sectPr.m_oPrinterSettings->m_oId = SimpleTypes::CRelationshipId(L"rId" + std::to_wstring(id));
 }
 int Binary_pPrReader::ReadCnfStyle(BYTE type, long  /*length*/, void* poResult)
 {
@@ -2216,7 +2274,7 @@ int Binary_tblPrReader::Read_tblPr(BYTE type, long length, void* poResult)
 		READ1_DEF(length, res, this->ReadCellMargins, &oTempWriter);
 		if (oTempWriter.GetCurSize() > 0)
 		{
-            pWiterTblPr->Props += L"<w:tblCellMar>" + oTempWriter.GetData() + L"</w:tblCellMar>";
+            pWiterTblPr->Props += L"<w:tblCellMar>" + OOX::SchemaOrder::Sort(L"w:tblCellMar", oTempWriter.GetData()) + L"</w:tblCellMar>";
 		}
 	}
 	else if ( c_oSerProp_tblPrType::TableBorders == type )
@@ -2326,9 +2384,8 @@ int Binary_tblPrReader::Read_tblPr(BYTE type, long length, void* poResult)
 	}
 	else if (c_oSerProp_tblPrType::bidiVisual == type)
 	{
-		bool val = m_oBufferedStream.GetBool();
-		if (val) 
-			pWiterTblPr->Props += L"<w:bidiVisual/>";
+		// An explicit false overrides RTL inherited from the table style.
+		pWiterTblPr->Props += m_oBufferedStream.GetBool() ? L"<w:bidiVisual/>" : L"<w:bidiVisual w:val=\"0\"/>";
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -2658,6 +2715,12 @@ int Binary_tblPrReader::Read_RowPr(BYTE type, long length, void* poResult)
 		
 		pCStringWriter->WriteString(L"<w:cnfStyle" + cnf.ToString() + L"/>");
 	}
+	else if (KeptXml::c_nType == type)
+	{
+		OOX::Logic::CTableRowProperties rowPr;
+		KeptXml::Read(rowPr, m_oBufferedStream.GetString3(length));
+		pCStringWriter->WriteString(KeptXml::GetInnerXml(rowPr.toXML()));
+	}
 	else
 		res = c_oSerConstants::ReadUnknown;
 	return res;
@@ -2759,7 +2822,7 @@ int Binary_tblPrReader::Read_CellPr(BYTE type, long length, void* poResult)
 		if (oTempWriter.GetCurSize() > 0)
 		{
             pCStringWriter->WriteString(std::wstring(_T("<w:tcMar>")));
-			pCStringWriter->Write(oTempWriter);
+			pCStringWriter->WriteString(OOX::SchemaOrder::Sort(L"w:tcMar", oTempWriter.GetData()));
             pCStringWriter->WriteString(std::wstring(_T("</w:tcMar>")));
 		}
 	}
@@ -2864,7 +2927,7 @@ int Binary_tblPrReader::Read_CellPr(BYTE type, long length, void* poResult)
 		ComplexTypes::Word::CCnf cnf;
 		READ1_DEF(length, res, this->oBinary_pPrReader.ReadCnfStyle, &cnf);
 
-		pCStringWriter->WriteString(cnf.ToString());
+		pCStringWriter->WriteString(L"<w:cnfStyle" + cnf.ToString() + L"/>");
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -3144,6 +3207,22 @@ int Binary_NumberingTableReader::ReadAbstractNum(BYTE type, long length, void* p
 		odocANum->m_oMultiLevelType->m_oVal.Init();
 		odocANum->m_oMultiLevelType->m_oVal->SetValueFromByte(m_oBufferedStream.GetUChar());
 	}
+	else if (c_oSerNumTypes::Tmpl == type)
+	{
+		odocANum->m_oTmpl.Init();
+		odocANum->m_oTmpl->m_oVal.Init();
+		odocANum->m_oTmpl->m_oVal->SetValue(m_oBufferedStream.GetULong());
+	}
+	else if (c_oSerNumTypes::RestartAfterBreak == type)
+	{
+		odocANum->m_oRestartAfterBreak.Init();
+		odocANum->m_oRestartAfterBreak->FromBool(m_oBufferedStream.GetBool());
+	}
+	else if (c_oSerNumTypes::AbstractNum_Name == type)
+	{
+		odocANum->m_oName.Init();
+		odocANum->m_oName->m_sVal = m_oBufferedStream.GetString3(length);
+	}
 	else if (c_oSerNumTypes::Nsid == type)
 	{
 		odocANum->m_oNsid.Init();
@@ -3389,6 +3468,11 @@ int BinaryStyleTableReader::ReadStyle(BYTE type, long length, void*  /*poResult*
 			odocStyle.qFormat = true;
 		}
 		odocStyle.Write(&m_oStylesWriter.m_Styles);
+
+		if (L"annotation text" == odocStyle.Name && styletype_Paragraph == odocStyle.byteType)
+			m_oStylesWriter.m_sCommentTextId = odocStyle.Id;
+		else if (L"annotation reference" == odocStyle.Name && styletype_Character == odocStyle.byteType)
+			m_oStylesWriter.m_sCommentReferenceId = odocStyle.Id;
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -3569,7 +3653,7 @@ int BinaryStyleTableReader::ReadTblStylePr(BYTE type, long length, void* poResul
 			default:
 				break;
 			}
-			oCStringWriter.Write(otblStylePr.Writer);
+			oCStringWriter.WriteString(OOX::SchemaOrder::Sort(L"w:tblStylePr", otblStylePr.Writer.GetData()));
             oCStringWriter.WriteString(std::wstring(_T("</w:tblStylePr>")));
 			odocStyle->TblStylePr.push_back(oCStringWriter.GetData());
 		}
@@ -3635,7 +3719,7 @@ int BinaryStyleTableReader::ReadTblStyleProperty(BYTE type, long length, void* p
 		if (oTempWriter.GetCurSize() > 0)
 		{
             ptblStylePr->Writer.WriteString(std::wstring(_T("<w:tcPr>")));
-			ptblStylePr->Writer.Write(oTempWriter);
+			ptblStylePr->Writer.WriteString(OOX::SchemaOrder::Sort(L"w:tcPr", oTempWriter.GetData()));
             ptblStylePr->Writer.WriteString(std::wstring(_T("</w:tcPr>")));
 		}
 	}
@@ -3768,7 +3852,7 @@ Binary_CommentsTableReader::Binary_CommentsTableReader(NSBinPptxRW::CBinaryFileR
 	if (!m_oFileWriter.m_pComments)
 		m_oFileWriter.m_pComments = &m_oComments;
 }
-int Binary_CommentsTableReader::Read()
+int Binary_CommentsTableReader::Read(const std::wstring& sFileName)
 {
 	m_oFileWriter.m_pDrawingConverter->SetDstContentRels();
     
@@ -3776,6 +3860,8 @@ int Binary_CommentsTableReader::Read()
 	Binary_DocumentTableReader oBinary_DocumentTableReader(m_oBufferedStream, m_oFileWriter, oContentWriter, false);
 
 	oBinary_DocumentTableReader.m_bUsedParaIdCounter = true;
+	// The editor numbers the bookmarks of the document again, but not the ones in comments
+	oBinary_DocumentTableReader.m_nFirstBookmarkId = 1000000;
 
 	int res = c_oSerConstants::ReadOk;
 	READ_TABLE_DEF(res, this->ReadComments, &oBinary_DocumentTableReader);
@@ -3785,7 +3871,7 @@ int Binary_CommentsTableReader::Read()
 		+ (m_oFileWriter.m_bGlossaryMode ? (FILE_SEPARATOR_STR + std::wstring(L"glossary")) : L"")
 		+ FILE_SEPARATOR_STR + L"_rels"
 		+ FILE_SEPARATOR_STR 
-		+ m_oFileWriter.get_comments_writer().getFilename()
+		+ sFileName
 		+ L".rels";
 
 	m_oFileWriter.m_pDrawingConverter->SaveDstContentRels(fileRelsPath.GetPath());
@@ -3799,6 +3885,8 @@ int Binary_CommentsTableReader::ReadComments(BYTE type, long length, void* poRes
 	{
 		CComment* pComment = new CComment(m_oComments.m_oParaIdCounter, m_oComments.m_oFormatIdCounter);
 		pComment->pBinary_DocumentTableReader = poResult;
+		pComment->sTextStyleId = m_oFileWriter.get_style_writers().m_sCommentTextId;
+		pComment->sReferenceStyleId = m_oFileWriter.get_style_writers().m_sCommentReferenceId;
 		
 		READ1_DEF(length, res, this->ReadCommentContent, pComment);
 
@@ -3865,6 +3953,11 @@ int Binary_CommentsTableReader::ReadCommentContent(BYTE type, long length, void*
         std::wstring Text(m_oBufferedStream.GetString3(length));
 		pComment->Text = Text;
 	}
+	else if ( c_oSer_CommentsType::FileText == type )
+	{
+		pComment->bFileText = true;
+		pComment->FileText = m_oBufferedStream.GetString3(length);
+	}
 	else if ( c_oSer_CommentsType::Solved == type )
 	{
 		pComment->bSolved = true;
@@ -3884,8 +3977,20 @@ int Binary_CommentsTableReader::ReadCommentContent(BYTE type, long length, void*
 		pComment->sContent = doc_reader->GetCurrentStringWriter().GetData();
 		doc_reader->GetCurrentStringWriter().Clear();
 
-		_INT32 nId = m_oFileWriter.m_pComments->m_oParaIdCounter.getCurrentId();
+		if (pComment->bFileText)
+			pComment->sContent = Writers::CCommentText::Change(pComment->sContent, pComment->FileText, pComment->Text);
+
+		// The id of the last paragraph. The counter already points to the next one
+		_INT32 nId = m_oFileWriter.m_pComments->m_oParaIdCounter.getCurrentId() - 1;
 		pComment->sParaId = XmlUtils::ToString(nId, L"%08X");
+
+		if (pComment->bFileText)
+		{
+			// Without content the text gets its own paragraphs with ids
+			const std::wstring sAttribute = L"w14:paraId=\"";
+			const size_t nLastId = pComment->sContent.rfind(sAttribute);
+			pComment->sParaId = std::wstring::npos == nLastId ? L"" : pComment->sContent.substr(nLastId + sAttribute.length(), 8);
+		}
 
 	}
 	else if ( c_oSer_CommentsType::Replies == type )
@@ -3914,6 +4019,8 @@ int Binary_CommentsTableReader::ReadReplies(BYTE type, long length, void* poResu
 	{
 		CComment* pNewComment = new CComment(m_oComments.m_oParaIdCounter, m_oComments.m_oFormatIdCounter);
 		pNewComment->pBinary_DocumentTableReader = pCommentParent->pBinary_DocumentTableReader;
+		pNewComment->sTextStyleId = pCommentParent->sTextStyleId;
+		pNewComment->sReferenceStyleId = pCommentParent->sReferenceStyleId;
 
 		READ1_DEF(length, res, this->ReadCommentContent, pNewComment);
 
@@ -3949,7 +4056,20 @@ int Binary_SettingsTableReader::ReadSettings(BYTE type, long length, void* poRes
 	OOX::CSettings *pSettings = static_cast<OOX::CSettings*>(poResult);
 
 	int res = c_oSerConstants::ReadOk;
-	if ( c_oSer_SettingsType::ClrSchemeMapping == type )
+	if (KeptXml::c_nType == type)
+	{
+		const std::wstring sKept = m_oBufferedStream.GetString3(length);
+		const std::wstring sMediaDir = m_oBufferedStream.m_strFolder + FILE_SEPARATOR_STR + L"media";
+		m_oSettingWriter.SetKept(sKept, sMediaDir);
+		m_oFileWriter.get_style_writers().m_sKept = sKept;
+		m_oFileWriter.get_font_table_writer().SetKept(sKept, sMediaDir);
+		for (const wchar_t* sExtension : {L"odttf", L"ttf"})
+		{
+			if (std::wstring::npos != sKept.find(std::wstring(L".") + sExtension + L"\""))
+				m_oFileWriter.m_pDrawingConverter->GetContentTypes()->AddDefault(sExtension);
+		}
+	}
+	else if ( c_oSer_SettingsType::ClrSchemeMapping == type )
 	{
 		pSettings->m_oClrSchemeMapping.Init();
 		pSettings->m_oClrSchemeMapping->m_name = L"w:clrSchemeMapping";
@@ -4909,7 +5029,8 @@ int Binary_DocumentTableReader::ReadDocumentContent(BYTE type, long length, void
 			READ1_DEF(length, res, this->ReadParagraph, nullptr);
 		m_pCurWriter = pPrevWriter;
 
-		if (m_oParaId.IsInit() || m_oTextId.IsInit())
+		// Comments refer to each other by these ids, so they all come from the counter
+		if (!m_bUsedParaIdCounter && (m_oParaId.IsInit() || m_oTextId.IsInit()))
 		{
 			GetCurrentStringWriter().WriteString(L"<w:p");
 			if (m_oParaId.IsInit())
@@ -5180,9 +5301,15 @@ int Binary_DocumentTableReader::ReadDocPartTypes(BYTE type, long length, void* p
 
 	if (c_oSerGlossary::Type == type)
 	{
-		ComplexTypes::Word::String *type = new ComplexTypes::Word::String();
-		pDocPartTypes->m_arrItems.push_back(type);
-		type->m_sVal = m_oBufferedStream.GetString3(length);
+		const std::wstring sType = m_oBufferedStream.GetString3(length);
+		if (L"all" == sType)
+			pDocPartTypes->m_oAll = true;
+		else
+		{
+			ComplexTypes::Word::String *type = new ComplexTypes::Word::String();
+			pDocPartTypes->m_arrItems.push_back(type);
+			type->m_sVal = sType;
+		}
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -5228,9 +5355,12 @@ int Binary_DocumentTableReader::ReadParagraphContent(BYTE type, long length, voi
 	if ( c_oSerParType::Run == type )
 	{
 		m_oCur_rPr.Clear();
+		m_sCurRunText.clear();
+		const size_t nRunStart = GetCurrentStringWriter().GetCurSize();
         GetCurrentStringWriter().WriteString(std::wstring(_T("<w:r>")));
 		READ1_DEF(length, res, this->ReadRun, nullptr);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</w:r>")));
+		WriteRuby(nRunStart);
 	}
 	else if ( c_oSerParType::CommentStart == type )
 	{
@@ -5266,15 +5396,11 @@ int Binary_DocumentTableReader::ReadParagraphContent(BYTE type, long length, voi
 	}
 	else if ( c_oSerParType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSerParType::MRun == type )
 	{
-		GetCurrentStringWriter().WriteString(std::wstring(_T("<m:r>")));
-		READ1_DEF(length, res, this->ReadMathMRun, poResult);
-		GetCurrentStringWriter().WriteString(std::wstring(_T("</m:r>")));
+		res = ReadMathRun(length);
 	}
 	else if ( c_oSerParType::Hyperlink == type )
 	{
@@ -5779,7 +5905,7 @@ int Binary_DocumentTableReader::ReadBookmarkStart(BYTE type, long length, void* 
 	if ( c_oSerBookmark::Id == type )
 	{
 		pBookmarkStart->m_oId.Init();
-		pBookmarkStart->m_oId->SetValue(m_oBufferedStream.GetLong());
+		pBookmarkStart->m_oId->SetValue(m_nFirstBookmarkId + m_oBufferedStream.GetLong());
 	}
 	else if ( c_oSerBookmark::Name == type )
 	{
@@ -5812,7 +5938,7 @@ int Binary_DocumentTableReader::ReadBookmarkEnd(BYTE type, long  /*length*/, voi
 	if ( c_oSerBookmark::Id == type )
 	{
 		pBookmarkEnd->m_oId.Init();
-		pBookmarkEnd->m_oId->SetValue(m_oBufferedStream.GetLong());
+		pBookmarkEnd->m_oId->SetValue(m_nFirstBookmarkId + m_oBufferedStream.GetLong());
 	}
 	else if ( c_oSerBookmark::DisplacedByCustomXml == type )
 	{
@@ -5899,6 +6025,8 @@ int Binary_DocumentTableReader::ReadHyperlink(BYTE type, long length, void* poRe
 		pHyperlink->sDocLocation = m_oBufferedStream.GetString3(length);
 	else if ( c_oSer_HyperlinkType::TgtFrame == type )
 		pHyperlink->sTgtFrame = m_oBufferedStream.GetString3(length);
+	else if ( c_oSer_HyperlinkType::SubDocument == type )
+		pHyperlink->bSubDocument = m_oBufferedStream.GetBool();
 	else if ( c_oSer_HyperlinkType::Content == type )
 	{
 		NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
@@ -5908,7 +6036,8 @@ int Binary_DocumentTableReader::ReadHyperlink(BYTE type, long length, void* poRe
 		{
 			unsigned int rId;
 			std::wstring sHref = XmlUtils::EncodeXmlString(pHyperlink->sLink);
-			m_oFileWriter.m_pDrawingConverter->WriteRels(std::wstring(_T("http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink")), sHref, std::wstring(L"External"), &rId);
+			const std::wstring sType = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+			m_oFileWriter.m_pDrawingConverter->WriteRels(sType + (pHyperlink->bSubDocument ? L"subDocument" : L"hyperlink"), sHref, std::wstring(L"External"), &rId);
 			pHyperlink->rId = L"rId" + std::to_wstring(rId);
 		}
 		m_pCurWriter = pPrevWriter;
@@ -6040,9 +6169,7 @@ int Binary_DocumentTableReader::ReadMathArg(BYTE type, long length, void* poResu
 	}
 	else if ( c_oSer_OMathContentType::OMath == type )
 	{			
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSer_OMathContentType::OMathPara == type )
 	{			
@@ -6058,9 +6185,7 @@ int Binary_DocumentTableReader::ReadMathArg(BYTE type, long length, void* poResu
 	}
 	else if ( c_oSer_OMathContentType::MRun == type )
 	{			
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:r>")));
-		READ1_DEF(length, res, this->ReadMathMRun, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:r>")));
+		res = ReadMathRun(length);
 	}
 	else if ( c_oSer_OMathContentType::Rad == type )
 	{			
@@ -6473,10 +6598,7 @@ int Binary_DocumentTableReader::ReadMathCGp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cGp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T("/>"));
         GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6493,10 +6615,7 @@ int Binary_DocumentTableReader::ReadMathCGpRule(BYTE type, long  /*length*/, voi
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cGpRule"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6529,10 +6648,7 @@ int Binary_DocumentTableReader::ReadMathCount(BYTE type, long  /*length*/, void*
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:count"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -6548,10 +6664,7 @@ int Binary_DocumentTableReader::ReadMathCSp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:cSp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T(" />"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -7127,7 +7240,9 @@ int Binary_DocumentTableReader::ReadMathMatrix(BYTE type, long length, void* poR
 	if ( c_oSer_OMathContentType::MPr == type )
 	{
         GetCurrentStringWriter().WriteString(std::wstring(_T("<m:mPr>")));
+		size_t nStart = GetCurrentStringWriter().GetCurSize();
 		READ1_DEF(length, res, this->ReadMathMPr, poResult);
+		OOX::SchemaOrder::SortWritten(L"m:mPr", GetCurrentStringWriter(), nStart);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</m:mPr>")));
 	}
 	else if ( c_oSer_OMathContentType::Mr == type )
@@ -7416,9 +7531,7 @@ int Binary_DocumentTableReader::ReadMathOMathPara(BYTE type, long length, void* 
 	int res = c_oSerConstants::ReadOk;
 	if ( c_oSer_OMathContentType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if ( c_oSer_OMathContentType::OMathParaPr == type )
 	{
@@ -7574,6 +7687,50 @@ int Binary_DocumentTableReader::ReadMathText(BYTE type, long length, void*  /*po
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+int Binary_DocumentTableReader::ReadMathOMath(long length)
+{
+	int res = c_oSerConstants::ReadOk;
+	NSStringUtils::CStringBuilder oMath;
+	NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
+	m_pCurWriter = &oMath;
+	READ1_DEF(length, res, this->ReadMathArg, nullptr);
+	m_pCurWriter = pPrevWriter;
+
+	// The stream has the parts of an equation in any order
+	GetCurrentStringWriter().WriteString(L"<m:oMath>");
+	GetCurrentStringWriter().WriteString(OOX::SchemaOrder::SortAll(oMath.GetData()));
+	GetCurrentStringWriter().WriteString(L"</m:oMath>");
+	return res;
+}
+// The stream has a tracked change inside of the run, the file has it around the run
+int Binary_DocumentTableReader::ReadMathRun(long length)
+{
+	int res = c_oSerConstants::ReadOk;
+	NSStringUtils::CStringBuilder oRun, oRevisions;
+	NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
+	m_pCurWriter = &oRun;
+	READ1_DEF(length, res, this->ReadMathMRun, &oRevisions);
+	m_pCurWriter = pPrevWriter;
+
+	if (0 != oRun.GetCurSize() || 0 == oRevisions.GetCurSize())
+	{
+		// The properties of the equation come before the ones of the text
+		std::wstring sRun = oRun.GetData();
+		const size_t nMathPr = 0 == sRun.compare(0, 6, L"<w:rPr") ? OOX::SchemaOrder::FindEnd(sRun, 0) : std::wstring::npos;
+		if (std::wstring::npos != nMathPr && 0 == sRun.compare(nMathPr, 6, L"<m:rPr"))
+		{
+			const size_t nEnd = OOX::SchemaOrder::FindEnd(sRun, nMathPr);
+			if (std::wstring::npos != nEnd)
+				std::rotate(sRun.begin(), sRun.begin() + nMathPr, sRun.begin() + nEnd);
+		}
+		GetCurrentStringWriter().WriteString(L"<m:r>");
+		GetCurrentStringWriter().WriteString(sRun);
+		GetCurrentStringWriter().WriteString(L"</m:r>");
+	}
+	GetCurrentStringWriter().Write(oRevisions);
+	return res;
+}
+// poResult: the string builder for tracked changes
 int Binary_DocumentTableReader::ReadMathMRun(BYTE type, long length, void* poResult)
 {
 	int res = c_oSerConstants::ReadOk;
@@ -7626,13 +7783,13 @@ int Binary_DocumentTableReader::ReadMathMRun(BYTE type, long length, void* poRes
 	{
 		TrackRevision oTrackRevision;
 		READ1_DEF(length, res, this->ReadMathInsDel, &oTrackRevision);
-		oTrackRevision.Write(&GetCurrentStringWriter(), _T("w:del"));
+		oTrackRevision.Write(static_cast<NSStringUtils::CStringBuilder*>(poResult), _T("w:del"));
 	}
 	else if (c_oSer_OMathContentType::Ins == type)
 	{
 		TrackRevision oTrackRevision;
 		READ1_DEF(length, res, this->ReadMathInsDel, &oTrackRevision);
-		oTrackRevision.Write(&GetCurrentStringWriter(), _T("w:ins"));
+		oTrackRevision.Write(static_cast<NSStringUtils::CStringBuilder*>(poResult), _T("w:ins"));
 	}
 	else if (c_oSer_OMathContentType::AnnotationRef == type)
 	{
@@ -7717,7 +7874,7 @@ int Binary_DocumentTableReader::ReadMathInsDel(BYTE type, long length, void* poR
 		pTrackRevision->contentRun = new NSStringUtils::CStringBuilder();
 		NSStringUtils::CStringBuilder* pPrevWriter = m_pCurWriter;
 		m_pCurWriter = pTrackRevision->contentRun;
-		READ1_DEF(length, res, this->ReadMathMRun, nullptr);
+		res = ReadMathRun(length);
 		m_pCurWriter = pPrevWriter;
 	}
 	else
@@ -7805,10 +7962,7 @@ int Binary_DocumentTableReader::ReadMathRSp(BYTE type, long  /*length*/, void*  
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:rSp"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal) + L"\"";
         sVal += (_T("/>"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -7824,10 +7978,7 @@ int Binary_DocumentTableReader::ReadMathRSpRule(BYTE type, long  /*length*/, voi
 		LONG lVal;
 		lVal = m_oBufferedStream.GetLong();
         std::wstring sVal(_T("<m:rSpRule"));
-		if (lVal)
-		{
-            sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
-		}
+		sVal += L" m:val=\"" + std::to_wstring(lVal)+ L"\"";
         sVal += (_T("/>"));
 		GetCurrentStringWriter().WriteString(sVal);
 	}
@@ -8291,7 +8442,7 @@ int Binary_DocumentTableReader::ReadMathZeroDesc(BYTE type, long  /*length*/, vo
 	if ( c_oSer_OMathBottomNodesValType::Val == type )
 	{
 		bool bVal = m_oBufferedStream.GetBool();
-        std::wstring sVal = _T("<m:zaroDesc");
+        std::wstring sVal = _T("<m:zeroDesc");
 		if (bVal)
 			sVal += _T(" m:val=\"on\" />");
 		else
@@ -8337,6 +8488,37 @@ int Binary_DocumentTableReader::ReadRun(BYTE type, long length, void*  /*poResul
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+// Puts the text above the text (w:ruby) back if the run still has the text that it belongs to
+void Binary_DocumentTableReader::WriteRuby(size_t nRunStart)
+{
+	if (!m_oCur_rPr.m_oRuby.IsInit() || !m_oCur_rPr.m_oRuby->IsText())
+		return;
+
+	const OOX::Logic::CRuby& oRuby = m_oCur_rPr.m_oRuby.get();
+	const size_t nPos = m_sCurRunText.find(oRuby.m_sText);
+	if (std::wstring::npos == nPos)
+		return;
+
+	const std::wstring sProperty = m_oCur_rPr.IsNoEmpty() ? m_oCur_rPr.toXML() : L"";
+	auto getRun = [&sProperty](const std::wstring& sContent) { return L"<w:r>" + sProperty + sContent + L"</w:r>"; };
+	auto getText = [](const std::wstring& sText)
+	{
+		return L"<w:t xml:space=\"preserve\">" + XmlUtils::EncodeXmlString(sText) + L"</w:t>";
+	};
+
+	// Anything else than text: left as it is
+	NSStringUtils::CStringBuilder& oWriter = GetCurrentStringWriter();
+	if (oWriter.GetSubData(nRunStart) != getRun(getText(m_sCurRunText)))
+		return;
+
+	oWriter.SetCurSize(nRunStart);
+	if (nPos > 0)
+		oWriter.WriteString(getRun(getText(m_sCurRunText.substr(0, nPos))));
+	oWriter.WriteString(getRun(oRuby.toXML(sProperty)));
+	const size_t nEnd = nPos + oRuby.m_sText.size();
+	if (nEnd < m_sCurRunText.size())
+		oWriter.WriteString(getRun(getText(m_sCurRunText.substr(nEnd))));
+}
 int Binary_DocumentTableReader::ReadPTab(BYTE type, long length, void* poResult)
 {
 	std::wstring* aPTab = static_cast<std::wstring*>(poResult);
@@ -8359,6 +8541,7 @@ int Binary_DocumentTableReader::ReadRunContent(BYTE type, long length, void* poR
 	{
         GetCurrentStringWriter().WriteString(std::wstring(_T("<w:t xml:space=\"preserve\">")));
         std::wstring sText(m_oBufferedStream.GetString3(length));
+		m_sCurRunText += sText;
 		sText = XmlUtils::EncodeXmlString(sText);
 		GetCurrentStringWriter().WriteString(sText);
         GetCurrentStringWriter().WriteString(std::wstring(_T("</w:t>")));
@@ -8395,6 +8578,10 @@ int Binary_DocumentTableReader::ReadRunContent(BYTE type, long length, void* poR
 			sXml += L" w:" + std::wstring(aNames[i]) + L"=\"" + sValue + L"\"";
 		}
 		GetCurrentStringWriter().WriteString(sXml + L"/>");
+	}
+	else if (c_oSerRunType::annotationRef == type)
+	{
+		GetCurrentStringWriter().WriteString(L"<w:annotationRef/>");
 	}
 	else if (c_oSerRunType::cr == type)
 	{
@@ -8662,9 +8849,7 @@ int Binary_DocumentTableReader::ReadObject(BYTE type, long length, void* poResul
 	int res = c_oSerConstants::ReadOk;
 	if ( c_oSerParType::OMath == type )
 	{
-        GetCurrentStringWriter().WriteString(std::wstring(_T("<m:oMath>")));
-		READ1_DEF(length, res, this->ReadMathArg, poResult);
-        GetCurrentStringWriter().WriteString(std::wstring(_T("</m:oMath>")));
+		res = ReadMathOMath(length);
 	}
 	else if (c_oSerRunType::pptxDrawing == type) 
 	{
@@ -8922,7 +9107,9 @@ int Binary_DocumentTableReader::ReadCell(BYTE type, long length, void* poResult)
 	if ( c_oSerDocTableType::Cell_Pr == type )
 	{
         pCStringWriter->WriteString(std::wstring(_T("<w:tcPr>")));
+		size_t nStart = pCStringWriter->GetCurSize();
 		READ2_DEF(length, res, oBinary_tblPrReader.Read_CellPr, pCStringWriter);
+		OOX::SchemaOrder::SortWritten(L"w:tcPr", *pCStringWriter, nStart);
         pCStringWriter->WriteString(std::wstring(_T("</w:tcPr>")));
 	}
 	else if ( c_oSerDocTableType::Cell_Content == type )
@@ -9018,6 +9205,8 @@ int Binary_DocumentTableReader::Read_Background(BYTE type, long length, void* po
 			m_oBufferedStream.Seek(nCurPos);
 		}
     }
+    else if ( KeptXml::c_nType == type )
+        pBackground->sKept = m_oBufferedStream.GetString3(length);
     else
         res = c_oSerConstants::ReadUnknown;
     return res;
@@ -9084,6 +9273,14 @@ int Binary_DocumentTableReader::ReadPptxDrawing(BYTE type, long length, void* po
 	{
 		pDrawingProperty->bBehindDoc = true;
 		pDrawingProperty->BehindDoc = m_oBufferedStream.GetBool();
+	}
+	else if ( c_oSerImageType2::AllowOverlap == type )
+	{
+		pDrawingProperty->AllowOverlap = m_oBufferedStream.GetBool();
+	}
+	else if ( c_oSerImageType2::Locked == type )
+	{
+		pDrawingProperty->Locked = m_oBufferedStream.GetBool();
 	}
 	else if ( c_oSerImageType2::DistL == type )
 	{
@@ -9183,7 +9380,7 @@ int Binary_DocumentTableReader::ReadPptxDrawing(BYTE type, long length, void* po
 		pDrawingProperty->bDrawingPropertyWrap = true;
 		pDrawingProperty->DrawingPropertyWrap.bWrappingType = true;
 		pDrawingProperty->DrawingPropertyWrap.WrappingType = type;
-		READ2_DEF(length, res, this->ReadEmptyWrap, poResult);
+		READ2_DEF(length, res, this->ReadWrapSquare, &pDrawingProperty->DrawingPropertyWrap);
 	}
 	else if ( c_oSerImageType2::WrapThrough == type )
 	{
@@ -9378,6 +9575,14 @@ int Binary_DocumentTableReader::ReadDocPr(BYTE type, long length, void* poResult
 
 		pNonVisualDrawingProps->hlinkHover.Init();
 		pNonVisualDrawingProps->hlinkHover->fromPPTY(&m_oBufferedStream);
+	}
+	else if (c_oSerDocPr::CreationId == type)
+	{
+		pNonVisualDrawingProps->creationId = m_oBufferedStream.GetString2();
+	}
+	else if (c_oSerDocPr::KeptExt == type)
+	{
+		pNonVisualDrawingProps->keptExt.push_back(m_oBufferedStream.GetString2());
 	}
 	else
 		res = c_oSerConstants::ReadUnknown;
@@ -9589,10 +9794,21 @@ int Binary_DocumentTableReader::ReadSizeRelV(BYTE type, long  /*length*/, void* 
 		res = c_oSerConstants::ReadUnknown;
 	return res;
 }
+int Binary_DocumentTableReader::ReadWrapSquare(BYTE type, long length, void* poResult)
+{
+	if ( c_oSerWrapSquare::WrapText != type )
+		return c_oSerConstants::ReadUnknown;
+	static_cast<CDrawingPropertyWrap*>(poResult)->WrapText.SetValueFromByte(m_oBufferedStream.GetUChar());
+	return c_oSerConstants::ReadOk;
+}
 int Binary_DocumentTableReader::ReadWrapThroughTight(BYTE type, long length, void* poResult)
 {
 	int res = c_oSerConstants::ReadOk;
-	if ( c_oSerWrapThroughTight::WrapPolygon == type )
+	if ( c_oSerWrapThroughTight::WrapText == type )
+	{
+		static_cast<CDrawingPropertyWrap*>(poResult)->WrapText.SetValueFromByte(m_oBufferedStream.GetUChar());
+	}
+	else if ( c_oSerWrapThroughTight::WrapPolygon == type )
 	{
 		READ2_DEF(length, res, this->ReadWrapPolygon, poResult);
 	}
@@ -9692,11 +9908,12 @@ int Binary_DocumentTableReader::ReadSdt(BYTE type, long length, void* poResult)
 		GetCurrentStringWriter().WriteString(L"<w:sdt>");
 		if ( pSdt->m_oSdt.m_oSdtPr.IsInit() )
 		{
-			GetCurrentStringWriter().WriteString(pSdt->m_oSdt.m_oSdtPr->toXMLStart());
+			std::wstring sSdtPr = pSdt->m_oSdt.m_oSdtPr->toXMLStart();
 			if (pSdt->m_oRPr.IsInit())
 			{
-				GetCurrentStringWriter().WriteString(pSdt->m_oRPr->toXML());
+				sSdtPr.insert(sSdtPr.find(L'>') + 1, pSdt->m_oRPr->toXML());
 			}
+			GetCurrentStringWriter().WriteString(sSdtPr);
 			GetCurrentStringWriter().WriteString(pSdt->m_oSdt.m_oSdtPr->toXMLEnd());
 		}
 		if (pSdt->m_oEndPr.IsInit())
@@ -10505,7 +10722,7 @@ int BinaryFileReader::ReadMainTable()
 	if (-1 != nCommentsOffset)
 	{		
 		m_oBufferedStream.Seek(nCommentsOffset);
-		res = oBinary_CommentsTableReader.Read();
+		res = oBinary_CommentsTableReader.Read(m_oFileWriter.get_comments_writer().getFilename());
 		if (c_oSerConstants::ReadOk != res)
 			return res;
 	}
@@ -10513,7 +10730,7 @@ int BinaryFileReader::ReadMainTable()
 	if (-1 != nDocumentCommentsOffset)
 	{
 		m_oBufferedStream.Seek(nDocumentCommentsOffset);
-		res = oBinary_DocumentCommentsTableReader.Read();
+		res = oBinary_DocumentCommentsTableReader.Read(OOX::FileTypes::DocumentComments.DefaultFileName().GetPath());
 		if (c_oSerConstants::ReadOk != res)
 			return res;
 	}
@@ -10800,6 +11017,11 @@ int BinaryFileReader::ReadMainTable()
 //------------------------------------------------------------------------------------------------------------------------
 //settings
 		m_oFileWriter.get_settings_writer().AddSetting(oSettings.toXML());
+		for (const std::wstring& sPart : m_oFileWriter.get_settings_writer().WriteRels(m_oFileWriter.m_bGlossaryMode))
+		{
+			m_oFileWriter.m_pDrawingConverter->Registration(KeptSettings::c_sRecipientsContentType,
+				L"/word" + std::wstring(m_oFileWriter.m_bGlossaryMode ? L"/glossary" : L""), sPart);
+		}
 //------------------------------------------------------------------------------------------------------------------------
 
 		if (!oCommentsWriter.m_sComment.empty())

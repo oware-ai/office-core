@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecord.h"
@@ -60,6 +65,7 @@ public:
 	LongRGB rgbBack;
 	
 	_UINT16 imk = 0;
+	bool			m_bShadow = false;
 	bool fAuto = false;
 	bool fNotShowInt = false;
 	bool fNotShowBrd = false;

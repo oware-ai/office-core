@@ -39,6 +39,7 @@
  */
 
 #include "PPTXWriter.h"
+#include "../KeptFonts.h"
 
 #include "../../PPTXFormat/NotesSlide.h"
 #include "../../PPTXFormat/Logic/ClrMapOvr.h"
@@ -715,6 +716,22 @@ namespace NSBinPptxRW
 					CreateDefaultHandoutMasters(m_arHandoutMasters_Theme[0]);
 				}
 			}
+	// The comments of the slides can add authors, so the presentation is read before them. It is written last
+			pPair = m_mainTables.find(NSBinPptxRW::NSMainTables::Presentation);
+			if (m_mainTables.end() != pPair)
+			{
+				m_oReader.m_pRels->Clear();
+				m_oReader.Seek(pPair->second);
+				try
+				{
+					m_oPresentation.fromPPTY(&m_oReader);
+				}
+				catch (...)
+				{
+					/* malformed record: keep whatever was parsed so far */
+					(void)0;
+				}
+			}
 	// slides
 			int nComment = 1;
 			pPair = m_mainTables.find(NSBinPptxRW::NSMainTables::Slides);
@@ -749,6 +766,17 @@ namespace NSBinPptxRW
 
 					if (m_arSlides[i].comments.is_init())
 					{
+						smart_ptr<PPTX::Authors>& pAuthors = m_oPresentation.commentAuthors;
+						if ((pAuthors.IsInit() && pAuthors->bModern) || m_arSlides[i].comments->HasKept())
+						{
+							if (!pAuthors.IsInit())
+								pAuthors = new PPTX::Authors(&m_oDocument);
+							pAuthors->bModern = true;
+							// The numbers of the slides are written below
+							const nullable_uint creationId = m_arSlides[i].cSld.IsInit() ? m_arSlides[i].cSld->creationId : nullable_uint();
+							m_arSlides[i].comments->ToModern(*pAuthors, creationId.IsInit() ? std::to_wstring(*creationId) : L"", std::to_wstring(256 + i));
+						}
+
 						OOX::CPath pathFolderCommentDir = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"comments";
 						if (1 == nComment)
 						{
@@ -761,6 +789,7 @@ namespace NSBinPptxRW
 
 						OOX::CPath pathComment = pathFolderCommentDir + FILE_SEPARATOR_STR + strCommentFile;
 						oXmlWriter.SaveToFile(pathComment.GetPath());
+						m_arSlides[i].comments->WriteLinks(pathComment);
 
 						m_oImageManager.m_pContentTypes->Registration(m_arSlides[i].comments->type().OverrideType(),
 							m_oPresentation.type().DefaultDirectory() / m_arSlides[i].comments->type().DefaultDirectory(),
@@ -904,6 +933,18 @@ namespace NSBinPptxRW
 			OOX::CPath pathPresProps = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"presProps.xml";
 			oXmlWriter.SaveToFile(pathPresProps.GetPath());
 
+			if (!m_oPresProps.GetPublishTarget().empty())
+			{
+				m_oReader.m_pRels->Clear();
+				m_oReader.m_pRels->StartRels();
+				m_oReader.m_pRels->WriteRels(PPTX::PresProps::c_sPublishRelation, XmlUtils::EncodeXmlString(m_oPresProps.GetPublishTarget()), L"External");
+				m_oReader.m_pRels->CloseRels();
+
+				const std::wstring sFolderRels = m_strDstFolder + FILE_SEPARATOR_STR + L"ppt" + FILE_SEPARATOR_STR + L"_rels";
+				NSDirectory::CreateDirectory(sFolderRels);
+				m_oReader.m_pRels->SaveRels(sFolderRels + FILE_SEPARATOR_STR + L"presProps.xml.rels");
+			}
+
 	// viewProps
 			oXmlWriter.ClearNoAttack();
 			m_oViewProps.toXmlWriter(&oXmlWriter);
@@ -980,16 +1021,6 @@ namespace NSBinPptxRW
 
 				NSDirectory::CreateDirectory(pathFolderRels.GetPath());
 
-				m_oReader.Seek(pPair->second);
-				try
-				{
-					m_oPresentation.fromPPTY(&m_oReader);
-				}
-				catch (...)
-				{
-					/* malformed record: keep whatever was parsed so far */
-					(void)0;
-				}
 				m_oPresentation.sldMasterIdLst.clear();
 				LONG nCountLayouts = 0;
 				for (LONG i = 0; i < nCountMasters; ++i)
@@ -1062,6 +1093,16 @@ namespace NSBinPptxRW
 					m_oReader.m_pRels->WriteRels(m_oPresentation.commentAuthors->type().RelationType(), pathCommentAuthors.GetPath(), L"");
 					m_oImageManager.m_pContentTypes->Registration(m_oPresentation.commentAuthors->type().OverrideType(), L"/ppt", pathCommentAuthors.GetPath());
 				}
+				KeptFonts::CRestorer oFonts(m_oReader.m_strFolder + FILE_SEPARATOR_STR + L"media", pathFolder.GetPath(), [this](const std::wstring& sTarget)
+				{
+					return L"rId" + std::to_wstring(m_oReader.m_pRels->WriteRels(KeptFonts::c_sRelationType, sTarget, L""));
+				});
+				const std::wstring sFonts = oFonts.Restore(m_oPresentation.kept.Get(PPTX::CKeptParts::c_sEmbeddedFonts));
+				m_oPresentation.kept.Set(PPTX::CKeptParts::c_sEmbeddedFonts, sFonts);
+				if (!sFonts.empty())
+					m_oImageManager.m_pContentTypes->AddDefault(L"fntdata");
+				m_oPresentation.tags.Restore(m_oPresentation.kept.Get(PPTX::CKeptParts::c_sTags), &m_oReader, L"tags/");
+
 				m_oReader.m_pRels->EndPresentationRels(m_oPresentation.m_pVbaProject.is_init(), m_oPresentation.m_pJsaProject.is_init());
 				m_oReader.m_pRels->CloseRels();
 

@@ -39,6 +39,7 @@
  */
 
 #include "VMLPictureMapping.h"
+#include "ShapeDetails.h"
 #include "VMLShapeMapping.h"
 
 #include "OfficeDrawing/MetafilePictBlip.h"
@@ -168,11 +169,17 @@ namespace DocFileFormat
 
 		return !newXmlString.empty();
 	}
-	bool VMLPictureMapping::ParseEmbeddedEquation(std::pair<boost::shared_array<char>, size_t>& data, std::wstring& xmlString)
+	bool VMLPictureMapping::ParseEmbeddedEquation(const std::pair<boost::shared_array<char>, size_t>& data, std::wstring& xmlString, std::wstring& paraXmlString)
 	{
 		xmlString.clear();
+		paraXmlString.clear();
 
 		if (data.second == 0 || !data.first) return false;
+
+		// The text ends with a zero. The parser stops there and loses the last part it has read
+		size_t nSize = data.second;
+		while (nSize > 0 && data.first[nSize - 1] == 0) --nSize;
+		if (nSize == 0) return false;
 
 		std::wstring sTempFolder = m_context->_doc->m_sTempFolder;
 		if (sTempFolder.empty())
@@ -184,7 +191,7 @@ namespace DocFileFormat
 
 		NSFile::CFileBinary file;
 		file.CreateFileW(sTempXmlFile);
-		file.WriteFile((BYTE*)data.first.get(), data.second);
+		file.WriteFile((BYTE*)data.first.get(), nSize);
 		file.CloseFile();
 
 		OOX::CPath path(sTempXmlFile);
@@ -217,6 +224,7 @@ namespace DocFileFormat
 							{
 								res = true;
 								xmlString = (*kt)->toXML();
+								paraXmlString = mathPara->toXML();
 								break;
 							}
 						}
@@ -319,8 +327,12 @@ namespace DocFileFormat
 
 		m_pXmlWriter->WriteAttribute(L"type", std::wstring(L"#" + VMLShapeTypeMapping::GenerateTypeId(&type)));
 
+		const ShapeDetails oDetails(options, true);
+		oDetails.WriteAttributes(*m_pXmlWriter);
+		oDetails.CompleteImage(*m_imageData);
+		strStyle += oDetails.GetStyle();
+
 		//TODO merge with shape_mapping
-		int nColorRGBBase = 0xffffff;
 
 		for (size_t i = 0; i < options.size(); i++)
 		{
@@ -337,62 +349,12 @@ namespace DocFileFormat
 
 					m_embeddedData = pXml->data;
 
-					if (ParseEmbeddedEquation(m_embeddedData, m_equationXml))
+					if (ParseEmbeddedEquation(m_embeddedData, m_equationXml, m_equationParaXml))
 					{
 						m_isEmbedded = false;
 					}
 				}
 			}break;
-			case ODRAW::metroBlob:
-			{//built-in unknown value
-				ODRAW::MetroBlob* blob = dynamic_cast<ODRAW::MetroBlob*>(iter.get());
-				if (blob)
-				{
-					m_isBlob = true;
-					m_isEmbedded = true;
-					//if (ParseEmbeddedBlob( blob->data.first, blob->data.second)) // TODO
-					//{
-					//	m_isEmbedded = false;
-					//}
-				}
-			}break;
-			//BORDERS
-			case ODRAW::borderBottomColor:
-				if (!pict->brcBottom)
-				{
-					ODRAW::OfficeArtCOLORREF bottomColor((_UINT32)iter->op);
-					m_context->_doc->CorrectColor(bottomColor, nColorRGBBase, 5);
-					if (!bottomColor.sColorRGB.empty())
-						m_pXmlWriter->WriteAttribute(L"o:borderbottomcolor", L"#" + bottomColor.sColorRGB);
-				}
-				break;
-			case ODRAW::borderLeftColor:
-				if (!pict->brcLeft)
-				{
-					ODRAW::OfficeArtCOLORREF leftColor((_UINT32)iter->op);
-					m_context->_doc->CorrectColor(leftColor, nColorRGBBase, 5);
-					if (!leftColor.sColorRGB.empty())
-						m_pXmlWriter->WriteAttribute(L"o:borderleftcolor", L"#" + leftColor.sColorRGB);
-				}
-				break;
-			case ODRAW::borderRightColor:
-				if (!pict->brcRight)
-				{
-					ODRAW::OfficeArtCOLORREF rightColor((_UINT32)iter->op);
-					m_context->_doc->CorrectColor(rightColor, nColorRGBBase, 5);
-					if (!rightColor.sColorRGB.empty())
-						m_pXmlWriter->WriteAttribute(L"o:borderrightcolor", L"#" + rightColor.sColorRGB);
-				}
-				break;
-			case ODRAW::borderTopColor:
-				if (!pict->brcTop)
-				{
-					ODRAW::OfficeArtCOLORREF topColor((_UINT32)iter->op);
-					m_context->_doc->CorrectColor(topColor, nColorRGBBase, 5);
-					if (!topColor.sColorRGB.empty())
-						m_pXmlWriter->WriteAttribute(L"o:bordertopcolor", L"#" + topColor.sColorRGB);
-				}
-				break;
 			case ODRAW::pibName:
 			{
 				ODRAW::AnyString* str = dynamic_cast<ODRAW::AnyString*>(iter.get());
@@ -400,10 +362,6 @@ namespace DocFileFormat
 				{
 					appendValueAttribute(m_imageData, L"o:title", str->string_);
 				}
-			}break;
-			case ODRAW::pictureTransparent:
-			{
-
 			}break;
 			case ODRAW::pictureContrast:
 			{
@@ -449,7 +407,7 @@ namespace DocFileFormat
 			//------------------------------------------------------------
 			case ODRAW::ePropertyId_rotation:
 			{
-				double dAngle = (double)((int)iter->op) / 65535.0;
+				double dAngle = (double)((int)iter->op) / 65536.0;
 
 				if (dAngle < -360.0)
 					dAngle += 360.0;
@@ -496,17 +454,6 @@ namespace DocFileFormat
 					appendStyleProperty(strStyle, L"visibility", L"hidden");
 				}
 			}break;
-			case ODRAW::blipBooleanProperties:
-			{
-				ODRAW::BlipBooleanProperties* bools = (ODRAW::BlipBooleanProperties*)(iter.get());
-				if (bools)
-				{
-					if (bools->fUsefPictureGray && bools->fPictureGray)
-						appendValueAttribute(m_imageData, L"grayscale", L"t");
-					if (bools->fUsefPictureBiLevel && bools->fPictureBiLevel)
-						appendValueAttribute(m_imageData, L"bilevel", L"t");
-				}
-			}break;
 			default:
 			{
 			}break;
@@ -526,17 +473,20 @@ namespace DocFileFormat
 			m_pXmlWriter->WriteAttribute(L"o:bullet", L"1");
 		}
 
-		{//borders color		
-			if (pict->brcTop)
-				m_pXmlWriter->WriteAttribute(L"o:bordertopcolor", pict->brcTop->getColor());
-			if (pict->brcLeft)
-				m_pXmlWriter->WriteAttribute(L"o:borderleftcolor", pict->brcLeft->getColor());
-			if (pict->brcBottom)
-				m_pXmlWriter->WriteAttribute(L"o:borderbottomcolor", pict->brcBottom->getColor());
-			if (pict->brcRight)
-				m_pXmlWriter->WriteAttribute(L"o:borderrightcolor", pict->brcRight->getColor());
-
+		const auto hasBorder = [](const BorderCode* pBorder) { return pBorder && 0 != pBorder->GetType() && 0xFF != pBorder->GetType(); };
+		if (hasBorder(pict->brcTop) || hasBorder(pict->brcLeft) || hasBorder(pict->brcBottom) || hasBorder(pict->brcRight))
+		{
+			const std::pair<BorderCode*, const wchar_t*> arBorders[] = { { pict->brcTop, L"o:bordertopcolor" }, { pict->brcLeft, L"o:borderleftcolor" },
+				{ pict->brcBottom, L"o:borderbottomcolor" }, { pict->brcRight, L"o:borderrightcolor" } };
+			for (const auto& oBorder : arBorders)
+			{
+				if (hasBorder(oBorder.first))
+					m_pXmlWriter->WriteAttribute(oBorder.second, oBorder.first->getColor());
+			}
 		}
+		else
+			oDetails.WriteBorderColors(*m_pXmlWriter);
+
 		m_pXmlWriter->WriteNodeEnd(L"", TRUE, FALSE);
 
 		//v:imageData
@@ -559,13 +509,14 @@ namespace DocFileFormat
 			writePictureBorder(L"borderbottom", pict->brcBottom);
 			writePictureBorder(L"borderright", pict->brcRight);
 		}
+		oDetails.WriteElements(*m_pXmlWriter);
 
 		m_pXmlWriter->WriteNodeEnd(L"v:shape");
 	}
 
 	void VMLPictureMapping::writePictureBorder(const std::wstring& name, const BorderCode* brc)
 	{
-		if (!brc || name.empty()) return;
+		if (!brc || name.empty() || 0 == brc->GetType() || 0xFF == brc->GetType()) return;
 
 		m_pXmlWriter->WriteNodeBegin(L"w10:" + name, true);
 		m_pXmlWriter->WriteAttribute(L"type", getBorderType(brc->brcType));

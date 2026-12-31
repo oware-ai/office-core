@@ -56,6 +56,10 @@ public:
     virtual const bool saveContent(BinProcessor& proc);
 
 	int serialize(std::wostream & stream);
+	// chart: only what the page setup of a chart can have
+	int serialize(std::wostream & stream, const std::wstring & prefix, bool chart);
+	void serialize_setup(std::wostream & stream, const std::wstring & prefix, bool chart);
+	void serialize_header_footer(std::wostream & stream, const std::wstring & prefix);
 
 	static const ElementType type = typePAGESETUP;
 

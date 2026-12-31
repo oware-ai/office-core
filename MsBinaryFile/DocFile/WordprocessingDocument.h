@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "OpenXmlPackage.h"
@@ -51,6 +56,7 @@ namespace DocFileFormat
 		friend class EndnotesMapping;
 		friend class CommentsMapping;
 		friend class SettingsMapping;
+		friend class ExtraPartsMapping;
 		friend class VMLPictureMapping;
 		friend class VMLShapeMapping;
 		friend class SectionPropertiesMapping;

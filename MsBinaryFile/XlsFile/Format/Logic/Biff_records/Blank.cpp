@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #include "Blank.h"
 
 namespace XLS
@@ -83,6 +88,7 @@ int Blank::serialize(std::wostream & stream)
 			CP_XML_NODE(L"c")
 			{
 				CP_XML_ATTR(L"r", cell.getLocation().toString());
+				if (global_info_->ShowsPhonetic(cell.getLocation())) CP_XML_ATTR(L"ph", true);
 				CP_XML_ATTR(L"s", cell.ixfe - global_info_->cellStyleXfs_count);
 			}
 		}			

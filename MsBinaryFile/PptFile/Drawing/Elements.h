@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "Theme.h"
@@ -66,6 +71,8 @@ public:
 
     std::wstring	m_sImageName;
 
+    std::vector<BYTE> m_arModernCopy; // package with what newer programs show instead of the picture
+
     CImageElement();
     virtual ~CImageElement();
     virtual CElementPtr CreateDublicate();
@@ -74,6 +81,9 @@ public:
     std::wstring ConvertPPTtoPPTX(/*CPPTShape* pPPTShape, */const NSGuidesVML::CFormParam& pCoef, bool bIsNamespace = false);
 
     std::wstring DownloadImage(const std::wstring& strFile);
+
+protected:
+    void CopyImageTo(CImageElement& target) const;
 };
 
 class CShapeElement : public CElement
@@ -94,6 +104,8 @@ public:
 
     virtual CElementPtr CreateDublicate();
     bool SetUpTextPlaceholder(std::wstring newText);
+    // replaces a '*' of the text for each of m_arTextFields; a date without a text of the user gets the current one
+    void SetUpTextFields(const vector_string (&strings)[3], bool bUserDate, int nDateFormat, const std::wstring& number);
 
     virtual void SetupProperties(CSlide* pSlide, CTheme* pTheme, CLayout* pLayout);
 
@@ -111,6 +123,8 @@ public:
 
     std::wstring	m_strOleName;
     std::wstring	m_strProgId;
+    bool			m_bShowAsIcon = false;
+    unsigned int	m_nColorFollow = 0; // 1 the whole color scheme, 2 text and background
 
     COleObjectElement();
     virtual ~COleObjectElement();

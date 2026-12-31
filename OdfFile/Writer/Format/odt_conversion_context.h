@@ -46,6 +46,8 @@
 #include "odf_table_context.h"
 #include "odf_text_context.h"
 
+#include <set>
+
 namespace cpdoccore 
 { 
 namespace odf_writer 
@@ -72,6 +74,8 @@ public:
 	
 	virtual void start_document();
 	virtual void end_document();
+
+	void set_record_changes(bool val);
 
 	virtual bool is_child_text_context();
 
@@ -113,6 +117,9 @@ public:
 
 	void start_user_defined();
 	void end_user_defined();
+
+	void start_fieldmark();
+	void end_fieldmark();
 
 	void start_table_of_content ();
 	void end_table_of_content ();
@@ -241,6 +248,7 @@ private:
 	std::map<std::wstring, int>			mapSequenceDecls;
 	std::map<int, std::wstring>			mapBookmarks;
 	std::map<std::wstring, std::wstring>mapUserDefineds;
+	int									fieldmark_count_ = 0;
 
 	void add_to_root();
 
@@ -261,8 +269,11 @@ private:
 		short			status = 0;//0, 1, 2, 3 - init, prapare, start, finish
 		bool			in_span = false;
 		bool			result = false; //after separate
+		bool			span_around = false; //text:sequence sits in a span that start_run opened
 		bool			bHyperlinks	= false;
 		bool			bHidePageNumbers = false;
+		bool			instr_has_field = false;	// a nested field in the instruction: instrText is incomplete
+		bool			fieldmark = false;		// a field:fieldmark-start was written for it
 		std::wstring	captionSEQ;
 		std::wstring	title;
 		std::vector<std::wstring> arStyleLevels;
@@ -287,7 +298,9 @@ private:
 		// the last text:deletion by text context depth and change id, for the paragraph open at that depth
 		std::map<std::pair<size_t, std::wstring>, _deletion> deletions;
 		int format_change_id = 0;
-		size_t repeated_ids = 0;		// suffix for the id of a deletion that reuses an id elsewhere in its paragraph
+		size_t repeated_ids = 0;		// suffix for the id of a deletion or insertion that reuses an id
+		std::set<std::wstring> region_ids;		// ids of the insertion and deletion regions written so far
+		std::vector<std::wstring> open_insertions;	// ids of the insertions started and not ended yet
 	}text_changes_state_;
 
 	bool table_row_header_state_ = false;

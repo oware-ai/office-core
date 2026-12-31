@@ -41,7 +41,7 @@
 
 #include "ImageManager.h"
 #include "../Records/RoundTrip.h"
-#include <unordered_set>
+#include <map>
 
 
 class CStylesWriter;
@@ -77,26 +77,48 @@ namespace PPT
 		}
 		std::wstring m_xmlApp;
 		std::wstring m_xmlCore;
+		std::wstring m_xmlCustom;
+		std::vector<std::vector<std::wstring>> m_arTitlesOfParts;
 
 	protected:
+		struct CommentAuthor
+		{
+			std::wstring name;
+			std::wstring initials;
+			int lastIndex = 0;
+			int colorIndex = 0;
+		};
+		std::vector<CommentAuthor> m_arCommentAuthors;
+		std::map<size_t, std::wstring> m_mapComments; // slide -> list of comments
+
 		std::wstring m_strDestPath;
 
 		void WriteApp			(NSFile::CFileBinary& oFile);
 		void WriteContentTypes	();
+		void WriteDiagramTypes	();
 		void WritePresInfo		();
 		void WriteAll			();
+		template<typename T>
+		T* GetDocumentTags(const std::wstring& sVersion) const; // the extension of a version of the program
+		std::wstring GetTableStyles() const;
+		void LoadComments		();
+		void WriteComments		();
 		void WriteThemes		();
-        bool HasRoundTrips      ()const;
-        bool WriteRoundTripTheme(const CRecordSlide *pSlide, std::unordered_set<std::string> &writedFilesHash, int& nIndexTheme, int &nStartLayout);
         void WriteTheme			(CThemePtr pTheme, int & nIndexTheme, int & nStartLayout);
+        void WriteGeneratedTheme(CThemePtr pTheme, const std::wstring & strThemeFile);
         void WriteSlides		();
         void WriteNotes			();
-        void WriteLayoutAfterTheme (CThemePtr pTheme, const int nIndexTheme, int &nStartLayout);
         void WriteLayout		(CLayoutPtr pLayout, int nIndexLayout, int nStartLayout, int nIndexTheme);
+        void RestoreTitles(); // that are in capitals
+        void WriteRoundTripLayout(CStringWriter& oWriter, CRelsGenerator& oRels, CLayoutPtr pLayout, CThemePtr pTheme);
+        void SaveLayout			(CStringWriter& oWriter, CRelsGenerator& oRels, int nNumber);
+        static std::vector<CElementPtr> GetRootElements(const std::vector<CElementPtr> & arElements);
 //		void WriteRelsMaster    (std::wstring path, int type, )
         void WriteSlide			(int nIndexSlide);
         void WriteNotes			(int nIndexNotes);
         void WriteTiming        (CStringWriter& oWriter, CRelsGenerator &oRels, int nIndexSlide);
+        std::wstring GetModernTiming(CRecordSlide* pSlide, CRelsGenerator& oRels, const std::wstring& strSlide);
+        std::map<std::wstring, std::wstring> GetModernShapeIds(CRecordSlide* pSlide);
 		
         void WriteTransition	(CStringWriter& oWriter, CSlideShowInfo& oSSInfo);
 		void WriteColorScheme	(CStringWriter& oWriter, const std::wstring & name, const std::vector<CColor> & colors, bool extra = false);
@@ -104,7 +126,6 @@ namespace PPT
 		void WriteElement		(CStringWriter& oWriter, CRelsGenerator& oRels, CElementPtr pElement, CLayout* pLayout = nullptr);
 		void WriteGroup			(CStringWriter& oWriter, CRelsGenerator& oRels, CElementPtr pElement, CLayout* pLayout = nullptr);
         void WriteTable			(CStringWriter& oWriter, CRelsGenerator& oRels, CElementPtr pElement, CLayout* pLayout = nullptr);
-        static std::vector<std::wstring> GrepPaths(const std::vector<std::wstring> &paths, const std::wstring &strRegEx);
 
 	};
 }

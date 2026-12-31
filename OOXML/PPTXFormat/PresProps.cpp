@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PresProps.h"
+#include <regex>
 
 #include "ShowPr/PresentationPr.h"
 #include "ShowPr/Browse.h"
@@ -58,6 +64,8 @@ namespace PPTX
 	{
 		XmlUtils::CXmlNode oNode;
 		oNode.FromXmlFile(filename.m_strFilename); // 
+		kept.Read(filename.m_strFilename, {CKeptParts::c_sPublish, L"webPr", L"prnPr", L"clrMru"});
+		ReadPublish(filename);
 
 		ClrMru.clear();
 		XmlUtils::CXmlNode oNodeClr;
@@ -73,6 +81,35 @@ namespace PPTX
 		if (printPr.is_init())
 			printPr->SetParentFilePointer(this);
 	}
+	// The id is taken out of the element, and the address it stands for is kept beside it
+	void PresProps::ReadPublish(const OOX::CPath& filename)
+	{
+		const std::wstring sPublish = kept.Get(CKeptParts::c_sPublish);
+		if (sPublish.empty())
+			return;
+
+		std::wstring sTarget;
+		std::wsmatch oId;
+		const std::wregex oIdAttribute(L"^(<[^>]*?)\\s+\\w+:id\\s*=\\s*[\"']([^\"']*)[\"']");
+		XmlUtils::CXmlNode oRels;
+		const std::wstring sRels = filename.GetDirectory() + L"_rels" + FILE_SEPARATOR_STR + filename.GetFilename() + L".rels";
+		if (std::regex_search(sPublish, oId, oIdAttribute) && oRels.FromXmlFile(sRels))
+		{
+			std::vector<XmlUtils::CXmlNode> arRels;
+			oRels.GetNodes(L"*", arRels);
+			for (XmlUtils::CXmlNode& oRel : arRels)
+			{
+				if (oRel.GetAttribute(L"Id") == oId[2].str() && oRel.GetAttribute(L"TargetMode") == L"External")
+					sTarget = oRel.GetAttribute(L"Target");
+			}
+		}
+		kept.Set(CKeptParts::c_sPublish, sTarget.empty() ? L"" : oId[1].str() + oId.suffix().str());
+		kept.Set(c_sPublishTarget, sTarget);
+	}
+	std::wstring PresProps::GetPublishTarget() const
+	{
+		return kept.Get(CKeptParts::c_sPublish).empty() ? L"" : kept.Get(c_sPublishTarget);
+	}
 	void PresProps::write(const OOX::CPath& filename, const OOX::CPath& directory, OOX::CContentTypes& content)const
 	{
 		WrapperFile::write(filename, directory, content);
@@ -82,9 +119,8 @@ namespace PPTX
 	{
 		pWriter->StartRecord(NSBinPptxRW::NSMainTables::PresProps);
 
-		pWriter->WriteRecordArray(0, 0, ClrMru);
 		pWriter->WriteRecord2(1, showPr);
-		pWriter->WriteRecord2(2, printPr);
+		kept.toPPTY(pWriter);
 
 		pWriter->EndRecord();
 	}
@@ -100,9 +136,22 @@ namespace PPTX
 
 		pWriter->EndAttributes();
 
-		pWriter->WriteArray(L"p:clrMru", ClrMru);
-		pWriter->Write(showPr);
-		pWriter->Write(printPr);
+		if (!GetPublishTarget().empty())
+		{
+			std::wstring sPublish = kept.Get(CKeptParts::c_sPublish);
+			sPublish.insert(sPublish.find_first_of(L" />", 1), L" r:id=\"rId1\"");
+			pWriter->WriteString(sPublish);
+		}
+		kept.Write(pWriter, L"webPr");
+		kept.Write(pWriter, L"prnPr");
+		if (showPr.IsInit())
+		{
+			nsPresentation::ShowPr oShowPr(*showPr);
+			oShowPr.m_sExtensions = kept.Get(L"showPrExt");
+			oShowPr.toXmlWriter(pWriter);
+		}
+		kept.Write(pWriter, L"clrMru");
+		kept.WriteExtLst(pWriter);
 
 		pWriter->EndNode(L"p:presentationPr");
 	}
@@ -151,6 +200,11 @@ namespace PPTX
 					printPr = new nsPresentation::PrintPr();
 					printPr->fromPPTY(pReader);
 				}break;
+				case CKeptParts::c_nRecord:
+				{
+					kept.fromPPTY(pReader);
+					break;
+				}
 				default:
 				{
 					pReader->SkipRecord();

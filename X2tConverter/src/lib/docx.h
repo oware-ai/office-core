@@ -51,7 +51,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedDOCX);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedDOCX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedDOCX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			// check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -95,6 +95,8 @@ namespace NExtractTools
 
 			// bool bRes = m_oCDocxSerializer.saveToFile (sResDoct, sSrcDocx, sTemp);
 			nRes = m_oCDocxSerializer.saveToFile(sTo, sFrom, convertParams.m_sTempDir) ? 0 : AVS_FILEUTILS_ERROR_CONVERT;
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 		// clear tmp param for this method
 		convertParams.m_sTempParamOOXMLFile = L"";
@@ -190,6 +192,8 @@ namespace NExtractTools
 			nRes = m_oCDocxSerializer.loadFromFile(sTargetBin, convertParams.m_sTempResultOOXMLDirectory, sThemePath, sMediaPath, sEmbedPath) ? nRes : AVS_FILEUTILS_ERROR_CONVERT;
 			params.m_bMacro = m_oCDocxSerializer.getMacroEnabled();
 		}
+		if (SUCCEEDED_X2T(nRes))
+			NSKeptPackage::Restore(sFrom, convertParams.m_sTempResultOOXMLDirectory);
 		// remove EditorWithChanges because it isn't in Temp
 		if (sFrom != sTargetBin)
 			NSFile::CFileBinary::Remove(sTargetBin);

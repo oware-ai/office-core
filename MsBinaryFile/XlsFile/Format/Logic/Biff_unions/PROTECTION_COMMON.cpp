@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PROTECTION_COMMON.h"
 
 #include "../Biff_records/Protect.h"
@@ -113,6 +118,11 @@ const bool PROTECTION_COMMON::saveContent(BinProcessor& proc)
 
 int PROTECTION_COMMON::serialize (std::wostream & _stream)
 {
+	return serialize(_stream, NULL, false);
+}
+
+int PROTECTION_COMMON::serialize (std::wostream & _stream, const EnhancedProtection* allowed, bool chart_sheet)
+{
 	Protect			*protect	= dynamic_cast<Protect*>		(m_Protect.get());
 	Password		*password	= dynamic_cast<Password*>		(m_Password.get());
 	ScenarioProtect	*scenario	= dynamic_cast<ScenarioProtect*>(m_ScenarioProtect.get());
@@ -128,20 +138,33 @@ int PROTECTION_COMMON::serialize (std::wostream & _stream)
 			}
 			if (protect)
 			{
-                CP_XML_ATTR(L"sheet", (protect->fLock ? 1 : 0));
+                CP_XML_ATTR(chart_sheet ? L"content" : L"sheet", (protect->fLock ? 1 : 0));
 			}
 			if (object)
 			{
                 CP_XML_ATTR(L"objects", (object->fLockObj ? 1 : 0));
 			}
-			if (scenario)
+			if (scenario && !chart_sheet)
 			{
                 CP_XML_ATTR(L"scenarios", (scenario->fScenProtect ? 1 : 0));
 			}
-			CP_XML_ATTR(L"formatCells", 0);
-			CP_XML_ATTR(L"selectLockedCells", 1);
-			CP_XML_ATTR(L"autoFilter", 0);
-			//CP_XML_ATTR(L"selectUnlockedCells", 1);
+			if (allowed && !chart_sheet)
+			{
+				// what may still be done, everything but selecting is locked by default
+				if (allowed->iprotFormatCells)			CP_XML_ATTR(L"formatCells", 0);
+				if (allowed->iprotFormatColumns)		CP_XML_ATTR(L"formatColumns", 0);
+				if (allowed->iprotFormatRows)			CP_XML_ATTR(L"formatRows", 0);
+				if (allowed->iprotInsertColumns)		CP_XML_ATTR(L"insertColumns", 0);
+				if (allowed->iprotInsertRows)			CP_XML_ATTR(L"insertRows", 0);
+				if (allowed->iprotInsertHyperlinks)		CP_XML_ATTR(L"insertHyperlinks", 0);
+				if (allowed->iprotDeleteColumns)		CP_XML_ATTR(L"deleteColumns", 0);
+				if (allowed->iprotDeleteRows)			CP_XML_ATTR(L"deleteRows", 0);
+				if (!allowed->iprotSelLockedCells)		CP_XML_ATTR(L"selectLockedCells", 1);
+				if (allowed->iprotSort)					CP_XML_ATTR(L"sort", 0);
+				if (allowed->iprotAutoFilter)			CP_XML_ATTR(L"autoFilter", 0);
+				if (allowed->iprotPivotTables)			CP_XML_ATTR(L"pivotTables", 0);
+				if (!allowed->iprotSelUnlockedCells)	CP_XML_ATTR(L"selectUnlockedCells", 1);
+			}
 		}
 		
 	}

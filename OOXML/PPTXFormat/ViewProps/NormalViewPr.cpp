@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "NormalViewPr.h"
 
 namespace PPTX
@@ -112,23 +117,23 @@ namespace PPTX
 
 				switch (_at)
 				{
-					case 0:
+					case 3:
 					{
 						attrHorzBarState = pReader->GetUChar();
 					}break;
-					case 1:
+					case 4:
 					{
 						attrVertBarState = pReader->GetUChar();
 					}break;
-					case 2:
+					case 0:
 					{
 						attrPreferSingleView = pReader->GetBool();
 					}break;
-					case 3:
+					case 1:
 					{
 						attrShowOutlineIcons = pReader->GetBool();
 					}break;
-					case 4:
+					case 2:
 					{
 						attrSnapVertSplitter = pReader->GetBool();
 					}break;

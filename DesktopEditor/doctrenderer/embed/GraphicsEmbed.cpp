@@ -42,6 +42,8 @@
 #include "../../graphics/pro/Image.h"
 #include <map>
 #include "../../../Common/Network/FileTransporter/include/FileTransporter.h"
+#include "./server_file_check.h"
+#include "./NativeControlEmbed.h"
 
 // APPLICATION INFO
 class CGraphicsAppImage_private
@@ -113,6 +115,14 @@ public:
 		}
 
 		return sUrl;
+	}
+
+	// True when sPath is the file a download of sUrl was saved to. After a
+	// failed download GetImagePath returns sUrl itself.
+	bool IsDownloadedFile(const std::wstring& sUrl, const std::wstring& sPath)
+	{
+		std::map<std::wstring, std::wstring>::iterator find = m_mapDownloads.find(sUrl);
+		return find != m_mapDownloads.end() && find->second == sPath;
 	}
 };
 
@@ -192,6 +202,67 @@ unsigned char* CGraphicsAppImage::AllocBits(const int& w, const int& h)
 
 // APPLICATION INFO END
 
+namespace
+{
+	// On a server graphics use only files below the images folder, which the
+	// host sets to the media folder of the job. Off a server every file.
+
+	// The file CGraphics draws for an image name: the name as it is when such
+	// a file exists, else the name below the themes or images folder.
+	std::wstring GetImageFile(CGraphicsAppImage* pAppImage, const std::wstring& sName)
+	{
+		if (NSFile::CFileBinary::Exists(sName))
+			return sName;
+		return (0 == sName.find(L"theme") ? pAppImage->GetThemesDirectory() : pAppImage->GetImagesDirectory()) + L'/' + sName;
+	}
+
+	bool CanReadImage(CGraphicsAppImage* pAppImage, const std::wstring& sName)
+	{
+		if (!NSServerFileAccess::IsServer())
+			return true;
+		return pAppImage && NSServerFileAccess::IsInsideFolder(pAppImage->GetImagesDirectory(), GetImageFile(pAppImage, sName));
+	}
+
+	// The files CGraphics::put_brushTexture (graphics.cpp) uses for an image
+	// name other than a data: URL; keep the two in step. It opens the file it
+	// draws (see GetImageFile) up to its last '.' followed by the part of the
+	// name after the name's last '.', which for a name without '.' is a file
+	// next to another folder. For an svg it uses the raster kept next to it,
+	// <file up to '.'>texture.png, and when that is missing it reads the svg or
+	// <file up to '.'>wmf / emf and writes the raster there.
+	bool CanUseBrushTexture(CGraphicsAppImage* pAppImage, const std::wstring& sName)
+	{
+		if (!NSServerFileAccess::IsServer())
+			return true;
+		if (!pAppImage)
+			return false;
+		std::wstring sFolder = pAppImage->GetImagesDirectory();
+		std::wstring sFile = GetImageFile(pAppImage, sName);
+		std::wstring sBase = sFile.substr(0, sFile.rfind(L'.') + 1);
+		std::wstring sExt = sName.substr(sName.rfind(L'.') + 1);
+
+		if (!NSServerFileAccess::IsInsideFolder(sFolder, sFile) ||
+			!NSServerFileAccess::IsInsideFolder(sFolder, sBase + sExt))
+			return false;
+		if (L"svg" != sExt)
+			return true;
+		return NSServerFileAccess::IsInsideFolder(sFolder, sBase + L"wmf") &&
+			NSServerFileAccess::IsInsideFolder(sFolder, sBase + L"emf") &&
+			NSServerFileAccess::IsWriteTargetInsideFolder(sFolder, sBase + L"texture.png");
+	}
+
+	// A file CGraphics writes into the images folder (texture.png, img.png).
+	bool CanWriteImagesFile(CGraphicsAppImage* pAppImage, const std::wstring& sName)
+	{
+		if (!NSServerFileAccess::IsServer())
+			return true;
+		if (!pAppImage)
+			return false;
+		std::wstring sFolder = pAppImage->GetImagesDirectory();
+		return NSServerFileAccess::IsWriteTargetInsideFolder(sFolder, sFolder + L"/" + sName);
+	}
+}
+
 CGraphicsEmbed::CGraphicsEmbed() : m_pInternal(new NSGraphics::CGraphics())
 {
 }
@@ -208,6 +279,19 @@ CGraphicsAppImage* CGraphicsEmbed::GetAppImage()
 void CGraphicsEmbed::SetAppImage(CGraphicsAppImage* appImage)
 {
 	m_pInternal->m_pAppImage = appImage;
+}
+
+namespace
+{
+	// The native object the host put into the global scope.
+	bool IsHostNativeControl(CJSEmbedObject* pEmbedObject)
+	{
+		JSSmart<CJSContext> context = CJSContext::GetCurrent();
+		if (!context.is_init())
+			return false;
+		JSSmart<CJSValue> native = context->GetGlobal()->get("native");
+		return native.is_init() && native->isObject() && native->toObject()->getNative() == pEmbedObject;
+	}
 }
 
 JSSmart<CJSValue> CGraphicsEmbed::create(JSSmart<CJSValue> Native, JSSmart<CJSValue> width_px, JSSmart<CJSValue> height_px, JSSmart<CJSValue> width_mm, JSSmart<CJSValue> height_mm)
@@ -228,12 +312,23 @@ JSSmart<CJSValue> CGraphicsEmbed::create(JSSmart<CJSValue> Native, JSSmart<CJSVa
 
 		if (pNativeEmbedObject)
 		{
-			NSNativeControl::CNativeControl* pControl = (NSNativeControl::CNativeControl*)pNativeEmbedObject->getObject();
-			m_pInternal->m_pAppImage->SetFontsDirectory(pControl->m_strFontsDirectory);
-			m_pInternal->m_pAppImage->SetImagesDirectory(pControl->m_strImagesDirectory);
+			// Only a native control names folders. On a server only the host's
+			// one does: a script cannot set the folders of one it makes, and it
+			// gets no folders here.
+			CNativeControlEmbed* pNativeControl = dynamic_cast<CNativeControlEmbed*>(pNativeEmbedObject);
+			if (pNativeControl && NSServerFileAccess::IsServer() && !IsHostNativeControl(pNativeEmbedObject))
+				pNativeControl = NULL;
+			if (pNativeControl)
+			{
+				NSNativeControl::CNativeControl* pControl = pNativeControl->m_pInternal;
+				m_pInternal->m_pAppImage->SetFontsDirectory(pControl->m_strFontsDirectory);
+				m_pInternal->m_pAppImage->SetImagesDirectory(pControl->m_strImagesDirectory);
+			}
 		}
-		else
+		else if (!NSServerFileAccess::IsServer())
 		{
+			// Folders named by the script. On a server the folders come only
+			// from the native object the host set up.
 			JSSmart<CJSValue> checkResources = pNativeObject->get("isResourcesObject");
 			if (checkResources->isBool() && checkResources->toBool())
 			{
@@ -363,6 +458,8 @@ JSSmart<CJSValue> CGraphicsEmbed::df()
 }
 JSSmart<CJSValue> CGraphicsEmbed::save()
 {
+	if (!CanWriteImagesFile(m_pInternal->m_pAppImage, L"img.png"))
+		return NULL;
 	m_pInternal->save();
 	return nullptr;
 }
@@ -395,7 +492,16 @@ JSSmart<CJSValue> CGraphicsEmbed::drawImage2(JSSmart<CJSValue> img, JSSmart<CJSV
 {
 	std::wstring sUrl = img->toStringW();
 	if (m_pInternal->m_pAppImage && m_pInternal->m_pAppImage->m_internal->IsNeedDownload(sUrl))
-		sUrl = m_pInternal->m_pAppImage->m_internal->GetImagePath(sUrl);
+	{
+		// After a failed download CGraphics looks for the name itself, so
+		// only the file a download was saved to goes unchecked.
+		std::wstring sFile = m_pInternal->m_pAppImage->m_internal->GetImagePath(sUrl);
+		if (!m_pInternal->m_pAppImage->m_internal->IsDownloadedFile(sUrl, sFile) && !CanReadImage(m_pInternal->m_pAppImage, sUrl))
+			return NULL;
+		sUrl = sFile;
+	}
+	else if (!CanReadImage(m_pInternal->m_pAppImage, sUrl))
+		return NULL;
 
 	m_pInternal->drawImage(sUrl, x->toDouble(), y->toDouble(), w->toDouble(), h->toDouble(), alpha->toInt32());
 	return nullptr;
@@ -405,6 +511,11 @@ JSSmart<CJSValue> CGraphicsEmbed::drawImage (JSSmart<CJSValue> img, JSSmart<CJSV
 	std::wstring sUrl = img->toStringW();
 	if (m_pInternal->m_pAppImage && m_pInternal->m_pAppImage->m_internal->IsNeedDownload(sUrl))
 		sUrl = m_pInternal->m_pAppImage->m_internal->GetImagePath(sUrl);
+
+	// CGraphics gets the name as the script passed it, also for a URL, so
+	// that name is checked.
+	if (!CanReadImage(m_pInternal->m_pAppImage, img->toStringW()))
+		return NULL;
 
 	m_pInternal->drawImage(img->toStringW(), x->toDouble(), y->toDouble(), w->toDouble(), h->toDouble(), alpha->toInt32());
 	return nullptr;
@@ -712,7 +823,22 @@ JSSmart<CJSValue> CGraphicsEmbed::put_brushTexture(JSSmart<CJSValue> src, JSSmar
 {
 	std::wstring sUrl = src->toStringW();
 	if (m_pInternal->m_pAppImage && m_pInternal->m_pAppImage->m_internal->IsNeedDownload(sUrl))
-		sUrl = m_pInternal->m_pAppImage->m_internal->GetImagePath(sUrl);
+	{
+		// After a failed download CGraphics looks for the name itself, so
+		// only the file a download was saved to goes unchecked.
+		std::wstring sFile = m_pInternal->m_pAppImage->m_internal->GetImagePath(sUrl);
+		if (!m_pInternal->m_pAppImage->m_internal->IsDownloadedFile(sUrl, sFile) && !CanUseBrushTexture(m_pInternal->m_pAppImage, sUrl))
+			return NULL;
+		sUrl = sFile;
+	}
+	else if (0 == sUrl.find(L"data:"))
+	{
+		// decoded into texture.png of the images folder
+		if (!CanWriteImagesFile(m_pInternal->m_pAppImage, L"texture.png"))
+			return NULL;
+	}
+	else if (!CanUseBrushTexture(m_pInternal->m_pAppImage, sUrl))
+		return NULL;
 
 	m_pInternal->put_brushTexture(sUrl, type->toInt32());
 	return nullptr;

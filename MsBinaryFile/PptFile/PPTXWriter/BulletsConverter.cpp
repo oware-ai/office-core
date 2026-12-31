@@ -100,13 +100,9 @@ void BulletsConverter::ConvertPFRun(PPTX::Logic::TextParagraphPr &oPPr, CTextPFR
         oPPr.fontAlgn = new PPTX::Limit::FontAlign;
         oPPr.fontAlgn->set(CStylesWriter::GetFontAlign(pPF->fontAlign.get()));
     }
-    if (pPF->wrapFlags.is_init() && pPF->wrapFlags.get() & 0b111)
-    {
-        const auto& flags = pPF->wrapFlags.get();
-        if (flags & 0b100)
-            oPPr.hangingPunct = true;
-
-    }
+    if (pPF->charWrap.is_init())	oPPr.eaLnBrk = pPF->charWrap.get();
+    if (pPF->wordWrap.is_init())	oPPr.latinLnBrk = !pPF->wordWrap.get();
+    if (pPF->overflow.is_init())	oPPr.hangingPunct = pPF->overflow.get();
 
 
     ConvertTabStops(oPPr.tabLst, pPF->tabStops);
@@ -225,9 +221,9 @@ void BulletsConverter::ConvertAllBullets(PPTX::Logic::TextParagraphPr &oPPr, CTe
         pBuFont->typeface = pPF->bulletFontProperties->Name;
 
         if ( CFontProperty::IsValidPitchFamily(pPF->bulletFontProperties->PitchFamily))
-            pBuFont->pitchFamily = std::to_wstring((char)pPF->bulletFontProperties->PitchFamily);
+            pBuFont->pitchFamily = std::to_wstring((signed char)pPF->bulletFontProperties->PitchFamily);
         if ( CFontProperty::IsValidCharset(pPF->bulletFontProperties->Charset))
-            pBuFont->charset = std::to_wstring(pPF->bulletFontProperties->Charset);
+            pBuFont->charset = std::to_wstring((signed char)pPF->bulletFontProperties->Charset);
 
         oPPr.buTypeface.m_Typeface.reset(pBuFont);
     }

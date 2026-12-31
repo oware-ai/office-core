@@ -39,6 +39,7 @@
  */
 
 #include "BlipFill.h"
+#include "../../KeptParts.h"
 
 #include "../../../SystemUtility/File.h"
 #include "../../../../DesktopEditor/common/File.h"
@@ -213,8 +214,44 @@ namespace PPTX
 			pWriter->WriteRecord2(1, srcRect);
 			pWriter->WriteRecord2(2, tile);
 			pWriter->WriteRecord2(3, stretch);
+			WriteKept(pWriter);
 
 			pWriter->EndRecord();
+		}
+		void BlipFill::WriteKept(NSBinPptxRW::CBinaryFileWriter* pWriter) const
+		{
+			CKeptPicture oKept;
+			if (dpi.IsInit())
+				oKept.sResolution = std::to_wstring(*dpi);
+
+			const OOX::IFileContainer* pContainer = CKeptParts::GetContainer(*this, pWriter);
+			if (blip.IsInit())
+			{
+				oKept.oExtensions = blip->keptExt;
+				if (blip->cstate.IsInit())
+					oKept.sCompression = blip->cstate->get();
+				if (blip->link.IsInit())
+					oKept.sLink = CKeptPicture::GetLink(blip->link->get(), pContainer);
+				else if (blip->embed.IsInit())
+					oKept.sLink = CKeptPicture::GetLink(blip->embed->get(), pContainer); // only if its relation is external
+			}
+			oKept.toPPTY(pWriter, pContainer);
+		}
+		void BlipFill::ReadKept(NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			CKeptPicture oKept;
+			oKept.fromPPTY(pReader);
+			if (!oKept.sResolution.empty())
+				dpi = XmlUtils::GetInteger(oKept.sResolution);
+			if (!blip.IsInit())
+				return;
+
+			blip->keptExt = oKept.oExtensions;
+			if (!oKept.sCompression.empty())
+				blip->cstate = oKept.sCompression;
+			const std::wstring sLink = CKeptPicture::AddLink(oKept.sLink, pReader);
+			if (!sLink.empty())
+				blip->link = new OOX::RId(sLink);
 		}
 		void BlipFill::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -467,6 +504,10 @@ namespace PPTX
 					{
 						stretch = new PPTX::Logic::Stretch();
 						stretch->fromPPTY(pReader);						
+					}break;
+					case CKeptParts::c_nRecord:
+					{
+						ReadKept(pReader);
 					}break;
 					default:
 					{

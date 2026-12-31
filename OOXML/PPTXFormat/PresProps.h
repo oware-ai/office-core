@@ -32,10 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 #include "FileTypes.h"
 
 #include "Logic/UniColor.h"
@@ -66,8 +72,18 @@ namespace PPTX
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
 
+		CKeptParts kept;
+
+		// The address the presentation was published to as a web page. It is the only relationship of the part
+		static constexpr const wchar_t* c_sPublishTarget = L"htmlPubPrTarget";
+		static constexpr const wchar_t* c_sPublishRelation = L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/htmlPubSaveAs";
+		std::wstring GetPublishTarget() const;
+
 		std::vector<Logic::UniColor> ClrMru;
 		nullable<nsPresentation::ShowPr>	showPr;
 		nullable<nsPresentation::PrintPr>	printPr;
+
+	private:
+		void ReadPublish(const OOX::CPath& filename);
 	};
 } // namespace PPTX

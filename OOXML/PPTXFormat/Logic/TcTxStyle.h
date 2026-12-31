@@ -45,6 +45,7 @@
 #include "./../Limit/OnOff.h"
 #include "UniColor.h"
 #include "FontRef.h"
+#include "FontCollection.h"
 
 namespace PPTX
 {
@@ -66,11 +67,7 @@ namespace PPTX
 		public:
 			nullable_limit<Limit::OnOff> i;
 			nullable_limit<Limit::OnOff> b;
-/*
-font (Font)  §20.1.4.2.13 
-//Here we mean fontCollection (see below), this is another alternative for Font
-//This comment is left as a reminder
-*/
+			nullable<FontCollection> font; // instead of fontRef
             nullable<FontRef> fontRef;
 			UniColor Color;
 

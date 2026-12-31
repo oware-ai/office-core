@@ -59,6 +59,8 @@ namespace DocFileFormat
 		int lsid;
 		/// Unique template code
 		int tplc;
+		/// The template codes of the levels, empty if the file has none
+		std::vector<int> levelTemplates;
 		/// Array of shorts containing the istd‘s linked to each level of the list, 
 		/// or ISTD_NIL (4095) if no style is linked.
 		std::vector<short> rgistd;

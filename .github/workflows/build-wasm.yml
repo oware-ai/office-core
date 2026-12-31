@@ -98,6 +98,10 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         run: node OfficeUtils/js/test/zip_engine_test.js build/package/libfont/engine
 
+      # The editors protect documents and sheets with this engine
+      - name: Test hash engine
+        run: node DesktopEditor/xmlsec/src/wasm/hash/test/hash_engine_test.js build/package/hash/hash
+
       # A manual run only builds the third-party libraries and uploads the
       # ones missing from the remote cache
       - name: Build the third-party libraries

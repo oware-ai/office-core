@@ -239,17 +239,6 @@ void text::docx_convert(oox::docx_conversion_context & Context)
 		Context.get_delete_text_state()) 
 			return; //there is no review of notes in ms
 
-	bool add_del_run = false;
-	if (Context.get_drawing_state_content() && Context.get_delete_text_state())
-	{	//0503IG-AddingFormattingText.odt - deleted text in a deleted object
-
-		oox::text_tracked_context::_state  &state = Context.get_text_tracked_context().get_tracked_change(L"");
-		if (state.type == 2)
-		{
-			add_del_run = true;
-			Context.output_stream() << L"<w:del>";
-		}
-	}  
 	if (Context.is_table_content())
 	{
 		int type = Context.get_table_content_context().get_type_current_content_template_index();
@@ -270,13 +259,6 @@ void text::docx_convert(oox::docx_conversion_context & Context)
 
 	Context.output_stream() << XmlUtils::EncodeXmlString( text_, true );//0xf4 0x80 0x80 0x81-??? - Gangs_Aff-Neg.odt
     Context.output_stream() << L"</" << textNode << L">";
-
-	if (add_del_run)
-	{
-		Context.finish_run();
-		Context.output_stream() << L"</w:del>";
-	}
-
 }
 
 void text::xlsx_convert(oox::xlsx_conversion_context & Context)
@@ -396,14 +378,18 @@ void process_white_space(office_element_ptr_array & content, bool collapse, bool
 const wchar_t * s::ns = L"text";
 const wchar_t * s::name = L"s";
 
+// As LibreOffice (xmloff XMLCharContext): at most 65535 spaces, and one for a count below 1.
+// text:c comes from the file; text:c="2147483647" asked for an 8 GiB string.
+static const unsigned int text_s_max_count = 65535;
+
 std::wostream & s::text_to_stream(std::wostream & _Wostream, bool bXmlEncode) const
 {
-    if (text_c_)
-    {
-        _Wostream << std::wstring(*text_c_, L' ');
-    }
-    else
-        _Wostream << std::wstring(1, L' ');
+    unsigned int count = text_c_ ? *text_c_ : 1;
+    if (count < 1)
+        count = 1;
+    else if (count > text_s_max_count)
+        count = text_s_max_count;
+    _Wostream << std::wstring(count, L' ');
 
 	if (content_)
 		_Wostream << *content_;
@@ -502,9 +488,21 @@ void line_break::docx_convert(oox::docx_conversion_context & Context)
 		in_drawing = true;
 
 		Context.finish_run();
+
+		// a w:hyperlink cannot span two paragraphs: close the open one and open it again in the next paragraph
+		const std::vector<std::wstring> & open_hyperlinks = Context.get_open_hyperlinks();
+		if (!open_hyperlinks.empty())
+		{
+			Context.split_changes_at_hyperlink();	// and a tracked change opened inside the link first
+			Context.output_stream() << L"</w:hyperlink>";
+		}
+
 		Context.finish_paragraph();
 		Context.start_paragraph();
 		Context.process_paragraph_style(Context.get_current_paragraph_style());
+
+		if (!open_hyperlinks.empty())
+			Context.output_stream() << open_hyperlinks.back();
 	}
 	else
 	{
@@ -518,9 +516,7 @@ void line_break::xlsx_convert(oox::xlsx_conversion_context & Context)
 }
 void line_break::pptx_convert(oox::pptx_conversion_context & Context)
 {
-    bool bLineBreak = true;
-    Context.get_text_context().set_line_break(bLineBreak);
-    Context.get_text_context().add_text(L"\n");
+    Context.get_text_context().add_line_break();
 }
 
 //------------------------------------------------------------------------------------------------------------
@@ -592,7 +588,12 @@ void bookmark_ref::add_child_element(xml::sax* Reader, const std::wstring& Ns, c
 }
 void bookmark_ref::docx_convert(oox::docx_conversion_context& Context)
 {
-	std::wstring field_name = (ref_name_ ? L"REF " + XmlUtils::EncodeXmlString(*ref_name_) : L"REF") + L" \\h";
+	// A reference that shows the page of the bookmark is a PAGEREF field, as LibreOffice writes it.
+	const bool page = reference_format_ && reference_format_->get_type() == reference_format::page;
+	std::wstring field_name = page ? L"PAGEREF" : L"REF";
+	if (ref_name_)
+		field_name += L" " + XmlUtils::EncodeXmlString(*ref_name_);
+	field_name += L" \\h";
 
 	if (reference_format_)
 	{
@@ -603,6 +604,11 @@ void bookmark_ref::docx_convert(oox::docx_conversion_context& Context)
 		}
 	}
 	docx_serialize_field(field_name, content_, Context);
+}
+void bookmark_ref::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	for (size_t i = 0; i < content_.size(); i++)
+		content_[i]->pptx_convert(Context);
 }
 // text:reference-ref
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -616,7 +622,43 @@ void reference_ref::add_attributes( const xml::attributes_wc_ptr & Attributes )
 }
 void reference_ref::add_text(const std::wstring & Text)
 {
-    content_ = Text;
+	content_.push_back(text::create(Text));
+}
+void reference_ref::add_child_element(xml::sax * Reader, const std::wstring & Ns, const std::wstring & Name)
+{
+	CP_CREATE_ELEMENT(content_);
+}
+namespace
+{
+// Reference marks become bookmarks in DOCX. The prefix keeps them apart from ODF bookmarks of the same name;
+// Word bookmark names cannot contain spaces.
+std::wstring reference_mark_bookmark_name(const std::wstring & name)
+{
+	std::wstring result = L"Ref_" + name;
+	std::replace(result.begin(), result.end(), L' ', L'_');
+	return result;
+}
+}
+void reference_ref::docx_convert(oox::docx_conversion_context & Context)
+{
+	// The same field and switches LibreOffice writes for a reference to a reference mark.
+	const reference_format::type format = reference_format_ ? reference_format_->get_type() : reference_format::text;
+
+	std::wstring field_name = (format == reference_format::page) ? L"PAGEREF" : L"REF";
+	if (ref_name_ && !ref_name_->empty())
+		field_name += L" " + XmlUtils::EncodeXmlString(reference_mark_bookmark_name(*ref_name_));
+	field_name += L" \\h";
+
+	switch (format)
+	{
+	case reference_format::direction: field_name += L" \\p"; break;
+	case reference_format::number: field_name += L" \\r"; break;
+	case reference_format::number_no_superior:
+	case reference_format::chapter: field_name += L" \\n"; break;
+	case reference_format::number_all_superior: field_name += L" \\w"; break;
+	default: break;
+	}
+	docx_serialize_field(field_name, content_, Context);
 }
 // text:reference-mark
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -626,6 +668,12 @@ const wchar_t * reference_mark::name = L"reference-mark";
 void reference_mark::add_attributes( const xml::attributes_wc_ptr & Attributes )
 {
     CP_APPLY_ATTR(L"text:name", text_name_, std::wstring(L""));
+}
+void reference_mark::docx_convert(oox::docx_conversion_context & Context)
+{
+	if (text_name_.empty()) return;
+	Context.start_bookmark(reference_mark_bookmark_name(text_name_));
+	Context.end_bookmark(reference_mark_bookmark_name(text_name_));
 }
 
 // text:reference-mark-start
@@ -637,6 +685,11 @@ void reference_mark_start::add_attributes( const xml::attributes_wc_ptr & Attrib
 {
     CP_APPLY_ATTR(L"text:name", text_name_, std::wstring(L""));
 }
+void reference_mark_start::docx_convert(oox::docx_conversion_context & Context)
+{
+	if (text_name_.empty()) return;
+	Context.start_bookmark(reference_mark_bookmark_name(text_name_));
+}
 
 // text:reference-mark-end
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -646,6 +699,11 @@ const wchar_t * reference_mark_end::name = L"reference-mark-end";
 void reference_mark_end::add_attributes( const xml::attributes_wc_ptr & Attributes )
 {
     CP_APPLY_ATTR(L"text:name", text_name_, std::wstring(L""));
+}
+void reference_mark_end::docx_convert(oox::docx_conversion_context & Context)
+{
+	if (text_name_.empty()) return;
+	Context.end_bookmark(reference_mark_bookmark_name(text_name_));
 }
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * hidden_paragraph::ns = L"text";
@@ -962,8 +1020,10 @@ void a::docx_convert(oox::docx_conversion_context & Context)
 	bool addNewRun = false;
    
 	Context.finish_run();    
+	Context.split_changes_at_hyperlink();	// a tracked change is not left open across the link start
 	
 	std::wostream& _Wostream = Context.output_stream();
+	std::wstringstream start_tag;
 	if (Context.is_table_content() || ref[0] == L'#')
 	{
 		size_t pos_outline = ref.find(L"|outline");
@@ -981,7 +1041,7 @@ void a::docx_convert(oox::docx_conversion_context & Context)
 		{
 			ref = XmlUtils::EncodeXmlString(ref.substr(1));
 		}
-		_Wostream << L"<w:hyperlink w:anchor=\"" << ref << L"\" w:history=\"1\">"; 
+		start_tag << L"<w:hyperlink w:anchor=\"" << ref << L"\" w:history=\"1\">";
 
 		if (Context.is_table_content())
 		{
@@ -995,15 +1055,20 @@ void a::docx_convert(oox::docx_conversion_context & Context)
 		std::wstring rId;
 		rId = Context.add_hyperlink(ref, false);
 
-		_Wostream << L"<w:hyperlink r:id=\"" << rId << L"\"";
+		start_tag << L"<w:hyperlink r:id=\"" << rId << L"\"";
 		if (office_target_frame_name_)
 		{
 			std::wstringstream frame;
 			frame << *office_target_frame_name_;
-			_Wostream << L" w:tgtFrame=\"" << XmlUtils::EncodeXmlString(frame.str()) << L"\"";
+			start_tag << L" w:tgtFrame=\"" << XmlUtils::EncodeXmlString(frame.str()) << L"\"";
 		}
-		_Wostream << L">";
+		start_tag << L">";
 	}
+	// a link inside a link (not valid ODF, but read): close the outer w:hyperlink while the inner one is written
+	if (!Context.get_open_hyperlinks().empty())
+		_Wostream << L"</w:hyperlink>";
+	_Wostream << start_tag.str();
+	Context.push_open_hyperlink(start_tag.str());
 
     style_instance * styleInst = NULL;
  	style_text_properties_ptr tempStyleTextProp;
@@ -1052,10 +1117,14 @@ void a::docx_convert(oox::docx_conversion_context & Context)
 	}
 
 	Context.finish_run();
+	Context.split_changes_at_hyperlink();	// nor across the link end
 	
 	if (pushed_style)
         Context.pop_text_properties();
     _Wostream << L"</w:hyperlink>";
+	Context.pop_open_hyperlink();
+	if (!Context.get_open_hyperlinks().empty())
+		_Wostream << Context.get_open_hyperlinks().back();
 }
 
 void a::xlsx_convert(oox::xlsx_conversion_context & Context)
@@ -1800,6 +1869,11 @@ void sequence_ref::docx_convert(oox::docx_conversion_context & Context)
 
 	Context.output_stream() << L"</w:fldSimple>";
 }
+void sequence_ref::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sequence::ns = L"text";
 const wchar_t * sequence::name = L"sequence";
@@ -2020,6 +2094,11 @@ void text_drop_down::docx_convert(oox::docx_conversion_context & Context)
 	strm << L"<w:r><w:t>" << XmlUtils::EncodeXmlString(text_) << L"</w:t></w:r>";
 	strm << L"</w:sdtContent></w:sdt>";
 }
+void text_drop_down::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (!text_.empty())
+		Context.get_text_context().add_text(text_);
+}
 //-------------------------------------------------------------------------------------------------------------------
 const wchar_t * text_label::ns		= L"text";
 const wchar_t * text_label::name	= L"label";
@@ -2050,6 +2129,11 @@ void sheet_name::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"sheet name", text_, Context);
 }
+void sheet_name::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 void sheet_name::xlsx_serialize(std::wostream & _Wostream, oox::xlsx_conversion_context & Context)
 {
 	_Wostream << L"&amp;A";
@@ -2068,6 +2152,7 @@ const wchar_t * author_name::name = L"author-name";
 
 void author_name::add_attributes( const xml::attributes_wc_ptr & Attributes )
 {
+	CP_APPLY_ATTR(L"text:fixed", text_fixed_);
 }
 void author_name::add_text(const std::wstring & Text)
 {
@@ -2077,12 +2162,20 @@ void author_name::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_field(L"AUTHOR", text_, Context);
 }
+void author_name::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	// A fixed field keeps the text it was saved with; a variable one shows the current user, who is unknown here.
+	// Without text:fixed the field counts as fixed, as LibreOffice reads it.
+	if (text_ && (!text_fixed_ || text_fixed_->get()))
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * author_initials::ns = L"text";
 const wchar_t * author_initials::name = L"author-initials";
 
 void author_initials::add_attributes( const xml::attributes_wc_ptr & Attributes )
 {
+	CP_APPLY_ATTR(L"text:fixed", text_fixed_);
 }
 void author_initials::add_text(const std::wstring & Text)
 {
@@ -2091,6 +2184,13 @@ void author_initials::add_text(const std::wstring & Text)
 void author_initials::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_field(L"USERINITIALS", text_, Context);
+}
+void author_initials::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	// A fixed field keeps the text it was saved with; a variable one shows the current user, who is unknown here.
+	// Without text:fixed the field counts as fixed, as LibreOffice reads it.
+	if (text_ && (!text_fixed_ || text_fixed_->get()))
+		text_->pptx_convert(Context);
 }
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_city::ns = L"text";
@@ -2108,6 +2208,11 @@ void sender_city::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender city", text_, Context);
 }
+void sender_city::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_email::ns = L"text";
 const wchar_t * sender_email::name = L"sender-email";
@@ -2122,6 +2227,11 @@ void sender_email::add_text(const std::wstring & Text)
 void sender_email::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender email", text_, Context);
+}
+void sender_email::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
 }
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_lastname::ns = L"text";
@@ -2138,6 +2248,11 @@ void sender_lastname::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender last name", text_, Context);
 }
+void sender_lastname::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_firstname::ns = L"text";
 const wchar_t * sender_firstname::name = L"sender-firstname";
@@ -2153,6 +2268,11 @@ void sender_firstname::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender first name", text_, Context);
 }
+void sender_firstname::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_company::ns = L"text";
 const wchar_t * sender_company::name = L"sender-company";
@@ -2167,6 +2287,11 @@ void sender_company::add_text(const std::wstring & Text)
 void sender_company::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender company", text_, Context);
+}
+void sender_company::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
 }
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * database_display::ns = L"text";
@@ -2195,6 +2320,13 @@ void database_display::docx_convert(oox::docx_conversion_context & Context)
 	// The current value of the database column, e.g. "<Last Name>" in a mail merge template.
 	docx_serialize_run(text_, Context);
 }
+void database_display::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_display_ && *text_display_ == L"none")
+		return;
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_postal_code::ns = L"text";
 const wchar_t * sender_postal_code::name = L"sender-postal-code";
@@ -2217,6 +2349,11 @@ void sender_postal_code::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender postal code", text_, Context);
 }
+void sender_postal_code::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
+}
 //------------------------------------------------------------------------------------------------------------
 const wchar_t * sender_street::ns = L"text";
 const wchar_t * sender_street::name = L"sender-street";
@@ -2231,6 +2368,11 @@ void sender_street::add_text(const std::wstring & Text)
 void sender_street::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender street", text_, Context);
+}
+void sender_street::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
 }
 
 //------------------------------------------------------------------------------------------------------------
@@ -2247,6 +2389,11 @@ void sender_state_or_province::add_text(const std::wstring & Text)
 void sender_state_or_province::docx_convert(oox::docx_conversion_context & Context)
 {
 	docx_serialize_sdt_placeholder(L"Sender state or province", text_, Context);
+}
+void sender_state_or_province::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_)
+		text_->pptx_convert(Context);
 }
 //---------------------------------------------------------------------------------------------------
 const wchar_t * text_user_field_get::ns		= L"text";
@@ -2275,6 +2422,13 @@ void text_user_field_get::docx_convert(oox::docx_conversion_context & Context)
 	}
 	
 	docx_serialize_run(text_, Context);
+}
+void text_user_field_get::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	if (text_display_ && *text_display_ == L"none")
+		return;
+	if (text_)
+		text_->pptx_convert(Context);
 }
 //---------------------------------------------------------------------------------------------------
 const wchar_t * text_user_defined::ns	= L"text";
@@ -2306,6 +2460,21 @@ void text_user_defined::docx_convert(oox::docx_conversion_context & Context)
 		docx_serialize_field(XmlUtils::EncodeXmlString(L"DOCPROPERTY \"" + *text_name_ + L"\""), text_, Context, false);
 	else
 		docx_serialize_run(text_, Context);
+}
+void text_user_defined::pptx_convert(oox::pptx_conversion_context & Context)
+{
+	// The current value of the document property, as in docx_convert; the saved text when there is none.
+	if (text_name_)
+	{
+		const std::wstring value = Context.root()->odf_context().DocProps().get_user_defined(*text_name_);
+		if (!value.empty())
+		{
+			Context.get_text_context().add_text(value);
+			return;
+		}
+	}
+	if (text_)
+		text_->pptx_convert(Context);
 }
 //-----------------------------------------------------------------------------------------------
 // text:bibliography-mark
@@ -2743,18 +2912,40 @@ void field_fieldmark_start::add_attributes( const xml::attributes_wc_ptr & Attri
     CP_APPLY_ATTR(L"text:name", text_name_);
     CP_APPLY_ATTR(L"field:type", field_type_);
 }
+void field_fieldmark_start::add_child_element( xml::sax * Reader, const std::wstring & Ns, const std::wstring & Name)
+{
+	CP_CREATE_ELEMENT(field_params_);
+}
 void field_fieldmark_start::docx_convert(oox::docx_conversion_context & Context)
 {
 	if (!field_type_) return;
 	if (!text_name_) return;
 
+	// A field the writer had no ODF element for (LibreOffice writes it with the type
+	// vnd.oasis.opendocument.field.UNHANDLED) keeps its instruction in the code parameter.
+	// Other types keep their own instruction, as LibreOffice's Word export does.
+	const bool unhandled = (*field_type_ == L"vnd.oasis.opendocument.field.UNHANDLED");
+	// Such a field is a plain Word field, without form field data and without a bookmark of the fieldmark name, as in
+	// LibreOffice's Word export. With the bookmark, every save to ODT added one more bookmark next to the field.
+	const std::wstring name = unhandled ? std::wstring() : *text_name_;
+	for (size_t i = 0; unhandled && i < field_params_.size(); i++)
+	{
+		field_param *param = dynamic_cast<field_param*>(field_params_[i].get());
+		if (param && param->field_name_ && *param->field_name_ == L"vnd.oasis.opendocument.field.code"
+			&& param->field_value_ && !param->field_value_->empty())
+		{
+			Context.start_field(*param->field_value_, name);
+			return;
+		}
+	}
+
 	if (std::wstring::npos != field_type_->find(L"vnd.oasis.opendocument.field."))
 	{
-		Context.start_field(field_type_->substr(29), *text_name_);
+		Context.start_field(field_type_->substr(29), name);
 	}
 	else
 	{
-		Context.start_field(*field_type_, *text_name_);
+		Context.start_field(*field_type_, name);
 	}
 
 }
@@ -2788,7 +2979,7 @@ void field_fieldmark::docx_convert(oox::docx_conversion_context & Context)
 	{
 		XmlUtils::replace_all( *text_name_, L" ", L"_");
 
-		Context.output_stream() << L"<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"" << *text_name_ << L"\"/><w:enabled/>";
+		Context.output_stream() << L"<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"" << XmlUtils::EncodeXmlString(*text_name_) << L"\"/><w:enabled/>";
 		Context.output_stream() << L"<w:checkBox>";
 		//Context.output_stream() << L"<w:default w:val=\"" << std::to_wstring(current_state_) << L"\"/>
 		Context.output_stream() << L"<w:sizeAuto/>";

@@ -261,6 +261,7 @@ namespace NSBinPptxRW
 		std::wstring m_strMainFolder;
 
 		BinDocxRW::CDocxSerializer* m_pDocxSerializer = nullptr;
+		std::wstring m_sKeptObject; // what the next picture stands for, see PPTX::CKeptObject
 
 		NSCommon::smart_ptr<PPTX::Theme>* m_pTheme;
 		NSCommon::smart_ptr<PPTX::Logic::ClrMap>* m_pClrMap;

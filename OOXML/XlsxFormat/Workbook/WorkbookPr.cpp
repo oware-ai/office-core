@@ -441,7 +441,7 @@ namespace OOX
 			WritingStringNullableAttrString(L"hashValue", m_oHashValue, m_oHashValue.get());
 			WritingStringNullableAttrString(L"saltValue", m_oSaltValue, m_oSaltValue.get());
 			WritingStringNullableAttrInt(L"spinCount", m_oSpinCount, m_oSpinCount->GetValue());
-			WritingStringNullableAttrString(L"password", m_oPassword, m_oPassword.get());
+			WritingStringNullableAttrString(L"reservationPassword", m_oPassword, m_oPassword.get());
 			writer.WriteString(L"/>");
 		}
 		void CFileSharing::fromXML(XmlUtils::CXmlLiteReader& oReader)
@@ -523,7 +523,8 @@ namespace OOX
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"hashValue"), m_oHashValue)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"saltValue"), m_oSaltValue)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"spinCount"), m_oSpinCount)
-				WritingElement_ReadAttributes_Read_else_if(oReader, (L"password"), m_oPassword)
+				WritingElement_ReadAttributes_Read_else_if(oReader, (L"reservationPassword"), m_oPassword)
+				WritingElement_ReadAttributes_Read_else_if(oReader, (L"password"), m_oPassword) // earlier versions wrote this
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"userName"), m_oUserName)
 				WritingElement_ReadAttributes_Read_else_if(oReader, (L"readOnlyRecommended"), m_oReadOnlyRecommended)
 			WritingElement_ReadAttributes_End(oReader)
@@ -538,7 +539,8 @@ namespace OOX
 				if (ptr->fReadOnlyRec.value())
 					m_oReadOnlyRecommended = *ptr->fReadOnlyRec.value();
 				m_oUserName = ptr->stUserName.value();
-				m_oPassword = ptr->wResPass;
+				if (ptr->wResPassNum != 0)
+					m_oPassword = ptr->wResPass;
 			}
 			else if (ptrRecord->getTypeId() == XLSB::rt_FileSharingIso)
 			{

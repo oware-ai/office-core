@@ -52,45 +52,107 @@ SOURCES += main.cpp\
            activex_groupname.cpp\
            xlsb_x14_second_formula.cpp\
            common.cpp\
+           measures.cpp\
            filled_heap.cpp\
            xlsb_data_bar_priority.cpp\
            checkbox.cpp\
            xlsb_pivot_field_without_items.cpp\
+           xlsb_typed_number_cells.cpp\
            richvalue.cpp\
+           xlsx_picture_in_cell.cpp\
+           xlsx_rules_for_all.cpp\
+           damaged_parts.cpp\
+           kept_package.cpp\
+           pptx_ole_properties.cpp\
+           xlsx_icon_filter.cpp\
+           xlsx_kept_items.cpp\
+           rare_content.cpp\
+           xlsx_macro_sheet_formats.cpp\
+           xlsx_phonetic.cpp\
            xlsb_cfvo_formula.cpp\
            conversion.cpp\
            xlsb_password_data_length.cpp\
            docx_vml_textbox_tracked_changes.cpp\
+           docx_table_direction.cpp\
+           editorbin_chartsheet.cpp\
            editorbin_pivots.cpp\
            xlsb_pivot_member_property_index.cpp\
            parameter_type.cpp\
            xlsb_array_constant_read.cpp\
+           xlsb_x14_databar.cpp\
            editorbin_source_file_type.cpp\
            editorbin_main_table_gap.cpp\
            vsdx_without_windows_part.cpp\
+           xlsb_pivot_date_records.cpp\
            pivot_show_data_as.cpp\
            xlsb_range_list_count.cpp\
+           xlsb_externsheet_count.cpp\
            xlsb_sort_conditions.cpp\
            xlsb_default_row_height.cpp\
+           xlsb_mail_merge_json.cpp\
            vml_shape_size.cpp\
+           xlsb_data_bar_extension.cpp\
+           vml_colour_default.cpp\
+           xlsx_external_cell_number.cpp\
            vml_fill_relationship_id.cpp\
+           vml_details.cpp\
+           vml_wrap_polygon.cpp\
            xlsb_workbook_flags.cpp\
            xlsb_array_constant.cpp\
            xlsb_x14_array_constants.cpp\
+           xlsb_external_names.cpp\
+           xlsb_external_formulas.cpp\
            xlsx_hex_colour_alpha.cpp\
            xlsb_style_init.cpp\
+           page_size_clamp.cpp\
+           csv_export_time.cpp\
            docx_flat_missing_elements.cpp\
+           docx_picture_no_nvpr.cpp\
+           docx_text_in_wrappers.cpp\
+           docx_wrap_text.cpp\
            workbook_facts.cpp\
            xlsb_workbook_protection.cpp\
+           xlsb_dde_links.cpp\
            xlsb_protected_ranges.cpp\
            xlsb_protected_ranges_xlsx.cpp\
            xlsb_mixed_protected_ranges.cpp\
+           xlsb_inline_text_cells.cpp\
+           xlsb_short_cells.cpp\
            xlsx_protected_range_title.cpp\
            xlsb_data_validation_read.cpp\
            xml_escaping.cpp\
            xml_reader_input.cpp\
            xml_reader_encoding.cpp\
            sheetdata_scanner.cpp\
+           xlsx_date_cells.cpp\
+           pptx_custgeom_handles.cpp\
+           chart_defaults.cpp\
+           kept_objects.cpp\
+           docx_lists_and_styles.cpp\
+           docx_drawing_ext.cpp\
+           docx_comment_text.cpp\
+           document_properties.cpp\
+           docx_links.cpp\
+           docx_page_settings.cpp\
+           docx_shape_defaults.cpp\
+           docx_symbols.cpp\
+           docx_equation_changes.cpp\
+           old_formats.cpp\
+           old_excel_charts.cpp\
+           old_excel_sheets.cpp\
+           old_word_formatting.cpp\
+           old_word_settings.cpp\
+           old_presentations.cpp\
+           old_word_shapes.cpp\
+           schema_order.cpp\
+           xlsx_chart_extensions.cpp\
+           xlsx_control_placement.cpp\
+           pptx_kept_parts.cpp\
+           pptx_modern_comments.cpp\
+           xlsx_threaded_comments.cpp\
+           xlsx_untyped_cell_text.cpp\
+           x2t_exit_code.cpp\
+           odt_style_growth.cpp\
 
 HEADERS += common.h filled_heap.h workbook_facts.h
 

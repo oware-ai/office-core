@@ -40,6 +40,7 @@
 #pragma once
 #include <unordered_map>
 
+#include "../../../XlsxFormat/Comments/KeptNote.h"
 #include "../../../../DesktopEditor/common/StreamWriter.h"
 
 #include "../Common/BinReaderWriterDefines.h"
@@ -64,6 +65,7 @@ namespace OOX
 		class CDxf;
 		class CSortCondition;
 		class CFilterColumn;
+		class CFonts;
 	}
 }
 
@@ -129,6 +131,8 @@ namespace BinXlsxRW
 		int ReadFilterColumns(BYTE type, long length, void* poResult);
 		int ReadFilterColumn(BYTE type, long length, void* poResult);
 		int ReadFilterColumnExternal(OOX::Spreadsheet::CFilterColumn* pFilterColumn);
+		int ReadIconFilter(BYTE type, long length, void* poResult);
+		int ReadIcon(BYTE type, long length, nullable_string& oIconSet, nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, std::wstring& sExtUri);
 		int ReadFilterFilters(BYTE type, long length, void* poResult);
 		int ReadFilterFilter(BYTE type, long length, void* poResult);
 		int ReadDateGroupItem(BYTE type, long length, void* poResult);
@@ -230,6 +234,7 @@ namespace BinXlsxRW
 		int ReadExternalReference(BYTE type, long length, void* poResult);
 		int ReadDefinedNames(BYTE type, long length, void* poResult);
 		int ReadDefinedName(BYTE type, long length, void* poResult);
+		int ReadKeptItems(BYTE type, long length, void* poResult);
 		int ReadPreservedSheets(BYTE type, long length, void* poResult);
 		int ReadPreservedSheet(BYTE type, long length, void* poResult);
 		int ReadPreservedPart(BYTE type, long length, void* poResult);
@@ -313,13 +318,18 @@ namespace BinXlsxRW
 	class BinaryCommentReader : public Binary_CommonReader
 	{
 		OOX::Spreadsheet::CWorksheet* m_pCurWorksheet;
+		std::wstring m_sCommentText;
 	public:
 		BinaryCommentReader(NSBinPptxRW::CBinaryFileReader& oBufferedStream, OOX::Spreadsheet::CWorksheet* pCurWorksheet);
+
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
 		int Read(long length, void* poResult);
 		int ReadExternal(long length, void* poResult);
 		int ReadCommentDatasExternal(BYTE type, long length, void* poResult);
 		int ReadComments(BYTE type, long length, void* poResult);
 		int ReadComment(BYTE type, long length, void* poResult);
+		int ReadNote(BYTE type, long length, void* poResult);
+		void applyNote(OOX::Spreadsheet::CCommentItem& oComment);
 		int ReadCommentDatas(BYTE type, long length, void* poResult);
 		int ReadCommentData(BYTE type, long length, void* poResult);
 		int ReadCommentReplies(BYTE type, long length, void* poResult);
@@ -349,6 +359,7 @@ namespace BinXlsxRW
         NSCommon::smart_ptr<OOX::CVmlDrawing>				m_pCurVmlDrawing;
 		
         unsigned int						m_lObjectIdVML;
+		unsigned int						m_nNoteImages = 0;
 
         const std::wstring&					m_sDestinationDir;
         const std::wstring&					m_sMediaDir;
@@ -360,6 +371,8 @@ namespace BinXlsxRW
 
         boost::unordered_map<long, NSCommon::smart_ptr<OOX::File>>&	m_mapPivotCacheDefinitions;
 	public:
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
+
 		BinaryWorksheetsTableReader(NSBinPptxRW::CBinaryFileReader& oBufferedStream, OOX::Spreadsheet::CWorkbook& oWorkbook,
 			OOX::Spreadsheet::CSharedStrings* pSharedStrings, std::vector<OOX::Spreadsheet::CWorksheet*>& arWorksheets, std::map<std::wstring, OOX::Spreadsheet::CWorksheet*>& mapWorksheets,
             boost::unordered_map<long, ImageObject*>& mapMedia, const std::wstring& sDestinationDir, const std::wstring& sMediaDir, SaveParams& oSaveParams,
@@ -374,6 +387,7 @@ namespace BinXlsxRW
         int ReadSheetCache(boost::unordered_map<BYTE, std::vector<unsigned int>>& mapPos, void* poResult);
 		int ReadPivotTable(BYTE type, long length, void* poResult);
 		int ReadWorksheetProp(BYTE type, long length, void* poResult);
+		int ReadChartSheetFlags(BYTE type, long length, void* poResult);
 		int ReadWorksheetCols(BYTE type, long length, void* poResult);
 		int ReadWorksheetCol(BYTE type, long length, void* poResult);
 		int ReadProtectedRanges(BYTE type, long length, void* poResult);
@@ -394,6 +408,7 @@ namespace BinXlsxRW
 		int ReadRowColBreaks(BYTE type, long length, void* poResult);
 		int ReadBreak(BYTE type, long length, void* poResult);
 		int ReadCellWatches(BYTE type, long length, void* poResult);
+		int ReadKeptItems(BYTE type, long length, void* poResult);
 		int ReadCellWatch(BYTE type, long length, void* poResult);
 		int ReadPrintOptions(BYTE type, long length, void* poResult);
 		int ReadHyperlinks(BYTE type, long length, void* poResult);
@@ -439,6 +454,7 @@ namespace BinXlsxRW
 		int ReadTimelines(BYTE type, long length, void* poResult);
 		int ReadTimeline(BYTE type, long length, void* poResult);		
 
+		void AddNoteImage(OOX::Spreadsheet::CKeptNote& oNote);
 		void WriteComments();
 		void AddLineBreak(OOX::Spreadsheet::CSi& oSi);
 		void GetControlVmlShape(void* pControl);

@@ -468,15 +468,18 @@ namespace OOX
 
 			if (m_oAbstractNumId.IsInit())
 				sResult += L"w:abstractNumId=\"" + std::to_wstring(*m_oAbstractNumId) + L"\" ";
+			if (m_oRestartAfterBreak.IsInit())
+				sResult += L"w15:restartNumberingAfterBreak=\"" + m_oRestartAfterBreak->ToString() + L"\" ";
 
 			sResult += _T(">");
 
-			WritingElement_WriteNode_1( _T("<w:multiLevelType "), m_oMultiLevelType );
-			WritingElement_WriteNode_1( _T("<w:name "),           m_oName );
+			// The order of the schema
 			WritingElement_WriteNode_1( _T("<w:nsid "),           m_oNsid );
-			WritingElement_WriteNode_1( _T("<w:numStyleLink "),   m_oNumStyleLink );
-			WritingElement_WriteNode_1( _T("<w:styleLink "),      m_oStyleLink );
+			WritingElement_WriteNode_1( _T("<w:multiLevelType "), m_oMultiLevelType );
 			WritingElement_WriteNode_1( _T("<w:tmpl "),           m_oTmpl );
+			WritingElement_WriteNode_1( _T("<w:name "),           m_oName );
+			WritingElement_WriteNode_1( _T("<w:styleLink "),      m_oStyleLink );
+			WritingElement_WriteNode_1( _T("<w:numStyleLink "),   m_oNumStyleLink );
 
 			for (unsigned int nIndex = 0; nIndex < m_arrLvl.size(); nIndex++ )
 			{
@@ -502,6 +505,7 @@ namespace OOX
 			copies->m_oNumStyleLink = m_oNumStyleLink;
 			copies->m_oStyleLink = m_oStyleLink;
 			copies->m_oTmpl = m_oTmpl;
+			copies->m_oRestartAfterBreak = m_oRestartAfterBreak;
 
 			for (size_t i = 0; i < m_arrLvl.size(); i++)
 			{
@@ -513,6 +517,7 @@ namespace OOX
 			{
 				WritingElement_ReadAttributes_Start( oReader )
 					if ( _T("w:abstractNumId") == wsName || _T("w:listDefId") == wsName ) m_oAbstractNumId = oReader.GetText();
+					else if ( _T("w15:restartNumberingAfterBreak") == wsName ) m_oRestartAfterBreak = oReader.GetText();
 				WritingElement_ReadAttributes_End( oReader )
 			}
 

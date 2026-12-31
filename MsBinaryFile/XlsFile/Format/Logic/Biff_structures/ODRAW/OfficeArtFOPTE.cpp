@@ -425,6 +425,7 @@ OfficeArtFOPTEPtr OfficeArtFOPTE::create(unsigned short opid)
 /*todo*/case 0x0303: //cxstyle
 			fopte = OfficeArtFOPTEPtr(new OfficeArtFOPTE);
 			break;
+		case ODRAW::pInkData:
 		case 0x030C:
 			fopte = OfficeArtFOPTEPtr(new XmlString);
 			break;
@@ -433,6 +434,16 @@ OfficeArtFOPTEPtr OfficeArtFOPTE::create(unsigned short opid)
 			break;
 		case 0x0380:
 		case 0x0381:
+		case ODRAW::lineFillBlipName:
+		case ODRAW::wzTooltip:
+		case ODRAW::wzSigSetupId:
+		case ODRAW::wzSigSetupProvId:
+		case ODRAW::wzSigSetupSuggSigner:
+		case ODRAW::wzSigSetupSuggSigner2:
+		case ODRAW::wzSigSetupSuggSignerEmail:
+		case ODRAW::wzSigSetupSignInst:
+		case ODRAW::wzSigSetupAddlXml:
+		case ODRAW::wzSigSetupProvUrl:
 			fopte = OfficeArtFOPTEPtr(new AnyString);
 			break;
 		case 0x0382:
@@ -1030,7 +1041,9 @@ void PihlShape::ReadComplexData(XLS::CFRecord& record)
 }
 void PihlShape::ReadComplexData(IBinaryReader* reader)
 {
+	const long pos = reader->GetPosition();
 	complex.load(reader);
+	reader->Seek(pos + op, 0); // the data of the next property follows
 }
 void XmlString::ReadComplexData(IBinaryReader* reader)
 {

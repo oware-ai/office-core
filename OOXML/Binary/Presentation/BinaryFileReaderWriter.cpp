@@ -239,7 +239,15 @@ namespace NSBinPptxRW
 		if (IsNeedDownload(strInput))
 			return DownloadImage(strInput);
 
-		std::map<std::wstring, _imageManager2Info>::const_iterator pPair = m_mapImages.find((strBase64Image.empty()) ? strInput + oleData : strBase64Image + oleData);
+		// The same picture can stand for different videos
+		std::wstring strKey = (strBase64Image.empty() ? strInput : strBase64Image) + oleData;
+		for (const auto& additionalFile : additionalFiles)
+		{
+			smart_ptr<OOX::Media> mediaFile = additionalFile.smart_dynamic_cast<OOX::Media>();
+			if (mediaFile.IsInit())
+				strKey += L"|" + mediaFile->filename().GetPath();
+		}
+		std::map<std::wstring, _imageManager2Info>::const_iterator pPair = m_mapImages.find(strKey);
 
 		std::wstring strExts = L".jpg";
 		std::wstring strImage = strInput;
@@ -306,7 +314,7 @@ namespace NSBinPptxRW
 				if (0 != (nDisplayType & 4))
 				{
 					smart_ptr<OOX::OleObject> oleFile = additionalFile.smart_dynamic_cast<OOX::OleObject>();
-					if (oleFile.IsInit())
+					if (oleFile.IsInit() && !oleFile->isLink())
 					{
 						if (!OOX::CSystemUtility::IsFileExist(oleFile->filename()))
 						{
@@ -339,6 +347,8 @@ namespace NSBinPptxRW
 							if (!mediaFile->IsExternal())
 							{
 								std::wstring strMedia = strFolder + strFileName + mediaFile->filename().GetExtention();
+								if (!OOX::CSystemUtility::IsFileExist(strMedia)) // it has got another picture, see CImageShape.setBlipFill
+									strMedia = strFolder + mediaFile->filename().GetFilename();
 								if (OOX::CSystemUtility::IsFileExist(strMedia))
 								{
 									m_pContentTypes->AddDefault(mediaFile->filename().GetExtention(false));
@@ -410,10 +420,7 @@ namespace NSBinPptxRW
 			}
 		}
 
-		if (strBase64Image.empty())
-			m_mapImages[strInput + oleData] = oImageManagerInfo;
-		else
-			m_mapImages[strBase64Image + oleData] = oImageManagerInfo;
+		m_mapImages[strKey] = oImageManagerInfo;
 
 		return oImageManagerInfo;
 	}
@@ -537,7 +544,9 @@ namespace NSBinPptxRW
 				strExts = L".png";
 				oPathOutput = m_strDstMedia + FILE_SEPARATOR_STR + strImage + strExts;
 				SaveImageAsPng(strInput, oPathOutput.GetPath());
-				oImageManagerInfo.sFilepathImage = oPathOutput.GetPath();
+				// A picture that wasn't there (a link to a file that is gone): a relation to nothing makes Office ask for a repair
+				if (NSFile::CFileBinary::Exists(oPathOutput.GetPath()))
+					oImageManagerInfo.sFilepathImage = oPathOutput.GetPath();
 			}break;
 		}
 		for (auto add : additional)
@@ -1826,6 +1835,10 @@ namespace NSBinPptxRW
 			{
 				smart_ptr<OOX::OleObject> oleFile = additionalFile.smart_dynamic_cast<OOX::OleObject>();
 
+				// No link and no payload (e.g. a session cached before links were kept): a rel here would dangle and PowerPoint demands repair.
+				if (m_pManager->m_nDocumentType == XMLWRITER_DOC_TYPE_PPTX && !oleFile->isLink() && !OOX::CSystemUtility::IsFileExist(oleFile->filename()))
+					continue;
+
 				std::wstring strOleRelsPath;
 
 				oRelsGeneratorInfo.nOleRId = m_lNextRelsID++;
@@ -1834,6 +1847,14 @@ namespace NSBinPptxRW
 				if (m_pManager->m_nDocumentType != XMLWRITER_DOC_TYPE_XLSX)
 				{
 					std::wstring strRid = L"rId" + std::to_wstring(oRelsGeneratorInfo.nOleRId);
+
+					if (oleFile->isLink())
+					{
+						m_pWriter->WriteString(L"<Relationship Id=\"" + strRid
+							+ L"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject\" Target=\""
+							+ XmlUtils::EncodeXmlString(oleFile->filename().GetPath()) + L"\" TargetMode=\"External\"/>");
+						continue;
+					}
 
 					if (m_pManager->m_nDocumentType == XMLWRITER_DOC_TYPE_DOCX)	strOleRelsPath = L"embeddings/";
 					else														strOleRelsPath = L"../embeddings/";
@@ -1854,6 +1875,10 @@ namespace NSBinPptxRW
 			else if (additionalFile.is<OOX::Media>())
 			{
 				smart_ptr<OOX::Media> mediaFile = additionalFile.smart_dynamic_cast<OOX::Media>();
+
+				// A copied video whose file could not be fetched: the picture stays, a relationship would lead nowhere
+				if (!mediaFile->IsExternal() && !OOX::CSystemUtility::IsFileExist(mediaFile->filename()))
+					continue;
 
 				std::wstring strMediaRelsPath;
 

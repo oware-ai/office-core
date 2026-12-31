@@ -206,7 +206,46 @@ namespace OOX
 			m_sXml.Init();
 			*m_sXml = oReader.GetOuterXml();	//for pptx dll
 
+			ReadNextTextBoxes();
 			fromStringXML(m_sXml.get());
+		}
+		void CPicture::ReadNextTextBoxes()
+		{
+			const std::wstring sNext = L"mso-next-textbox:#";
+			size_t nNext = m_sXml->find(sNext);
+			if (std::wstring::npos == nNext)
+				return;
+
+			CDocument* pDocument = nullptr;
+			if (OOX::CDocx* pDocx = dynamic_cast<OOX::CDocx*>(m_pMainDocument))
+				pDocument = pDocx->m_oMain.document;
+			else if (OOX::CDocxFlat* pDocxFlat = dynamic_cast<OOX::CDocxFlat*>(m_pMainDocument))
+				pDocument = pDocxFlat->m_pDocument.GetPointer();
+			if (!pDocument)
+				return;
+
+			for (; std::wstring::npos != nNext; nNext = m_sXml->find(sNext, nNext + 1))
+			{
+				const size_t nStart = nNext + sNext.length();
+				const std::wstring sTarget = m_sXml->substr(nStart, m_sXml->find_first_of(L";\"'", nStart) - nStart);
+
+				// the shape around the v:textbox
+				const size_t nTextBox = m_sXml->rfind(L"<v:textbox", nNext);
+				if (std::wstring::npos == nTextBox)
+					continue;
+				size_t nShape = std::wstring::npos;
+				for (const wchar_t* sName : {L"<v:shape ", L"<v:rect ", L"<v:roundrect ", L"<v:oval "})
+				{
+					const size_t nFound = m_sXml->rfind(sName, nTextBox);
+					if (std::wstring::npos != nFound && (std::wstring::npos == nShape || nFound > nShape))
+						nShape = nFound;
+				}
+				const size_t nId = std::wstring::npos == nShape ? nShape : m_sXml->find(L" id=\"", nShape);
+				if (std::wstring::npos == nId || nId > m_sXml->find(L'>', nShape))
+					continue;
+				const size_t nName = nId + 5;
+				pDocument->m_mapNextTextBoxes[m_sXml->substr(nName, m_sXml->find(L'"', nName) - nName)] = sTarget;
+			}
 		}
 		void CPicture::fromStringXML(const std::wstring & xml_string)
 		{

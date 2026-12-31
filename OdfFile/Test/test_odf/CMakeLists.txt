@@ -48,9 +48,13 @@ add_core_gtest(
             odt2docx_outline_num_format.cpp
             common.cpp
             number_styles.cpp
+            odf2ooxml_non_bmp_chars.cpp
             conversion_helpers.cpp
             docx2odt_content_controls.cpp
             docx2odt_document_comment.cpp
+            docx2odt_nested_fields.cpp
+            docx2odt_docinfo_fields.cpp
+            docx2odt_fieldmarks.cpp
             docx2odt_contextual_spacing.cpp
             docx2odt_header_drawing_anchor.cpp
             xlsx2ods_date_cells.cpp
@@ -58,10 +62,15 @@ add_core_gtest(
             xlsx2ods_inline_strings.cpp
             xlsx2ods_print_area.cpp
             xlsx2ods_shared_formulas.cpp
+            xlsx2ods_formula_error_constants.cpp
+            xlsx2ods_external_range_source.cpp
             docx2odt_outline_level.cpp
             docx2odt_numid_zero.cpp
+            xlsx2ods_autofilter.cpp
+            xlsx2ods_sort.cpp
             xlsx2ods_header_footer.cpp
             odt2docx_fields.cpp
+            odt2docx_fieldmark_code.cpp
             chart_series_name.cpp
             xlsx2ods_sheet_background.cpp
             xlsx2ods_system_colours.cpp
@@ -69,9 +78,13 @@ add_core_gtest(
             docx2odt_missing_parts.cpp
             xlsx2ods_header_footer_codes.cpp
             docx2odt_deletion_paragraphs.cpp
+            docx2odt_textbox_frame.cpp
+            docx2odt_insertion_same_id.cpp
+            docx2odt_change_same_id.cpp
             xlsx2ods_page_setup.cpp
             docx2odt_page_background.cpp
             docx2odt_section_footers.cpp
+            docx2odt_index_mark_entry.cpp
             docx2odt_continuous_sections.cpp
             docx2odt_add_para_table_spacing.cpp
             docx2odt_section_header_and_footer.cpp
@@ -79,42 +92,56 @@ add_core_gtest(
             docx2odt_list_label_followed_by.cpp
             chart_title.cpp
             odt2docx_underline.cpp
+            odt2docx_outline_level.cpp
             odt2docx_keep_next.cpp
             odt2docx_comments.cpp
             odt2docx_page_style_after_table.cpp
             odt2docx_contextual_spacing.cpp
             odt2docx_header_footer_spacing.cpp
             ods2xlsx_percentage_text.cpp
+            ods2xlsx_date_text.cpp
             odt2docx_first_page_style_in_list.cpp
             ods2xlsx_cell_style_precedence.cpp
             ods2xlsx_cell_type_number_format.cpp
             odt2docx_links.cpp
             odt2docx_list_indent.cpp
+            odp2pptx_field_text.cpp
             odp2pptx_line_height.cpp
+            odp2pptx_line_break.cpp
             xlsx2ods_row_optimal_height.cpp
             odt2docx_header_footer_not_inherited.cpp
+            odt2docx_header_footer_section.cpp
             odp2pptx_transition_without_subtype.cpp
+            odp2pptx_comment_text.cpp
             odt2docx_default_tab_stop.cpp
             odt2docx_add_para_table_spacing.cpp
             show_redline_changes.cpp
             ods2xlsx_cell_text_fields.cpp
+            ods2xlsx_text_space_count.cpp
             enhanced_path_quadratic_bezier.cpp
             pptx2odp_bullet_size.cpp
             pptx2odp_gradient_fill.cpp
             xlsx2ods_page_margins.cpp
             chart_vary_colors.cpp
+            chart_label_position.cpp
+            chart_point_labels.cpp
             odt2docx_first_body_element.cpp
             odt2docx_master_page_break.cpp
             odt2docx_page_background_tile.cpp
             odt2docx_meta_template.cpp
             xlsx2ods_row_padding.cpp
             xlsx2ods_time_style_builtin_minutes_seconds.cpp
+            xlsx2ods_date_style_builtin_date_time.cpp
             xlsx2ods_date_style_month_first.cpp
             xlsx2ods_date_style_single_field.cpp
             xlsx2ods_date_style_text_quotes.cpp
             chart_subtitle.cpp
+            chart_view3d.cpp
             xlsx2ods_empty_cells.cpp
             odf_text_meta.cpp
+            odt2docx_reference_ref_field.cpp
+            docx2odt_pageref_field.cpp
+            odt2docx_bookmark_ref_page.cpp
             math_property_values.cpp
             pptx2odp_table_styles.cpp
             pptx2odp_master_layout_ids.cpp
@@ -127,27 +154,37 @@ add_core_gtest(
             audio.cpp
             interactions.cpp
             xlsx2ods_table_print_titles.cpp
+            xlsx2ods_external_link_cache.cpp
             odt2docx_page_background_transparent.cpp
             ods2xlsx_trailing_cell_style.cpp
             ods2xlsx_print_area_names.cpp
             ods2xlsx_rows_after_empty_run.cpp
             ods2xlsx_header_footer_ampersand.cpp
+            validation_title_ampersand.cpp
             ods2xlsx_fit_to_page.cpp
             ods2xlsx_page_order.cpp
             ods2xlsx_tab_color.cpp
+            ods2xlsx_linked_sheet.cpp
             ods2xlsx_page_margins.cpp
             ods2xlsx_cell_anchored_shape_start.cpp
             odt2docx_heading_spaces.cpp
             odt2docx_caption_label.cpp
+            odt2docx_form_control_labels.cpp
             odf2ooxml_white_space.cpp
             docx2odt_white_space.cpp
             ods2xlsx_hidden_header_footer.cpp
             ods2xlsx_default_master_page.cpp
             odp2pptx_background_objects_visible.cpp
+            ods_sheet_not_printed.cpp
             ods2xlsx_page_setup_size.cpp
             ods2xlsx_font_size_column_width.cpp
             ods2xlsx_database_range.cpp
             docx2odt_list_number_suffix.cpp
+            ods2xlsx_autofilter.cpp
+            ods2xlsx_unnamed_database_range.cpp
+            ods2xlsx_autofilter_groups.cpp
+            odf_autofilter_orientation.cpp
+            xlsx2ods_sort_sheet_names.cpp
             odt2docx_section_columns.cpp
             odt2docx_symbol_bullets.cpp
             odt2docx_chapter_field.cpp
@@ -158,12 +195,18 @@ add_core_gtest(
             ods2xlsx_fill_character.cpp
             ods2xlsx_cell_ruby.cpp
             ods_formula_function_names.cpp
+            ods_formula_reference_bounds.cpp
             ods2xlsx_optimal_row_height.cpp
             ods2xlsx_outline_groups.cpp
             xlsx2ods_outline_rows.cpp
             odf_font_family.cpp
             odp2pptx_rotation.cpp
             docx2odt_line_break_after_text.cpp
+            docx2odt_sequence_simple_field.cpp
+            docx2odt_simple_sequence_field.cpp
+            docx2odt_sequence_field_run_style.cpp
+            docx2odt_ref_field_argument.cpp
+            docx2odt_column_break.cpp
             odt2docx_character_style_based_on.cpp
             odt2docx_ruby.cpp
             docx2odt_style_based_on.cpp
@@ -175,10 +218,16 @@ add_core_gtest(
             ods2xlsx_style_map_conditions.cpp
             ods2xlsx_fraction_style.cpp
             odt2docx_tracked_deleted_table.cpp
+            odt2docx_tracked_change_author.cpp
             pptx2odp_master_name.cpp
             xlsx2ods_chart_many_series.cpp
+            xlsx2ods_chart_marker_points.cpp
+            docx2odt_chart_export.cpp
             docx2odt_endnote_page.cpp
             odt2docx_endnote_page.cpp
+            odt2docx_tracked_inserted_table.cpp
+            odt2docx_tracked_insertion_paragraphs.cpp
+            odt2docx_tracked_insertion_link.cpp
             docx2odt_table_first_cell_page_break.cpp
             docx2odt_run_position.cpp
             odf2ooxml_style_parent_cycle.cpp
@@ -190,6 +239,7 @@ add_core_gtest(
             odt2docx_embedded_text_object.cpp
             xlsx2ods_time_style_am_pm.cpp
             odt2docx_svm_image.cpp
+            odt2docx_index_range_mark.cpp
             odt2docx_svm_relative_map_mode.cpp
             odf2ooxml_object_document_released.cpp
             odf_content_part_memory.cpp
@@ -197,6 +247,11 @@ add_core_gtest(
             ods2xlsx_number_digit_bounds.cpp
             ods2xlsx_number_style_mixed_kinds.cpp
             xlsx2ods_number_format_sections.cpp
+            track_changes_setting.cpp
+            docx2odt_body_section_header_footer.cpp
+            odf2ooxml_chart_unstyled_points.cpp
+            ods2xlsx_external_table_cache.cpp
+            odt2docx_text_box_hyperlink_line_break.cpp
             ${CORE_ROOT_DIR}/Common/OfficeFileFormatChecker2.cpp
     WORKING_DIRECTORY "${_test_odf_run_dir}"
 )

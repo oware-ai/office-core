@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "AXES.h"
+#include "../Biff_records/Text.h"
 #include "IVAXIS.h"
 #include "DVAXIS.h"
 #include "SERIESAXIS.h"
@@ -45,6 +51,9 @@
 #include "../Biff_records/CatSerRange.h"
 #include "../Biff_records/ValueRange.h"
 #include "../Biff_records/Axis.h"
+#include "../Biff_records/AxcExt.h"
+
+#include <cmath>
 
 
 
@@ -166,6 +175,7 @@ const bool AXES::loadContent(BinProcessor& proc)
 
 				axis = dynamic_cast<Axis *>(iv->m_Axis.get());
 				axs	= dynamic_cast<AXS *>(iv->m_AXS.get());
+				if (axs)	axs->m_bCategories = true;
 			}
 			if (dv)
 			{
@@ -183,13 +193,11 @@ const bool AXES::loadContent(BinProcessor& proc)
 			}
 			if ((axis) && (axis->wType == (_UINT16)0) && axs)
 			{
-				if (!m_Wall_FRAME)	m_Wall_FRAME = axs->m_GELFRAME;
-				if (!m_Wall_FRAME)	m_Wall_FRAME = axs->m_AreaFormat;
+				if (!m_Wall)	m_Wall = iv ? iv->m_AXS : dv->m_AXS;
 			}
 			if ((axis) && (axis->wType == (_UINT16)1) && axs)
 			{
-				if (!m_Floor_FRAME)	m_Floor_FRAME = axs->m_GELFRAME;
-				if (!m_Floor_FRAME)	m_Floor_FRAME = axs->m_AreaFormat;
+				if (!m_Floor)	m_Floor = iv ? iv->m_AXS : dv->m_AXS;
 			}
 
 			if (id > 0)
@@ -219,6 +227,7 @@ const bool AXES::loadContent(BinProcessor& proc)
 		{	
 			m_PlotArea_FRAME = elements_.back();
 			elements_.pop_back();
+			res = true; // a pie has no axes
 		}
 	}
 
@@ -244,6 +253,81 @@ const bool AXES::saveContent(BinProcessor& proc)
 int AXES::serialize(std::wostream & _stream)
 {
 	return serialize(_stream, false);
+}
+
+// An axis says in .xls where the other one crosses it, and in .xlsx where it crosses the other one
+void AXES::serialize_crosses(std::wostream & _stream, BaseObject* crossed)
+{
+	IVAXIS		*iv			= dynamic_cast<IVAXIS*>(crossed);
+	DVAXIS		*dv			= dynamic_cast<DVAXIS*>(crossed);
+	CatSerRange	*categories	= iv ? dynamic_cast<CatSerRange*>(iv->m_CatSerRange.get()) : NULL;
+	AxcExt		*dates		= iv && iv->bDataAxis ? dynamic_cast<AxcExt*>(iv->m_AxcExt.get()) : NULL;
+	ValueRange	*values		= dv ? dynamic_cast<ValueRange*>(dv->m_ValueRange.get()) : NULL;
+
+	bool	bMax	= (categories && categories->fMaxCross) || (values && values->fMaxCross);
+	bool	bAt		= false;
+	double	dAt		= 0;
+
+	if (dates)
+	{
+		bAt	= !dates->fAutoCross;
+		dAt	= dates->catCrossDate;
+	}
+	else if (categories)
+	{
+		bAt	= categories->catCross > 1;
+		dAt	= categories->catCross;
+	}
+	else if (values)
+	{
+		bAt	= !values->fAutoCross;
+		dAt	= values->fLog ? pow(10, values->numCross.data.value) : values->numCross.data.value;
+	}
+
+	CP_XML_WRITER(_stream)
+	{
+		if (!bMax && bAt)
+		{
+			CP_XML_NODE(L"c:crossesAt")	{ CP_XML_ATTR(L"val", dAt); }
+		}
+		else
+		{
+			CP_XML_NODE(L"c:crosses")	{ CP_XML_ATTR(L"val", bMax ? L"max" : L"autoZero"); }
+		}
+	}
+}
+
+// The side of the plot area an axis is on follows from where it crosses the other one
+std::wstring AXES::get_position(size_t index)
+{
+	const auto type = [this](size_t i)
+	{
+		IVAXIS*	iv = dynamic_cast<IVAXIS*>(m_arAxes[i].get());
+		DVAXIS*	dv = dynamic_cast<DVAXIS*>(m_arAxes[i].get());
+		Axis*	axis = dynamic_cast<Axis*>(iv ? iv->m_Axis.get() : (dv ? dv->m_Axis.get() : NULL));
+		return axis ? (int)axis->wType : -1;
+	};
+	const int own = type(index);
+	if (own != 0 && own != 1) return L"b";
+
+	bool far_side = false;
+	for (size_t i = 0; i < m_arAxes.size(); i++)
+	{
+		if (type(i) != 1 - own) continue;
+
+		IVAXIS*			iv			= dynamic_cast<IVAXIS*>(m_arAxes[i].get());
+		DVAXIS*			dv			= dynamic_cast<DVAXIS*>(m_arAxes[i].get());
+		CatSerRange*	categories	= iv ? dynamic_cast<CatSerRange*>(iv->m_CatSerRange.get()) : NULL;
+		ValueRange*		values		= dv ? dynamic_cast<ValueRange*>(dv->m_ValueRange.get()) : NULL;
+
+		const bool at_max	= (categories && categories->fMaxCross) || (values && values->fMaxCross);
+		const bool reversed	= (categories && categories->fReversed) || (values && values->fReversed);
+		far_side = at_max != reversed;
+	}
+	const bool horizontal = (own == 0) != m_bTranspose;
+
+	if (horizontal)	return far_side ? L"t" : L"b";
+	return far_side ? L"r" : L"l";
 }
 
 int AXES::serialize(std::wostream & _stream, bool secondary)
@@ -290,27 +374,36 @@ int AXES::serialize(std::wostream & _stream, bool secondary)
 			}
 			CP_XML_NODE(node_ax_type)
 			{
+				Axis* axis = dynamic_cast<Axis*>(iv ? iv->m_Axis.get() : (dv ? dv->m_Axis.get() : NULL));
+
+				// what the title of the axis is linked to
+				const short link = ser ? 7 : ((axis && axis->wType == (_UINT16)1) ? 2 : 3);
+
 				ATTACHEDLABEL	*label = NULL;
-				for ( size_t h = 0 ; h < m_arATTACHEDLABEL.size(); h++)
+				for (const BaseObjectPtr& item : m_arATTACHEDLABEL)
 				{
-					ATTACHEDLABEL	*l_= dynamic_cast<ATTACHEDLABEL *>	(m_arATTACHEDLABEL[h].get() );
-					if (!l_) continue;
-					
-					if (l_->m_iLinkObject == 2 && l_->m_bUsed == false && (dv || ser))
-					{
-						label = l_;
-						l_->m_bUsed = true;
-						break;
-					}
-					if (l_->m_iLinkObject == 3 && l_->m_bUsed == false && ((bAxisCategories && iv)  || (!bAxisCategories && (dv || ser))))
+					ATTACHEDLABEL	*l_= dynamic_cast<ATTACHEDLABEL *>(item.get());
+					Text			*text = l_ ? dynamic_cast<Text*>(l_->m_TextProperties.get()) : NULL;
+
+					if (l_ && l_->m_iLinkObject == link && l_->m_bUsed == false && !(text && text->fDeleted))
 					{
 						label = l_;
 						l_->m_bUsed = true;
 						break;
 					}
 				}
+				if (iv)		iv->m_sPosition		= get_position(i);
+				if (dv)		dv->m_sPosition		= get_position(i);
+				if (ser)	ser->m_sPosition	= L"b";
 
-				int axes_type = m_arAxes[i]->serialize(CP_XML_STREAM());
+				if (AXS* axs = dynamic_cast<AXS*>(iv ? iv->m_AXS.get() : (dv ? dv->m_AXS.get() : ser ? ser->m_AXS.get() : NULL)))
+				{
+					axs->m_bRadar		= m_bRadar;
+					axs->m_bRadarLabels	= m_bRadarLabels;
+					axs->m_nDataFormat	= link == 2 ? m_nValueFormat : (link == 3 ? m_nCategoryFormat : 0);
+				}
+
+				m_arAxes[i]->serialize(CP_XML_STREAM());
 				
 				if (label)
 				{
@@ -319,25 +412,6 @@ int AXES::serialize(std::wostream & _stream, bool secondary)
 						label->serialize(CP_XML_STREAM());
 					}
 				}	
-				//CP_XML_NODE(L"c:axPos")
-				//{
-				//	if (axes_type == 1)
-				//	{
-				//		if (secondary)	CP_XML_ATTR(L"val", L"t");
-				//		else			CP_XML_ATTR(L"val", L"b");
-				//	}
-				//	else if (axes_type == 2)
-				//	{
-				//		if (secondary)	CP_XML_ATTR(L"val", L"r");
-				//		else			CP_XML_ATTR(L"val", L"l");
-				//	}
-				//	else
-				//	{
-				//		if (secondary)	CP_XML_ATTR(L"val", L"t");
-				//		else			CP_XML_ATTR(L"val", L"b");
-				//	}
-				//}
-
 				for (size_t j = 0 ; j < m_arAxesId.size(); j++)
 				{
 					if (m_arAxesId[j].first != m_arAxesId[i].first && m_arAxesId[j].second != 3)
@@ -345,16 +419,16 @@ int AXES::serialize(std::wostream & _stream, bool secondary)
 						if (m_arAxesId[i].second == 3 && m_arAxesId[j].second == 1)continue;
 
 						CP_XML_NODE(L"c:crossAx") {CP_XML_ATTR(L"val", m_arAxesId[j].first);}
+
+						if (!ser && j < m_arAxes.size())
+							serialize_crosses(CP_XML_STREAM(), m_arAxes[j].get());
 					}
 				}
 				if (dv)
 				{
-					ValueRange *dv_ValRange = dynamic_cast<ValueRange*>(dv->m_ValueRange.get());
-					
 					CP_XML_NODE(L"c:crossBetween")
 					{
-						if (((iv_CatSerRange) && (iv_CatSerRange->fBetween == false)) ||
-							((dv_ValRange) && (dv_ValRange->fAutoCross)))
+						if ((iv_CatSerRange == NULL) || (iv_CatSerRange->fBetween == false))
 						{
 							CP_XML_ATTR(L"val", L"midCat"); 
 						}

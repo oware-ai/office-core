@@ -2,18 +2,18 @@ header DOCY;v10;0;
 main table: 9 tables
   Signature(0) @651
   Settings(9) @657
-  App(15) @1183
-  Core(16) @1444
-  Other(7) @1595
-  Document(6) @2577
-  HdrFtr(4) @2876
-  Style(5) @2880
-  Customs(20) @4238
+  App(15) @3224
+  Core(16) @3485
+  Other(7) @3636
+  Document(6) @4618
+  HdrFtr(4) @5131
+  Style(5) @5135
+  Customs(20) @6889
 main table padding: 594 zero bytes
 table Signature(0) @651 span=6
   (no length prefix)
   Version(0) Long: 5
-table Settings(9) @657 span=526
+table Settings(9) @657 span=2567
   DefaultTabStopTwips(9) len=4
     i32 709
   Compat(8) len=493
@@ -48,21 +48,23 @@ table Settings(9) @657 span=526
     u8 1
   HyphenationZone(22) len=4
     i32 0
-table App(15) @1183 span=261
+  #200 len=2036
+    utf16 '<w:kept><w:content><w:settings><w:zoom w:percent="100"/></w:settings><w:rels></w:rels><w:styles></w:styles><w:fonts><w:font w:name="Times New Roman"><w:charset w:val="00" w:characterSet="windows-1252"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font><w:font w:name="Symbol"><w:charset w:val="02"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font><w:font w:name="Arial"><w:charset w:val="00" w:characterSet="windows-1252"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font><w:font w:name="Liberation Serif"><w:altName w:val="Times New Roman"/><w:charset w:val="01" w:characterSet="utf-8"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font><w:font w:name="Liberation Sans"><w:altName w:val="Arial"/><w:charset w:val="01" w:characterSet="utf-8"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font><w:font w:name="DejaVu Sans"><w:charset w:val="01" w:characterSet="utf-8"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font></w:fonts></w:content></w:kept>'
+table App(15) @3224 span=261
   (no length prefix)
   #1 len=256
     (PPTY records)
     attrs hex 00 00 00 00 00 [1]'LibreOffice/25.8.5.2$Linux_X86_64 LibreOffice_project/252c20f6956e3db0b52e6e2f9dda67263513c8fc' [4]'15.0000' hex 05 00 00 00 00 06 00 00 00 00 07 00 00 00 00
     #0 len=17
       attrs hex 10 00 00 00 00 11 00 00 00 00 16 01 00 00 00
-table Core(16) @1444 span=151
+table Core(16) @3485 span=151
   (no length prefix)
   #2 len=146
     (PPTY records)
     attrs hex 00 00 00 00 00 01 00 00 00 00 02 00 00 00 00 03 01 00 00 00 32 00 [4]'2026-02-18T09:32:31Z' [5]'2026-03-02T13:34:43Z'
     #0 len=27
       attrs hex 08 00 00 00 00 [11]'en-US' hex 0d 00 00 00 00
-table Other(7) @1595 span=982
+table Other(7) @3636 span=982
   DocxTheme(3) len=973
     #20 len=968
       (PPTY records)
@@ -198,7 +200,7 @@ table Other(7) @1595 span=982
                     attrs hex 00 0e
       #4 len=4
         count 0
-table Document(6) @2577 span=299
+table Document(6) @4618 span=513
   Par(0) len=167
     pPr(1) len=86
       ParaStyle(21) Variable len=12
@@ -218,7 +220,7 @@ table Document(6) @2577 span=299
           FontHAnsi(5) Variable len=22
             utf16 'DejaVu Sans'
         Content(8) len=0
-  sectPr(4) len=118
+  sectPr(4) len=332
     #0 len=12
       #3 Long: 11906
       #4 Long: 16838
@@ -244,11 +246,17 @@ table Document(6) @2577 span=299
         i32 32768
       #2 len=4
         #88 Short: 0
-table HdrFtr(4) @2876 span=4
+    #200 len=98
+      utf16 '<w:sectPr><w:formProt w:val="false" /></w:sectPr>'
+    #200 len=106
+      utf16 '<w:sectPr><w:textDirection w:val="lrTb" /></w:sectPr>'
+table HdrFtr(4) @5131 span=4
   (empty)
-table Style(5) @2880 span=1358
-  DefpPr(0) len=3
+table Style(5) @5135 span=1754
+  DefpPr(0) len=115
     WidowControl(25) Byte: 1
+    #200 Variable len=106
+      utf16 '<w:pPr><w:suppressAutoHyphens w:val="true" /></w:pPr>'
   DefrPr(1) len=228
     FontAscii(4) Variable len=32
       utf16 'Liberation Serif'
@@ -267,8 +275,8 @@ table Style(5) @2880 span=1358
     LangEA(27) Variable len=10
       utf16 'zh-CN'
     Kern(56) Long: 2
-  Styles(2) len=1108
-    Style(0) len=298
+  Styles(2) len=1392
+    Style(0) len=582
       Style_Id(1) len=12
         utf16 'Normal'
       Style_Name(2) len=12
@@ -297,9 +305,15 @@ table Style(5) @2880 span=1358
         LangEA(27) Variable len=10
           utf16 'zh-CN'
         Kern(56) Long: 2
-      Style_ParaPr(6) len=6
+      Style_ParaPr(6) len=290
         WidowControl(25) Byte: 1
         Bidi(47) Byte: 0
+        #200 Variable len=90
+          utf16 '<w:pPr><w:autoSpaceDE w:val="true" /></w:pPr>'
+        #200 Variable len=82
+          utf16 '<w:pPr><w:kinsoku w:val="true" /></w:pPr>'
+        #200 Variable len=94
+          utf16 '<w:pPr><w:overflowPunct w:val="true" /></w:pPr>'
     Style(0) len=287
       Style_Id(1) len=14
         utf16 'Heading'
@@ -397,5 +411,5 @@ table Style(5) @2880 span=1358
           utf16 'Noto Sans Devanagari'
       Style_ParaPr(6) len=3
         SuppressLineNumbers(44) Byte: 1
-table Customs(20) @4238 span=4
+table Customs(20) @6889 span=4
   (empty)

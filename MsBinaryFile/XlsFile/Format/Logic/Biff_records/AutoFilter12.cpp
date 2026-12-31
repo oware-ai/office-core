@@ -77,43 +77,59 @@ void AutoFilter12::readFields(CFRecord& record)
 	record >> guid_num;
 	guidSview = STR::guid2bstr(guid_num);
 
-	record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 //-------------------------------------------------------------------------------------------------------
-	std::list<CFRecordPtr>& recs = continue_records[rt_ContinueFrt12];
-	size_t size = recs.size();
-
 	switch(ft)
 	{
-	case 0x00000000://not exist
+	case 0x00000001:	//cell color
+	case 0x00000002:	//font color
+		rgb = BiffStructurePtr(new DXFN12List);
 		break;
-	case 0x00000001: rgb = BiffStructurePtr(new DXFN12List); //color
-		break;
-	case 0x00000002: rgb = BiffStructurePtr(new DXFN12List); //font
-		break;
-	case 0x00000003: rgb = BiffStructurePtr(new AF12CellIcon); //icon
+	case 0x00000003:
+		rgb = BiffStructurePtr(new AF12CellIcon);
 		break;
 	}
 	if (rgb)
 		rgb->load(record);
 
+	if (record.getDataSize() > record.getRdPtr())
+		record.skipNunBytes(record.getDataSize() - record.getRdPtr());
+
+	std::list<CFRecordPtr>& recs = continue_records[rt_ContinueFrt12];
 	while( !recs.empty() )
 	{
 		record.appendRawData(recs.front());
 		recs.pop_front();
 
-		//
 		FrtRefHeader frtRefHeaderContinue;
 		record >> frtRefHeaderContinue;
-		if (frtRefHeaderContinue.rt == 0x087F)
+		if (frtRefHeaderContinue.rt == 0x087F && ft == 0)
 		{		
-			if ( ft == 0 && cCriteria > 0)
+			if (arAF12Criteries.size() < cCriteria)
 			{
 				AF12CriteriaPtr item(new AF12Criteria);
 				item->load(record);
 				
 				arAF12Criteries.push_back(item);
 			}
+			else if (arDateGroupings.size() < cDateGroupings)
+			{
+				_UINT16 year = 0, month = 0, hour = 0, minute = 0, second = 0;
+				_UINT32 day = 0, depth = 0;
+
+				record >> year >> month >> day >> hour >> minute >> second;
+				record.skipNunBytes(6); // unused, reserved
+				record >> depth;
+
+				DateGrouping date;
+				date.parts[0] = year;	date.parts[1] = month;	date.parts[2] = day;
+				date.parts[3] = hour;	date.parts[4] = minute;	date.parts[5] = second;
+				date.depth = depth > 5 ? 5 : depth;
+
+				arDateGroupings.push_back(date);
+			}
 		}		
+		if (record.getDataSize() > record.getRdPtr())
+			record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 	}
 }
 

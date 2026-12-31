@@ -42,16 +42,25 @@
 
 #include "../../Common/OfficeFileErrorDescription.h"
 
+#include "../Common/Base/TextMark.h"
 #include "../Common/SummaryInformation/PropertySetStream.h"
 #include "../XlsFile/Format/Binary/CFStream.h"
 
 #include "../../DesktopEditor/common/File.h"
 #include "../../DesktopEditor/common/Directory.h"
 
+#include <set>
 #include <unordered_map>
 
 namespace DocFileFormat
 {
+	// The ends are sorted by position, each start has the index of its end
+	static int GetBookmarkEnd(const Plex<EmptyStructure>* ends, const BookmarkFirst* start, size_t index)
+	{
+		const int end = (*ends)[start->id]; // -1 if there is none
+		return end >= 0 ? end : (*ends)[(unsigned int)index];
+	}
+
 	static const int aCodePages[][2] = {
 		//charset	codepage
 		{0,	1252}, //ANSI
@@ -111,6 +120,18 @@ namespace DocFileFormat
 		nDocumentCodePage	= ENCODING_WINDOWS_1250;
 		nFontsCodePage		= ENCODING_WINDOWS_1250;
 		nDocumentCodePageInfo = 0;
+	}
+
+	bool WordDocument::ReadTableData(unsigned int nOffset, unsigned int nSize, std::vector<unsigned char>& arData) const
+	{
+		arData.clear();
+		if (!TableStream || nSize == 0 || nOffset >= TableStream->size() || nSize > TableStream->size() - nOffset) return false;
+
+		arData.resize(nSize);
+		TableStream->seek(nOffset);
+		if (TableStream->read(arData.data(), nSize) != nSize) arData.clear();
+
+		return !arData.empty();
 	}
 
 	WordDocument::~WordDocument()
@@ -288,6 +309,12 @@ namespace DocFileFormat
 				bDocumentCodePage = true;
 			}
 		}
+		if (nWordVersion > 0 && (!TableStream || TableStream->size() < 1))
+		{
+			// old versions have everything in one stream
+			RELEASEOBJECT(TableStream);
+			m_pStorage->GetStream (L"WordDocument", &TableStream);
+		}
 		if (TableStream)
 		{
 			DocProperties = new WordDocumentProperties(FIB, TableStream);
@@ -315,6 +342,7 @@ namespace DocFileFormat
 		}
 		m_sXmlApp = summary_info.GetApp();
 		m_sXmlCore = summary_info.GetCore();
+		m_sXmlCustom = summary_info.GetCustom();
 //-------------------------------------------------------------------------------------------------
 		try
 		{
@@ -323,12 +351,6 @@ namespace DocFileFormat
 		catch (...)
 		{
 			DataStream = nullptr;
-		}
-
-		if (TableStream->size() < 1 && nWordVersion > 0)
-		{
-			RELEASEOBJECT(TableStream);
-			m_pStorage->GetStream (L"WordDocument", &TableStream);
 		}
 
 		RevisionAuthorTable	= new StringTable<WideString>		(TableStream, FIB->m_FibWord97.fcSttbfRMark,		FIB->m_FibWord97.lcbSttbfRMark,			nWordVersion);
@@ -387,13 +409,13 @@ namespace DocFileFormat
 		TextboxBreakPlex					= new Plex<Tbkd> (Tbkd::STRUCTURE_SIZE, TableStream, FIB->m_FibWord97.fcPlcfTxbxBkd,	FIB->m_FibWord97.lcbPlcfTxbxBkd,	nWordVersion);
 		TextboxBreakPlexHeader				= new Plex<Tbkd> (Tbkd::STRUCTURE_SIZE, TableStream, FIB->m_FibWord97.fcPlcfTxbxHdrBkd, FIB->m_FibWord97.lcbPlcfTxbxHdrBkd, nWordVersion);
 		
-		BookmarkStartPlex					= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord97.fcPlcfBkf,		FIB->m_FibWord97.lcbPlcfBkf,		nWordVersion);
+		BookmarkStartPlex					= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord97.lcbPlcfBkf, FIB->m_FibWord97.lcbPlcfBkl),		TableStream, FIB->m_FibWord97.fcPlcfBkf,		FIB->m_FibWord97.lcbPlcfBkf,		nWordVersion);
 		BookmarkEndPlex						= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord97.fcPlcfBkl,		FIB->m_FibWord97.lcbPlcfBkl,		nWordVersion);
 
-		AnnotStartPlex						= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord97.fcPlcfAtnBkf,		FIB->m_FibWord97.lcbPlcfAtnBkf,		nWordVersion);
+		AnnotStartPlex						= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord97.lcbPlcfAtnBkf, FIB->m_FibWord97.lcbPlcfAtnBkl),		TableStream, FIB->m_FibWord97.fcPlcfAtnBkf,		FIB->m_FibWord97.lcbPlcfAtnBkf,		nWordVersion);
 		AnnotEndPlex						= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord97.fcPlcfAtnBkl,		FIB->m_FibWord97.lcbPlcfAtnBkl,		nWordVersion);
 		
-		BookmarkProtStartPlex				= new Plex<BookmarkFirst>	(BookmarkFirst::STRUCTURE_SIZE,		TableStream, FIB->m_FibWord2003.fcPlcfBkfProt,	FIB->m_FibWord2003.lcbPlcfBkfProt, nWordVersion);
+		BookmarkProtStartPlex				= new Plex<BookmarkFirst>	(BookmarkFirst::GetSize(FIB->m_FibWord2003.lcbPlcfBkfProt, FIB->m_FibWord2003.lcbPlcfBklProt),		TableStream, FIB->m_FibWord2003.fcPlcfBkfProt,	FIB->m_FibWord2003.lcbPlcfBkfProt, nWordVersion);
 		BookmarkProtEndPlex					= new Plex<EmptyStructure>	(EmptyStructure::STRUCTURE_SIZE,	TableStream, FIB->m_FibWord2003.fcPlcfBklProt,	FIB->m_FibWord2003.lcbPlcfBklProt, nWordVersion);
 		
 		for (size_t i = 0; i < BookmarkStartPlex->Elements.size(); ++i)
@@ -403,7 +425,7 @@ namespace DocFileFormat
 			{
 				_bmkStartEnd bmk;
 				bmk.start = BookmarkStartPlex->CharacterPositions[i];
-				bmk.end = BookmarkEndPlex->CharacterPositions[i];
+				bmk.end = GetBookmarkEnd(BookmarkEndPlex, pBookmark, i);
 				bmk.bookmarkId = pBookmark->id;
 
 				BookmarkStartEndCPs.push_back(bmk);
@@ -423,7 +445,7 @@ namespace DocFileFormat
 				{
 					_bmkStartEnd bmk;
 					bmk.start = AnnotStartPlex->CharacterPositions[i];
-					bmk.end = AnnotEndPlex->CharacterPositions[i];
+					bmk.end = GetBookmarkEnd(AnnotEndPlex, pBookmark, i);
 					bmk.bookmarkId = lTag;
 					
 					AnnotStartEndCPs.push_back(bmk);
@@ -439,7 +461,7 @@ namespace DocFileFormat
 				{
 					_bmkStartEnd bmk;
 					bmk.start = BookmarkProtStartPlex->CharacterPositions[i];
-					bmk.end = BookmarkProtEndPlex->CharacterPositions[i];
+					bmk.end = GetBookmarkEnd(BookmarkProtEndPlex, pBookmark, i);
 					bmk.bookmarkId = pBookmark->id;
 
 					BookmarkProtStartEndCPs.push_back(bmk);
@@ -927,6 +949,36 @@ namespace DocFileFormat
 		RELEASEOBJECT(WordDocumentStream);
 	}
 
+	void WordDocument::AppendRevision(XMLTools::XMLElement& element, short author, const DateAndTime& date)
+	{
+		WideString* name = RevisionAuthorTable ? dynamic_cast<WideString*>(RevisionAuthorTable->operator[](author)) : nullptr;
+
+		element.AppendAttribute(L"w:id", FormatUtils::IntToWideString(++RevisionId));
+		element.AppendAttribute(L"w:author", name ? FormatUtils::XmlEncode(*name) : L"");
+		if (date.isSet()) element.AppendAttribute(L"w:date", date.getString());
+	}
+
+	int WordDocument::GetParagraphMark(int cp)
+	{
+		if (!Text || cp < 0 || cp >= (int)Text->size()) return -1;
+
+		if (m_arParagraphMarks.size() != Text->size())
+		{
+			std::set<int> sectionEnds;
+			if (SectionPlex) sectionEnds.insert(SectionPlex->CharacterPositions.begin(), SectionPlex->CharacterPositions.end());
+
+			m_arParagraphMarks.assign(Text->size(), -1);
+			int mark = -1;
+			for (int i = (int)Text->size() - 1; i >= 0; --i)
+			{
+				const wchar_t c = Text->at(i);
+				if (c == TextMark::ParagraphEnd || c == TextMark::CellOrRowMark || (c == TextMark::PageBreakOrSectionMark && sectionEnds.count(i + 1))) mark = i;
+				m_arParagraphMarks[i] = mark;
+			}
+		}
+		return m_arParagraphMarks[cp];
+	}
+
 	// Returns a list of all CHPX which are valid for the given FCs.
 	std::vector<int>* WordDocument::GetFileCharacterPositions(int fcMin, int fcMax)
 	{
@@ -991,7 +1043,7 @@ namespace DocFileFormat
 
 	// Returns a list of all CharacterPropertyExceptions which correspond to text 
 
-	std::vector<CharacterPropertyExceptions*>* WordDocument::GetCharacterPropertyExceptions(int fcMin, int fcMax)
+	std::vector<CharacterPropertyExceptions*>* WordDocument::GetCharacterPropertyExceptions(int fcMin, int fcMax, int cp)
 	{
 		std::vector<CharacterPropertyExceptions*>* cpeList = new std::vector<CharacterPropertyExceptions*>();
 
@@ -1008,6 +1060,13 @@ namespace DocFileFormat
 					cpeList->push_back( fkp->grpchpx[j] );
 				}
 			}
+		}
+
+		if (FIB->m_FibBase.fComplex && m_PieceTable && !cpeList->empty())
+		{
+			// All of the range is in one piece, see DocumentMapping::get_subsequence
+			const unsigned short prm = m_PieceTable->GetModifier(cp < 0 ? m_PieceTable->GetCharacterPosition(fcMin) : cp);
+			for (CharacterPropertyExceptions*& chpx : *cpeList) chpx = m_PieceTable->ApplyModifier(chpx, prm);
 		}
 
 		if (cpeList->empty())

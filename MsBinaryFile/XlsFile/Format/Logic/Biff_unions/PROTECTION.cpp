@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PROTECTION.h"
 
 #include "../Biff_records/WinProtect.h"
@@ -123,11 +128,14 @@ int PROTECTION::serialize (std::wostream & _stream)
 	Protect			*protect		= dynamic_cast<Protect*>		(m_Protect.get());
 	Password		*password		= dynamic_cast<Password*>		(m_Password.get());
 
+	const bool has_password = password && password->wPassword != L"0000" && password->wPassword != L"0" && !password->wPassword.empty();
+	if (!has_password && !(win_protect && win_protect->fLockWn) && !(protect && protect->fLock)) return 0;
+
 	CP_XML_WRITER(_stream)    
 	{
 		CP_XML_NODE(L"workbookProtection") 
 		{
-			if (password)
+			if (has_password)
 			{
                 CP_XML_ATTR(L"workbookPassword", password->wPassword);
 			}

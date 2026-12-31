@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecordContinued.h"
@@ -61,6 +66,11 @@ public:
 //-----------------------------
 	Phs phs;
 	SqRef sqref;
+	int fontId = -1;
+
+	bool IsShown(const CellRef& cell) const;
+	void registerFont(GlobalWorkbookInfo& info);
+	int serialize(std::wostream & stream);
 
 };
 

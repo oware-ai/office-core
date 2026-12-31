@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #ifndef PPTX_LOGIC_BLIPFILL_INCLUDE_H_
 #define PPTX_LOGIC_BLIPFILL_INCLUDE_H_
@@ -80,6 +85,9 @@ namespace PPTX
 			std::wstring oleData;
 
 		protected:
+			void WriteKept(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
+			void ReadKept(NSBinPptxRW::CBinaryFileReader* pReader);
+
 			virtual void FillParentPointersForChilds();
 			void Normalize();
 		};

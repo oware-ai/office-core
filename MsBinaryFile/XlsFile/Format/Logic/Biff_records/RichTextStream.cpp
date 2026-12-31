@@ -33,7 +33,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "RichTextStream.h"
+
+#include <algorithm>
 
 namespace XLS
 {
@@ -57,10 +64,11 @@ void RichTextStream::readFields(CFRecord& record)
 {
 	record >> frtHeader >> dwCheckSum >> cb;
 
-	if (cb > 0 && cb < 0xffff && cb <= record.getDataSize() - record.getRdPtr())
+	const size_t nHere = (std::min)((size_t)cb, record.getDataSize() - record.getRdPtr());
+	if (nHere > 0)
 	{
-		rgb = std::string(record.getCurData<char>(), cb);
-		record.skipNunBytes(cb);
+		rgb = std::string(record.getCurData<char>(), nHere);
+		record.skipNunBytes(nHere);
 	}
 }
 

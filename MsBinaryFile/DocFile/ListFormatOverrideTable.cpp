@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "ListFormatOverrideTable.h"
 
 namespace DocFileFormat
@@ -47,6 +52,8 @@ namespace DocFileFormat
 
 			//read the count of LFOs
 			int count = reader.ReadInt32();
+
+			if (count < 0 || (unsigned int)count > fib->m_FibWord97.lcbPlfLfo / LFO_LENGTH) return;
 
 			//read the LFOs
 			for ( int i = 0; i < count; i++ )

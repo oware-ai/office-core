@@ -74,30 +74,12 @@ void DXFPat::save(CFRecord& record)
 
 std::wstring GetPatternType(unsigned char fls)
 {
-	std::wstring res;
-	switch (fls)
-	{
-	case 2: res =  L"pct50";					break; //50% gray
-	case 3: res =  L"pct75";					break; //75% gray
-	case 4: res =  L"pct25";					break; //25% gray
-	case 5: res =  L"horzStripe";				break; //Horizontal stripe
-	case 6: res =  L"vertStripe";				break; //Vertical stripe
-	case 7: res =  L"reverseDiagStripe";		break; //Reverse diagonal stripe
-	case 8: res =  L"diagStripe";				break; //Diagonal stripe
-	case 9: res =  L"diagCross";				break; //Diagonal crosshatch
-	case 10: res =  L"trellis";					break; //Thick Diagonal crosshatch
-	case 11: res =  L"thinHorzStripe";			break; //Thin horizontal stripe
-	case 12: res =  L"thinVertStripe";			break; //Thin vertical stripe
-	case 13: res =  L"thinReverseDiagStripe";	break; //Thin reverse diagonal stripe
-	case 14: res =  L"thinDiagStripe";			break; //Thin diagonal stripe
-	case 15: res =  L"thinHorzCross";			break; //Thin horizontal crosshatch
-	case 16: res =  L"thinDiagCross";			break; //Thin diagonal crosshatch
-	case 17: res =  L"gray125";					break; //12.5% gray
-	case 18: res =  L"gray0625";				break; //6.25% gray
-	default:
-		res =  L"solid";
-	}
-	return res;
+	static const wchar_t* names[] = {L"none", L"solid", L"mediumGray", L"darkGray", L"lightGray", L"darkHorizontal",
+		L"darkVertical", L"darkDown", L"darkUp", L"darkGrid", L"darkTrellis", L"lightHorizontal",
+		L"lightVertical", L"lightDown", L"lightUp", L"lightGrid", L"lightTrellis", L"gray125",
+		L"gray0625"};
+
+	return fls < sizeof(names) / sizeof(names[0]) ? names[fls] : L"solid";
 }
 int DXFPat::serialize(std::wostream & stream)
 {

@@ -134,6 +134,9 @@ struct BorderInfo
 	int serialize(std::wostream & stream);
 };
 
+// The number of the family as the format has it. Some programs write it with the pitch, as Windows does. 0 is none.
+int GetFontFamily(unsigned char value);
+
 struct FontInfo
 {
 	unsigned short dyHeight = 0; // measured in twips (1/20 of of a printer's point)
@@ -161,7 +164,7 @@ struct FontInfo
 
 	friend std::size_t hash_value(FontInfo const & val);
 
-	int serialize(std::wostream & stream);
+	int serialize(std::wostream & stream, bool rich_text = false);
 };
 
 

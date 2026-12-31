@@ -37,6 +37,9 @@
  * SPDX-FileCopyrightText: Euro-Office contributors
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include "HelpFunc.h"
 
 #include "../../../../UnicodeConverter/UnicodeConverter.h"
@@ -381,6 +384,23 @@ const std::wstring wchar_t2hex_str(const wchar_t val)
 }
 
 
+const std::wstring double2short(const double val)
+{
+	for (int precision = 15; ; ++precision)
+	{
+		std::wstringstream stream;
+		stream.imbue(std::locale::classic());
+		stream << std::setprecision(precision) << val;
+
+		double read = 0;
+		std::wstringstream check(stream.str());
+		check.imbue(std::locale::classic());
+		check >> read;
+
+		if (precision >= 17 || read == val) return stream.str();
+	}
+}
+
 const std::wstring escape_ST_Xstring(const std::wstring& wstr)
 {
 	static boost::wregex match_hex(L"^_x[0-9A-F]{4}_");
@@ -648,22 +668,50 @@ const std::wstring tab2sheet_name(const short tabid, std::vector<std::wstring>& 
 	}
 	return L"#REF";
 }
+// Names that could be read as something else in a formula stand in quotes there
+static bool sheet_name_needs_quotes(const std::wstring& name)
+{
+	if (name.empty()) return false;
+
+	for (const wchar_t c : name)
+	{
+		if ((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'_' || c == L'.') continue;
+
+		if (c < 0xC0 || c == 0xD7 || c == 0xF7 || (c >= 0x2000 && c <= 0x2BFF) || (c >= 0x3000 && c <= 0x3004) || (c >= 0x3008 && c <= 0x3020) || (c >= 0xFF01 && c <= 0xFF0F))
+			return true;
+	}
+	if ((name[0] >= L'0' && name[0] <= L'9') || name[0] == L'.') return true;
+
+	static const boost::wregex cell(L"^([A-Za-z]{1,3})([0-9]{1,7})$");
+	static const boost::wregex cell_r1c1(L"^([Rr][0-9]*([Cc][0-9]*)?|[Cc][0-9]*)$");
+	static const boost::wregex value(L"^(TRUE|FALSE)$", boost::regex::icase);
+
+	boost::wsmatch parts;
+	if (boost::regex_match(name, parts, cell))
+	{
+		const std::wstring column = boost::algorithm::to_upper_copy(parts.str(1));
+		const int row = std::stoi(parts.str(2));
+		if ((column.size() < 3 || column <= L"XFD") && row >= 1 && row <= 1048576) return true;
+	}
+	return boost::regex_match(name, cell_r1c1) || boost::regex_match(name, value);
+}
+static std::wstring quoted_sheet_name(const std::wstring& prefix, const std::wstring& first, const std::wstring& last)
+{
+	const std::wstring text = prefix + first + (last.empty() ? std::wstring() : L":" + last);
+
+	if (first.size() > 2 && first.front() == L'\'' && first.back() == L'\'') return text; // has them already
+	if (!sheet_name_needs_quotes(first) && !sheet_name_needs_quotes(last)) return text;
+
+	return L"'" + boost::algorithm::replace_all_copy(text, L"'", L"''") + L"'";
+}
 const std::wstring name2sheet_name(std::wstring name, const std::wstring prefix)
 {
-	static boost::wregex correct_sheet_name(L"^\\'.+?\\'$");
-    static boost::wregex test_sheet_name(L"[\\s)(\\!\\'&:-]+"); //.??? 6442946.xls
-
-	std::wstring sheet_first = prefix + name;
-
-	if(!boost::regex_search(sheet_first.begin(), sheet_first.end(), correct_sheet_name))
-	{
-		if(boost::regex_search(sheet_first.begin(), sheet_first.end(), test_sheet_name))
-		{
-			sheet_first = boost::algorithm::replace_all_copy(sheet_first, L"'", L"''");
-			sheet_first = std::wstring(L"'") + sheet_first + std::wstring(L"'");
-		}
-	}
-	return sheet_first;
+	return quoted_sheet_name(prefix, name, L"");
+}
+// several sheets are quoted together, 'first one:last one'
+const std::wstring names2sheet_name(const std::wstring& first, const std::wstring& last, const std::wstring& prefix)
+{
+	return quoted_sheet_name(prefix, first, last);
 }
 const std::wstring xti_indexes2sheet_name(const short tabFirst, const short tabLast, std::vector<std::wstring>& names, const std::wstring prefix)
 {
@@ -671,37 +719,7 @@ const std::wstring xti_indexes2sheet_name(const short tabFirst, const short tabL
 	{
 		return L"#REF";
 	}
-	static boost::wregex correct_table_name(L"^\\'.+?\\'$");
-    static boost::wregex test_table_name(L"([\\s)(\\!\\'&:-]+)|(^[\\d]+)"); //.??? 6442946.xls 5558608.xls
-
-	std::wstring table_name = tab2sheet_name(tabFirst, names);
-	std::wstring sheet_first = prefix + table_name;
-
-	if(!boost::regex_search(table_name.begin(), table_name.end(), correct_table_name))
-	{
-		if(boost::regex_search(table_name.begin(), table_name.end(), test_table_name))
-		{
-			sheet_first = boost::algorithm::replace_all_copy(sheet_first, L"'", L"''");
-			sheet_first = std::wstring(L"'") + sheet_first + std::wstring(L"'");
-		}
-	}
-	std::wstring sheet_last;
-	if (tabLast != tabFirst)
-	{
-		table_name = tab2sheet_name(tabLast, names);
-		sheet_last = std::wstring(L":") + prefix + table_name;
-
-		if(!boost::regex_search(table_name.begin(), table_name.end(), correct_table_name))
-		{
-			if(boost::regex_search(table_name.begin(), table_name.end(), test_table_name))
-			{
-				sheet_last = boost::algorithm::replace_all_copy(sheet_last, L"'", L"''");
-				sheet_last = std::wstring(L"'") + sheet_last + std::wstring(L"'");
-			}
-		}
-	}
-
-	return sheet_first + sheet_last;
+	return quoted_sheet_name(prefix, tab2sheet_name(tabFirst, names), tabLast != tabFirst ? tab2sheet_name(tabLast, names) : std::wstring());
 }
 
 unsigned short sheetsnames2ixti(std::wstring name)
@@ -738,6 +756,98 @@ unsigned short sheetsnames2ixti(std::wstring name)
      XLS::GlobalWorkbookInfo::arXti_External_static.push_back(newXti);
      return newXti.iSup;
  }
+
+unsigned short AddExternalXti(const int book, const std::wstring& sheet)
+{
+	if (book < 1)
+		return 0xFFFF;
+	auto& xtis = XLS::GlobalWorkbookInfo::arXti_External_static;
+	auto pos = std::find_if(xtis.cbegin(), xtis.cend(), [&](const XLS::GlobalWorkbookInfo::_xti& i) {
+		return i.extBook == book && i.extSheet == sheet;
+	});
+	if (pos != xtis.cend())
+		return pos->iSup;
+	if (xtis.size() >= 0xFFFF)
+		return 0xFFFF;
+
+	// iSup is the XTI index on the write path; the SUP index and the sheet index follow in CWorkbook::WriteXtiRefs,
+	// which knows the sheet names of the external books.
+	XLS::GlobalWorkbookInfo::_xti newXti;
+	newXti.iSup = xtis.size();
+	newXti.itabFirst = -1;
+	newXti.itabLast = -1;
+	newXti.link = name2sheet_name(sheet, L"[" + std::to_wstring(book) + L"]");
+	newXti.extBook = book;
+	newXti.extSheet = sheet;
+	xtis.push_back(newXti);
+	return newXti.iSup;
+}
+
+unsigned short AddDeletedSheetXti()
+{
+	// No sheet name can contain '[', so sheetsnames2ixti never returns this XTI for a sheet of this workbook.
+	static const std::wstring link = L"[#REF]";
+	auto& xtis = XLS::GlobalWorkbookInfo::arXti_External_static;
+	auto pos = std::find_if(xtis.cbegin(), xtis.cend(), [&](const XLS::GlobalWorkbookInfo::_xti& i) {
+		return i.extBook == 0 && i.itabFirst == -1 && i.link == link;
+	});
+	if (pos != xtis.cend())
+		return pos->iSup;
+	if (xtis.size() >= 0xFFFF)
+		return 0xFFFF;
+
+	XLS::GlobalWorkbookInfo::_xti newXti;
+	newXti.iSup = xtis.size();
+	newXti.itabFirst = -1;
+	newXti.itabLast = -1;
+	newXti.link = link;
+	xtis.push_back(newXti);
+	return newXti.iSup;
+}
+
+unsigned short AddExternalBookXti(const int book)
+{
+	if (book < 1)
+		return 0xFFFF;
+	auto& xtis = XLS::GlobalWorkbookInfo::arXti_External_static;
+	auto pos = std::find_if(xtis.cbegin(), xtis.cend(), [&](const XLS::GlobalWorkbookInfo::_xti& i) {
+		return i.extBook == book && i.itabFirst == -2;
+	});
+	if (pos != xtis.cend())
+		return pos->iSup;
+	if (xtis.size() >= 0xFFFF)
+		return 0xFFFF;
+
+	// The book as a whole (a workbook-level name): CWorkbook::WriteXtiRefs sets the SUP index of the book.
+	XLS::GlobalWorkbookInfo::_xti newXti;
+	newXti.iSup = xtis.size();
+	newXti.itabFirst = -2;
+	newXti.itabLast = -2;
+	newXti.link = L"[" + std::to_wstring(book) + L"]";
+	newXti.extBook = book;
+	xtis.push_back(newXti);
+	return newXti.iSup;
+}
+
+unsigned int externalnames2index(const int book, const std::wstring& name)
+{
+	const auto& books = XLS::GlobalWorkbookInfo::arExternalNames_static;
+	if (book < 1 || static_cast<size_t>(book) > books.size())
+		return 0xFFFFFFFF;
+	// [n]!Name means the workbook-level name; a sheet-scoped name of the same name only when there is none.
+	const auto& names = books[book - 1];
+	unsigned int found = 0xFFFFFFFF;
+	for (size_t i = 0; i < names.size(); ++i)
+	{
+		if (names[i].name != name)
+			continue;
+		if (!names[i].sheetScoped)
+			return static_cast<unsigned int>(i + 1);
+		if (found == 0xFFFFFFFF)
+			found = static_cast<unsigned int>(i + 1);
+	}
+	return found;
+}
 
  unsigned int AddDefinedName(const std::wstring& name)
  {

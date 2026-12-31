@@ -357,7 +357,6 @@ namespace PdfWriter
 		std::vector<TFontInfo>             m_vFonts14;
 		std::vector<TFontInfo>             m_vFontsEmbedded;
 		CFont14*                           m_pDefaultCheckBoxFont;
-		CDictObject*                       m_pTransparencyGroup;
 		std::vector<CFontCidTrueType*>     m_vFreeTypeFonts;
 		FT_Library                         m_pFreeTypeLibrary;
 		bool                               m_bPDFAConformance;

@@ -52,7 +52,6 @@
 #include "../../../../OfficeUtils/src/OfficeUtils.h"
 #include "ChartSerializer.h"
 
-#include "../BinReader/DefaultThemeWriter.h"
 
 namespace BinXlsxRW{
 	int g_nCurFormatVersion = 0;
@@ -75,8 +74,6 @@ namespace BinXlsxRW{
 
         OOX::CPath pathThemeDir = pathXlDir + FILE_SEPARATOR_STR + OOX::FileTypes::Theme.DefaultDirectory().GetPath();
 
-        OOX::CPath pathThemeFile = pathThemeDir + FILE_SEPARATOR_STR + OOX::FileTypes::Theme.DefaultFileName().GetPath();
-
         OOX::CPath pathThemeThemeRelsDir = pathThemeDir + FILE_SEPARATOR_STR + _T("_rels");
 
         NSDirectory::CreateDirectory(pathXlDir.GetPath());
@@ -84,12 +81,6 @@ namespace BinXlsxRW{
         NSDirectory::CreateDirectory(pathThemeThemeRelsDir.GetPath());
         NSDirectory::CreateDirectory(pathMediaDir.GetPath());
         NSDirectory::CreateDirectory(pathEmbedDir.GetPath());
-
-        //Create Default Theme
-        {
-            Writers::DefaultThemeWriter oDefaultThemeWriter;
-            oDefaultThemeWriter.Write(pathThemeFile.GetPath());
-        }
 
 		sMediaPath = pathMediaDir.GetPath();
 		sEmbedPath = pathEmbedDir.GetPath();

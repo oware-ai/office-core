@@ -51,11 +51,11 @@ namespace DocFileFormat
 	{
 		m_document = static_cast<WordDocument*>( visited );
 
-		if ( ( m_document != nullptr ) && ( m_document->FIB->m_RgLw97.ccpEdn > 0 ) )
+		if ( ( m_document != nullptr ) && m_document->HasEndnotesPart() )
 		{
 			m_context->_docx->RegisterEndnotes();
 
-			int id = 0;
+			int index = 0;
 
 			m_pXmlWriter->WriteNodeBegin( L"w:endnotes", TRUE );
 
@@ -67,20 +67,22 @@ namespace DocFileFormat
 			m_pXmlWriter->WriteAttribute( L"xmlns:r", OpenXmlNamespaces::Relationships );
 			m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
+			writeNoteSeparators( L"w:endnote", true );
+
 			int cp = ( m_document->FIB->m_RgLw97.ccpText + m_document->FIB->m_RgLw97.ccpFtn + m_document->FIB->m_RgLw97.ccpHdr + m_document->FIB->m_RgLw97.ccpAtn );
 
-			while ( cp <= ( m_document->FIB->m_RgLw97.ccpText + m_document->FIB->m_RgLw97.ccpFtn + m_document->FIB->m_RgLw97.ccpHdr + m_document->FIB->m_RgLw97.ccpAtn + m_document->FIB->m_RgLw97.ccpEdn - 2 ) )
+			while ( m_document->FIB->m_RgLw97.ccpEdn > 0 && cp <= ( m_document->FIB->m_RgLw97.ccpText + m_document->FIB->m_RgLw97.ccpFtn + m_document->FIB->m_RgLw97.ccpHdr + m_document->FIB->m_RgLw97.ccpAtn + m_document->FIB->m_RgLw97.ccpEdn - 2 ) )
 			{
 				m_pXmlWriter->WriteNodeBegin( L"w:endnote", TRUE );
-				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString( id ));
+				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString( index + 1 ));
 				m_pXmlWriter->WriteNodeEnd( L"", TRUE, FALSE );
 
-				while ( ( cp - m_document->FIB->m_RgLw97.ccpText - m_document->FIB->m_RgLw97.ccpFtn - m_document->FIB->m_RgLw97.ccpHdr - m_document->FIB->m_RgLw97.ccpAtn ) < (*m_document->IndividualEndnotesPlex)[id + 1] )
+				while ( ( cp - m_document->FIB->m_RgLw97.ccpText - m_document->FIB->m_RgLw97.ccpFtn - m_document->FIB->m_RgLw97.ccpHdr - m_document->FIB->m_RgLw97.ccpAtn ) < (*m_document->IndividualEndnotesPlex)[index + 1] )
 				{
 					int fc =  m_document->FindFileCharPos(cp);
 					if (fc < 0) break;
 
-					ParagraphPropertyExceptions* papx = findValidPapx( fc );
+					ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 					TableInfo tai( papx, m_document->nWordVersion );
 
 					if ( tai.fInTable )
@@ -98,7 +100,7 @@ namespace DocFileFormat
 				}
 
 				m_pXmlWriter->WriteNodeEnd( L"w:endnote");
-				id++;
+				index++;
 			}
 
 			m_pXmlWriter->WriteNodeEnd( L"w:endnotes");

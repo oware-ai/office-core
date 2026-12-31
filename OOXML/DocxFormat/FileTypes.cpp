@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #include "FileTypes.h"
 
 namespace OOX
@@ -164,6 +169,9 @@ namespace OOX
 												L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps",
 												L"customXml/itemProps", true, true);
 
+		const FileType SubDocument		(L"", L"",
+												L"",
+												L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/subDocument");
 		const FileType HyperLink		(L"", L"", 
 												L"", 
 												L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink");

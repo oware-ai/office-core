@@ -149,6 +149,7 @@ public:
 	int ReadPageBorders(BYTE type, long length, void* poResult);
 	int ReadPageBorder(BYTE type, long length, void* poResult);
 	int ReadCnfStyle(BYTE type, long length, void* poResult);
+	void ReadKeptSection(OOX::Logic::CSectionProperty& sectPr, const std::wstring& xml);
 	int ReadDocGrid(BYTE type, long length, void* poResult);
 };
 class Binary_tblPrReader : public Binary_CommonReader
@@ -241,7 +242,7 @@ public:
 	Writers::FileWriter&	m_oFileWriter;
 
 	Binary_CommentsTableReader(NSBinPptxRW::CBinaryFileReader& poBufferedStream, Writers::FileWriter& oFileWriter);
-	int Read();
+	int Read(const std::wstring& sFileName);
 	int ReadComments(BYTE type, long length, void* poResult);
 	int ReadCommentContent(BYTE type, long length, void* poResult);
 	int ReadCommentContentExt(BYTE type, long length, void* poResult);
@@ -298,6 +299,7 @@ private:
 	NSStringUtils::CStringBuilder*	m_pCurWriter;
    
 	OOX::Logic::CRunProperty		m_oCur_rPr;
+	std::wstring					m_sCurRunText;
 	OOX::Logic::CRunProperty		m_oMath_rPr;
 	OOX::Logic::CParagraphProperty	m_oCur_pPr;
 	nullable<SimpleTypes::CLongHexNumber> m_oParaId;
@@ -309,6 +311,7 @@ public:
     Writers::MediaWriter&           m_oMediaWriter;
 
 	bool							m_bUsedParaIdCounter;
+	_INT32							m_nFirstBookmarkId = 0;
 	bool							m_bOFormRead;
 
     Binary_DocumentTableReader(NSBinPptxRW::CBinaryFileReader& poBufferedStream, Writers::FileWriter& oFileWriter, Writers::ContentWriter& oDocumentWriter, bool bOFormRead);
@@ -412,6 +415,8 @@ public:
 	int ReadMathPos(BYTE type, long length, void* poResult);
     std::wstring GetMathText (long length);
 	int ReadMathText(BYTE type, long length, void* poResult);
+	int ReadMathOMath(long length);
+	int ReadMathRun(long length);
 	int ReadMathMRun(BYTE type, long length, void* poResult);
 	int ReadMathInsDel(BYTE type, long length, void* poResult);
 	int ReadMathRad(BYTE type, long length, void* poResult);
@@ -446,6 +451,7 @@ public:
 	int ReadMathZeroWid(BYTE type, long length, void* poResult);
 	int ReadRun(BYTE type, long length, void* poResult);
 	int ReadRunContent(BYTE type, long length, void* poResult);
+	void WriteRuby(size_t nRunStart);
 	int ReadFootnoteRef(BYTE type, long length, void* poResult);
 	int ReadEndnoteRef(BYTE type, long length, void* poResult);
 	void ReadDrawing(CDrawingProperty &oCDrawingProperty);
@@ -472,6 +478,7 @@ public:
 	int ReadSimplePos(BYTE type, long length, void* poResult);
 	int ReadSizeRelH(BYTE type, long length, void* poResult);
 	int ReadSizeRelV(BYTE type, long length, void* poResult);
+	int ReadWrapSquare(BYTE type, long length, void* poResult);
 	int ReadWrapThroughTight(BYTE type, long length, void* poResult);
 	int ReadWrapPolygon(BYTE type, long length, void* poResult);
 	int ReadLineTo(BYTE type, long length, void* poResult);

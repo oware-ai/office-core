@@ -71,6 +71,8 @@ CTextFullSettings &CTextFullSettings::operator =(const CTextFullSettings &oSrc)
     m_strText			= oSrc.m_strText;
 
     m_arRanges = oSrc.m_arRanges;
+    m_arFields = oSrc.m_arFields;
+    m_arInteractive = oSrc.m_arInteractive;
     return (*this);
 }
 

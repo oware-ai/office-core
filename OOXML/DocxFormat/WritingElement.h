@@ -939,6 +939,7 @@ namespace OOX
 		et_w_separator, // <w:separator>
 		et_w_shapeDefaults, // <w:shapeDefaults>
 		et_w_smartTag, // <w:smartTagType>
+		et_w_subDoc, // <w:subDoc>
 		et_w_smartTagType, // <w:smartTagType>
 		et_w_softHyphen, // <w:softHyphen>
 		et_w_wordDocument, // <w:wordDocument>

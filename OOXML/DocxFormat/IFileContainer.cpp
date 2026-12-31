@@ -74,6 +74,7 @@ namespace OOX
 	{
 		// Find connections (rels) with this file
 			m_pCurRels = new OOX::CRels(oPath);
+			m_sReadPath = oPath.GetPath();
 
 			if (m_pMainDocument)
 			{

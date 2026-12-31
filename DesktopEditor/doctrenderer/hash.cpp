@@ -55,6 +55,31 @@
 #include <memory>
 #include <stdlib.h>
 
+namespace
+{
+	// SHA512() and the like load the configuration file of OpenSSL 3, the WebAssembly module has no files
+#define HASH_FUNCTION(name, context)												\
+	void Hash##name(const unsigned char* data, size_t size, unsigned char* digest)	\
+	{																				\
+		context ctx;																\
+		name##_Init(&ctx);															\
+		name##_Update(&ctx, data, size);											\
+		name##_Final(digest, &ctx);													\
+	}
+
+	HASH_FUNCTION(MD2, MD2_CTX)
+	HASH_FUNCTION(MD4, MD4_CTX)
+	HASH_FUNCTION(MD5, MD5_CTX)
+	HASH_FUNCTION(RIPEMD160, RIPEMD160_CTX)
+	HASH_FUNCTION(SHA1, SHA_CTX)
+	HASH_FUNCTION(SHA256, SHA256_CTX)
+	HASH_FUNCTION(SHA384, SHA512_CTX)
+	HASH_FUNCTION(SHA512, SHA512_CTX)
+	HASH_FUNCTION(WHIRLPOOL, WHIRLPOOL_CTX)
+
+#undef HASH_FUNCTION
+}
+
 int CHash::getDigestLength(HashAlgs alg)
 {
 	static const int aDigestLengths[] = { 16, 16, 16, 20, 20, 32, 48, 64, 64 };
@@ -81,63 +106,63 @@ unsigned char* CHash::hash(const unsigned char* data, int size, int alg)
 	{
 		nBufLen = 16;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		MD2(data, d, pBufData);
+		HashMD2(data, d, pBufData);
 		break;
 	}
 	case haMD4:
 	{
 		nBufLen = 16;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		MD4(data, d, pBufData);
+		HashMD4(data, d, pBufData);
 		break;
 	}
 	case haMD5:
 	{
 		nBufLen = 16;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		MD5(data, d, pBufData);
+		HashMD5(data, d, pBufData);
 		break;
 	}
 	case haRMD160:
 	{
 		nBufLen = 20;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		RIPEMD160(data, d, pBufData);
+		HashRIPEMD160(data, d, pBufData);
 		break;
 	}
 	case haSHA1:
 	{
 		nBufLen = 20;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		SHA1(data, d, pBufData);
+		HashSHA1(data, d, pBufData);
 		break;
 	}
 	case haSHA256:
 	{
 		nBufLen = 32;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		SHA256(data, d, pBufData);
+		HashSHA256(data, d, pBufData);
 		break;
 	}
 	case haSHA384:
 	{
 		nBufLen = 48;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		SHA384(data, d, pBufData);
+		HashSHA384(data, d, pBufData);
 		break;
 	}
 	case haSHA512:
 	{
 		nBufLen = 64;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		SHA512(data, d, pBufData);
+		HashSHA512(data, d, pBufData);
 		break;
 	}
 	case haWHIRLPOOL:
 	{
 		nBufLen = 64;
 		pBufData = (unsigned char*)m_fAllocator(nBufLen);
-		WHIRLPOOL(data, d, pBufData);
+		HashWHIRLPOOL(data, d, pBufData);
 		break;
 	}
 	default:
@@ -288,47 +313,47 @@ void hash_iteration(unsigned char*& input, int iter, unsigned char*& tmp, int al
 	{
 	case CHash::haMD2:
 	{
-		MD2(input, alg_size + 4, tmp);
+		HashMD2(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haMD4:
 	{
-		MD4(input, alg_size + 4, tmp);
+		HashMD4(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haMD5:
 	{
-		MD5(input, alg_size + 4, tmp);
+		HashMD5(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haRMD160:
 	{
-		RIPEMD160(input, alg_size + 4, tmp);
+		HashRIPEMD160(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haSHA1:
 	{
-		SHA1(input, alg_size + 4, tmp);
+		HashSHA1(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haSHA256:
 	{
-		SHA256(input, alg_size + 4, tmp);
+		HashSHA256(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haSHA384:
 	{
-		SHA384(input, alg_size + 4, tmp);
+		HashSHA384(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haSHA512:
 	{
-		SHA512(input, alg_size + 4, tmp);
+		HashSHA512(input, alg_size + 4, tmp);
 		break;
 	}
 	case CHash::haWHIRLPOOL:
 	{
-		WHIRLPOOL(input, alg_size + 4, tmp);
+		HashWHIRLPOOL(input, alg_size + 4, tmp);
 		break;
 	}
 	default:
@@ -363,63 +388,63 @@ unsigned char* CHash::hash2(const char* password, const char* salt, int spinCoun
 	{
 		alg_size = 16;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		MD2(inputData, inputDataLen, pBuffer1);
+		HashMD2(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haMD4:
 	{
 		alg_size = 16;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		MD4(inputData, inputDataLen, pBuffer1);
+		HashMD4(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haMD5:
 	{
 		alg_size = 16;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		MD5(inputData, inputDataLen, pBuffer1);
+		HashMD5(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haRMD160:
 	{
 		alg_size = 20;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		RIPEMD160(inputData, inputDataLen, pBuffer1);
+		HashRIPEMD160(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haSHA1:
 	{
 		alg_size = 20;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		SHA1(inputData, inputDataLen, pBuffer1);
+		HashSHA1(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haSHA256:
 	{
 		alg_size = 32;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		SHA256(inputData, inputDataLen, pBuffer1);
+		HashSHA256(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haSHA384:
 	{
 		alg_size = 48;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		SHA384(inputData, inputDataLen, pBuffer1);
+		HashSHA384(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haSHA512:
 	{
 		alg_size = 64;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		SHA512(inputData, inputDataLen, pBuffer1);
+		HashSHA512(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	case haWHIRLPOOL:
 	{
 		alg_size = 64;
 		pBuffer1 = (unsigned char*)m_fAllocator(alg_size + 4);
-		WHIRLPOOL(inputData, inputDataLen, pBuffer1);
+		HashWHIRLPOOL(inputData, inputDataLen, pBuffer1);
 		break;
 	}
 	default:

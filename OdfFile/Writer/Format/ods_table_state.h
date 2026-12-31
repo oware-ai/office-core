@@ -332,11 +332,13 @@ public:
 		void set_table_name(std::wstring name);
 		void set_table_style(office_element_ptr & _style);
 		void set_table_hidden(bool Val);
+		void set_table_source(const std::wstring & href, const std::wstring & table_name);
 		void set_table_master_page(std::wstring name);
 		void set_table_rtl(bool Val);
 		void set_table_tab_color(_CP_OPT(odf_types::color) & _color);
         void set_table_dimension(_INT32 col, _INT32 row);
 		void set_table_print_ranges(const std::wstring &ranges);
+		void set_table_print(bool val);
 		
 		void set_table_protection(bool Val);
 		void set_table_protection_insert_columns(bool Val);

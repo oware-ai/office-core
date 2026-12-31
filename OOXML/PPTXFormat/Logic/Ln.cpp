@@ -33,16 +33,40 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Ln.h"
 
 #include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_records/LineFormat.h"
+#include "../../Common/ReadPart.h"
 
 namespace PPTX
 {
 	namespace Logic
 	{
+		const BYTE c_nCustomDash = 200; // the record in Editor.bin
+
 		Ln::Ln()
 		{
+		}
+		// The preset takes precedence, the file has only one of them
+		static std::wstring GetCustomDash(const Ln& oLine)
+		{
+			if (oLine.prstDash.IsInit() || oLine.custDash.size() < 2)
+				return L"";
+			std::wstring sXml = L"<a:custDash>";
+			for (size_t i = 0; i + 1 < oLine.custDash.size(); i += 2)
+				sXml += L"<a:ds d=\"" + std::to_wstring(oLine.custDash[i]) + L"\" sp=\"" + std::to_wstring(oLine.custDash[i + 1]) + L"\"/>";
+			return sXml + L"</a:custDash>";
+		}
+		// In 1/1000 percent, or with a percent sign in strict files
+		static int GetDashLength(const std::wstring& sValue)
+		{
+			const double dValue = XmlUtils::GetDouble(sValue) * (std::wstring::npos == sValue.find(L'%') ? 1 : 1000);
+			return dValue > 0 && dValue < 2147483647.0 ? (int)(dValue + 0.5) : 0;
 		}
 		void Ln::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -78,8 +102,16 @@ namespace PPTX
 				}
 				else if ( L"custDash" == sName )
 				{
-					//custDash = oReader;
-					//m_eDashType = OOX::Drawing::linedashtypeCustom;
+					custDash.clear();
+					if ( oReader.IsEmptyNode() )
+						continue;
+
+					int nDashDepth = oReader.GetDepth();
+					while ( oReader.ReadNextSiblingNode( nDashDepth ) )
+					{
+						custDash.push_back(GetDashLength(OOX::ReadAttribute(oReader, L"d")));
+						custDash.push_back(GetDashLength(OOX::ReadAttribute(oReader, L"sp")));
+					}
 				}
 				else if ( L"prstDash" == sName )
 				{
@@ -141,6 +173,17 @@ namespace PPTX
 					{
 						prstDash = oNode;
 					}
+					else if (L"custDash" == strName)
+					{
+						custDash.clear();
+						std::vector<XmlUtils::CXmlNode> arDashes;
+						oNode.GetNodes(L"*", arDashes);
+						for (XmlUtils::CXmlNode& oDash : arDashes)
+						{
+							custDash.push_back(GetDashLength(oDash.GetAttribute(L"d")));
+							custDash.push_back(GetDashLength(oDash.GetAttribute(L"sp")));
+						}
+					}
 					else if (L"blipFill" == strName ||
 						L"gradFill" == strName ||
 						L"grpFill" == strName ||
@@ -191,6 +234,8 @@ namespace PPTX
 			XmlUtils::CNodeValue oValue;
 			oValue.Write(Fill);
 			oValue.WriteNullable(prstDash);
+			if (sAttrNamespace.empty())
+				oValue.m_strValue += GetCustomDash(*this);
 			oValue.WriteNullable(join);
 			oValue.WriteNullable(headEnd);
 			oValue.WriteNullable(tailEnd);
@@ -221,6 +266,8 @@ namespace PPTX
 
 			Fill.toXmlWriter(pWriter);
 			pWriter->Write(prstDash);
+			if (sAttrNamespace.empty())
+				pWriter->WriteString(GetCustomDash(*this));
 			pWriter->Write(join);
 			pWriter->Write(headEnd);
 			pWriter->Write(tailEnd);
@@ -241,6 +288,15 @@ namespace PPTX
 			pWriter->WriteRecord2(2, join);
 			pWriter->WriteRecord2(3, headEnd);
 			pWriter->WriteRecord2(4, tailEnd);
+
+			if (!custDash.empty())
+			{
+				pWriter->StartRecord(c_nCustomDash);
+				pWriter->WriteULONG((ULONG)custDash.size());
+				for (int nLength : custDash)
+					pWriter->WriteLONG(nLength);
+				pWriter->EndRecord();
+			}
 		}
 		void Ln::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
@@ -313,6 +369,14 @@ namespace PPTX
 						tailEnd->m_name = L"a:tailEnd";
 						tailEnd->fromPPTY(pReader);						
 					}break;
+					case c_nCustomDash:
+					{
+						const LONG nEnd = pReader->GetPos() + pReader->GetRecordSize() + 4;
+						custDash.clear();
+						for (ULONG nCount = pReader->GetULong(); nCount > 0 && pReader->GetPos() < nEnd; --nCount)
+							custDash.push_back(pReader->GetLong());
+						pReader->Seek(nEnd);
+					}break;
 					default:
 						break;
 				}
@@ -372,6 +436,10 @@ namespace PPTX
 				line->Fill = Fill;//.fromXML(Fill.toXML());
 			if(prstDash.is_init())
 				line->prstDash = *prstDash;
+			if(prstDash.is_init() || !custDash.empty())
+				line->custDash = custDash;
+			if(!prstDash.is_init() && !custDash.empty())
+				line->prstDash.reset();
 			if(join.is_init())
 				line->join = join;
 			if(headEnd.is_init())
@@ -394,6 +462,10 @@ namespace PPTX
 				line.Fill = Fill;//.fromXML(Fill.toXML());
 			if(prstDash.is_init())
 				line.prstDash = *prstDash;
+			if(prstDash.is_init() || !custDash.empty())
+				line.custDash = custDash;
+			if(!prstDash.is_init() && !custDash.empty())
+				line.prstDash.reset();
 			if(join.is_init())
 				line.join = join;
 			if(headEnd.is_init())

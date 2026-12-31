@@ -41,6 +41,7 @@
 #define OFFICE_UTILS_H
 
 #include "OfficeUtilsCommon.h"
+#include <vector>
 #include "../../Common/kernel_config.h"
 
 #ifndef Z_DEFLATED
@@ -54,8 +55,8 @@ private:
 public:
 	COfficeUtils(OnProgressCallback* bCallback = NULL);
 
-	HRESULT ExtractToDirectory		(const std::wstring& zipFile, const std::wstring& unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath = true);
-	HRESULT ExtractToDirectory		(BYTE* data, size_t len, const std::wstring& unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath = true);
+	HRESULT ExtractToDirectory		(const std::wstring& zipFile, const std::wstring& unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath = true, std::vector<std::wstring>* damaged = nullptr);
+	HRESULT ExtractToDirectory		(BYTE* data, size_t len, const std::wstring& unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath = true, std::vector<std::wstring>* damaged = nullptr);
 
 	HRESULT CompressFileOrDirectory	(const std::wstring& name, const std::wstring& outputFile, bool bSorted = false, int method = Z_DEFLATED, short level = -1, bool bDateTime = true);
 	
@@ -149,6 +150,9 @@ public:
 namespace NSZip
 {
 	bool KERNEL_DECL Decompress(const BYTE* pSrcBuffer, const ULONG& lSrcBufferLen, BYTE* pDstBuffer, ULONG& lDstBufferLen);
+	// For data of known size whose writer flushed the stream without ending it, as PowerPoint does with
+	// embedded objects: nSize bytes have to come out, only the end mark and the checksum may be missing.
+	bool KERNEL_DECL DecompressUnfinished(const BYTE* pSrcBuffer, ULONG lSrcBufferLen, BYTE* pDstBuffer, ULONG nSize);
 }
 
 #endif

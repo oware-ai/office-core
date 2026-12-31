@@ -91,15 +91,16 @@ void ExtRst::save(CFRecord& record)
     auto cbPose = record.getRdPtr();
     record.reserveNunBytes(2);
     record << phs;
-    auto rphssubStart = record.getRdPtr();
 	rphssub.crun = rgphruns.size();
     record << rphssub;
-    cb = record.getRdPtr() - rphssubStart;
-    record.RollRdPtrBack(record.getRdPtr() - cbPose);
-    record << cb;
-    record.skipNunBytes((rphssubStart - record.getRdPtr()) + cb);
     for(auto i : rgphruns)
         record << i;
+    // Everything after itself
+    const auto end = record.getRdPtr();
+    cb = end - cbPose - 2;
+    record.RollRdPtrBack(end - cbPose);
+    record << cb;
+    record.skipNunBytes(cb);
 }
 
 const size_t ExtRst::getSize() const

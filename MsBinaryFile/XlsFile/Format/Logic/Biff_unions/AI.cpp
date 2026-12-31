@@ -129,7 +129,20 @@ int AI::serialize(std::wostream & _stream)
 					{
 						CP_XML_NODE(L"c:f")
 						{
-							CP_XML_STREAM() << formula;
+							CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula);
+						}
+						SeriesText* cache = dynamic_cast<SeriesText *>(m_SeriesText.get());
+						if (cache)
+						{
+							CP_XML_NODE(L"c:strCache")
+							{
+								CP_XML_NODE(L"c:ptCount") { CP_XML_ATTR(L"val", 1); }
+								CP_XML_NODE(L"c:pt")
+								{
+									CP_XML_ATTR(L"idx", 0);
+									CP_XML_NODE(L"c:v") { CP_XML_STREAM() << XmlUtils::EncodeXmlString(cache->stText.value()); }
+								}
+							}
 						}
 					}
 				}

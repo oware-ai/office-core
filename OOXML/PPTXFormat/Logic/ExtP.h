@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #pragma once
 
 #include "../Presentation/PresentationChildElements.h"
@@ -68,6 +73,8 @@ namespace PPTX
 			nullable<OOX::RId>		link_media;
 			nullable_double			st;
 			nullable_double			end;			
+			bool					link_outside = false; // r:link instead of r:embed
+			std::wstring			media_settings; // what is in the element: trim, fade, bookmarks, captions. See CKeptMedia
 //compatExt
 			nullable_string			spid;
 

@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "StylesWriter.h"
+#include "../BinWriter/KeptSettings.h"
 
 namespace Writers
 {
@@ -50,12 +56,11 @@ namespace Writers
 			m_oWriter.Write(m_rPrDefault);
 		m_oWriter.WriteString(std::wstring(_T("</w:rPrDefault>")));
 		m_oWriter.WriteString(std::wstring(_T("<w:pPrDefault>")));
-		if(m_rPrDefault.GetCurSize() > 0)
+		if(m_pPrDefault.GetCurSize() > 0)
 			m_oWriter.Write(m_pPrDefault);
 		m_oWriter.WriteString(std::wstring(_T("</w:pPrDefault>")));
 		m_oWriter.WriteString(std::wstring(_T("</w:docDefaults>")));
-		m_oWriter.WriteString(g_string_st_Latent1);
-		m_oWriter.WriteString(g_string_st_Latent2);
+		m_oWriter.WriteString(BinDocxRW::KeptSettings::GetLatentStyles(m_sKept, g_string_st_Latent1 + g_string_st_Latent2));
 		m_oWriter.Write(m_Styles);
 		m_oWriter.WriteString(g_string_st_End);
 

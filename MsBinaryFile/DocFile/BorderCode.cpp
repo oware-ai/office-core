@@ -121,6 +121,12 @@ namespace DocFileFormat
 			fNil			= bc.fNil;
 		}
 	}
+	void BorderCode::SetColor( const unsigned char* bytes, int size )
+	{
+		if ( size < 4 || bytes[3] != 0 ) return; // no colour of its own
+
+		cv = ( (_UINT32)bytes[0] << 16 ) + ( (_UINT32)bytes[1] << 8 ) + bytes[2];
+	}
 	std::wstring BorderCode::getColor()
 	{
 		if (cv)

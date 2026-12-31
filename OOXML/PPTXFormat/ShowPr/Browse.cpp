@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Browse.h"
 
 namespace PPTX
@@ -71,6 +76,8 @@ namespace PPTX
 		void Browse::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
 			LONG _end_rec = pReader->GetPos() + pReader->GetLong() + 4;
+			if (pReader->GetPos() >= _end_rec)
+				return; // written without attributes
 
 			pReader->Skip(1); // start attributes
 

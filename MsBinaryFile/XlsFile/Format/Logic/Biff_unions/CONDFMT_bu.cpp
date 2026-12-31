@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "CONDFMT.h"
 #include "../Biff_records/CondFmt.h"
 #include "../Biff_records/CF.h"
@@ -95,7 +100,16 @@ const bool CONDFMT::saveContent(BinProcessor& proc)
 int CONDFMT::serialize(std::wostream & stream)
 {
 	if (!m_CondFmt)			return 0;
-	if (m_arCF.size() < 1)	return 0;
+
+	std::wstringstream rules;
+	for (size_t i = 0; i < m_arCF.size(); i++)
+	{
+		if (m_arCF[i] == NULL) continue;
+
+		m_arCF[i]->serialize(rules);
+	}
+	// An element without rules is not allowed
+	if (rules.str().empty())	return 0;
 
 	CP_XML_WRITER(stream)    
     {
@@ -106,12 +120,7 @@ int CONDFMT::serialize(std::wostream & stream)
 			CP_XML_ATTR(L"sqref", condFmt->sqref.strValue);
 			//condition_id
 			//condition_pos
-			for (size_t i = 0; i < m_arCF.size(); i++)
-			{
-				if (m_arCF[i] == NULL) continue;
-
-				m_arCF[i]->serialize(CP_XML_STREAM());
-			}
+			CP_XML_STREAM() << rules.str();
 		}
 	}
 	return 0;

@@ -40,6 +40,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <iostream>
 
 #include <xml/utils.h>
@@ -55,6 +56,7 @@
 #include "../Format/style_text_properties.h"
 #include "../Format/style_table_properties.h"
 #include "../Format/style_graphic_properties.h"
+#include "../Format/styles_list.h"
 
 #include "docx_package.h"
 #include "xlsx_package.h"
@@ -69,6 +71,18 @@ static int current_id_changes = 1;
 
 namespace cpdoccore { 
 namespace oox {
+
+namespace {
+
+// A text box or form control in a tracked deletion is written with its content as is, so each run of that
+// content needs its own w:del. w:del holds whole runs: it opens before the run and closes after it.
+bool in_deleted_drawing_text(docx_conversion_context & context)
+{
+	return context.get_drawing_state_content() && context.get_delete_text_state()
+		&& context.get_text_tracked_context().get_tracked_change(L"").type == 2;
+}
+
+}
 
 text_tracked_context::text_tracked_context(docx_conversion_context & context) :
 	docx_context_(context)
@@ -270,9 +284,19 @@ void docx_conversion_context::add_element_to_run(std::wstring parenStyleId)
 	if (!state_.in_run_)
     {
         state_.in_run_ = true;
-		output_stream() << L"<w:r>";
 
-		start_changes(true);
+		if (in_deleted_drawing_text(*this))
+		{	//0503IG-AddingFormattingText.odt - deleted text in a deleted object
+			text_tracked_context::_state & deletion = text_tracked_context_.get_tracked_change(L"");
+			if (deletion.oox_id == 0)
+				deletion.oox_id = current_id_changes++;
+
+			output_stream() << L"<w:del w:date=\"" << XmlUtils::EncodeXmlString(deletion.date) << L"\" w:author=\""
+				<< XmlUtils::EncodeXmlString(deletion.author) << L"\" w:id=\"" << deletion.oox_id << L"\">";
+		}
+		start_changes(true);	// before w:r: it opens the w:ins of a change that started outside the paragraph
+
+		output_stream() << L"<w:r>";
 
 		if (!state_.text_properties_stack_.empty() || parenStyleId.length() > 0)
 		{
@@ -350,6 +374,28 @@ void docx_conversion_context::finish_run()
 	
 	output_stream() << L"</w:r>";
     state_.in_run_ = false;
+
+	// start_changes opened the change of a change mark outside the paragraph before this run: close it after the run.
+	// start_changes opens them in map order, so close them in reverse order (a w:ins and a w:del around the same run).
+	// Only the changes of the text being written: each footnote, endnote or comment has its own.
+	{
+		const _UINT32 stream = current_changes_stream();
+		for (auto it = map_current_changes_.rbegin(); it != map_current_changes_.rend(); ++it)
+		{
+			text_tracked_context::_state & state = it->second;
+			if (state.stream != stream) continue;
+			if (!state.out_active || !state.active || !state.in_para) continue;
+			if (state.in_drawing != get_drawing_state_content()) continue;
+
+			if (state.type == 1)	output_stream() << L"</w:ins>";
+			if (state.type == 2)	output_stream() << L"</w:del>";
+			state.active = false;
+		}
+	}
+
+	// add_element_to_run opened the w:del of a deleted text box before the change above: close it last
+	if (in_deleted_drawing_text(*this))
+		output_stream() << L"</w:del>";
 }
 void docx_conversion_context::start_math_formula()
 {
@@ -503,7 +549,7 @@ void docx_conversion_context::start_field(const std::wstring & sInstrText, const
 
 	if (!sName.empty())
 	{
-		output_stream() << L"<w:ffData><w:name w:val=\"" << sName << L"\"/><w:enabled/><w:calcOnExit w:val=\"0\"/></w:ffData>";
+		output_stream() << L"<w:ffData><w:name w:val=\"" << XmlUtils::EncodeXmlString(sName) << L"\"/><w:enabled/><w:calcOnExit w:val=\"0\"/></w:ffData>";
 	}
 	output_stream() << L"</w:fldChar>";
 	output_stream() << L"</w:r>";
@@ -605,61 +651,80 @@ void docx_conversion_context::end_bookmark (const std::wstring &name)
 	output_stream() << L"<w:bookmarkEnd w:id=\"" << std::to_wstring(id) << L"\"/>";
 }
 
+namespace
+{
+	// An index entry is a heading of the index, not body text. Each mark writes the text it covers, so nested marks
+	// would write that text once per mark; the cap keeps the output in proportion to the document.
+	const size_t max_alphabetical_index_entry = 1024;
+}
+
 void docx_conversion_context::start_alphabetical_index (const std::wstring &id)
 {
-	std::map<std::wstring, std::vector<odf_reader::office_element_ptr>>::iterator pFind = mapAlphabeticals.find(id);
+	// A mark belongs to the paragraph it starts in; outside a paragraph it has no range.
+	if (alphabetical_index_paragraph_ == NULL) return;
+	if (mapAlphabeticals.find(id) != mapAlphabeticals.end()) return;
 
-	if (pFind != mapAlphabeticals.end()) return;
-
-	std::vector<odf_reader::office_element_ptr> texts;
-	mapAlphabeticals.insert(std::make_pair(id, texts));
-
-	current_alphabetic_index_ = id;
+	std::pair<size_t, std::wstring> & texts = alphabetical_index_texts_[alphabetical_index_paragraph_];
+	mapAlphabeticals.insert(std::make_pair(id, std::make_pair(alphabetical_index_paragraph_, texts.second.size())));
+	texts.first++;
 }
 void docx_conversion_context::add_alphabetical_index_text (odf_reader::office_element_ptr & elem)
 {
-	std::map<std::wstring, std::vector<odf_reader::office_element_ptr>>::iterator pFind = mapAlphabeticals.find(current_alphabetic_index_);
-	if (pFind == mapAlphabeticals.end())
+	// Marks may nest or overlap: the paragraph keeps one text, each open mark the offset where its entry starts.
+	std::map<const void*, std::pair<size_t, std::wstring>>::iterator pFind = alphabetical_index_texts_.find(alphabetical_index_paragraph_);
+	if (pFind == alphabetical_index_texts_.end())
 	{
-		return; 
+		return;
 	}
-	pFind->second.push_back(elem);
+	std::wstringstream strm;
+	elem->text_to_stream(strm, false); // encoded when the entry is written: a cut entry must not end inside an entity
+	pFind->second.second += strm.str();
 }
 void docx_conversion_context::end_alphabetical_index (const std::wstring &id)
 {
-	std::map<std::wstring, std::vector<odf_reader::office_element_ptr>>::iterator pFind = mapAlphabeticals.find(id);
+	std::map<std::wstring, std::pair<const void*, size_t>>::iterator pFind = mapAlphabeticals.find(id);
 
-	if (pFind == mapAlphabeticals.end())
+	if (pFind == mapAlphabeticals.end() || pFind->second.first != alphabetical_index_paragraph_)
 	{
 		return; 
+	}
+	std::map<const void*, std::pair<size_t, std::wstring>>::iterator pText = alphabetical_index_texts_.find(pFind->second.first);
+	if (pText == alphabetical_index_texts_.end())
+	{
+		mapAlphabeticals.erase(pFind);
+		return;
 	}
 	finish_run();
 
 	output_stream() << L"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>";
-	output_stream() << L"<w:r><w:instrText>XE \"";
-	
-	ElementType type;
-	for (size_t i = 0; i < pFind->second.size(); i++)
-	{
-		type = pFind->second[i]->get_type();
-		pFind->second[i]->text_to_stream(output_stream());
-	}
-
-	output_stream() << L"\"</w:instrText></w:r>";
-
+	std::wstring entry = pText->second.second.substr(pFind->second.second, max_alphabetical_index_entry);
+	if (entry.size() == max_alphabetical_index_entry && entry.back() >= 0xD800 && entry.back() <= 0xDBFF)
+		entry.pop_back(); // do not keep half of a surrogate pair
+	output_stream() << L"<w:r><w:instrText>XE \"" << XmlUtils::EncodeXmlString(entry) << L"\"</w:instrText></w:r>";
 	output_stream() << L"<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-	
-	for (size_t i = 0; i < pFind->second.size(); i++)
-	{
-		pFind->second[i]->docx_convert(*this);
-	}
- 	
+
 	mapAlphabeticals.erase(pFind);
-	
-	if (mapAlphabeticals.empty())
-		current_alphabetic_index_.clear();
-	else
-		current_alphabetic_index_ = mapAlphabeticals.begin()->first; // TODO vector+map+level
+	if (--pText->second.first == 0)
+		alphabetical_index_texts_.erase(pText);
+}
+const void* docx_conversion_context::set_alphabetical_index_paragraph (const void* paragraph)
+{
+	const void* previous = alphabetical_index_paragraph_;
+	alphabetical_index_paragraph_ = paragraph;
+	return previous;
+}
+void docx_conversion_context::drop_alphabetical_index_marks (const void* paragraph)
+{
+	// A mark that does not end in its own paragraph has no range: it writes no entry.
+	if (alphabetical_index_texts_.erase(paragraph) == 0) return;
+
+	for (std::map<std::wstring, std::pair<const void*, size_t>>::iterator it = mapAlphabeticals.begin(); it != mapAlphabeticals.end();)
+	{
+		if (it->second.first == paragraph)
+			it = mapAlphabeticals.erase(it);
+		else
+			++it;
+	}
 }
 
 
@@ -693,6 +758,7 @@ void docx_conversion_context::reset_context_state()
 	
 	state_.drawing_text_props_.clear();	
 	state_.text_properties_stack_.clear();
+	state_.open_hyperlinks_.clear();
 	
 	get_styles_context().text_style_ext().clear();
 }
@@ -1030,6 +1096,22 @@ std::wstring  docx_conversion_context::dump_settings_document()
 					}
 				}
 			}
+			// The text:track-changes attribute of the body (as LibreOffice writes it) has priority.
+			// The RecordChanges config item is read only when the body has no text:tracked-changes.
+			bool record_changes = false;
+			if (record_changes_)
+			{
+				record_changes = *record_changes_;
+			}
+			else
+			{
+				strVal = root()->odf_context().Settings().find_by_name(L"RecordChanges");
+				record_changes = strVal && *strVal == L"true";
+			}
+			if (record_changes)
+			{
+				CP_XML_NODE(L"w:trackRevisions");
+			}
 			if (odf_reader::GetProperty(settings_properties_,L"evenAndOddHeaders", boolVal))
 			{
 				CP_XML_NODE(L"w:evenAndOddHeaders");
@@ -1285,6 +1367,9 @@ void docx_conversion_context::process_fonts()
     output_document_->get_word_files().set_fontTable(package::simple_element::create(L"fontTable.xml", fontTable_xml_.str()));
 }
 
+// Writes word/styles.xml from the ODT's styles: the default-styles become w:docDefaults, then each named paragraph
+// or text style (default-styles included) becomes a w:style. Automatic styles are not written here: they go with the
+// paragraphs and runs that use them.
 void docx_conversion_context::process_styles()
 {
     streams_man_ = streams_man::create(styles_xml_);
@@ -1304,14 +1389,22 @@ void docx_conversion_context::process_styles()
         odf_reader::odf_read_context & context =  doc->odf_context();
         odf_reader::styles_container & styles = context.styleContainer();
 
-        // add all styles to the map
+        // Give every style its DOCX id (style0, style1...) in document order, before anything refers to one. The calls
+        // to styles_map_.get() below then find these ids, so they don't depend on which style is referred to first
+        // (a w:basedOn can name a style further on).
 		odf_reader::styles_container::instances_array &arStyles = styles.instances();
+		std::set<odf_types::style_family::type> named_defaults;
 		for (size_t i = 0; i < arStyles.size(); i++)
         {
 			if (!arStyles[i]) continue;
             styles_map_.get(arStyles[i]->name(), arStyles[i]->type());
+			// The families that have a named style of class "default": their default-style is not written as a style below.
+			if (!arStyles[i]->is_automatic() && !arStyles[i]->is_default() && arStyles[i]->style_class() == L"default")
+				named_defaults.insert(arStyles[i]->type());
         }
 
+        // The default-styles (style:default-style: one per family, no name) give the document defaults: the paragraph
+        // family's w:pPrDefault, the text family's w:rPrDefault.
         _Wostream << L"<w:docDefaults>";
 
         if (odf_reader::style_instance * defaultParStyle = styles.style_default_by_type(odf_types::style_family::Paragraph))
@@ -1319,6 +1412,7 @@ void docx_conversion_context::process_styles()
             _Wostream << L"<w:pPrDefault>";
             if ( odf_reader::style_content * content = defaultParStyle->content())
             {
+				// A white or transparent paragraph background is not kept in the defaults.
 				if (content->get_style_paragraph_properties())
 				{
 					if(content->get_style_paragraph_properties()->content_.fo_background_color_)
@@ -1351,13 +1445,48 @@ void docx_conversion_context::process_styles()
         }
         _Wostream << L"</w:docDefaults>";
 
-		std::wstring default_style;
-		std::wstring curr_name_of_normal_style;
+		std::wstring default_style;				// id of the paragraph style of class "default": other paragraph styles are based on it
+		std::wstring curr_name_of_normal_style;	// id of the style named "Normal": the w:next of styles that name none
 
 		bool haveNormalStyle = false;
 
+		// Names of the text styles that list levels point to (text:style-name). Such a style sets how the level's bullet
+		// or number looks (font, colour, size). x2t makes one per level when it saves an ODT, and also writes its
+		// properties in the level, which numbering.xml gets. The loop below skips these styles; the skip says why.
+		std::set<std::wstring> level_style_names;
+		odf_reader::list_style_container::instances_array & arListStyles = context.listStyleContainer().instances();
+		for (size_t i = 0; i < arListStyles.size(); i++)
+		{
+			for (odf_reader::office_element_ptr & level : arListStyles[i]->get_text_list_style()->content_)
+			{
+				_CP_OPT(std::wstring) level_style_name;
+				if (odf_reader::text_list_level_style_bullet * bullet = dynamic_cast<odf_reader::text_list_level_style_bullet*>(level.get()))
+					level_style_name = bullet->bullet_attr_.text_style_name_;
+				else if (odf_reader::text_list_level_style_number * number = dynamic_cast<odf_reader::text_list_level_style_number*>(level.get()))
+					level_style_name = number->number_attr_.text_style_name_;
+				// An empty name would match the text family's default-style, whose name is empty.
+				if (level_style_name && !level_style_name->empty())
+					level_style_names.insert(*level_style_name);
+			}
+		}
+
+		// One w:style per named paragraph or text style. The default-styles are written here too, under the name
+		// StyleDisplayName gives them ("DStyle_paragraph", "DStyle_text").
 		for (size_t i = 0; i < arStyles.size(); i++)
 		{
+			// A named style of class "default" (the default style of the DOCX this ODT was saved from) already is the
+			// default style of its family: writing the default-style too would add one more copy on each save.
+			if (arStyles[i]->is_default() && named_defaults.count(arStyles[i]->type()))
+				continue;
+			// Skip a list level's text style (see level_style_names): x2t also wrote its properties in the level, which
+			// process_list_styles() puts in numbering.xml. Written here too, it would become a DOCX character style, and
+			// the next save would turn that copy into one more named ODT style, next to the one x2t makes again for the
+			// level: each editing session would add one per level (#607). A style with a display name ("Bullet
+			// Symbols", or one also used in the text) is one the user sees, so it is still written.
+			if (arStyles[i]->type() == odf_types::style_family::Text && arStyles[i]->display_name().empty() &&
+				level_style_names.count(arStyles[i]->name()))
+				continue;
+
             if (false == arStyles[i]->is_automatic() && 
 					(arStyles[i]->type() == odf_types::style_family::Paragraph ||
 					 arStyles[i]->type() == odf_types::style_family::Text))
@@ -1368,10 +1497,14 @@ void docx_conversion_context::process_styles()
 
 				_Wostream << L"<w:style w:styleId=\"" << id << L"\" w:type=\"" << StyleTypeOdf2Docx(arStyles[i]->type()) << L"\""; 
 
+				// The paragraph properties below record in status_para whether this style got the outline numbering
+				// (w:numPr), so that its paragraphs don't write it again; set_temp_style_name tells them which style it is.
 				status_para[id] = false;
 
 				set_temp_style_name(id);
 
+				// Class "default": the family's default style in Word (w:default). Other named styles: w:customStyle.
+				// The default-styles get neither.
 				if (bDefault)  // style
 				{
 					_Wostream << L" w:default=\"1\"";
@@ -1387,6 +1520,9 @@ void docx_conversion_context::process_styles()
 				}
 				_Wostream << L">";
                 
+				// The display name, else the name, else "DStyle_<family>". StyleDisplayName also sets bDisplayed (the value
+				// above is overwritten): true only for a style with a display name, which gets w:qFormat (shown in Word's
+				// style gallery).
 				const std::wstring displayName = StyleDisplayName(arStyles[i]->name(), arStyles[i]->display_name(), arStyles[i]->type(), bDisplayed);
 
 				if( displayName == L"Normal" )
@@ -1397,6 +1533,7 @@ void docx_conversion_context::process_styles()
 
 				_Wostream << L"<w:name w:val=\"" << XmlUtils::EncodeXmlString(displayName) << L"\"/>";
 
+				// Inheritance: the ODF parent, else (paragraph styles) the default paragraph style.
                 if (odf_reader::style_instance * baseOn = arStyles[i]->parent())
                 {
                     const std::wstring basedOnId = styles_map_.get(baseOn->name(), baseOn->type());
@@ -1419,6 +1556,7 @@ void docx_conversion_context::process_styles()
 					_Wostream << L"<w:qFormat/>";
 				}
 
+				// The style of the next paragraph: style:next-style-name, else "Normal" if it was written before this one.
 				if (odf_reader::style_instance * next = arStyles[i]->next())
 				{
 				    const std::wstring nextId = styles_map_.get(next->name(), next->type());
@@ -1437,6 +1575,7 @@ void docx_conversion_context::process_styles()
                 //    _Wostream << L"<w:next w:val=\"" << id << "\"/>";
                 //}
 
+				// The style's own properties: w:pPr and w:rPr. The tab stops are computed with the inherited ones.
                 if (odf_reader::style_content * content = arStyles[i]->content())
                 {
 					get_tabs_context().clear();
@@ -2269,10 +2408,10 @@ int docx_conversion_context::process_paragraph_attr(odf_reader::text::paragraph_
 							//process_paragraph_style(Context.get_current_paragraph_style()); ??
 
 							//if ((Attr->outline_level_) && (*Attr->outline_level_ > 0))
-							if ((outline_level) && (*outline_level < 10))
+							if ((outline_level) && (*outline_level <= 10))
 							{
 								output_stream() << L"<w:pPr>";
-									output_stream() << L"<w:outlineLvl w:val=\"" << *outline_level << L"\"/>";
+									output_stream() << L"<w:outlineLvl w:val=\"" << docx_outline_level(*outline_level) << L"\"/>";
 								output_stream() << L"</w:pPr>";
 							}					
 						}
@@ -2281,9 +2420,9 @@ int docx_conversion_context::process_paragraph_attr(odf_reader::text::paragraph_
 							output_stream() << get_section_context().dump_;
 							get_section_context().dump_.clear();
 							//if ((Attr->outline_level_) && (*Attr->outline_level_ > 0))
-							if ((outline_level) && (*outline_level < 10))
+							if ((outline_level) && (*outline_level <= 10))
 							{
-								output_stream() << L"<w:outlineLvl w:val=\"" << *outline_level << L"\"/>";
+								output_stream() << L"<w:outlineLvl w:val=\"" << docx_outline_level(*outline_level) << L"\"/>";
 							}
 							output_stream() << L"</w:pPr>";
 						}
@@ -2330,13 +2469,16 @@ int docx_conversion_context::process_paragraph_attr(odf_reader::text::paragraph_
 
 				serialize_list_properties(output_stream());
 
-				//if ((Attr->outline_level_) && (*Attr->outline_level_ > 0))
-				const bool write_outline = outline_level && status_para[id] == false;
+				// The style already carries its outline level (status_para), but a heading
+				// whose own text:outline-level differs from it must still say so.
+				const bool write_outline = outline_level &&
+					(status_para[id] == false || calc_outline_level(boost::none, styleInst) != outline_level);
 				if (write_outline)
 				{
 					odf_reader::list_style_container & list_styles = root()->odf_context().listStyleContainer();
 					
-					if (/*outline_level < 9 && */list_style_stack_.empty() && list_styles.outline_style() && !get_table_context().in_table())
+					if (*outline_level >= 1 && *outline_level <= 9 && list_style_stack_.empty() &&
+						list_styles.outline_style() && !get_table_context().in_table())
 					{
 						output_stream() << L"<w:numPr>";
 						output_stream() << L"<w:ilvl w:val=\"" << *outline_level - 1  << L"\"/>";
@@ -2352,7 +2494,7 @@ int docx_conversion_context::process_paragraph_attr(odf_reader::text::paragraph_
 				}
 				if (write_outline)
 				{
-					output_stream() << L"<w:outlineLvl w:val=\"" << *outline_level << L"\"/>";
+					output_stream() << L"<w:outlineLvl w:val=\"" << docx_outline_level(*outline_level) << L"\"/>";
 				}
 
 				if (!get_text_tracked_context().dumpRPrInsDel_.empty())
@@ -2680,6 +2822,7 @@ void docx_conversion_context::start_text_changes (const std::wstring &id)
 	if (state_add.id != id) return;
 	
 	map_current_changes_.insert(std::pair<std::wstring, text_tracked_context::_state> (id, state_add));
+	map_current_changes_[id].stream = current_changes_stream();
 
 	if ( state_add.type == 1 || state_add.type == 2 )
 	{
@@ -2688,7 +2831,8 @@ void docx_conversion_context::start_text_changes (const std::wstring &id)
 
 		if (state_.in_paragraph_)
 		{
-			std::wstring format_change = L" w:date=\"" + state.date + L"\" w:author=\"" + XmlUtils::EncodeXmlString(state.author) + L"\"";
+			std::wstring format_change = L" w:date=\"" + XmlUtils::EncodeXmlString(state.date)
+				+ L"\" w:author=\"" + XmlUtils::EncodeXmlString(state.author) + L"\"";
 
 			finish_run();
 			state.in_drawing = get_drawing_state_content();
@@ -2729,8 +2873,35 @@ void docx_conversion_context::start_text_changes (const std::wstring &id)
 void docx_conversion_context::start_changes(bool in_para)
 {
 	if (map_current_changes_.empty()) return;
-	if (current_process_comment_) return;
-	if (current_process_note_) return;
+
+	// A footnote, endnote or comment: only its own changes that continue from an earlier paragraph (or start outside
+	// a paragraph) are written, around each run (finish_run closes them). Paragraph marks and property changes are
+	// not written there, and the changes of the body around the note are left alone.
+	if (current_changes_stream() != 0)
+	{
+		if (false == in_para) return;
+
+		for (map_changes_iterator it = map_current_changes_.begin(); it != map_current_changes_.end(); ++it)
+		{
+			text_tracked_context::_state  &state = it->second;
+
+			if (state.stream != current_changes_stream() || state.active || !state.out_active) continue;
+			if (state.type != 1 && state.type != 2) continue;
+			if (state.in_drawing != get_drawing_state_content()) continue;
+
+			if (state.oox_id == 0)
+			{
+				state.oox_id = current_id_changes++;
+			}
+			output_stream() << (state.type == 1 ? L"<w:ins" : L"<w:del")
+				<< L" w:date=\"" << XmlUtils::EncodeXmlString(state.date)
+				<< L"\" w:author=\"" << XmlUtils::EncodeXmlString(state.author)
+				<< L"\" w:id=\"" << std::to_wstring(state.oox_id) << L"\">";
+			state.in_para = true;
+			state.active = true;
+		}
+		return;
+	}
 
 	text_tracked_context_.dumpPPr_.clear();
 	text_tracked_context_.dumpRPr_.clear();
@@ -2744,11 +2915,12 @@ void docx_conversion_context::start_changes(bool in_para)
 
 		if (state.type == 0)	continue; //unknown change ... TODO
 		if (state.active)		continue;
+		if (state.stream != 0)	continue;	// a change inside a footnote, endnote or comment
 
 		state.in_para = in_para;
 
 		std::wstring change_attr;
-		change_attr += L" w:date=\"" + state.date + L"\"";
+		change_attr += L" w:date=\"" + XmlUtils::EncodeXmlString(state.date) + L"\"";
 		change_attr += L" w:author=\"" + XmlUtils::EncodeXmlString(state.author) + L"\"";
 
 		if (state.oox_id == 0)
@@ -2759,6 +2931,17 @@ void docx_conversion_context::start_changes(bool in_para)
 		
 		if (state.out_active)
 		{
+			// An insertion that started inside an earlier paragraph still marks the paragraph mark as inserted, as it
+			// did before it was written around each run (paragraph start and run start, like the branch below)
+			if (state.type == 1 && state.continued)
+				text_tracked_context_.dumpRPrInsDel_ = L"<w:ins" + change_attr + L"/>";
+
+			// A change mark outside a paragraph (an inserted table, whole paragraphs): the change is written around
+			// each run it holds (finish_run closes it). w:ins cannot hold a paragraph, and opened between w:tbl and
+			// the first cell it would close inside that cell. Open it only before a run, at the level it started on.
+			if (false == in_para || state.in_drawing != get_drawing_state_content())
+				continue;
+
 			if (state.type == 1)
 			{
 				output_stream() << L"<w:ins" + change_attr + L">";
@@ -2860,15 +3043,28 @@ void docx_conversion_context::start_changes(bool in_para)
 
 void docx_conversion_context::end_changes(bool in_para)
 {
-	if (current_process_comment_) return;
-	if (current_process_note_) return;
+	// A footnote, endnote or comment closes only its own changes, so that a change that started in one of its
+	// paragraphs does not stay open across the paragraph end.
+	const _UINT32 stream = current_changes_stream();
+	const bool in_note = stream != 0;
 
 	for (map_changes_iterator it = map_current_changes_.begin(); it != map_current_changes_.end(); ++it)
 	{
 		text_tracked_context::_state  &state = it->second;
 
+		if (state.stream != stream)		continue;
 		if (state.type	== 0)			continue; //unknown change ... LibreOffice format change skip
 		if (state.type	== 3)			continue;
+
+		// split_changes_at_hyperlink wrote it around each run since a link in this paragraph: when it is still open
+		// at the paragraph end, its end mark lies in a later paragraph, as for the open insertion below
+		if (in_para && state.split && !state.active && state.in_drawing == get_drawing_state_content())
+		{
+			state.continued = true;
+			state.split = false;
+			continue;
+		}
+
 		if (!state.active)				continue;
 		if (state.in_para != in_para)	continue;
 
@@ -2879,13 +3075,50 @@ void docx_conversion_context::end_changes(bool in_para)
 		if (state.type	== 2)	output_stream() << L"</w:del>";
 
 		state.active = false;
+
+		// The end of the paragraph is not the end of the insertion: its end mark lies in a later paragraph. Write it
+		// around each run from here on, like a change that starts outside a paragraph (start_changes, finish_run).
+		if (state.type == 1 && in_para)
+		{
+			state.out_active = true;
+			state.continued = true;
+		}
+		if (in_para)
+			state.split = false;
 	}
+
+	if (in_note) return;	// the paragraph mark and property changes belong to the body paragraph
 
 	text_tracked_context_.dumpTcPr_.clear();
 	text_tracked_context_.dumpTblPr_.clear();
 	text_tracked_context_.dumpRPrInsDel_.clear();
 	text_tracked_context_.dumpPPr_.clear();
 	text_tracked_context_.dumpRPr_.clear();
+}
+void docx_conversion_context::split_changes_at_hyperlink()
+{
+	// Called at the start and at the end of a w:hyperlink (also where a line break in a text box closes it to end the
+	// paragraph), after its runs are finished. An insertion that start_text_changes opened inside the paragraph would
+	// otherwise be closed on the other side of the link boundary (mismatched tags; w:ins cannot hold a w:hyperlink
+	// either). Close it here and write it around each run from now on (start_changes opens it, finish_run closes it).
+	// A deletion is written in one piece at its mark.
+	const _UINT32 stream = current_changes_stream();
+
+	for (map_changes_iterator it = map_current_changes_.begin(); it != map_current_changes_.end(); ++it)
+	{
+		text_tracked_context::_state  &state = it->second;
+
+		if (state.stream != stream)		continue;
+		if (state.type != 1)			continue;
+		if (!state.active || state.out_active || !state.in_para)	continue;
+		if (state.in_drawing != get_drawing_state_content())		continue;
+
+		output_stream() << L"</w:ins>";
+
+		state.active = false;
+		state.out_active = true;
+		state.split = true;
+	}
 }
 void docx_conversion_context::end_text_changes (const std::wstring &id)
 {
@@ -2897,11 +3130,11 @@ void docx_conversion_context::end_text_changes (const std::wstring &id)
 	
 	text_tracked_context::_state  &state = it->second;
 	
+	if (state.active && state_.in_paragraph_)
+		finish_run();	// a change that start_changes opened before the run is closed by finish_run itself
+
 	if (state.active)
 	{
-		if (state_.in_paragraph_)
-			finish_run();
-		
 		if (state.type	== 1)	output_stream() << L"</w:ins>";
 		if (state.type	== 2)	output_stream() << L"</w:del>";
 	}

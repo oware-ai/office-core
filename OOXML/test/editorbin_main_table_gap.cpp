@@ -370,8 +370,9 @@ namespace
 
 	// A copy of a fixture document with a glossary (building blocks): word/glossary/document.xml with one
 	// docPart, its relationship and its content type. With `padding`, the body starts with a paragraph of that many
-	// characters, which moves the glossary further back in Editor.bin.
-	bool MakeDocxWithGlossary(const std::wstring& source, std::wstring& result, std::string& error, size_t padding = 0)
+	// characters, which moves the glossary further back in Editor.bin. `extra` characters more go into a paragraph of
+	// their own that is always there with a padding, so they don't add the bytes of another paragraph.
+	bool MakeDocxWithGlossary(const std::wstring& source, std::wstring& result, std::string& error, size_t padding = 0, size_t extra = 0)
 	{
 		const std::wstring dir = GetWorkDir();
 		const std::wstring pkg = dir + FILE_SEPARATOR_STR L"pkg";
@@ -392,7 +393,7 @@ namespace
 			// Paragraphs of 100 characters: the writer grows its buffer for a string before it writes it, by more than
 			// the string takes. With paragraphs of 1000 characters the buffer grew about 1 KB before the glossary,
 			// so its main table could never start near the end of the buffer.
-			std::string paragraphs;
+			std::string paragraphs = "<w:p><w:r><w:t>" + std::string(1 + extra, 'x') + "</w:t></w:r></w:p>";
 			for (size_t done = 0; done < padding; done += 100)
 				paragraphs += "<w:p><w:r><w:t>" + std::string(std::min<size_t>(100, padding - done), 'x') +
 							  "</w:t></w:r></w:p>";
@@ -657,11 +658,11 @@ TEST(EditorBinMainTable, UnusedRoomIsZeroForDocxGlossaryAtTheBufferEnd)
 	DirtyHeap dirty;
 	std::vector<unsigned char> bin;
 	std::string error;
-	// Converts the document padded with `padding` characters; returns where its glossary's main table starts, or 0
-	auto glossaryAt = [&](long long padding) -> long long
+	// Converts the document padded with `padding` and `extra` characters; returns where its glossary's main table starts, or 0
+	auto glossaryAt = [&](long long padding, long long extra = 0) -> long long
 	{
 		std::wstring docx;
-		if (!MakeDocxWithGlossary(source, docx, error, static_cast<size_t>(padding)) ||
+		if (!MakeDocxWithGlossary(source, docx, error, static_cast<size_t>(padding), static_cast<size_t>(extra)) ||
 			!ConvertToEditorBin(docx, AVS_OFFICESTUDIO_FILE_CANVAS_WORD, bin, error))
 			return 0;
 		const MainTable table = ParseMainTable(bin);
@@ -687,18 +688,25 @@ TEST(EditorBinMainTable, UnusedRoomIsZeroForDocxGlossaryAtTheBufferEnd)
 	ASSERT_NE(at, 0) << error;
 	const double perCharacter = double(at - at0) / double(padding - padding0);
 	ASSERT_GT(perCharacter, 0.5) << "the padding does not move the glossary";
+	// Whole paragraphs first. Another paragraph adds more than its characters, so the last bytes are extra characters
+	const long long paragraph = 100;
+	long long extra = 0;
 	for (int attempt = 0; attempt < 8 && !inWindow(at); ++attempt)
 	{
-		long long step = std::llround(double(target - at) / perCharacter);
-		if (step == 0)
-			step = target > at ? 1 : -1;
-		padding += step;
+		const long long missing = target - at;
+		if (missing > 0 && missing <= 4 * paragraph)
+			extra += std::max<long long>(1, missing / 2);
+		else
+		{
+			extra = 0;
+			padding += static_cast<long long>(std::floor(double(missing) / perCharacter / paragraph)) * paragraph;
+		}
 		ASSERT_GT(padding, 0);
-		at = glossaryAt(padding);
+		at = glossaryAt(padding, extra);
 		ASSERT_NE(at, 0) << error;
 	}
 	ASSERT_TRUE(inWindow(at)) << "could not start the glossary 2 to 6 bytes before the end of the 1 MB buffer: it "
-							  << "starts at " << at << " with " << padding << " characters of padding";
+							  << "starts at " << at << " with " << padding << " + " << extra << " characters of padding";
 
 	const MainTable nested = ParseMainTableAt(bin, static_cast<size_t>(at));
 	ASSERT_TRUE(nested.valid) << "glossary: " << nested.problem;

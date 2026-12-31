@@ -103,6 +103,8 @@ namespace PPT
 
         std::wstring m_name;
         std::wstring m_progName;
+        bool m_bShowAsIcon = false;
+        unsigned int m_nColorFollow = 0;
 
         // clip
         double m_dStartTime = 0.0;
@@ -157,6 +159,23 @@ namespace PPT
             int iter1 = (int)str.find(L"http://");
             int iter2 = (int)str.find(L"https://");
             return iter1 != -1 || iter2 != -1;
+        }
+        // The address a name stands for, empty if it isn't a web or a mail address
+        static std::wstring GetAddressFromName(const std::wstring& name)
+        {
+            const std::wstring space = L" \t\r\n\v";
+            const size_t start = name.find_first_not_of(space);
+            if (start == std::wstring::npos) return L"";
+
+            const std::wstring address = name.substr(start, name.find_last_not_of(space) - start + 1);
+            if (address.find_first_of(space) != std::wstring::npos) return L"";
+
+            if (address.find(L"://") != std::wstring::npos || 0 == address.compare(0, 7, L"mailto:")) return address;
+            if (0 == address.compare(0, 4, L"www.")) return L"http://" + address;
+
+            const size_t at = address.find(L'@');
+            if (at != std::wstring::npos && at > 0 && address.find(L'.', at) != std::wstring::npos) return L"mailto:" + address;
+            return L"";
         }
         static bool isAudioLink(const std::wstring& str)
         {
@@ -1094,8 +1113,8 @@ namespace ODRAW
             Type = -1;
 
             ScaleXToX = 1.;
-            ScaleXToY = 1.;
-            ScaleYToX = 1.;
+            ScaleXToY = 0.;
+            ScaleYToX = 0.;
             ScaleYToY = 1.;
 
             PerspectiveX = 0;

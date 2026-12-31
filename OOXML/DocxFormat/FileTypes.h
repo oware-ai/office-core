@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #ifndef OOX_FILE_TYPES_INCLUDE_H_
 #define OOX_FILE_TYPES_INCLUDE_H_
@@ -105,6 +110,7 @@ namespace OOX
 		extern const FileType CustomXmlProps;
 
 		extern const FileType HyperLink;
+		extern const FileType SubDocument;
 
 		extern const FileType Image;
 

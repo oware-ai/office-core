@@ -419,7 +419,11 @@ void table_table::xlsx_convert(oox::xlsx_conversion_context & Context)
 			{
 				externalRef = *table_source->table_linked_source_attlist_.xlink_attlist_.href_;
 			}
-			if (table_source->attlist_.table_table_name_)
+			// Only a table named 'url'#Sheet is the cached copy of an external sheet. A sheet inserted as a link
+			// to another file also has table:table-source, but it is an ordinary sheet of this document.
+			const bool externalCache = tableName.size() > 2 && tableName[0] == L'\''
+				&& tableName.find(L"'#", 1) != std::wstring::npos;
+			if (table_source->attlist_.table_table_name_ && externalCache)
 			{
 				externalRef2 = tableName; // - used in formula 
 				tableName = *table_source->attlist_.table_table_name_;  // - only link to file
@@ -458,6 +462,12 @@ void table_table::xlsx_convert(oox::xlsx_conversion_context & Context)
 	if (attlist_.table_print_ranges_)
 	{
 		Context.get_table_context().set_print_area(*attlist_.table_print_ranges_);
+	}
+	// LibreOffice prints the print ranges of a sheet with table:print="false", and nothing of a
+	// sheet without them (unless no sheet of the document is printed, see xlsx_no_print_name)
+	if (!attlist_.table_print_ && !attlist_.table_print_ranges_)
+	{
+		Context.get_table_context().set_not_printed();
 	}
 	table_columns_and_groups_.xlsx_convert(Context);
 
@@ -1309,7 +1319,11 @@ void table_table_cell::xlsx_convert(oox::xlsx_conversion_context & Context)
 		if (bExternalTable)
 		{
 			is_style_visible = false;
-			xlsx_value_type = oox::XlsxCellType::str;
+			// the cache of an external sheet keeps numbers (dates and times as serials) and booleans, the rest as text
+			const bool keepsValueType = (xlsx_value_type == oox::XlsxCellType::n && false == number_val.empty()) ||
+				(xlsx_value_type == oox::XlsxCellType::b && bool_val);
+			if (false == keepsValueType)
+				xlsx_value_type = oox::XlsxCellType::str;
 		}
 		oox::xlsx_cell_format cellFormat;
 		cellFormat.set_cell_type(xlsx_value_type);

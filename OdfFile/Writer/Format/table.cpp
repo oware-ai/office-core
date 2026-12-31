@@ -68,6 +68,7 @@ void table_table_attlist::serialize(CP_ATTR_NODE)
 		CP_XML_ATTR_OPT( L"table:protection-digest-algorithm", table_protection_key_digest_algorithm_); 
 	}	
 
+	CP_XML_ATTR_OPT( L"table:print", table_print_);
 	CP_XML_ATTR_OPT_ENCODE_STRING( L"table:print-ranges", table_print_ranges_);
 }
 void table_table_row_attlist::serialize(CP_ATTR_NODE)
@@ -271,6 +272,8 @@ void table_table::serialize(std::wostream & _Wostream)
         {
 			attlist_.serialize(CP_GET_XML_NODE());
 			
+			if (table_table_source_) table_table_source_->serialize(CP_XML_STREAM());
+
 			if (table_protection_)table_protection_->serialize(CP_XML_STREAM());
 		
 			if (office_forms_)office_forms_->serialize(CP_XML_STREAM());
@@ -1033,7 +1036,7 @@ void table_error_message::serialize(std::wostream & _Wostream)
 	{
 		CP_XML_NODE_SIMPLE()
         {
-			CP_XML_ATTR_OPT(L"table:title",			table_title_);
+			CP_XML_ATTR_OPT_ENCODE_STRING(L"table:title",	table_title_);
 			CP_XML_ATTR_OPT(L"table:message-type",	table_message_type_);
 			CP_XML_ATTR_OPT(L"table:display",		table_display_);
 			
@@ -1062,7 +1065,7 @@ void table_help_message::serialize(std::wostream & _Wostream)
 	{
 		CP_XML_NODE_SIMPLE()
         {
-			CP_XML_ATTR_OPT(L"table:title",			table_title_);
+			CP_XML_ATTR_OPT_ENCODE_STRING(L"table:title",	table_title_);
 			CP_XML_ATTR_OPT(L"table:message-type",	table_message_type_);
 			CP_XML_ATTR_OPT(L"table:display",		table_display_);
 			

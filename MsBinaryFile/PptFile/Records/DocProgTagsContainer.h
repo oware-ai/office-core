@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "CString.h"
@@ -67,6 +72,17 @@ public:
 class CRecordPP10DocBinaryTagExtension : public CUnknownRecord
 {
 public:
+    struct CommentAuthor
+    {
+        std::wstring name;
+        _INT32       colorIndex = 0;
+        _INT32       lastIndex = 0;
+    };
+    std::vector<CommentAuthor> m_arCommentAuthors;
+    // distance of the grid lines, 1024 for 1/576 of an inch; 0 if not given
+    _INT32 m_nGridSpacingX = 0;
+    _INT32 m_nGridSpacingY = 0;
+
     virtual void ReadFromStream ( SRecordHeader & oHeader, POLE::Stream* pStream )override;
 };
 
@@ -80,6 +96,8 @@ public:
 class CRecordPP12DocBinaryTagExtension : public CUnknownRecord
 {
 public:
+    bool m_bCompressPictures = true; // when saving
+
     virtual void ReadFromStream ( SRecordHeader & oHeader, POLE::Stream* pStream ) override;
 };
 

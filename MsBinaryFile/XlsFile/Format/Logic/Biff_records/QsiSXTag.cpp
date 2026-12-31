@@ -75,23 +75,23 @@ void QsiSXTag::readFields(CFRecord& record)
 	if (fSx)
 	{
 		//dwQsiFuture is SXView9Save
-		fNoStencil			= GETBIT(flags, 0);
-		fHideTotAnnotation	= GETBIT(flags, 1);
-		//reserved1			= GETBIT(flags, 2);
-		fIncludeEmptyRw		= GETBIT(flags, 3);
-		fIncludeEmptyCol	= GETBIT(flags, 4);
+		fNoStencil			= GETBIT(dwQsiFuture, 0);
+		fHideTotAnnotation	= GETBIT(dwQsiFuture, 1);
+		//reserved1			= GETBIT(dwQsiFuture, 2);
+		fIncludeEmptyRw		= GETBIT(dwQsiFuture, 3);
+		fIncludeEmptyCol	= GETBIT(dwQsiFuture, 4);
 	}
 	else
 	{
 		//dwQsiFuture is DwQsiFuture
-		fPreserveFmt	= GETBIT(flags, 0);
-		fAutoFit		= GETBIT(flags, 1);
-		//reserved1		= GETBIT(flags, 2);
-		//reserved2		= GETBIT(flags, 3);
-		fExtDataList	= GETBIT(flags, 4);
-		//reserved3		= GETBIT(flags, 5);
-		fCreateQTList	= GETBIT(flags, 6);
-		fDummyList		= GETBIT(flags, 7);
+		fPreserveFmt	= GETBIT(dwQsiFuture, 0);
+		fAutoFit		= GETBIT(dwQsiFuture, 1);
+		//reserved1		= GETBIT(dwQsiFuture, 2);
+		//reserved2		= GETBIT(dwQsiFuture, 3);
+		fExtDataList	= GETBIT(dwQsiFuture, 4);
+		//reserved3		= GETBIT(dwQsiFuture, 5);
+		fCreateQTList	= GETBIT(dwQsiFuture, 6);
+		fDummyList		= GETBIT(dwQsiFuture, 7);
 	}
 
 	record >> reserved2;

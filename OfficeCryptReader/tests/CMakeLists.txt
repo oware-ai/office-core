@@ -31,6 +31,7 @@ add_core_gtest(
     NAME    officecrypt_test
     SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/standard_encryption_header.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/pole_directory.cpp
             ${CORE_ROOT_DIR}/Common/3dParty/pole/pole.cpp
             ${CORE_ROOT_DIR}/MsBinaryFile/DocFile/MemoryStream.cpp
             ${CORE_ROOT_DIR}/MsBinaryFile/XlsFile/Format/Logging/Log.cpp

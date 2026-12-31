@@ -765,6 +765,7 @@ SOURCES +=  \
 	$$LOGIC_DIR/Biff_unions/SERIESDATA.cpp \
 	$$LOGIC_DIR/Biff_unions/SERIESFORMAT.cpp \
 	$$LOGIC_DIR/Biff_unions/SHAPEPROPS.cpp \
+	$$LOGIC_DIR/Biff_unions/ChartStreams.cpp \
 	$$LOGIC_DIR/Biff_unions/SHAREDSTRINGS.cpp \
 	$$LOGIC_DIR/Biff_unions/SHFMLA_SET.cpp \
 	$$LOGIC_DIR/Biff_unions/SORT_bu.cpp \
@@ -1549,6 +1550,7 @@ HEADERS +=  \
 	$$LOGIC_DIR/Biff_unions/SERIESDATA.h \
 	$$LOGIC_DIR/Biff_unions/SERIESFORMAT.h \
 	$$LOGIC_DIR/Biff_unions/SHAPEPROPS.h \
+	$$LOGIC_DIR/Biff_unions/ChartStreams.h \
 	$$LOGIC_DIR/Biff_unions/SHAREDSTRINGS.h \
 	$$LOGIC_DIR/Biff_unions/SHFMLA_SET.h \
 	$$LOGIC_DIR/Biff_unions/SORT.h \
@@ -1591,6 +1593,7 @@ HEADERS +=  \
 	$$LOGIC_DIR/Biff_unions/XFS.h \
 	$$LOGIC_DIR/Biff_unions/IMDATAOBJECT.h \
 	\
+	../../../Common/SummaryInformation/CustomProperties.h \
 	../../../Common/SummaryInformation/CodePageOle.h \
 	../../../Common/SummaryInformation/Property.h \
 	../../../Common/SummaryInformation/PropertyFactory.h \

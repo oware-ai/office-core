@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../DocxFormat/IFileContainer.h"
@@ -61,6 +66,7 @@ namespace OOX
 
 		CPath filename_cache();
 		bool isMsPackage();
+		bool isLink();
 
 	protected:
 		CPath	m_filenameCache; //image

@@ -144,6 +144,8 @@ int DXFBdr::serialize(std::wostream & stream)
     {
 		CP_XML_NODE(L"border")
 		{	
+			if (parent->fNewBorder) // around the range, not around each of its cells
+				CP_XML_ATTR(L"outline", 0);	
 			if (!parent->glLeftNinch)
 			{
 				if (parent->xfext)

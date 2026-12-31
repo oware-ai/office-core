@@ -263,6 +263,38 @@ TEST_F(PptExObjStgTest, CompressedObjectIsWritten)
 }
 
 // The file holds what the inflate produced, not the size the record claimed.
+// PowerPoint for Mac flushes the data and does not end the stream.
+TEST_F(PptExObjStgTest, ObjectWithoutTheEndOfTheStreamIsWritten)
+{
+    const std::vector<BYTE> arObject = MakeObject(20000);
+    std::vector<BYTE> arCompressed = Compress(arObject);
+    ASSERT_GT(arCompressed.size(), 4u);
+    arCompressed.resize(arCompressed.size() - 4);
+
+    const std::wstring sFile = ReadObject(MakeRecord(1, MakeCompressedBody((_UINT32)arObject.size(), arCompressed)));
+
+    ASSERT_FALSE(sFile.empty());
+    EXPECT_EQ(arObject, ReadAll(sFile));
+}
+
+TEST_F(PptExObjStgTest, ObjectWithMissingDataWritesNothing)
+{
+    const std::vector<BYTE> arObject = MakeObject(20000);
+    std::vector<BYTE> arCompressed = Compress(arObject);
+    arCompressed.resize(arCompressed.size() / 2);
+
+    EXPECT_TRUE(ReadObject(MakeRecord(1, MakeCompressedBody((_UINT32)arObject.size(), arCompressed))).empty());
+}
+
+TEST_F(PptExObjStgTest, ObjectWithTheWrongChecksumWritesNothing)
+{
+    const std::vector<BYTE> arObject = MakeObject(20000);
+    std::vector<BYTE> arCompressed = Compress(arObject);
+    arCompressed.back() ^= 0xFF;
+
+    EXPECT_TRUE(ReadObject(MakeRecord(1, MakeCompressedBody((_UINT32)arObject.size(), arCompressed))).empty());
+}
+
 TEST_F(PptExObjStgTest, CompressedObjectKeepsItsInflatedSize)
 {
     const std::vector<BYTE> arObject = MakeObject(100000);

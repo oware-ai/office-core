@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "ContinueFrt12.h"
 
 namespace XLS
@@ -55,7 +60,12 @@ BaseObjectPtr ContinueFrt12::clone()
 
 
 void ContinueFrt12::readFields(CFRecord& record)
-{		
+{
+	const size_t nHeader = 12;
+	if (record.getDataSize() <= nHeader) return;
+
+	rgb.assign(record.getData() + nHeader, record.getData() + record.getDataSize());
+	record.skipNunBytes(record.getDataSize() - record.getRdPtr());
 }
 
 void ContinueFrt12::writeFields(CFRecord& record)

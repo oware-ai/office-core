@@ -123,6 +123,13 @@ void XFProps::load(CFRecord& record)
 		{
 		}
 	}
+
+	if (arXFPropNumFmt.size() == 1 && arXFPropNumFmt[0]->xfPropType == 0x0029)
+	{
+		BIFF_WORD* number = dynamic_cast<BIFF_WORD*>(arXFPropNumFmt[0]->xfPropDataBlob.get());
+		if (number && record.getGlobalWorkbookInfo())
+			sNumFmtCode = record.getGlobalWorkbookInfo()->GetNumFormat(number->value().get_value_or(0));
+	}
 }
 
 void XFProps::save(CFRecord& record)
@@ -229,6 +236,8 @@ int XFProps::serialize(std::wostream & strm, bool dxf)
 						arXFPropNumFmt[i]->serialize(CP_XML_STREAM());
 					}
 				}
+				if (dxf && !sNumFmtCode.empty())
+					CP_XML_ATTR(L"formatCode", sNumFmtCode);
 			}
 		}
 		serialize_fill(strm);

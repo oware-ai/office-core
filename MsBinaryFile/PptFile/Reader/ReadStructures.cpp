@@ -150,11 +150,11 @@ void Read(POLE::Stream* pStream, PPT::CTextRuler& oRun)
         for (WORD i = 0; i < tabStopsCount; ++i)
         {
             WORD tabPos = StreamUtils::ReadWORD(pStream);
-            StreamUtils::ReadWORD(pStream);
+            WORD tabType = StreamUtils::ReadWORD(pStream);
 
             if ((tabPos & 0xff00) == 0xff00)
                 break;
-            oRun.tabsStops.push_back(std::pair<int, int>(tabPos * dScaleX, 0));
+            oRun.tabsStops.push_back(std::pair<int, int>(tabPos * dScaleX, tabType));
         }
     }
 
@@ -441,7 +441,10 @@ void CTextPFRunRecord::LoadFromStream(POLE::Stream* pStream, bool bIsIndentation
 
     if (charWrap_ || wordWrap_ || overflow_)
     {
-        m_oRun.wrapFlags = StreamUtils::ReadWORD(pStream);
+        const WORD wrapFlags = StreamUtils::ReadWORD(pStream);
+        if (charWrap_)	m_oRun.charWrap = (wrapFlags & 0x01) != 0;
+        if (wordWrap_)	m_oRun.wordWrap = (wrapFlags & 0x02) != 0;
+        if (overflow_)	m_oRun.overflow = (wrapFlags & 0x04) != 0;
     }
 
     if (textDirection_)
@@ -574,7 +577,16 @@ void ConvertPPTTextToEditorStructure(std::vector<CTextPFRunRecord>& oArrayPF, st
     int nCurrentCF = 0;
     int nOffsetCF = 0;
 
-    int nIndexLast = strText.length();
+    // The formatting covers one character more than the text, it is the end of the last paragraph.
+    // Without it an empty last paragraph would be lost
+    std::wstring text = strText;
+    size_t nCovered = 0;
+    for (const CTextPFRunRecord& run : oArrayPF)
+        nCovered += run.m_lCount;
+    if (nCovered > text.length())
+        text += L'\r';
+
+    int nIndexLast = text.length();
     int nIndexText = 0;
 
     for (int nIndexPF = 0; nIndexPF < nCountPFs; ++nIndexPF)
@@ -618,9 +630,9 @@ void ConvertPPTTextToEditorStructure(std::vector<CTextPFRunRecord>& oArrayPF, st
                     nCountAddTrue = nIndexLast - nIndexText;
                     if (nCountAddTrue < 0) nCountAddTrue = 0;
                 }
-                if (nCountAddTrue > 0)
+                if (nCountAddTrue > 0 || pPar->m_arSpans.empty()) // the formatting of an empty paragraph is kept too
                 {
-                    oSpan.m_strText = strText.substr(nIndexText, nCountAddTrue);
+                    oSpan.m_strText = nCountAddTrue > 0 ? text.substr(nIndexText, nCountAddTrue) : L"";
                     pPar->m_arSpans.push_back(oSpan);
                 }
 
@@ -634,9 +646,9 @@ void ConvertPPTTextToEditorStructure(std::vector<CTextPFRunRecord>& oArrayPF, st
                 PPT::CSpan oSpan;
                 oSpan.m_oRun = oArrayCF[nCurrentCF].m_oRun;
 
-                if (nCountAddTrue > 0)
+                if (nCountAddTrue > 0 || pPar->m_arSpans.empty()) // the formatting of an empty paragraph is kept too
                 {
-                    oSpan.m_strText = strText.substr(nIndexText, nCountAddTrue);
+                    oSpan.m_strText = nCountAddTrue > 0 ? text.substr(nIndexText, nCountAddTrue) : L"";
                     pPar->m_arSpans.push_back(oSpan);
                 }
                 nIndexText += nCountAdd;
@@ -650,9 +662,9 @@ void ConvertPPTTextToEditorStructure(std::vector<CTextPFRunRecord>& oArrayPF, st
                 PPT::CSpan oSpan;
                 oSpan.m_oRun = oArrayCF[nCurrentCF].m_oRun;
 
-                if (nCountAddTrue > 0)
+                if (nCountAddTrue > 0 || pPar->m_arSpans.empty()) // the formatting of an empty paragraph is kept too
                 {
-                    oSpan.m_strText = strText.substr(nIndexText, nCountAddTrue);
+                    oSpan.m_strText = nCountAddTrue > 0 ? text.substr(nIndexText, nCountAddTrue) : L"";
                     pPar->m_arSpans.push_back(oSpan);
                 }
 
@@ -885,6 +897,11 @@ void CMetaFileBuffer::SetData(BYTE *pCompress, LONG lCompressSize, LONG lUncompr
         ULONG lSize = lUncompressSize;
         m_pMetaFile = new BYTE[lUncompressSize];
         bool bRes = NSZip::Decompress(pCompress, (ULONG)lCompressSize, m_pMetaFile, lSize);
+        if (!bRes && NSZip::DecompressUnfinished(pCompress, (ULONG)lCompressSize, m_pMetaFile, (ULONG)lUncompressSize))
+        {
+            lSize = lUncompressSize;
+            bRes = true;
+        }
         if (bRes)
         {
             m_lMetaFileSize = (LONG)lSize;

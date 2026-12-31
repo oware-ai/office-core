@@ -33,52 +33,118 @@ set(_ooxml_test_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/activex_groupname.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_x14_second_formula.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/measures.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/filled_heap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_data_bar_priority.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/checkbox.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_pivot_field_without_items.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_typed_number_cells.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/richvalue.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_picture_in_cell.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_rules_for_all.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/damaged_parts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/kept_package.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_ole_properties.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_icon_filter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_kept_items.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rare_content.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_macro_sheet_formats.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_phonetic.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_cfvo_formula.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/conversion.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_import.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_time.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_password_data_length.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_vml_textbox_tracked_changes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_table_direction.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/editorbin_chartsheet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/editorbin_pivots.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_pivot_member_property_index.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/parameter_type.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_range_list_count.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_externsheet_count.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_array_constant_read.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/editorbin_source_file_type.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/editorbin_main_table_gap.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_lookups.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vsdx_without_windows_part.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_pivot_date_records.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pivot_show_data_as.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/odp_notes_master.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_x14_databar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/odt_style_growth.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xls_export.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_colour.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_sort_conditions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_default_row_height.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_mail_merge_json.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/shared_formulas.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/workbook_facts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_protected_ranges.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_protected_ranges_xlsx.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_mixed_protected_ranges.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_inline_text_cells.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_short_cells.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_protected_range_title.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_shape_size.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_external_cell_number.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_integer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_data_bar_extension.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/vml_colour_default.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_builtin_format.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_boolean.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vml_fill_relationship_id.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/vml_details.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/vml_wrap_polygon.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_workbook_protection.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_dde_links.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_workbook_flags.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_array_constant.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_x14_array_constants.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_external_names.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_external_formulas.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_hex_colour_alpha.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_style_init.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/page_size_clamp.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/docx_flat_missing_elements.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_picture_no_nvpr.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_text_in_wrappers.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_wrap_text.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rtf_formfield.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xlsb_data_validation_read.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xml_escaping.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xml_reader_input.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/xml_reader_encoding.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sheetdata_scanner.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_date_cells.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_custgeom_handles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/chart_defaults.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/kept_objects.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_lists_and_styles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_drawing_ext.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/document_properties.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_links.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_page_settings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_shape_defaults.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_symbols.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_equation_changes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_formats.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_charts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_excel_sheets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_word_formatting.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_word_settings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_presentations.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/old_word_shapes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/schema_order.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_chart_extensions.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_control_placement.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/docx_comment_text.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_kept_parts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pptx_modern_comments.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_threaded_comments.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xlsx_untyped_cell_text.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/x2t_exit_code.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/csv_export_currency.cpp
     ${CORE_ROOT_DIR}/X2tConverter/src/dylib/x2t.cpp
 )
 

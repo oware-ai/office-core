@@ -40,6 +40,8 @@
 
 //Generated code
 #include "ChartSerialize.h"
+#include "../../Common/SchemaOrder.h"
+#include "../../Common/KeptChartExt.h"
 #include "../../../DesktopEditor/common/StringExt.h"
 
 #include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_unions/SERIESFORMAT.h"
@@ -2183,7 +2185,8 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 		void CBaseAx::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
 			m_axId.toXML(L"c:axId", writer);
-			m_scaling->toXML(L"c:scaling", writer);
+			if (nullptr != m_scaling)
+				m_scaling->toXML(L"c:scaling", writer);
 			m_delete.toXML(L"c:delete", writer);
 			m_axPos.toXML(L"c:axPos", writer);
 
@@ -4052,6 +4055,7 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 			writer.WriteString(sNodeName);
 			writer.WriteString(L">");
 			
+			size_t nStart = writer.GetCurSize();
 			for (size_t i = 0; i < m_dLbl.size(); ++i)
 			{
 				CT_DLbl* pElem = m_dLbl[i];
@@ -4066,6 +4070,7 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 				ItemsChoiceType3 eType = *m_ItemsElementName0[i];
 				toXML(writer, false, eType, m_Items[i]);
 			}
+			OOX::SchemaOrder::SortWritten(L"c:dLbls", writer, nStart);
 			if (m_extLst.IsInit())
 			{
 				writer.WriteString(m_extLst->toXMLWithNS(L"c:"));
@@ -4527,6 +4532,45 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 				}
 			}
 		}
+		// Office reads the size of a label only from the extension c15:layout, c:layout has its position.
+		// Writes c:layout without the size and returns the extension
+		static std::wstring WriteLabelLayout(const CT_ManualLayout& oLayout, NSStringUtils::CStringBuilder& writer)
+		{
+			CT_ManualLayout oPosition, oSize;
+			oPosition.m_layoutTarget = oLayout.m_layoutTarget;
+			oPosition.m_xMode = oLayout.m_xMode;
+			oPosition.m_yMode = oLayout.m_yMode;
+			oPosition.m_x = oLayout.m_x;
+			oPosition.m_y = oLayout.m_y;
+			oSize.m_wMode = oLayout.m_wMode;
+			oSize.m_hMode = oLayout.m_hMode;
+			oSize.m_w = oLayout.m_w;
+			oSize.m_h = oLayout.m_h;
+
+			writer.WriteString(L"<c:layout>");
+			if (oLayout.m_x.IsInit() || oLayout.m_y.IsInit())
+				oPosition.toXML(L"c:manualLayout", writer);
+			writer.WriteString(L"</c:layout>");
+
+			NSStringUtils::CStringBuilder oSizeWriter;
+			oSizeWriter.WriteString(L"<c15:layout>");
+			oSize.toXML(L"c:manualLayout", oSizeWriter);
+			oSizeWriter.WriteString(L"</c15:layout>");
+			return oSizeWriter.GetData();
+		}
+		static std::wstring SetLabelSize(const std::wstring& sExtLst, const std::wstring& sSize)
+		{
+			const std::wstring sExt = L"<c:ext uri=\"{CE6537A1-D6FC-4f65-9D91-7224C49458BB}\" xmlns:c15=\"http://schemas.microsoft.com/office/drawing/2012/chart\">";
+			const size_t nUri = sExtLst.find(L"{CE6537A1-D6FC-4f65-9D91-7224C49458BB}");
+			const size_t nStart = std::wstring::npos == nUri ? nUri : sExtLst.rfind(L"<c:ext", nUri);
+			const size_t nEnd = std::wstring::npos == nStart ? nStart : OOX::SchemaOrder::FindEnd(sExtLst, nStart);
+			if (std::wstring::npos != nEnd)
+				return sExtLst.substr(0, nStart) + OOX::KeptChartExt::SetChild(sExtLst.substr(nStart, nEnd - nStart), L"c15:layout", sSize, true) + sExtLst.substr(nEnd);
+
+			const std::wstring sNew = sExt + sSize + L"</c:ext>";
+			const size_t nList = sExtLst.find(L"<c:extLst>");
+			return std::wstring::npos == nList ? L"<c:extLst>" + sNew + L"</c:extLst>" : std::wstring(sExtLst).insert(nList + 10, sNew);
+		}
 		void CT_DLbl::toXMLEntry(const std::wstring& sNodeNS, NSStringUtils::CStringBuilder& writer) const
 		{
 			if (m_idx.IsInit())
@@ -4539,11 +4583,20 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 					m_idx.toXML(sNodeNS + L":idx", writer);
 			}
 
+			std::wstring sSize;
+			size_t nStart = writer.GetCurSize();
 			for (size_t i = 0; i < m_Items.size(); ++i)
 			{
 				ItemsChoiceType4 eType = *m_ItemsElementName0[i];
+				const CT_Layout* pLayout = itemschoicetype4LAYOUT == eType && L"c" == sNodeNS ? static_cast<CT_Layout*>(m_Items[i]) : nullptr;
+				if (pLayout && pLayout->m_manualLayout && (pLayout->m_manualLayout->m_w.IsInit() || pLayout->m_manualLayout->m_h.IsInit()))
+				{
+					sSize = WriteLabelLayout(*pLayout->m_manualLayout, writer);
+					continue;
+				}
 				toXML(writer, false, eType, m_Items[i], sNodeNS);
 			}
+			OOX::SchemaOrder::SortWritten(L"c:dLbl", writer, nStart);
 			m_xForSave.toXML(sNodeNS + L":xForSave", writer);
 			m_showDataLabelsRange.toXML(sNodeNS + L":showDataLabelsRange", writer);
 			m_showLeaderLines.toXML(sNodeNS + L":showLeaderLines", writer);
@@ -4551,10 +4604,8 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 			if (m_leaderLines)
 				m_leaderLines->toXML(sNodeNS + L":leaderLines", writer);
 
-			if (m_extLst.IsInit())
-			{
-				writer.WriteString(m_extLst->toXMLWithNS(sNodeNS + L":"));
-			}
+			const std::wstring sExtLst = m_extLst.IsInit() ? m_extLst->toXMLWithNS(sNodeNS + L":") : L"";
+			writer.WriteString(sSize.empty() ? sExtLst : SetLabelSize(sExtLst, sSize));
 		}
 		std::wstring CT_DLbl::toXML() const
 		{
@@ -5944,7 +5995,8 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 					pElem->toXML(L"c:ser", writer);
 				}
 			}
-			m_bandFmts->toXML(L"c:bandFmts", writer);
+			if (nullptr != m_bandFmts)
+				m_bandFmts->toXML(L"c:bandFmts", writer);
 
 			for (size_t i = 0; i < m_axId.size(); ++i)
 			{
@@ -10691,7 +10743,7 @@ xmlns:c16r2=\"http://schemas.microsoft.com/office/drawing/2015/06/chart\"");
 
 			if (m_f.IsInit())
 			{
-				writer.WriteString(L"<c15:f>" + *m_f + L"</c15:f>");
+				writer.WriteString(L"<c15:f>" + XmlUtils::EncodeXmlString(*m_f) + L"</c15:f>");
 			}
 			if (m_dlblRangeCache.IsInit())
 			{

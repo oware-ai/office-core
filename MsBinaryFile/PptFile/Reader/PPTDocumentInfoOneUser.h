@@ -39,6 +39,7 @@
  */
 #pragma once
 
+#include "PresentationSettings.h"
 #include "ClassesAtom.h"
 #include "../Records/Animations/_includer.h"
 #include "../Enums/_includer.h"
@@ -54,6 +55,8 @@
 namespace PPT
 {
 class CPPTDocumentInfo;
+
+class CRecordDrawingContainer;
 
 class CPPTUserInfo : public CDocument
 {
@@ -102,11 +105,15 @@ public:
     CTextStyles m_oDefaultTextStyle;
 
     vector_string   m_PlaceholdersReplaceString[3]; //0-dates, 1 - headers, 2 - footers
+    vector_string   m_NotesPlaceholdersReplaceString[3]; // the same for the notes
+    int             m_nNotesFormatDate = 1;
+    int             m_nNotesDateFormat = 0;
 
     bool    m_bHasDate;
     bool    m_bHasSlideNumber;
     bool    m_bHasFooter;
     int     m_nFormatDate;
+    int     m_nDateFormat = 0; // of a current date
 
     int m_lIndexThisUser;
 
@@ -126,6 +133,9 @@ public:
     nullable<WORD>          m_wLanguage;	// user (editor) language
     bool                    m_bRtl;
     bool                    m_bShowComments;
+    PresentationSettings    m_oSettings;
+
+    static void LoadConnectors(CRecordDrawingContainer* pDrawing, const std::vector<CElementPtr>& arElements);
 
     int                         m_current_level;
     std::vector<CElementPtr>*   m_current_elements;
@@ -156,6 +166,12 @@ public:
     void LoadNoMainMaster	(_UINT32 dwMasterID);
     void LoadMainMaster		(_UINT32 dwMasterID, bool alwaysLoad);
 
+    // The parts of a newer PowerPoint next to the old records, used only while they still match the old records
+    void LoadRoundTripTheme(CRecordSlide* pMaster, CTheme* pTheme, const NSCommon::nullable_base<CTextStyles>* pStyles);
+    bool HasStoredLayouts(_UINT32 dwMasterID);
+    static std::wstring GetRoundTripClrMap(CRecordSlide* pRecordSlide, CTheme* pTheme);
+    void LoadRoundTripLayout(CRecordSlide* pMaster, CTheme* pTheme, CLayout* pLayout);
+
     void LoadMaster(_typeMaster type, CRecordSlide* pMaster, CSlideInfo *& pMasterWrapper, CThemePtr & pTheme);
 
     void LoadSlideFromPrevUsers			(_UINT32 dwSlideID);
@@ -172,7 +188,7 @@ public:
 
     void LoadAutoNumbering(CRecordGroupShapeContainer* pGroupContainer, CTheme* pTheme);
     void LoadBulletBlip(CShapeElement* pShape);
-    void LoadAutoNumBullet(CShapeElement* pShape, int slideID);
+    void LoadAutoNumBullet(CShapeElement* pShape, int slideID, const CSlideInfo* pSlideWrapper);
     void CreateDefaultStyle(CTextStyles& pStyle, CTheme* pTheme);
     void CorrectColorScheme(std::vector<CColor>& oScheme);
 

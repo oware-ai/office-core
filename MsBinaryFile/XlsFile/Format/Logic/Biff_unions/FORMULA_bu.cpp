@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FORMULA.h"
 #include "../Biff_records/Uncalced.h"
 #include "../Biff_records/Formula.h"
@@ -222,6 +227,7 @@ int FORMULA::serialize(std::wostream & stream)
 		CP_XML_NODE(L"c")
 		{
 			CP_XML_ATTR(L"r", ref);
+			if (m_global_info->ShowsPhonetic(formula->cell.getLocation())) CP_XML_ATTR(L"ph", true);
 
 			if (formula)
 			{
@@ -237,39 +243,57 @@ int FORMULA::serialize(std::wostream & stream)
 				}
 			}
 
-			CP_XML_NODE(L"f")
-			{			
-				if (formula)
+			if (formula)
+			{
+				formula_str		= formula->formula.getAssembledFormula();
+				formula_cash	= formula->val.getValue();
+			}
+			if (shared)
+				formula_str = shared->formula.getAssembledFormula();
+			if (array_)
+				formula_str = array_->formula.getAssembledFormula();
+
+			const bool isShared = shared || (formula && formula->fShrFmla && m_sharedIndex >= 0);
+
+			// Only the first cell of an array or a data table has the formula
+			if (isShared || table || !formula_str.empty())
+			{
+				CP_XML_NODE(L"f")
 				{
-					formula_str		= formula->formula.getAssembledFormula();
-					formula_cash	= formula->val.getValue();
-				}
-				if ((shared) || ((formula) && (formula->fShrFmla && m_sharedIndex >= 0)))
-				{
-					if (shared)
+					if (isShared)
 					{
-						formula_str = shared->formula.getAssembledFormula();
+						if (shared)
+							CP_XML_ATTR(L"ref", shared->ref_.toString());
 
-						CP_XML_ATTR(L"ref", shared->ref_.toString());	
+						CP_XML_ATTR(L"t", L"shared");
+						CP_XML_ATTR(L"si", m_sharedIndex);
 					}
-					CP_XML_ATTR(L"t", L"shared");	
-					CP_XML_ATTR(L"si", m_sharedIndex);	
-				}		
-				if (array_)
-				{
-					CP_XML_ATTR(L"ref", array_->ref_.toString());
+					if (array_)
+					{
+						CP_XML_ATTR(L"ref", array_->ref_.toString());
+						CP_XML_ATTR(L"t", L"array");
 
-					CP_XML_ATTR(L"t", L"array");
-					CP_XML_ATTR(L"ca", L"true");
-					
-					if (array_->fAlwaysCalc) CP_XML_ATTR(L"aca", L"true");
-					
-					formula_str = array_->formula.getAssembledFormula();
-				}
+						if (array_->fAlwaysCalc) CP_XML_ATTR(L"aca", L"true");
+					}
+					if (table)
+					{
+						CP_XML_ATTR(L"ref", table->ref_.toString());
+						CP_XML_ATTR(L"t", L"dataTable");
 
-				if (!formula_str.empty())
-				{
-					CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula_str);
+						if (table->fTbl2)		CP_XML_ATTR(L"dt2D", L"1");
+						if (table->fRw)			CP_XML_ATTR(L"dtr", L"1");
+						if (table->fDeleted1)	CP_XML_ATTR(L"del1", L"1");
+						if (table->fDeleted2)	CP_XML_ATTR(L"del2", L"1");
+						if (table->fAlwaysCalc)	CP_XML_ATTR(L"aca", L"true");
+
+						CP_XML_ATTR(L"r1", table->r1);
+						if (table->fTbl2)		CP_XML_ATTR(L"r2", table->r2);
+					}
+					if (formula && formula->fAlwaysCalc)
+						CP_XML_ATTR(L"ca", L"true");
+
+					if (!table)
+						CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula_str);
 				}
 			}
 
@@ -286,6 +310,8 @@ int FORMULA::serialize(std::wostream & stream)
 			{
 				CP_XML_NODE(L"v")
 				{
+					if (!formula_cash.empty() && (iswspace(formula_cash.front()) || iswspace(formula_cash.back())))
+						CP_XML_ATTR(L"xml:space", L"preserve");
 					CP_XML_STREAM() << XmlUtils::EncodeXmlString(formula_cash, true);
 				}
 			}

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../Common/Base/FormatUtils.h"
@@ -60,7 +65,9 @@ namespace DocFileFormat
 		DateAndTime( _UINT32 val );
 		DateAndTime( unsigned char* bytes, int size );
 		DateAndTime& operator=(const DateAndTime& oSrc);
-		std::wstring getString();
+		std::wstring getString() const;
+		/// false if no date was stored
+		bool isSet() const { return month > 0 && day > 0; }
 
       private:
 		void setDefaultValues();

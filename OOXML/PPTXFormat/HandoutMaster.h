@@ -32,10 +32,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 #include "FileTypes.h"
 
 #include "Logic/ClrMap.h"
@@ -62,6 +68,8 @@ namespace PPTX
 
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
+
+		CKeptParts kept;
 
 		virtual void toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
 		virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;

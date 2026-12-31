@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecord.h"
@@ -61,6 +66,7 @@ public:
 
 	_UINT16		id = 0;
 	BaseObjectPtr	m_LineFormat;
+	std::vector<BaseObjectPtr>	m_arShapeProps;	// of the chart group
 
 //-----------------------------
 

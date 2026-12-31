@@ -110,7 +110,8 @@ namespace OOX
 			CCellXLSB();
 			void Clean();
 			void fromXML(XmlUtils::CXmlLiteReader& oReader);
-			void toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream);
+			// bDate1904: the workbook counts dates from 1904 (workbookPr/@date1904)
+			void toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream, bool bDate1904 = false);
 			// One attribute of <c>, as ReadAttributes applies it (sName is the qualified name).
 			void ReadAttribute(const char* sName, const char* sValue);
 
@@ -147,6 +148,7 @@ namespace OOX
 			_UINT32 m_nS;
 			SimpleTypes::COnOff m_oCustomFormat;
 			double m_dHt;
+			double m_dDyDescent = 0;
 			SimpleTypes::COnOff m_oHidden;
 			SimpleTypes::COnOff m_oCustomHeight;
 			BYTE m_nOutlineLevel;
@@ -257,7 +259,9 @@ namespace OOX
 
 			void fromXLSB (NSBinPptxRW::CBinaryFileReader& oStream, _UINT16 nType, _UINT32 nRow);
             void fromBin(XLS::BaseObjectPtr& obj);
-            bool fromBin(XLS::StreamCacheReaderPtr& reader);
+            // nNextCol: in, the column of a BrtShort* cell record, which has none; out, the column after this record's column
+            // (unchanged when the record is too short for its column; at most 16384, may be negative after a damaged column)
+            bool fromBin(XLS::StreamCacheReaderPtr& reader, _INT64& nNextCol);
 			XLS::BaseObjectPtr toBin(sharedFormula &sharedFormulas);
 			void toXLS(XLS::BaseObjectPtr cellPtr);
             void toBin(XLS::StreamCacheWriterPtr& writer);
@@ -280,7 +284,7 @@ namespace OOX
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
             void ReadAttributes(XLS::BaseObjectPtr& obj);
             void ReadTableBinPart(XLS::StreamCacheReaderPtr& reader);
-            void ReadCellInfo(XLS::CFRecordPtr& record);
+            bool ReadCellInfo(XLS::CFRecordPtr& record, _INT64& nCol, bool bColumn = true);
             void WriteCellInfo(XLS::CFRecordPtr& record);
             void ReadValue(XLS::CFRecordPtr& record, XLS::CFRecordType::TypeId typeId);
             void ReadComment(XmlUtils::CXmlLiteReader& oReader, CCommentItem* pComment);

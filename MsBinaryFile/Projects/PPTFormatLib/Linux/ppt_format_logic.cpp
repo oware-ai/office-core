@@ -33,15 +33,26 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "../../../PptFile/Enums/RecordType.cpp"
 #include "../../../PptFile/Reader/ReadStructures.cpp"
 #include "../../../PptFile/Reader/RoundTripExtractor.cpp"
+#include "../../../PptFile/Reader/RoundTripPart.cpp"
+#include "../../../PptFile/Reader/PresentationSettings.cpp"
 #include "../../../PptFile/Reader/PPTDocumentInfoOneUser.cpp"
 #include "../../../PptFile/Reader/Records.cpp"
 #include "../../../PptFile/Reader/PPTFileReader.cpp"
 #include "../../../PptFile/Reader/SlidePersist.cpp"
 #include "../../../PptFile/PPTXWriter/Converter.cpp"
 #include "../../../PptFile/PPTXWriter/ShapeWriter.cpp"
+#include "../../../PptFile/PPTXWriter/DiagramWriter.cpp"
+#include "../../../PptFile/PPTXWriter/ModernPackage.cpp"
+#include "../../../PptFile/PPTXWriter/ModernPicture.cpp"
+#include "../../../PptFile/PPTXWriter/ModernShape.cpp"
 #include "../../../PptFile/PPTXWriter/TableWriter.cpp"
 #include "../../../PptFile/PPTXWriter/TxBodyConverter.cpp"
 #include "../../../PptFile/PPTXWriter/StylesWriter.cpp"

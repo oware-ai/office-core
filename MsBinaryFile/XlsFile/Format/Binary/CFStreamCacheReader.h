@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "CFRecordType.h"
@@ -103,7 +108,9 @@ public:
 	virtual bool isEOF();
 private:
 	virtual const size_t readFromStream(const size_t num_of_records_min_necessary);
+	CFRecordPtr readRecord();
 	CFStreamPtr stream_;
+	bool unwrap_ = false;
 };
 
 class FileStreamCacheReader : public StreamCacheReader

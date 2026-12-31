@@ -63,6 +63,7 @@ namespace DocFileFormat
 		fPrev		= FormatUtils::BitmaskToBool( flag, 0x10 );
 		fPrevSpace	= FormatUtils::BitmaskToBool( flag, 0x20 );
 		fWord6		= FormatUtils::BitmaskToBool( flag, 0x40 );
+		fTentative	= FormatUtils::BitmaskToBool( flag, 0x80 );
 
 		for ( int i = 0; i < 9; i++ )
 		{

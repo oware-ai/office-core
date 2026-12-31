@@ -39,6 +39,7 @@
  */
 #include "AlternateContent.h"
 #include "Run.h"
+#include "../../PPTXFormat/KeptObject.h"
 
 namespace OOX
 {
@@ -85,6 +86,12 @@ namespace OOX
 				if ( L"mc:Choice" == sName )
 				{
 					ReadAttributes(oReader, m_oChoiceRequires);
+
+					if (m_oChoiceRequires.IsInit() && PPTX::CKeptObject::IsKept(*m_oChoiceRequires))
+					{
+						m_sKeptChoice = oReader.GetOuterXml(); // Moves to the end of the element
+						continue;
+					}
 
 					CRun altRun;
 					altRun = oReader;

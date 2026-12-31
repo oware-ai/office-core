@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "VirtualStreamReader.h"
@@ -42,14 +47,15 @@ namespace DocFileFormat
   class BookmarkFirst: public ByteStructure
   {
   public:
-	  _UINT32 id = 0;
+	  _UINT16 id = 0; // index of the end in the plex with the ends
 	  unsigned char itcFirst = 0;
 	  bool fPub = false;
 	  unsigned char itcLim = 0;
 	  bool fNative = false;
 	  bool fCol = false;
 
-	  static const int STRUCTURE_SIZE = 6;
+	  // 4 bytes, or 6 with the depth. There are as many ends as starts. lcbStarts, lcbEnds: of the plexes
+	  static int GetSize(unsigned int lcbStarts, unsigned int lcbEnds);
 
 	  BookmarkFirst();
 	  virtual ~BookmarkFirst();

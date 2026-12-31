@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "GLOBALS.h"
 
 #include "../Biff_records/DefColWidth.h"
@@ -44,6 +49,8 @@
 #include "../Biff_records/CalcIter.h"
 #include "../Biff_records/CalcDelta.h"
 #include "../Biff_records/CalcSaveRecalc.h"
+#include "../Biff_records/HCenter.h"
+#include "../Biff_records/VCenter.h"
 #include "../Biff_records/PrintRowCol.h"
 #include "../Biff_records/PrintGrid.h"
 #include "../Biff_records/GridSet.h"
@@ -55,6 +62,8 @@
 #include "../Biff_records/HorizontalPageBreaks.h"
 #include "../Biff_records/VerticalPageBreaks.h"
 #include "../Biff_records/Country.h"
+#include "PAGESETUP.h"
+#include "../../Auxiliary/HelpFunc.h"
 
 namespace XLS
 {
@@ -93,7 +102,14 @@ const bool GLOBALS::loadContent(BinProcessor& proc)
 					elements_.pop_back();
 				}
 			}break;
-			case rt_CalcCount:		proc.optional<CalcCount>();			break;
+			case rt_CalcCount:
+			{
+				if (proc.optional<CalcCount>())
+				{
+					m_CalcCount = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
 			case rt_CalcRefMode:
 			{
 				if (proc.optional<CalcRefMode>())
@@ -102,12 +118,54 @@ const bool GLOBALS::loadContent(BinProcessor& proc)
 					elements_.pop_back();
 				}
 			}break;
-			case rt_CalcIter:		proc.optional<CalcIter>();			break;
-			case rt_CalcDelta:		proc.optional<CalcDelta>();			break;
-			case rt_CalcSaveRecalc:	proc.optional<CalcSaveRecalc>();	break;
-			case rt_PrintRowCol:	proc.optional<PrintRowCol>();		break;
-			case rt_PrintGrid:		proc.optional<PrintGrid>();			break;
-			case rt_GridSet:		proc.optional<GridSet>();			break;
+			case rt_CalcIter:
+			{
+				if (proc.optional<CalcIter>())
+				{
+					m_CalcIter = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_CalcDelta:
+			{
+				if (proc.optional<CalcDelta>())
+				{
+					m_CalcDelta = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_CalcSaveRecalc:
+			{
+				if (proc.optional<CalcSaveRecalc>())
+				{
+					m_CalcSaveRecalc = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_PrintRowCol:
+			{
+				if (proc.optional<PrintRowCol>())
+				{
+					m_PrintRowCol = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_PrintGrid:
+			{
+				if (proc.optional<PrintGrid>())
+				{
+					m_PrintGrid = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_GridSet:
+			{
+				if (proc.optional<GridSet>())
+				{
+					m_GridSet = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
 			case rt_Sync:			proc.optional<Sync>();				break;
 			case rt_LPr:			proc.optional<LPr>();				break;
 			case rt_Guts:
@@ -204,14 +262,65 @@ const bool GLOBALS::saveContent(BinProcessor& proc)
 }
 int GLOBALS::serialize_calcPr(std::wostream & stream)
 {
-	if (!m_CalcMode) return 0;
+	CalcMode		*mode		= dynamic_cast<CalcMode*>(m_CalcMode.get());
+	CalcRefMode		*refs		= dynamic_cast<CalcRefMode*>(m_CalcRefMode.get());
+	CalcIter		*iterate	= dynamic_cast<CalcIter*>(m_CalcIter.get());
+	CalcCount		*count		= dynamic_cast<CalcCount*>(m_CalcCount.get());
+	CalcDelta		*delta		= dynamic_cast<CalcDelta*>(m_CalcDelta.get());
+	CalcSaveRecalc	*on_save	= dynamic_cast<CalcSaveRecalc*>(m_CalcSaveRecalc.get());
+
+	if (!mode) return 0;
 
 	CP_XML_WRITER(stream)
 	{
-		CP_XML_NODE(L"sheetCalcPr")
+		CP_XML_NODE(L"calcPr")
 		{
-			XLS::CalcMode *calcMode = dynamic_cast<XLS::CalcMode *>(m_CalcMode.get());
-			CP_XML_ATTR(L"fullCalcOnLoad", calcMode->nAutoRecalc > 0 ? 1 : 0);
+			if (global_info_ && global_info_->nCalcId > 0)
+				CP_XML_ATTR(L"calcId", global_info_->nCalcId);
+
+			if (mode->nAutoRecalc == 0)			CP_XML_ATTR(L"calcMode", L"manual");
+			else if (mode->nAutoRecalc != 1)	CP_XML_ATTR(L"calcMode", L"autoNoTable");
+
+			if (refs && !((bool)refs->fRef))					CP_XML_ATTR(L"refMode", L"R1C1");
+			if (iterate && (bool)iterate->vfIter)			CP_XML_ATTR(L"iterate", 1);
+			if (count && count->cIter != 100)					CP_XML_ATTR(L"iterateCount", count->cIter);
+			if (delta && delta->numDelta.data.value != 0.001)	CP_XML_ATTR(L"iterateDelta", STR::double2short(delta->numDelta.data.value));
+			if (global_info_ && !global_info_->bFullPrecision)	CP_XML_ATTR(L"fullPrecision", 0);
+			if (global_info_ && global_info_->bUncalced)		CP_XML_ATTR(L"calcCompleted", 0);
+			if (on_save && !((bool)on_save->fSaveRecalc))	CP_XML_ATTR(L"calcOnSave", 0);
+			if (global_info_ && !global_info_->bConcurrentCalc)	CP_XML_ATTR(L"concurrentCalc", 0);
+			if (global_info_ && global_info_->nCalcThreads > 0)	CP_XML_ATTR(L"concurrentManualCount", global_info_->nCalcThreads);
+			if (global_info_ && global_info_->bForceFullCalc)	CP_XML_ATTR(L"forceFullCalc", 1);
+		}
+	}
+	return 0;
+}
+int GLOBALS::serialize_print(std::wostream & stream, BaseObjectPtr page_setup)
+{
+	PAGESETUP	*page		= dynamic_cast<PAGESETUP*>(page_setup.get());
+	PrintRowCol	*headings	= dynamic_cast<PrintRowCol*>(m_PrintRowCol.get());
+	PrintGrid	*grid		= dynamic_cast<PrintGrid*>(m_PrintGrid.get());
+	GridSet		*grid_set	= dynamic_cast<GridSet*>(m_GridSet.get());
+	HCenter		*hcenter	= page ? dynamic_cast<HCenter*>(page->m_HCenter.get()) : NULL;
+	VCenter		*vcenter	= page ? dynamic_cast<VCenter*>(page->m_VCenter.get()) : NULL;
+
+	const bool print_headings	= headings && (bool)headings->printRwCol;
+	const bool print_grid		= grid && grid->fPrintGrid;
+	const bool no_grid_set		= grid_set && !grid_set->fGridSet;
+	const bool horizontal		= hcenter && (bool)hcenter->hcenter;
+	const bool vertical			= vcenter && (bool)vcenter->vcenter;
+
+	if (!print_headings && !print_grid && !no_grid_set && !horizontal && !vertical) return 0;
+
+	CP_XML_WRITER(stream)
+	{
+		CP_XML_NODE(L"printOptions")
+		{
+			if (horizontal)		CP_XML_ATTR(L"horizontalCentered", 1);
+			if (vertical)		CP_XML_ATTR(L"verticalCentered", 1);
+			if (print_headings)	CP_XML_ATTR(L"headings", 1);
+			if (print_grid)		CP_XML_ATTR(L"gridLines", 1);
+			if (no_grid_set)	CP_XML_ATTR(L"gridLinesSet", 0);
 		}
 	}
 	return 0;
@@ -228,14 +337,8 @@ int GLOBALS::serialize_formatPr(std::wostream & stream)
 				if (def_row)
 				{
 					CP_XML_ATTR(L"defaultRowHeight", def_row->miyRw / 20.);
-					if(!def_row->fDyZero)
-					{
-						CP_XML_ATTR(L"customHeight", true);
-					}
-					else 
-					{
-						CP_XML_ATTR(L"zeroHeight", true);
-					}
+					if (def_row->fUnsynced)	CP_XML_ATTR(L"customHeight", true);
+					if (def_row->fDyZero)	CP_XML_ATTR(L"zeroHeight", true);
 					if (def_row->fExAsc)	CP_XML_ATTR(L"thickTop", true);
 					if (def_row->fExDsc)	CP_XML_ATTR(L"thickBottom", true);
 				}

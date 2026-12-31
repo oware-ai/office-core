@@ -96,6 +96,12 @@
     <ClInclude Include="..\..\..\PptFile\Reader\RoundTripExtractor.h">
       <Filter>Reader</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\Reader\RoundTripPart.h">
+      <Filter>Reader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\Reader\PresentationSettings.h">
+      <Filter>Reader</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\Reader\SlideInfo.h">
       <Filter>Reader</Filter>
     </ClInclude>
@@ -717,6 +723,21 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPackage.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPicture.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\TitleCase.h">
+      <Filter>OOXWriter</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h">
       <Filter>OOXWriter</Filter>
     </ClInclude>
@@ -798,6 +819,12 @@
     <ClCompile Include="..\..\..\PptFile\Reader\RoundTripExtractor.cpp">
       <Filter>Reader</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\Reader\RoundTripPart.cpp">
+      <Filter>Reader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\Reader\PresentationSettings.cpp">
+      <Filter>Reader</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\PptFile\Reader\SlidePersist.cpp">
       <Filter>Reader</Filter>
     </ClCompile>
@@ -820,6 +847,18 @@
       <Filter>OOXElements</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPackage.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPicture.cpp">
+      <Filter>OOXWriter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernShape.cpp">
       <Filter>OOXWriter</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TableWriter.cpp">

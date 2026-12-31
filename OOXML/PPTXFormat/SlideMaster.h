@@ -32,12 +32,18 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #ifndef PPTX_SLIDES_SLIDEMASTER_INCLUDE_H_
 #define PPTX_SLIDES_SLIDEMASTER_INCLUDE_H_
 
 #include "WrapperFile.h"
 #include "FileContainer.h"
+#include "KeptParts.h"
 
 #include "Logic/ClrMap.h"
 #include "Logic/CSld.h"
@@ -75,6 +81,8 @@ namespace PPTX
 
 		virtual const OOX::CPath DefaultDirectory() const;
 		virtual const OOX::CPath DefaultFileName() const;
+
+		CKeptParts kept;
 
 		void GetLevelUp(WrapperWritingElement* pElem);
 

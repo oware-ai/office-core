@@ -41,6 +41,8 @@
 #include "RevisionData.h"
 #include "../../DesktopEditor/common/Types.h"
 
+#include <algorithm>
+
 namespace DocFileFormat
 {
 	RevisionData::~RevisionData()
@@ -56,42 +58,49 @@ namespace DocFileFormat
 
 	RevisionData::RevisionData( CharacterPropertyExceptions* chpx ) : Dttm(), Isbt(0), Type(NoRevision), Changes(nullptr), RsidDel(0), RsidProp(0), Rsid(0)
 	{
+		Changes = new std::vector<SinglePropertyModifier>();
+
 		if (!chpx) return;
 		if (!chpx->grpprl)
 			return;
 
-		bool collectRevisionData = true;
-		
-		Changes = new std::vector<SinglePropertyModifier>();
+		const auto isSet = [](const SinglePropertyModifier& sprm) { return sprm.argumentsSize > 0 && sprm.Arguments[0] != 0; };
+
+		bool inserted = false, deleted = false;
+		RevisionMark deletedMark;
 
 		for ( std::vector<SinglePropertyModifier>::iterator iter = chpx->grpprl->begin(); iter != chpx->grpprl->end(); iter++ )
 		{
-			switch ( iter->OpCode)
+			switch ( (int)iter->OpCode )
 			{
-				case sprmCPropRMark2:
-				{
-					collectRevisionData = false;
-					this->Isbt = FormatUtils::BytesToInt16( iter->Arguments, 1, iter->argumentsSize );
-					this->Dttm = DateAndTime( ( iter->Arguments + 3 ), 4 );
-				}break;		
+				case sprmOldCFRMark:
 				case sprmCFRMark:
 				{
-					collectRevisionData = false;
+					inserted = isSet( *iter );
 				}break;
-				case sprmCIbstRMark:
-				case sprmCIbstRMarkDel:
-				{
-					this->Isbt = FormatUtils::BytesToInt16(iter->Arguments, 0, iter->argumentsSize);
-				}break;		
-				case sprmCDttmRMark:
-				case sprmCDttmRMarkDel:
-				{
-					this->Dttm = DateAndTime(iter->Arguments, 4);
-				}break;	
+				case sprmOldCFStrikeRM:
 				case sprmCFRMarkDel:
 				{
-					this->Type = Deleted;
-				}break;	
+					deleted = isSet( *iter );
+				}break;
+				case sprmOldCIbstRMark:
+				case sprmCIbstRMark:
+				{
+					InsertedMark.Isbt = FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize );
+				}break;
+				case sprmCIbstRMarkDel:
+				{
+					deletedMark.Isbt = FormatUtils::BytesToInt16( iter->Arguments, 0, iter->argumentsSize );
+				}break;
+				case sprmOldCDttmRMark:
+				case sprmCDttmRMark:
+				{
+					InsertedMark.Dttm = DateAndTime( iter->Arguments, 4 );
+				}break;
+				case sprmCDttmRMarkDel:
+				{
+					deletedMark.Dttm = DateAndTime( iter->Arguments, 4 );
+				}break;
 				case sprmCRsidProp:
 				{
 					this->RsidProp = FormatUtils::BytesToInt32( iter->Arguments, 0, iter->argumentsSize );
@@ -103,38 +112,70 @@ namespace DocFileFormat
 				case sprmCRsidRMDel:
 				{
 					this->RsidDel = FormatUtils::BytesToInt32( iter->Arguments, 0, iter->argumentsSize );
-				}break;				
+				}break;
 				default:
 					break;
 			}
-
-			//put the sprm on the revision stack
-			if ( collectRevisionData )
-			{
-				this->Changes->push_back( *iter );
-			}
 		}
 
-		//type
-		if ( this->Type != Deleted )
+		std::vector<SinglePropertyModifier> later;
+		IsChanged = Split( *chpx->grpprl, *Changes, later, ChangedMark );
+
+		if ( deleted )
 		{
-			if ( collectRevisionData )
-			{
-				//no mark was found, so this CHPX doesn't contain revision data
-				this->Type = NoRevision;
-			}
-			else
-			{
-				if ( this->Changes->size() > 0 )
-				{
-					this->Type = Changed;
-				}
-				else
-				{
-					this->Type = Inserted;
-					this->Changes->clear();
-				}
-			}
+			// Word 6 and 95 have one author for both
+			const bool hasOwnMark = chpx->grpprl->end() != std::find_if( chpx->grpprl->begin(), chpx->grpprl->end(), []( const SinglePropertyModifier& sprm ) { return sprm.OpCode == sprmCIbstRMarkDel; } );
+			const RevisionMark& mark = hasOwnMark ? deletedMark : InsertedMark;
+
+			Type = Deleted;
+			Isbt = mark.Isbt;
+			Dttm = mark.Dttm;
+			WasInserted = inserted;
 		}
+		else if ( inserted )
+		{
+			Type = Inserted;
+			Isbt = InsertedMark.Isbt;
+			Dttm = InsertedMark.Dttm;
+		}
+		else if ( IsChanged )
+		{
+			Type = Changed;
+			Isbt = ChangedMark.Isbt;
+			Dttm = ChangedMark.Dttm;
+		}
+	}
+
+	bool RevisionData::Split( const std::vector<SinglePropertyModifier>& properties, std::vector<SinglePropertyModifier>& before, std::vector<SinglePropertyModifier>& after, RevisionMark& mark )
+	{
+		const auto isMark = []( const SinglePropertyModifier& sprm )
+		{
+			switch ( (int)sprm.OpCode )
+			{
+			case sprmCPropRMark1:
+			case sprmCPropRMark2:
+			case sprmPPropRMark:
+			case sprmPPropRMark90:
+			case sprmSPropRMark1:
+			case sprmSPropRMark2:
+			case sprmTPropRMark:
+				return sprm.argumentsSize >= 7;
+			default:
+				return false;
+			}
+		};
+		before.clear();
+		after.clear();
+
+		std::vector<SinglePropertyModifier>::const_reverse_iterator found = std::find_if( properties.rbegin(), properties.rend(), isMark );
+		if ( found == properties.rend() || found->Arguments[0] == 0 ) return false;
+
+		mark.Isbt = FormatUtils::BytesToInt16( found->Arguments, 1, found->argumentsSize );
+		mark.Dttm = DateAndTime( found->Arguments + 3, 4 );
+
+		before.assign( properties.begin(), found.base() - 1 );
+		after.assign( found.base(), properties.end() );
+		before.erase( std::remove_if( before.begin(), before.end(), isMark ), before.end() );
+		return true;
 	}
 }

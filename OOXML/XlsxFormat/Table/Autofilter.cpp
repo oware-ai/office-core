@@ -38,6 +38,8 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <algorithm>
+
 #include "Autofilter.h"
 
 #include "../../XlsbFormat/Biff12_unions/SORTSTATE.h"
@@ -81,6 +83,78 @@ namespace OOX
 {
 	namespace Spreadsheet
 	{
+			namespace
+			{
+				// Filters that Excel 2007 can't read are in the choice of mc:AlternateContent ([MS-XLSX] 2.2.4.5)
+				const wchar_t* const c_sAlternateContent = L"AlternateContent";
+				const size_t c_nMaxFilterValue = 255;
+
+				// read: true if it knows the element. The fallback only counts if there is nothing to read in the choice
+				template<typename TRead>
+				void ReadAlternateContent(XmlUtils::CXmlLiteReader& oReader, TRead read)
+				{
+					if ( oReader.IsEmptyNode() )
+						return;
+
+					bool bFound = false;
+					const int nCurDepth = oReader.GetDepth();
+					while( oReader.ReadNextSiblingNode( nCurDepth ) )
+					{
+						const std::wstring sBranch = XmlUtils::GetNameNoNS(oReader.GetName());
+						if ( bFound || oReader.IsEmptyNode() || (L"Choice" != sBranch && L"Fallback" != sBranch) )
+							continue;
+
+						const int nBranchDepth = oReader.GetDepth();
+						while( oReader.ReadNextSiblingNode( nBranchDepth ) )
+							bFound = read(XmlUtils::GetNameNoNS(oReader.GetName())) || bFound;
+					}
+				}
+				template<typename TWrite>
+				void WriteAlternateContent(NSStringUtils::CStringBuilder& writer, TWrite write)
+				{
+					writer.WriteString(L"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">"
+									   L"<mc:Choice Requires=\"x14\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\">");
+					write();
+					writer.WriteString(L"</mc:Choice><mc:Fallback/></mc:AlternateContent>");
+				}
+			}
+
+			namespace
+			{
+				const wchar_t* const c_sX14 = L"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+
+				// The reader is at the extension list. fRead gets the name and the uri of what is in the extensions
+				template<class TRead> void ReadExtensions(XmlUtils::CXmlLiteReader& oReader, TRead fRead)
+				{
+					if (oReader.IsEmptyNode())
+						return;
+					const int nListDepth = oReader.GetDepth();
+					while (oReader.ReadNextSiblingNode(nListDepth))
+					{
+						std::wstring sUri;
+						for (bool bNext = oReader.MoveToFirstAttribute(); bNext; bNext = oReader.MoveToNextAttribute())
+						{
+							if (L"uri" == oReader.GetName())
+								sUri = oReader.GetText();
+						}
+						oReader.MoveToElement();
+						if (sUri.empty() || oReader.IsEmptyNode())
+							continue;
+						const int nDepth = oReader.GetDepth();
+						while (oReader.ReadNextSiblingNode(nDepth))
+							fRead(XmlUtils::GetNameNoNS(oReader.GetName()), sUri);
+					}
+				}
+				template<class TWrite> void WriteExtension(NSStringUtils::CStringBuilder& writer, const std::wstring& sPrefix, const std::wstring& sUri, TWrite fWrite)
+				{
+					writer.WriteString(L"<" + sPrefix + L"extLst><" + sPrefix + L"ext uri=\"");
+					writer.WriteEncodeXmlString(sUri);
+					writer.WriteString(std::wstring(L"\" xmlns:x14=\"") + c_sX14 + L"\">");
+					fWrite();
+					writer.WriteString(L"</" + sPrefix + L"ext></" + sPrefix + L"extLst>");
+				}
+			}
+
 			CSortCondition::CSortCondition()
 			{
 			}
@@ -100,14 +174,17 @@ namespace OOX
 			}
 			void CSortCondition::toXMLWithNS(NSStringUtils::CStringBuilder& writer, const std::wstring &node_ns, const std::wstring &node_name, const std::wstring & /*child_ns*/) const
 			{
-				if(m_oDescending.IsInit() || m_oRef.IsInit() || m_oSortBy.IsInit() || m_oDxfId.IsInit())
+				if(m_oDescending.IsInit() || m_oRef.IsInit() || m_oSortBy.IsInit() || m_oDxfId.IsInit() || m_oCustomList.IsInit() || m_oIconSet.IsInit())
 				{
 					writer.StartNodeWithNS(node_ns, node_name);
 					writer.StartAttributes();
 					WritingStringNullableAttrString(L"sortBy", m_oSortBy, m_oSortBy->ToString());
 					WritingStringNullableAttrBool(L"descending", m_oDescending);
 					WritingStringNullableAttrEncodeXmlString(L"ref", m_oRef, m_oRef->ToString());
+					WritingStringNullableAttrEncodeXmlString(L"customList", m_oCustomList, *m_oCustomList);
 					WritingStringNullableAttrInt(L"dxfId", m_oDxfId, m_oDxfId->GetValue());
+					WritingStringNullableAttrEncodeXmlString(L"iconSet", m_oIconSet, *m_oIconSet);
+					WritingStringNullableAttrInt(L"iconId", m_oIconId, m_oIconId->GetValue());
 					writer.EndAttributesAndNode();
 				}
 			}
@@ -245,6 +322,9 @@ namespace OOX
 					WritingElement_ReadAttributes_Read_if     ( oReader, _T("ref"),      m_oRef )
 					WritingElement_ReadAttributes_Read_if     ( oReader, _T("sortBy"),      m_oSortBy )
 					WritingElement_ReadAttributes_Read_if     ( oReader, _T("dxfId"),      m_oDxfId )
+					WritingElement_ReadAttributes_Read_if     ( oReader, _T("customList"),      m_oCustomList )
+					WritingElement_ReadAttributes_Read_if     ( oReader, _T("iconSet"),      m_oIconSet )
+					WritingElement_ReadAttributes_Read_if     ( oReader, _T("iconId"),      m_oIconId )
 
 					WritingElement_ReadAttributes_End( oReader )
 			}
@@ -335,12 +415,27 @@ namespace OOX
 					WritingStringNullableAttrString(L"sortMethod", m_oSortMethod, m_oSortMethod->ToString());
 					writer.WriteString(L">");
 
+					std::wstring sExtUri;
 					for ( size_t i = 0; i < m_arrItems.size(); ++i)
 					{
 						if (  m_arrItems[i] )
 						{
-							m_arrItems[i]->toXML(writer);
+							if (m_arrItems[i]->m_sExtUri.empty())
+								m_arrItems[i]->toXML(writer);
+							else if (sExtUri.empty())
+								sExtUri = m_arrItems[i]->m_sExtUri;
 						}
+					}
+					if (!sExtUri.empty())
+					{
+						WriteExtension(writer, L"", sExtUri, [&]()
+						{
+							for (const CSortCondition* pItem : m_arrItems)
+							{
+								if (pItem && !pItem->m_sExtUri.empty())
+									pItem->toXMLWithNS(writer, L"x14:", L"sortCondition", L"x14:");
+							}
+						});
 					}
 
 					writer.WriteString(L"</sortState>");
@@ -363,6 +458,18 @@ namespace OOX
 						CSortCondition* pSortCondition = new CSortCondition();
 						*pSortCondition = oReader;
 						m_arrItems.push_back(pSortCondition);
+					}
+					else if ( _T("extLst") == sName )
+					{
+						ReadExtensions(oReader, [&](const std::wstring& sExtName, const std::wstring& sUri)
+						{
+							if (L"sortCondition" != sExtName)
+								return;
+							CSortCondition* pSortCondition = new CSortCondition();
+							*pSortCondition = oReader;
+							pSortCondition->m_sExtUri = sUri;
+							m_arrItems.push_back(pSortCondition);
+						});
 					}
 				}
 			}
@@ -836,6 +943,8 @@ namespace OOX
 			void CCustomFilter::fromXML(XmlUtils::CXmlLiteReader& oReader)
 			{
 				ReadAttributes( oReader );
+				if ( m_oVal.IsInit() && !m_oOperator.IsInit() ) // the default of the schema, Excel leaves it out
+					m_oOperator = SimpleTypes::Spreadsheet::ECustomFilter::customfilterEqual;
 
 				if ( !oReader.IsEmptyNode() )
 					oReader.ReadTillEnd();
@@ -1315,11 +1424,12 @@ namespace OOX
 			}
 			void CFilters::toXMLWithNS(NSStringUtils::CStringBuilder& writer, const std::wstring &node_ns, const std::wstring &node_name, const std::wstring &child_ns) const
 			{
-				if(!m_arrItems.empty() || m_oBlank.IsInit())
+				if(!m_arrItems.empty() || m_oBlank.IsInit() || m_oCalendarType.IsInit())
 				{
 					writer.StartNodeWithNS(node_ns, node_name);
 					writer.StartAttributes();
 					WritingStringNullableAttrBool(L"blank", m_oBlank);
+					WritingStringNullableAttrEncodeXmlString(L"calendarType", m_oCalendarType, *m_oCalendarType);
 					writer.EndAttributes();
 
 					for ( size_t i = 0; i < m_arrItems.size(); ++i)
@@ -1328,7 +1438,11 @@ namespace OOX
 						{
 							CFilter* pFilter = dynamic_cast<CFilter*>(m_arrItems[i]);
 							CDateGroupItem* pDateGroupItem = dynamic_cast<CDateGroupItem*>(m_arrItems[i]);
-							if(pFilter)
+							if(pFilter && pFilter->m_oVal.IsInit() && pFilter->m_oVal->length() > c_nMaxFilterValue)
+							{
+								WriteAlternateContent(writer, [&]() { pFilter->toXMLWithNS(writer, L"x14:", L"filter", L"x14:"); });
+							}
+							else if(pFilter)
 							{
 								pFilter->toXMLWithNS(writer, child_ns, L"filter", child_ns);
 							}
@@ -1360,12 +1474,19 @@ namespace OOX
 						*pDateGroupItem = oReader;
 						m_arrItems.push_back(pDateGroupItem);
 					}
-					if ( _T("filter") == sName )
+					const auto readFilter = [&](const std::wstring& sFilterName)
 					{
+						if ( _T("filter") != sFilterName )
+							return false;
 						CFilter* pFilter = new CFilter();
 						*pFilter = oReader;
 						m_arrItems.push_back(pFilter);
-					}
+						return true;
+					};
+					if ( c_sAlternateContent == sName )
+						ReadAlternateContent(oReader, readFilter);
+					else
+						readFilter(sName);
 				}
 			}
 			void CFilters::fromBin(XLS::BaseObjectPtr& obj)
@@ -1412,6 +1533,7 @@ namespace OOX
 				WritingElement_ReadAttributes_Start( oReader )
 
 					WritingElement_ReadAttributes_Read_if     ( oReader, _T("blank"),      m_oBlank )
+					WritingElement_ReadAttributes_Read_else_if( oReader, _T("calendarType"), m_oCalendarType )
 
 					WritingElement_ReadAttributes_End( oReader )
 			}
@@ -1518,6 +1640,24 @@ namespace OOX
 				}
 			}
 
+			void CIconFilter::Read(XmlUtils::CXmlLiteReader& oReader)
+			{
+				WritingElement_ReadAttributes_Start( oReader )
+					WritingElement_ReadAttributes_Read_if     ( oReader, _T("iconSet"),      m_oIconSet )
+					WritingElement_ReadAttributes_Read_if     ( oReader, _T("iconId"),      m_oIconId )
+				WritingElement_ReadAttributes_End( oReader )
+
+				if ( !oReader.IsEmptyNode() )
+					oReader.ReadTillEnd();
+			}
+			void CIconFilter::Write(NSStringUtils::CStringBuilder& writer, const std::wstring& sPrefix) const
+			{
+				writer.WriteString(L"<" + sPrefix + L"iconFilter");
+				WritingStringNullableAttrEncodeXmlString(L"iconSet", m_oIconSet, *m_oIconSet);
+				WritingStringNullableAttrInt(L"iconId", m_oIconId, m_oIconId->GetValue());
+				writer.WriteString(L"/>");
+			}
+
 			CFilterColumn::CFilterColumn()
 			{
 			}
@@ -1538,7 +1678,7 @@ namespace OOX
 			void CFilterColumn::toXMLWithNS(NSStringUtils::CStringBuilder& writer, const std::wstring &node_ns, const std::wstring &node_name, const std::wstring &child_ns) const
 			{
 				if(m_oColId.IsInit() && (m_oColorFilter.IsInit() || m_oDynamicFilter.IsInit() || m_oCustomFilters.IsInit() || m_oFilters.IsInit() ||
-										m_oTop10.IsInit() || m_oShowButton.IsInit() || m_oHiddenButton.IsInit()))
+										m_oTop10.IsInit() || m_oIconFilter.IsInit() || m_oShowButton.IsInit() || m_oHiddenButton.IsInit()))
 				{
 					writer.StartNodeWithNS(node_ns, node_name);
 					writer.StartAttributes();
@@ -1552,11 +1692,26 @@ namespace OOX
 					if(m_oDynamicFilter.IsInit())
 						m_oDynamicFilter->toXMLWithNS(writer, child_ns, L"dynamicFilter", child_ns);
 					if(m_oCustomFilters.IsInit())
-						m_oCustomFilters->toXMLWithNS(writer, child_ns, L"customFilters", child_ns);
+					{
+						const auto isLong = [](const CCustomFilter* pFilter) { return pFilter && pFilter->m_oVal.IsInit() && pFilter->m_oVal->length() > c_nMaxFilterValue; };
+						if (std::any_of(m_oCustomFilters->m_arrItems.begin(), m_oCustomFilters->m_arrItems.end(), isLong))
+							WriteAlternateContent(writer, [&]() { m_oCustomFilters->toXMLWithNS(writer, L"x14:", L"customFilters", L"x14:"); });
+						else
+							m_oCustomFilters->toXMLWithNS(writer, child_ns, L"customFilters", child_ns);
+					}
 					if(m_oFilters.IsInit())
 						m_oFilters->toXMLWithNS(writer, child_ns, L"filters", child_ns);
 					if(m_oTop10.IsInit())
 						m_oTop10->toXMLWithNS(writer, child_ns, L"top10", child_ns);
+					if(m_oIconFilter.IsInit())
+					{
+						if (m_oIconFilter->m_sExtUri.empty())
+							m_oIconFilter->Write(writer, child_ns);
+						else if (c_sAlternateContent == m_oIconFilter->m_sExtUri)
+							WriteAlternateContent(writer, [&]() { m_oIconFilter->Write(writer, L"x14:"); });
+						else
+							WriteExtension(writer, child_ns, m_oIconFilter->m_sExtUri, [&]() { m_oIconFilter->Write(writer, L"x14:"); });
+					}
 					writer.EndNodeWithNS(node_ns, node_name);
 				}
 			}
@@ -1582,6 +1737,41 @@ namespace OOX
 						m_oFilters = oReader;
 					else if ( _T("top10") == sName )
 						m_oTop10 = oReader;
+					else if ( _T("iconFilter") == sName )
+					{
+						m_oIconFilter.Init();
+						m_oIconFilter->Read(oReader);
+					}
+					else if ( c_sAlternateContent == sName )
+					{
+						ReadAlternateContent(oReader, [&](const std::wstring& sFilterName)
+						{
+							if ( _T("iconFilter") == sFilterName )
+							{
+								m_oIconFilter.Init();
+								m_oIconFilter->Read(oReader);
+								m_oIconFilter->m_sExtUri = c_sAlternateContent;
+							}
+							else if ( _T("customFilters") == sFilterName )
+								m_oCustomFilters = oReader;
+							else if ( _T("filters") == sFilterName )
+								m_oFilters = oReader;
+							else
+								return false;
+							return true;
+						});
+					}
+					else if ( _T("extLst") == sName )
+					{
+						ReadExtensions(oReader, [&](const std::wstring& sExtName, const std::wstring& sUri)
+						{
+							if (L"iconFilter" != sExtName)
+								return;
+							m_oIconFilter.Init();
+							m_oIconFilter->Read(oReader);
+							m_oIconFilter->m_sExtUri = sUri;
+						});
+					}
 				}
 			}
 			void CFilterColumn::fromBin(XLS::BaseObjectPtr& obj)

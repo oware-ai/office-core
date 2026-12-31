@@ -33,7 +33,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "SrgbClr.h"
+#include "../../../Common/ReadPart.h"
+
+#include <algorithm>
+#include <cmath>
 
 namespace PPTX
 {
@@ -90,15 +99,61 @@ namespace PPTX
 			Modifiers.clear();
 			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);
 		}
+		// In 1/1000 percent, or with a percent sign in strict files
+		static unsigned char GetScRgb(const std::wstring& value)
+		{
+			const double part = XmlUtils::GetDouble(value) / (std::wstring::npos == value.find(L'%') ? 100000.0 : 100.0);
+			return (unsigned char)(255 * SrgbClr().scRGB_to_sRGB(part) + 0.5);
+		}
+		void SrgbClr::fromXMLScRgb(XmlUtils::CXmlLiteReader& oReader)
+		{
+			red		= GetScRgb(OOX::ReadAttribute(oReader, L"r"));
+			green	= GetScRgb(OOX::ReadAttribute(oReader, L"g"));
+			blue	= GetScRgb(OOX::ReadAttribute(oReader, L"b"));
+
+			Modifiers.clear();
+			fromXML(oReader); // it has no val, so only the modifiers
+		}
 		void SrgbClr::fromXMLScRgb(XmlUtils::CXmlNode& node)
 		{
-			int cred	= node.GetAttributeInt(std::wstring(L"r"), 0);
-			int cgreen	= node.GetAttributeInt(std::wstring(L"g"), 0);
-			int cblue	= node.GetAttributeInt(std::wstring(L"b"), 0);
+			red		= GetScRgb(node.GetAttribute(L"r"));
+			green	= GetScRgb(node.GetAttribute(L"g"));
+			blue	= GetScRgb(node.GetAttribute(L"b"));
 
-			red		= (unsigned char)(255 * scRGB_to_sRGB(cred / 100000.0));
-			green	= (unsigned char)(255 * scRGB_to_sRGB(cgreen / 100000.0));
-			blue	= (unsigned char)(255 * scRGB_to_sRGB(cblue / 100000.0));
+			Modifiers.clear();
+			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);
+		}
+		// Hue in 1/60000 degree, the others in 1/1000 percent
+		void SrgbClr::SetHsl(const std::wstring& sHue, const std::wstring& sSaturation, const std::wstring& sLuminance)
+		{
+			const auto getPart = [](const std::wstring& sValue)
+			{
+				const double part = XmlUtils::GetDouble(sValue) / (std::wstring::npos == sValue.find(L'%') ? 100000.0 : 100.0);
+				return (std::min)(1.0, (std::max)(0.0, part));
+			};
+			const double hue = fmod(fmod(XmlUtils::GetDouble(sHue) / 60000.0, 360.0) + 360.0, 360.0) / 30.0;
+			const double saturation = getPart(sSaturation), luminance = getPart(sLuminance);
+			const double range = saturation * (std::min)(luminance, 1 - luminance);
+			const auto getColor = [&](double n)
+			{
+				const double k = fmod(n + hue, 12.0);
+				const double value = luminance - range * (std::max)(-1.0, (std::min)((std::min)(k - 3, 9 - k), 1.0));
+				return (unsigned char)(255 * value + 0.5);
+			};
+			red		= getColor(0);
+			green	= getColor(8);
+			blue	= getColor(4);
+		}
+		void SrgbClr::fromXMLHsl(XmlUtils::CXmlLiteReader& oReader)
+		{
+			SetHsl(OOX::ReadAttribute(oReader, L"hue"), OOX::ReadAttribute(oReader, L"sat"), OOX::ReadAttribute(oReader, L"lum"));
+
+			Modifiers.clear();
+			fromXML(oReader); // it has no val, so only the modifiers
+		}
+		void SrgbClr::fromXMLHsl(XmlUtils::CXmlNode& node)
+		{
+			SetHsl(node.GetAttribute(L"hue"), node.GetAttribute(L"sat"), node.GetAttribute(L"lum"));
 
 			Modifiers.clear();
 			XmlMacroLoadArray(node, _T("*"), Modifiers, ColorModifier);

@@ -712,8 +712,8 @@ namespace OOX
 			if ( m_oBegChr.IsInit() )
 				sResult += m_oBegChr->toXML();
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
+			if ( m_oSepChr.IsInit() )
+				sResult += m_oSepChr->toXML();
 
 			if ( m_oEndChr.IsInit() )
 				sResult += m_oEndChr->toXML();
@@ -721,11 +721,11 @@ namespace OOX
 			if ( m_oGrow.IsInit() )
 				sResult += m_oGrow->toXML();
 
-			if ( m_oSepChr.IsInit() )
-				sResult += m_oSepChr->toXML();
-
 			if ( m_oShp.IsInit() )
 				sResult += m_oShp->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += _T("</m:dPr>");
 
@@ -953,11 +953,11 @@ namespace OOX
 		{
 			std::wstring sResult = _T("<m:fPr>");
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
 			if ( m_oType.IsInit() )
 				sResult += m_oType->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += _T("</m:fPr>");
 
@@ -1217,14 +1217,14 @@ namespace OOX
 			if ( m_oChr.IsInit() )
 				sResult += m_oChr->toXML();
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
 			if ( m_oPos.IsInit() )
 				sResult += m_oPos->toXML();
 
 			if ( m_oVertJc.IsInit() )
 				sResult += m_oVertJc->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += _T("</m:groupChrPr>");
 
@@ -2126,14 +2126,11 @@ namespace OOX
 		{
 			std::wstring sResult = _T("<m:phantPr>");
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
 			if ( m_oShow.IsInit() )
 				sResult += m_oShow->toXML();
 
-			if ( m_oTransp.IsInit() )
-				sResult += m_oTransp->toXML();
+			if ( m_oZeroWid.IsInit() )
+				sResult += m_oZeroWid->toXML();
 
 			if ( m_oZeroAsc.IsInit() )
 				sResult += m_oZeroAsc->toXML();
@@ -2141,8 +2138,11 @@ namespace OOX
 			if ( m_oZeroDesc.IsInit() )
 				sResult += m_oZeroDesc->toXML();
 
-			if ( m_oZeroWid.IsInit() )
-				sResult += m_oZeroWid->toXML();
+			if ( m_oTransp.IsInit() )
+				sResult += m_oTransp->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += _T("</m:phantPr>");
 
@@ -2733,11 +2733,11 @@ namespace OOX
 		{
 			std::wstring sResult = _T("<m:radPr>");
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
 			if ( m_oDegHide.IsInit() )
 				sResult += m_oDegHide->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += _T("</m:radPr>");
 			return sResult;
@@ -2959,14 +2959,14 @@ namespace OOX
 			if ( m_oSPrePr.IsInit() )
 				sResult += m_oSPrePr->toXML();
 
-			if ( m_oElement.IsInit() )
-				sResult += m_oElement->toXML();
-
 			if ( m_oSub.IsInit() )
 				sResult += m_oSub->toXML();
 
 			if ( m_oSup.IsInit() )
 				sResult += m_oSup->toXML();
+
+			if ( m_oElement.IsInit() )
+				sResult += m_oElement->toXML();
 
 			sResult += _T("</m:sPre>");
 			return sResult;
@@ -3588,12 +3588,6 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:rPr>";
 
-			if (m_oAln.IsInit())
-				sResult += m_oAln->toXML();
-
-			if (m_oBrk.IsInit())
-				sResult += m_oBrk->toXML();
-
 			if (m_oLit.IsInit())
 				sResult += m_oLit->toXML();
 
@@ -3605,6 +3599,12 @@ namespace OOX
 
 			if (m_oSty.IsInit())
 				sResult += m_oSty->toXML();
+
+			if (m_oBrk.IsInit())
+				sResult += m_oBrk->toXML();
+
+			if (m_oAln.IsInit())
+				sResult += m_oAln->toXML();
 
 			sResult += L"</m:rPr>";
 			return sResult;
@@ -3671,20 +3671,20 @@ namespace OOX
 			if (m_oChr.IsInit())
 				sResult += m_oChr->toXML();
 
-			if (m_oCtrlPr.IsInit())
-				sResult += m_oCtrlPr->toXML();
+			if (m_oLimLoc.IsInit())
+				sResult += m_oLimLoc->toXML();
 
 			if (m_oGrow.IsInit())
 				sResult += m_oGrow->toXML();
-
-			if (m_oLimLoc.IsInit())
-				sResult += m_oLimLoc->toXML();
 
 			if (m_oSubHide.IsInit())
 				sResult += m_oSubHide->toXML();
 
 			if (m_oSupHide.IsInit())
 				sResult += m_oSupHide->toXML();
+
+			if (m_oCtrlPr.IsInit())
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:naryPr>";
 
@@ -3767,22 +3767,22 @@ namespace OOX
 
 			if (m_oBaseJc.IsInit())
 				sResult += m_oBaseJc->toXML();
-			if (m_oCGp.IsInit())
-				sResult += m_oCGp->toXML();
-			if (m_oCGpRule.IsInit())
-				sResult += m_oCGpRule->toXML();
-			if (m_oCSp.IsInit())
-				sResult += m_oCSp->toXML();
-			if (m_oCtrlPr.IsInit())
-				sResult += m_oCtrlPr->toXML();
-			if (m_oMcs.IsInit())
-				sResult += m_oMcs->toXML();
 			if (m_oPlcHide.IsInit())
 				sResult += m_oPlcHide->toXML();
-			if (m_oRSp.IsInit())
-				sResult += m_oRSp->toXML();
 			if (m_oRSpRule.IsInit())
 				sResult += m_oRSpRule->toXML();
+			if (m_oCGpRule.IsInit())
+				sResult += m_oCGpRule->toXML();
+			if (m_oRSp.IsInit())
+				sResult += m_oRSp->toXML();
+			if (m_oCSp.IsInit())
+				sResult += m_oCSp->toXML();
+			if (m_oCGp.IsInit())
+				sResult += m_oCGp->toXML();
+			if (m_oMcs.IsInit())
+				sResult += m_oMcs->toXML();
+			if (m_oCtrlPr.IsInit())
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:mPr>";
 
@@ -3838,11 +3838,11 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:barPr>";
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
 			if ( m_oPos.IsInit() )
 				sResult += m_oPos->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:barPr>";
 
@@ -3868,8 +3868,8 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:borderBoxPr>";
 
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
+			if ( m_oHideTop.IsInit() )
+				sResult += m_oHideTop->toXML();
 
 			if ( m_oHideBot.IsInit() )
 				sResult += m_oHideBot->toXML();
@@ -3880,20 +3880,20 @@ namespace OOX
 			if ( m_oHideRight.IsInit() )
 				sResult += m_oHideRight->toXML();
 
-			if ( m_oHideTop.IsInit() )
-				sResult += m_oHideTop->toXML();
+			if ( m_oStrikeH.IsInit() )
+				sResult += m_oStrikeH->toXML();
+
+			if ( m_oStrikeV.IsInit() )
+				sResult += m_oStrikeV->toXML();
 
 			if ( m_oStrikeBLTR.IsInit() )
 				sResult += m_oStrikeBLTR->toXML();
 
-			if ( m_oStrikeH.IsInit() )
-				sResult += m_oStrikeH->toXML();
-
 			if ( m_oStrikeTLBR.IsInit() )
 				sResult += m_oStrikeTLBR->toXML();
 
-			if ( m_oStrikeV.IsInit() )
-				sResult += m_oStrikeV->toXML();
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:borderBoxPr>";
 
@@ -3919,23 +3919,23 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:boxPr>";
 
-			if ( m_oAln.IsInit() )
-				sResult += m_oAln->toXML();
-
-			if ( m_oBrk.IsInit() )
-				sResult += m_oBrk->toXML();
-
-			if ( m_oCtrlPr.IsInit() )
-				sResult += m_oCtrlPr->toXML();
-
-			if ( m_oDiff.IsInit() )
-				sResult += m_oDiff->toXML();
+			if ( m_oOpEmu.IsInit() )
+				sResult += m_oOpEmu->toXML();
 
 			if ( m_oNoBreak.IsInit() )
 				sResult += m_oNoBreak->toXML();
 
-			if ( m_oOpEmu.IsInit() )
-				sResult += m_oOpEmu->toXML();
+			if ( m_oDiff.IsInit() )
+				sResult += m_oDiff->toXML();
+
+			if ( m_oBrk.IsInit() )
+				sResult += m_oBrk->toXML();
+
+			if ( m_oAln.IsInit() )
+				sResult += m_oAln->toXML();
+
+			if ( m_oCtrlPr.IsInit() )
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:boxPr>";
 
@@ -4094,20 +4094,20 @@ namespace OOX
 			if (m_oBaseJc.IsInit())
 				sResult += m_oBaseJc->toXML();
 
-			if (m_oCtrlPr.IsInit())
-				sResult += m_oCtrlPr->toXML();
-
 			if (m_oMaxDist.IsInit())
 				sResult += m_oMaxDist->toXML();
 
 			if (m_oObjDist.IsInit())
 				sResult += m_oObjDist->toXML();
 
+			if (m_oRSpRule.IsInit())
+				sResult += m_oRSpRule->toXML();
+
 			if (m_oRSp.IsInit())
 				sResult += m_oRSp->toXML();
 
-			if (m_oRSpRule.IsInit())
-				sResult += m_oRSpRule->toXML();
+			if (m_oCtrlPr.IsInit())
+				sResult += m_oCtrlPr->toXML();
 
 			sResult += L"</m:eqArrPr>";
 
@@ -4118,14 +4118,14 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:f>";
 
-			if ( m_oDen.IsInit() )
-				sResult += m_oDen->toXML();
-
 			if ( m_oFPr.IsInit() )
 				sResult += m_oFPr->toXML();
 
 			if ( m_oNum.IsInit() )
 				sResult += m_oNum->toXML();
+
+			if ( m_oDen.IsInit() )
+				sResult += m_oDen->toXML();
 
 			sResult += L"</m:f>";
 
@@ -4136,14 +4136,14 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:func>";
 
-			if ( m_oElement.IsInit() )
-				sResult += m_oElement->toXML();
+			if ( m_oFuncPr.IsInit() )
+				sResult += m_oFuncPr->toXML();
 
 			if ( m_oFName.IsInit() )
 				sResult += m_oFName->toXML();
 
-			if ( m_oFuncPr.IsInit() )
-				sResult += m_oFuncPr->toXML();
+			if ( m_oElement.IsInit() )
+				sResult += m_oElement->toXML();
 
 			sResult += L"</m:func>";
 
@@ -4154,11 +4154,11 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:groupChr>";
 
-			if ( m_oElement.IsInit() )
-				sResult += m_oElement->toXML();
-
 			if ( m_oGroupChrPr.IsInit() )
 				sResult += m_oGroupChrPr->toXML();
+
+			if ( m_oElement.IsInit() )
+				sResult += m_oElement->toXML();
 
 			sResult += L"</m:groupChr>";
 
@@ -4169,14 +4169,14 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:limLow>";
 
+			if ( m_oLimLowPr.IsInit() )
+				sResult += m_oLimLowPr->toXML();
+
 			if ( m_oElement.IsInit() )
 				sResult += m_oElement->toXML();
 
 			if ( m_oLim.IsInit() )
 				sResult += m_oLim->toXML();
-
-			if ( m_oLimLowPr.IsInit() )
-				sResult += m_oLimLowPr->toXML();
 
 			sResult += L"</m:limLow>";
 
@@ -4234,14 +4234,14 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:limUpp>";
 
+			if ( m_oLimUppPr.IsInit() )
+				sResult += m_oLimUppPr->toXML();
+
 			if ( m_oElement.IsInit() )
 				sResult += m_oElement->toXML();
 
 			if ( m_oLim.IsInit() )
 				sResult += m_oLim->toXML();
-
-			if ( m_oLimUppPr.IsInit() )
-				sResult += m_oLimUppPr->toXML();
 
 			sResult += L"</m:limUpp>";
 
@@ -4264,9 +4264,6 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:nary>";
 
-			if ( m_oElement.IsInit() )
-				sResult += m_oElement->toXML();
-
 			if ( m_oNaryPr.IsInit() )
 				sResult += m_oNaryPr->toXML();
 
@@ -4275,6 +4272,9 @@ namespace OOX
 
 			if ( m_oSup.IsInit() )
 				sResult += m_oSup->toXML();
+
+			if ( m_oElement.IsInit() )
+				sResult += m_oElement->toXML();
 
 			sResult += L"</m:nary>";
 
@@ -4285,11 +4285,11 @@ namespace OOX
 		{
 			std::wstring sResult = L"<m:phant>";
 
-			if ( m_oElement.IsInit() )
-				sResult += m_oElement->toXML();
-
 			if ( m_oPhantPr.IsInit() )
 				sResult += m_oPhantPr->toXML();
+
+			if ( m_oElement.IsInit() )
+				sResult += m_oElement->toXML();
 
 			sResult += L"</m:phant>";
 

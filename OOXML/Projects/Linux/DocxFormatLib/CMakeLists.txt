@@ -308,6 +308,7 @@ add_library(DocxFormatLib STATIC
     ${OOXML_ROOT_DIR}/XlsxFormat/Chart/ChartSerializeEx.h
     ${OOXML_ROOT_DIR}/XlsxFormat/Chart/ChartStyle.h
     ${OOXML_ROOT_DIR}/XlsxFormat/Comments/Comments.h
+    ${OOXML_ROOT_DIR}/XlsxFormat/Comments/KeptNote.h
     ${OOXML_ROOT_DIR}/XlsxFormat/Comments/ThreadedComments.h
     ${OOXML_ROOT_DIR}/XlsxFormat/Common.h
     ${OOXML_ROOT_DIR}/XlsxFormat/CommonInclude.h

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -81,6 +86,8 @@ public:
 	_sxAddl m_SXADDLCONDFMTS;
 	std::vector<_sxAddl> m_arSXADDLCONDFMT;
 	_sxAddl m_SXADDLSXFILTERS12;
+
+	int serialize_filters(std::wostream & strm);
 
 //others
 	std::vector<_sxAddl> content;

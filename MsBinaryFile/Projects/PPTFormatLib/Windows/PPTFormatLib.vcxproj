@@ -272,6 +272,11 @@
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ImageManager.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\ShapeWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\StylesWriter.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPackage.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernPicture.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\ModernShape.h" />
+    <ClInclude Include="..\..\..\PptFile\PPTXWriter\TitleCase.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TableWriter.h" />
     <ClInclude Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\ClassesAtom.h" />
@@ -284,6 +289,8 @@
     <ClInclude Include="..\..\..\PptFile\Reader\ReadStructures.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\Records.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\RoundTripExtractor.h" />
+    <ClInclude Include="..\..\..\PptFile\Reader\RoundTripPart.h" />
+    <ClInclude Include="..\..\..\PptFile\Reader\PresentationSettings.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\SlideInfo.h" />
     <ClInclude Include="..\..\..\PptFile\Reader\SlidePersist.h" />
     <ClInclude Include="..\..\..\PptFile\Records\Animations\AnimationInfoAtom.h" />
@@ -512,6 +519,10 @@
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\ImageManager.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\ShapeWriter.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\StylesWriter.cpp" />
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\DiagramWriter.cpp" />
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPackage.cpp" />
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernPicture.cpp" />
+    <ClCompile Include="..\..\..\PptFile\PPTXWriter\ModernShape.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TableWriter.cpp" />
     <ClCompile Include="..\..\..\PptFile\PPTXWriter\TxBodyConverter.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\ClassesAtom.cpp" />
@@ -522,6 +533,8 @@
     <ClCompile Include="..\..\..\PptFile\Reader\ReadStructures.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\Records.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\RoundTripExtractor.cpp" />
+    <ClCompile Include="..\..\..\PptFile\Reader\RoundTripPart.cpp" />
+    <ClCompile Include="..\..\..\PptFile\Reader\PresentationSettings.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\SlideInfo.cpp" />
     <ClCompile Include="..\..\..\PptFile\Reader\SlidePersist.cpp" />
     <ClCompile Include="..\..\..\PptFile\Records\Animations\AnimationInfoAtom.cpp" />

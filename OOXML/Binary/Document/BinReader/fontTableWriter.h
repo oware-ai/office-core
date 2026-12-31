@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../Sheets/Common/Common.h"
@@ -49,6 +54,8 @@ namespace Writers
         std::wstring					m_sDir;
         NSFonts::IApplicationFonts*		m_pApplicationFonts;
         NSFonts::IFontManager*			m_pFontManager;
+		std::wstring					m_sKept;
+		std::wstring					m_sMediaDir;
 
 	public:
         boost::unordered_map<std::wstring, char> m_mapFonts;
@@ -58,6 +65,7 @@ namespace Writers
 
 		void Write(bool bGlossary = false);
 		void WriteFont(std::wstring sFontName);
+		void SetKept(const std::wstring& sKept, const std::wstring& sMediaDir);
 	};
 }
 

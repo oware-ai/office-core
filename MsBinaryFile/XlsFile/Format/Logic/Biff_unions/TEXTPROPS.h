@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -53,6 +58,10 @@ public:
 	virtual const bool loadContent(BinProcessor& proc);
 
 	static const ElementType	type = typeTEXTPROPS;
+
+	BaseObjectPtr	m_Stream;				// RichTextStream or TextPropsStream
+	std::string		m_sXml;					// with what follows in the ContinueFrt12 records
+	bool			m_bComplete = false;
 	
 };
 

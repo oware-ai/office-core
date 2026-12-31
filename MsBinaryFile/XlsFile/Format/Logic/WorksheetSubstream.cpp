@@ -170,6 +170,7 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			{
 				if (proc.optional<Uncalced>())
 				{
+					proc.getGlobalWorkbookInfo()->bUncalced = true;
 					elements_.pop_back();
 				}
 			}break;
@@ -311,6 +312,17 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 			case rt_Row:
 			case rt_Row_BIFF2:
 			case rt_Blank:
+			case rt_MulBlank:
+			case rt_RK:
+			case rt_MulRk:
+			case rt_Number:
+			case rt_BoolErr:
+			case rt_Formula:
+			case rt_Formula_BIFF3:
+			case rt_Formula_BIFF4:
+			case rt_Blank_BIFF2:
+			case rt_Integer_BIFF2:
+			case rt_Number_BIFF2:
 			{
 				CELLTABLE cell_table_temlate(shared_formulas_locations);
 				if (proc.optional(cell_table_temlate))
@@ -432,7 +444,11 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 					elements_.pop_back(); 
 					
 					DxGCol* dx = dynamic_cast<DxGCol*>(m_DxGCol.get());
-					global_info_->sheets_info.back().defaultColumnWidth = dx->dxgCol / 256.;
+					if (GlobalWorkbookInfo::_sheet_info* sheet = global_info_->CurrentSheetInfo())
+					{
+						sheet->defaultColumnWidth = dx->dxgCol / 256.;
+						sheet->defaultColumnPadded = true;
+					}
 				}
 			}break;				
 			case rt_MergeCells:
@@ -468,14 +484,30 @@ const bool WorksheetSubstream::loadContent(BinProcessor& proc)
 					count--;
 				}
 			}break;
-			case rt_PhoneticInfo:	proc.optional<PHONETICINFO>	();			break;			
+			case rt_PhoneticInfo:
+			{
+				if (proc.optional<PHONETICINFO>())
+				{
+					PHONETICINFO* phonetic = dynamic_cast<PHONETICINFO*>(elements_.back().get());
+					if (phonetic) m_PhoneticInfo = phonetic->m_PhoneticInfo;
+					elements_.pop_back();
+				}
+			}break;
 			case rt_CondFmt:
 			case rt_CondFmt12:
 			{				
 				if (proc.optional<CONDFMTS>())
 				{
-					m_CONDFMTS = elements_.back();
+					BaseObjectPtr formats = elements_.back();
 					elements_.pop_back();
+
+					// Records of other programs can be between the rules
+					CONDFMTS* first = dynamic_cast<CONDFMTS*>(m_CONDFMTS.get());
+					CONDFMTS* next = dynamic_cast<CONDFMTS*>(formats.get());
+					if (first && next)
+						first->append(*next);
+					else
+						m_CONDFMTS = formats;
 				}
 			}break;				
 			case rt_HLink:

@@ -45,21 +45,21 @@ void CRecordComment10AuthorAtom::ReadFromStream(SRecordHeader &oHeader, POLE::St
 {
     m_oHeader = oHeader;
 
-    m_sCommentAuthor = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen);
+    m_sCommentAuthor = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen / 2);
 }
 
 void CRecordComment10TextAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)
 {
     m_oHeader = oHeader;
 
-    m_sCommentText = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen);
+    m_sCommentText = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen / 2);
 }
 
 void CRecordComment10AuthorInitialAtom::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)
 {
     m_oHeader = oHeader;
 
-    m_sCommentAuthorInitials = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen);
+    m_sCommentAuthorInitials = StreamUtils::ReadStringW(pStream, m_oHeader.RecLen / 2);
 }
 
 void CRecordComment10Atom::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)

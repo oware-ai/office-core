@@ -70,6 +70,11 @@ HEADERS += \
 	../../../PptFile/Enums/enums.h \
 	../../../PptFile/PPTFormatLib.h \
 	../../../PptFile/PPTXWriter/BulletsConverter.h \
+	../../../PptFile/PPTXWriter/DiagramWriter.h \
+	../../../PptFile/PPTXWriter/ModernPackage.h \
+	../../../PptFile/PPTXWriter/ModernPicture.h \
+	../../../PptFile/PPTXWriter/ModernShape.h \
+	../../../PptFile/PPTXWriter/TitleCase.h \
 	../../../PptFile/PPTXWriter/TableWriter.h \
 	../../../PptFile/PPTXWriter/TxBodyConverter.h \
 	../../../PptFile/Reader/ClassesAtom.h \
@@ -82,6 +87,8 @@ HEADERS += \
 	../../../PptFile/Reader/ReadStructures.h \
 	../../../PptFile/Reader/Records.h \
 	../../../PptFile/Reader/RoundTripExtractor.h \
+	../../../PptFile/Reader/RoundTripPart.h \
+	../../../PptFile/Reader/PresentationSettings.h \
 	../../../PptFile/Reader/SlideInfo.h \
 	../../../PptFile/Reader/SlidePersist.h \
 	../../../PptFile/Records/Animations/AnimationInfoAtom.h \
@@ -316,12 +323,18 @@ SOURCES += \
 	../../../PptFile/Enums/RecordType.cpp \
 	../../../PptFile/Reader/ReadStructures.cpp \
 	../../../PptFile/Reader/RoundTripExtractor.cpp \
+	../../../PptFile/Reader/RoundTripPart.cpp \
+	../../../PptFile/Reader/PresentationSettings.cpp \
 	../../../PptFile/Reader/PPTDocumentInfoOneUser.cpp \
 	../../../PptFile/Reader/Records.cpp \
 	../../../PptFile/Reader/PPTFileReader.cpp \
 	../../../PptFile/Reader/SlidePersist.cpp \
 	../../../PptFile/PPTXWriter/Converter.cpp \
 	../../../PptFile/PPTXWriter/ShapeWriter.cpp \
+	../../../PptFile/PPTXWriter/DiagramWriter.cpp \
+	../../../PptFile/PPTXWriter/ModernPackage.cpp \
+	../../../PptFile/PPTXWriter/ModernPicture.cpp \
+	../../../PptFile/PPTXWriter/ModernShape.cpp \
 	../../../PptFile/PPTXWriter/TableWriter.cpp \
 	../../../PptFile/PPTXWriter/TxBodyConverter.cpp \
 	../../../PptFile/PPTXWriter/StylesWriter.cpp \

@@ -41,6 +41,8 @@
 #include "AXS.h"
 #include "GELFRAME.h"
 #include "SHAPEPROPS.h"
+#include "TEXTPROPS.h"
+#include "ChartStreams.h"
 #include "../Biff_records/IFmtRecord.h"
 #include "../Biff_records/Tick.h"
 #include "../Biff_records/FontX.h"
@@ -151,11 +153,16 @@ const bool AXS::loadContent(BinProcessor& proc)
 		elements_.pop_back();
 	}
 	
-	count = proc.repeated<SHAPEPROPS>(0, 4);
-
-	if(proc.optional<TextPropsStream>())
+	for (count = proc.repeated<SHAPEPROPS>(0, 4); count > 0; --count)
 	{
-		count = proc.repeated<ContinueFrt12>(0, 0);
+		m_arSHAPEPROPS.push_back(elements_.back());
+		elements_.pop_back();
+	}
+
+	if (proc.optional<TEXTPROPS>())
+	{
+		m_TEXTPROPS = elements_.back();
+		elements_.pop_back();
 	}
 	
 	return true;
@@ -186,6 +193,7 @@ const bool AXS::saveContent(BinProcessor& proc)
 int AXS::serialize(std::wostream & _stream)
 {
 	BaseObjectPtr axis_line_format;
+	bool has_major_grid = false;
 	Tick * tick = dynamic_cast<Tick*>(m_Tick.get());
 
 	CP_XML_WRITER(_stream)    
@@ -203,31 +211,64 @@ int AXS::serialize(std::wostream & _stream)
 				if (axis_line->id == (_UINT16)3) {}//wall || floor TODO
 			}
 			
+			if (axis_line && axis_line->id == (_UINT16)1) has_major_grid = true;
+
 			if (!grid.empty() && m_AxisLine_Format[i].lineFormat)
 			{
 				CP_XML_NODE(grid)
 				{
-					CP_XML_NODE(L"c:spPr")
-					{			
-						m_AxisLine_Format[i].lineFormat->serialize(CP_XML_STREAM());
+					if (!ChartStreams::WriteShape(CP_XML_STREAM(), m_arSHAPEPROPS, axis_line->id, ChartStreams::LineData(m_AxisLine_Format[i].lineFormat)))
+					{
+						CP_XML_NODE(L"c:spPr")
+						{
+							m_AxisLine_Format[i].lineFormat->serialize(CP_XML_STREAM());
+						}
 					}
 				}
 			}
 				
 		}
 
-		if (tick)
+		if (m_bRadar && m_bCategories && !has_major_grid && has_line())
 		{
-			tick->serialize(_stream);
-		}
-		if (axis_line_format)
-		{
-			CP_XML_NODE(L"c:spPr")
+			// the lines from the center, which are always there and look like the axis
+			CP_XML_NODE(L"c:majorGridlines")
 			{
-				axis_line_format->serialize(CP_XML_STREAM());
+				serialize_line(CP_XML_STREAM(), axis_line_format);
 			}
 		}
-		if ((m_FontX) || ((tick) && (!tick->fAutoRot)))
+		IFmtRecord* format = dynamic_cast<IFmtRecord*>(m_IFmtRecord.get());
+		if (pGlobalWorkbookInfoPtr)
+		{
+			CP_XML_NODE(L"c:numFmt")
+			{
+				CP_XML_ATTR(L"formatCode", pGlobalWorkbookInfoPtr->GetNumFormat(format ? format->ifmt : m_nDataFormat));
+				CP_XML_ATTR(L"sourceLinked", format ? 0 : 1);
+			}
+		}
+		if (tick)
+		{
+			const unsigned char position = tick->tlt;
+			if (m_bRadar && m_bCategories && !m_bRadarLabels)
+				tick->tlt = 0;
+			tick->serialize(_stream);
+			tick->tlt = position;
+		}
+		else
+		{
+			CP_XML_NODE(L"c:majorTickMark") { CP_XML_ATTR(L"val", L"out"); }
+			CP_XML_NODE(L"c:minorTickMark") { CP_XML_ATTR(L"val", L"none"); }
+			CP_XML_NODE(L"c:tickLblPos")	{ CP_XML_ATTR(L"val", L"nextTo"); }
+		}
+		if (has_line() && !(m_bRadar && m_bCategories))
+		{
+			serialize_line(_stream, axis_line_format);
+		}
+		FontX* font_index = dynamic_cast<FontX*>(m_FontX.get());
+		const BaseObjectPtr text_font = pGlobalWorkbookInfoPtr ? pGlobalWorkbookInfoPtr->GetFont(font_index ? (_UINT16)font_index->iFont : 0) : BaseObjectPtr();
+
+		if (!ChartStreams::WriteText(_stream, m_TEXTPROPS, ChartStreams::TickData(m_Tick, text_font, m_bCategories)) &&
+			((m_FontX) || ((tick) && (!tick->fAutoRot))))
 		{
 			CP_XML_NODE(L"c:txPr")
 			{
@@ -239,6 +280,11 @@ int AXS::serialize(std::wostream & _stream)
 						if (tick->fAutoRot == false)
 						{
 							if (tick->trot == (_UINT16)0xffff)	CP_XML_ATTR(L"vert", L"vert");
+							else if (tick->trot == (_UINT16)0xff)
+							{
+								CP_XML_ATTR(L"rot", 0);
+								CP_XML_ATTR(L"vert", L"wordArtVert");
+							}
 							else
 							{
 								if (tick->trot > 90)	
@@ -269,12 +315,16 @@ int AXS::serialize(std::wostream & _stream)
 				{
 					CP_XML_NODE(L"a:pPr")
 					{
+						if (rtl)
+						{
+							CP_XML_ATTR(L"rtl", 1);
+						}
 						FontX * font = dynamic_cast<FontX*>(m_FontX.get());
 						
 						_CP_OPT(_UINT32) color;
 						if (tick) color = ( tick->rgb.red << 16) + (tick->rgb.green << 8) + tick->rgb.blue;
 						
-                        int iFont = font ? (_UINT16)font->iFont : 0;
+                        int iFont = font ? (_UINT16)font->iFont : -1;
 
 						serialize_rPr (CP_XML_STREAM(), iFont, color, rtl, true);
 					}
@@ -286,15 +336,70 @@ int AXS::serialize(std::wostream & _stream)
 	return 0;
 }
 
+void AXS::serialize_line(std::wostream & _stream, BaseObjectPtr line)
+{
+	if (ChartStreams::WriteShape(_stream, m_arSHAPEPROPS, 0, ChartStreams::LineData(line)) || !line)
+		return;
+
+	CP_XML_WRITER(_stream)
+	{
+		CP_XML_NODE(L"c:spPr")
+		{
+			line->serialize(CP_XML_STREAM());
+		}
+	}
+}
+
+bool AXS::is_deleted() const
+{
+	return !(m_bRadar && m_bCategories) && !has_line();
+}
+
+bool AXS::has_line() const
+{
+	for (const _axis_line_format& format : m_AxisLine_Format)
+	{
+		AxisLine*	axis_line	= dynamic_cast<AxisLine*>(format.axisLine.get());
+		LineFormat*	line		= dynamic_cast<LineFormat*>(format.lineFormat.get());
+
+		if (axis_line && line && axis_line->id == (_UINT16)0)
+			return line->fAxisOn;
+	}
+	return true;
+}
+
+int AXS::serialize_wall(std::wostream & _stream)
+{
+	BaseObjectPtr line;
+	for (const _axis_line_format& format : m_AxisLine_Format)
+	{
+		AxisLine* axis_line = dynamic_cast<AxisLine*>(format.axisLine.get());
+		if (axis_line && axis_line->id == (_UINT16)3)
+			line = format.lineFormat;
+	}
+	if (ChartStreams::WriteShape(_stream, m_arSHAPEPROPS, 3, ChartStreams::LineData(line) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME)))
+		return 1;
+
+	if (!m_AreaFormat && !m_GELFRAME && !line) return 0;
+
+	CP_XML_WRITER(_stream)
+	{
+		CP_XML_NODE(L"c:spPr")
+		{
+			if (m_GELFRAME)			m_GELFRAME->serialize(CP_XML_STREAM());
+			else if (m_AreaFormat)	m_AreaFormat->serialize(CP_XML_STREAM());
+
+			if (line)				line->serialize(CP_XML_STREAM());
+		}
+	}
+	return 0;
+}
+
 int AXS::serialize_rPr (std::wostream & _stream, int iFmt, _CP_OPT(unsigned int) color, bool rtl, bool defRPr)
 {
 	if (!pGlobalWorkbookInfoPtr) return 0;
 
-	Font * font = NULL;
-	int sz = pGlobalWorkbookInfoPtr->m_arFonts.size();
-	
-	if (iFmt > 0 && iFmt <= sz)
-		font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->m_arFonts.at(iFmt-1).get());
+	Font * font = dynamic_cast<Font*>(pGlobalWorkbookInfoPtr->GetFont(iFmt).get());
 
 	if (font)
 	{

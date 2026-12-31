@@ -820,6 +820,7 @@ namespace BinXlsxRW
 	const BYTE c_oserct_chartstyleBODYPR = 6;
 	const BYTE c_oserct_chartstyleSPPR = 7;
 	const BYTE c_oserct_chartstyleLINEWIDTH = 8;
+	const BYTE c_oserct_chartstyleMODS = 200; // the editor doesn't use it, see CStyleEntry::getMods
 
 	const BYTE c_oserct_chartstyleMARKERSYMBOL = 0;
 	const BYTE c_oserct_chartstyleMARKERSIZE = 1;
@@ -1012,6 +1013,8 @@ namespace BinXlsxRW
 	const BYTE c_oserct_chartExternalReference = 0x84;
 	const BYTE c_oserct_chartDataExternalFileKey = 0x85;
 	const BYTE c_oserct_chartDataExternalInstanceId = 0x86;
+
+	const BYTE c_oserct_keptExtension = 0x87; // xml of c:ext
 
 	const BYTE c_oserct_dataLabelsRange = 0x90;
 	const BYTE c_oserct_filteredLineSeries = 0x91;
@@ -1762,6 +1765,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_Legend* poVal = static_cast<CT_Legend*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_legendLEGENDPOS == type)
 		{
 			poVal->m_legendPos.Init(); 
@@ -1945,6 +1953,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_SerAx* poVal = static_cast<CT_SerAx*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_seraxAXID == type)
 		{
 			unsigned int val;
@@ -2125,6 +2138,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_Title* poVal = static_cast<CT_Title*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_titleTX == type)
 		{
 			CT_Tx* pNewElem = new CT_Tx;
@@ -2311,6 +2329,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_DateAx* poVal = static_cast<CT_DateAx*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_dateaxAXID == type)
 		{
 			unsigned int pNewElem;
@@ -2461,6 +2484,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_CatAx* poVal = static_cast<CT_CatAx*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_cataxAXID == type)
 		{
 			unsigned int pNewElem;
@@ -2676,6 +2704,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_ValAx* poVal = static_cast<CT_ValAx*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_valaxAXID == type)
 		{
 			unsigned int pNewElem;
@@ -2923,6 +2956,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_DPt* poVal = static_cast<CT_DPt*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_dptIDX == type)
 		{
 			unsigned int pNewElem;
@@ -3250,6 +3288,17 @@ namespace BinXlsxRW
 			pVal->m_arrExt.back()->m_sUri = L"{C3750BE0-5CA9-4D1C-82C7-79D762991C26}";
 
 			READ1_DEF(length, res, this->ReadCT_ChartExternalReference, pVal->m_arrExt.back());
+		}
+		else if (type == c_oserct_keptExtension)
+		{
+			const std::wstring sXml = m_oBufferedStream.GetString4(length);
+			XmlUtils::CXmlNode oNode;
+			if (oNode.FromXmlString(sXml) && L"c:ext" == oNode.GetName())
+			{
+				pVal->m_arrExt.push_back(new OOX::Drawing::COfficeArtExtension());
+				pVal->m_arrExt.back()->m_sUri = oNode.GetAttribute(L"uri");
+				pVal->m_arrExt.back()->m_sKeptXml = sXml;
+			}
 		}
 		else
 			res = c_oSerConstants::ReadUnknown;
@@ -3616,6 +3665,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_Trendline* poVal = static_cast<CT_Trendline*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_trendlineNAME == type)
 		{
 			std::wstring* pNewElem = new std::wstring;
@@ -3739,6 +3793,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_ErrBars* poVal = static_cast<CT_ErrBars*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_errbarsERRDIR == type)
 		{
 			poVal->m_errDir.Init();
@@ -3963,6 +4022,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_MultiLvlStrRef* poVal = static_cast<CT_MultiLvlStrRef*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_multilvlstrrefF == type)
 		{
 			std::wstring* pNewElem = new std::wstring;
@@ -4672,6 +4736,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_DoughnutChart* poVal = static_cast<CT_DoughnutChart*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_doughnutchartVARYCOLORS == type)
 		{
 			bool pNewElem;
@@ -5049,6 +5118,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_StockChart* poVal = static_cast<CT_StockChart*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_stockchartSER == type)
 		{
 			CT_LineSer* pNewElem = new CT_LineSer;
@@ -5550,6 +5624,11 @@ namespace BinXlsxRW
 	{
 		int res = c_oSerConstants::ReadOk;
 		CT_PlotArea* poVal = static_cast<CT_PlotArea*>(poResult);
+		if (type > 0x80)
+		{
+			if (!poVal->m_extLst.IsInit()) poVal->m_extLst.Init();
+			return ReadExtensions(type, length, poVal->m_extLst.GetPointer());
+		}
 		if (c_oserct_plotareaLAYOUT == type)
 		{
 			CT_Layout* pNewElem = new CT_Layout;
@@ -6201,7 +6280,11 @@ namespace BinXlsxRW
 		}
 		else if (c_oserct_chartstyleLINEWIDTH == type)
 		{
-			poVal->m_lineWidthScale = m_oBufferedStream.GetULong();
+			poVal->m_lineWidthScale = m_oBufferedStream.GetDoubleReal();
+		}
+		else if (c_oserct_chartstyleMODS == type)
+		{
+			poVal->setMods(m_oBufferedStream.GetString4(length));
 		}
 		else
 			res = c_oSerConstants::ReadUnknown;
@@ -8988,6 +9071,12 @@ namespace BinXlsxRW
 		{
 			if (!pVal->m_arrExt[i]) continue;
 			
+			if (!pVal->m_arrExt[i]->m_sKeptXml.empty())
+			{
+				int nCurPos = m_oBcw.WriteItemStart(c_oserct_keptExtension);
+				m_oBcw.m_oStream.WriteStringW4(pVal->m_arrExt[i]->m_sKeptXml);
+				m_oBcw.WriteItemWithLengthEnd(nCurPos);
+			}
 			if (pVal->m_arrExt[i]->m_oChartDataLabel.IsInit())
 			{
 				int nCurPos = m_oBcw.WriteItemStart(c_oserct_dataLabel);
@@ -11724,6 +11813,13 @@ namespace BinXlsxRW
 		{
 			nCurPos = m_oBcw.WriteItemStart(c_oserct_chartstyleLINEWIDTH);
 			m_oBcw.m_oStream.WriteDoubleReal(*oVal.m_lineWidthScale);
+			m_oBcw.WriteItemEnd(nCurPos);
+		}
+		const std::wstring sMods = oVal.getMods();
+		if (!sMods.empty())
+		{
+			nCurPos = m_oBcw.WriteItemStart(c_oserct_chartstyleMODS);
+			m_oBcw.m_oStream.WriteStringW3(sMods);
 			m_oBcw.WriteItemEnd(nCurPos);
 		}
 	}

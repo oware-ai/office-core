@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "CommonSubstream.h"
 
 #include "Biff_records/HFPicture.h"
@@ -40,6 +45,7 @@
 #include "Biff_records/CodeName.h"
 #include "Biff_records/WsBool.h"
 
+#include "Biff_unions/SORTANDFILTER.h"
 #include "Biff_unions/GLOBALS.h"
 
 #include "Biff_structures/ODRAW/OfficeArtDgContainer.h"
@@ -94,6 +100,7 @@ int CommonSubstream::serialize_format(std::wostream & strm)
 	SheetExt *sheet_ext = dynamic_cast<SheetExt*>(m_SheetExt.get());
 	CodeName *code_name = dynamic_cast<CodeName*>(m_CodeName.get());
 	WsBool *wsBool = globals ? dynamic_cast<WsBool*>(globals->m_WsBool.get()) : NULL;
+	SORTANDFILTER *filter = dynamic_cast<SORTANDFILTER*>(m_SORTANDFILTER.get());
 
 	CP_XML_WRITER(strm)    
     {
@@ -103,6 +110,8 @@ int CommonSubstream::serialize_format(std::wostream & strm)
 			{
 				CP_XML_ATTR(L"codeName", code_name->value);
 			}
+			if (filter && filter->m_FilterMode) CP_XML_ATTR(L"filterMode", 1);
+
 			if ((sheet_ext) && (sheet_ext->sheetExtOptional.bEnabled))
 			{
 				if (!sheet_ext->sheetExtOptional.fCondFmtCalc)	

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "CharacterRange.h"
@@ -59,6 +64,10 @@ namespace DocFileFormat
 		GET_CHARS_RANGE (EvenFooters);
 		GET_CHARS_RANGE (OddFooters);
 
+	// 0-2 the separator, continuation separator and continuation notice of the footnotes, 3-5 of the endnotes
+	GET_CHARS_RANGE (NoteStories);
+	inline CharacterRange* GetNoteStory(int nIndex) { return GetNoteStories(nIndex); }
+
 	inline CharacterRange* GetNextHeaderFooter()
 	{
 		if (m_nCurrentIndex < m_arCommonHeadersFooters.size())	
@@ -69,6 +78,7 @@ namespace DocFileFormat
 	private: 
 		size_t							m_nCurrentIndex;
 		std::vector<CharacterRange*>	m_arCommonHeadersFooters;
+		std::vector<CharacterRange*>	m_arNoteStories;
 	
 		std::vector<CharacterRange*> m_arFirstHeaders;
 		std::vector<CharacterRange*> m_arEvenHeaders;

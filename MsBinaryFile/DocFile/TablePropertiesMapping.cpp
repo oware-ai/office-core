@@ -39,6 +39,7 @@
  */
 
 #include "TablePropertiesMapping.h"
+#include "../../OOXML/Common/SchemaOrder.h"
 
 #include <optional>
 
@@ -120,6 +121,8 @@ namespace DocFileFormat
 				tblW.AppendAttribute(type);
 				tblW.AppendAttribute(w);
 
+				// the last one counts
+				_tblPr->RemoveChildByName(L"w:tblW");
 				_tblPr->AppendChild(tblW);
 
 				bTableW = true;
@@ -168,13 +171,24 @@ namespace DocFileFormat
 			case sprmOldTTlp:
 			case sprmTTlp:
 			{
-				appendValueElement(_tblPr, L"tblLook", FormatUtils::IntToFormattedWideString(FormatUtils::BytesToInt16(iter->Arguments, 2, iter->argumentsSize), L"%04x"), true);
+				const int nLook = FormatUtils::BytesToUInt16(iter->Arguments, 2, iter->argumentsSize);
+
+				XMLTools::XMLElement oLook(L"w:tblLook");
+				appendValueAttribute(&oLook, L"w:val", FormatUtils::IntToFormattedWideString(nLook, L"%04X"));
+				appendValueAttribute(&oLook, L"w:firstRow", std::wstring((nLook & 0x0020) ? L"1" : L"0"));
+				appendValueAttribute(&oLook, L"w:lastRow", std::wstring((nLook & 0x0040) ? L"1" : L"0"));
+				appendValueAttribute(&oLook, L"w:firstColumn", std::wstring((nLook & 0x0080) ? L"1" : L"0"));
+				appendValueAttribute(&oLook, L"w:lastColumn", std::wstring((nLook & 0x0100) ? L"1" : L"0"));
+				appendValueAttribute(&oLook, L"w:noHBand", std::wstring((nLook & 0x0200) ? L"1" : L"0"));
+				appendValueAttribute(&oLook, L"w:noVBand", std::wstring((nLook & 0x0400) ? L"1" : L"0"));
+				_tblPr->RemoveChildByName(L"w:tblLook");
+				_tblPr->AppendChild(oLook);
 			}break;
 			case sprmTFAutofit:
 			{
 				if (iter->Arguments[0] == 1)
 				{
-					layoutType.SetValue(L"auto");
+					layoutType.SetValue(L"autofit");
 				}
 			}break;
 			case sprmTCellSpacing:
@@ -194,7 +208,6 @@ namespace DocFileFormat
 				}
 			}break;
 			case sprmTCellPaddingDefault:
-			case sprmTCellPadding:
 			case sprmTCellPaddingOuter:
 			{//cell padding (margin)
 				unsigned char grfbrc = iter->Arguments[2];
@@ -328,7 +341,7 @@ namespace DocFileFormat
 				break;
 			}
 		}
-		if (!bTableW)
+		if (!bTableW && _isTableStyleNeeded)
 		{
 			XMLTools::XMLElement tblW(L"w:tblW");
 
@@ -410,24 +423,27 @@ namespace DocFileFormat
 		{
 			tblLayout.AppendAttribute(layoutType);
 		}
-		_tblPr->AppendChild(tblLayout);
-
-		if ((gabHalf) && (*gabHalf != 0))
+		if (_isTableStyleNeeded)
 		{
-			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*gabHalf), true);
+			_tblPr->AppendChild(tblLayout);
 		}
-		else if (marginLeft)
+
+		if (marginLeft)
 		{
 			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*marginLeft), true);
 		}
-
-		if ((gabHalf) && (*gabHalf != 0))
+		else if ((gabHalf) && (*gabHalf != 0))
 		{
-			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*gabHalf), true);
+			appendDxaElement(&tblCellMar, L"left", FormatUtils::IntToWideString(*gabHalf), true);
 		}
-		else if (marginRight)
+
+		if (marginRight)
 		{
 			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*marginRight), true);
+		}
+		else if ((gabHalf) && (*gabHalf != 0))
+		{
+			appendDxaElement(&tblCellMar, L"right", FormatUtils::IntToWideString(*gabHalf), true);
 		}
 
 		if (tblCellMar.GetChildCount() > 0 || tblCellMar.GetAttributeCount() > 0)
@@ -437,8 +453,10 @@ namespace DocFileFormat
 
 	if (_tblPr->GetChildCount() > 0 || _tblPr->GetAttributeCount() > 0)
 	{
-		m_pXmlWriter->WriteString(_tblPr->GetXMLString());
+		m_pXmlWriter->WriteString(OOX::SchemaOrder::SortAll(_tblPr->GetXMLString()));
 	}
+
+	if (!_isTableStyleNeeded) return; // the properties of a table style
 
 	//append the grid
 	_tblGrid = new XMLTools::XMLElement(L"w:tblGrid");

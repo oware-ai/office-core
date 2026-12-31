@@ -648,7 +648,9 @@ namespace NSJSBase
 	// this function is called when method from embedded object is called
 	void CallWrapper(const v8::FunctionCallbackInfo<v8::Value>& args)
 	{
-		CJSEmbedObject* _this = (CJSEmbedObject*)unwrap_native(args.This());
+		CJSEmbedObject* _this = unwrap_native(args.This());
+		if (!_this)
+			return;
 		CJSFunctionArgumentsV8 _args(&args, 0);
 		JSSmart<CJSValue> funcIndex = js_value(args.Data());
 		CJSEmbedObjectAdapterV8* _adapter = static_cast<CJSEmbedObjectAdapterV8*>(_this->getAdapter());
@@ -673,6 +675,27 @@ namespace NSJSBase
 		}
 
 		return handle_scope.Escape(result);
+	}
+
+	// The JS object of the new embedded object pNativeObj.
+	static v8::Local<v8::Object> NewEmbedObject(v8::Isolate* isolate, CJSEmbedObject* pNativeObj)
+	{
+		v8::Local<v8::ObjectTemplate> oCurTemplate;
+		CJSEmbedObjectAdapterV8Template* pTemplateAdapter = dynamic_cast<CJSEmbedObjectAdapterV8Template*>(pNativeObj->getAdapter());
+		if (pTemplateAdapter)
+		{
+			oCurTemplate = pTemplateAdapter->getTemplate(isolate);
+		}
+		else
+		{
+			oCurTemplate = CreateEmbedObjectTemplate(isolate, pNativeObj);
+		}
+		v8::MaybeLocal<v8::Object> oTemplateMayBe = oCurTemplate->NewInstance(isolate->GetCurrentContext());
+		v8::Local<v8::Object> obj = oTemplateMayBe.ToLocalChecked();
+		obj->SetInternalField(0, v8::External::New(isolate, pNativeObj));
+
+		NSJSBase::CJSEmbedObjectPrivate::CreateWeaker(obj);
+		return obj;
 	}
 
 	void CreateEmbedNativeObject(const v8::FunctionCallbackInfo<v8::Value>& args)
@@ -707,23 +730,21 @@ namespace NSJSBase
 			return;
 		}
 
-		CJSEmbedObject* pNativeObj = oInfo.m_creator();
-		v8::Local<v8::ObjectTemplate> oCurTemplate;
-		CJSEmbedObjectAdapterV8Template* pTemplateAdapter = dynamic_cast<CJSEmbedObjectAdapterV8Template*>(pNativeObj->getAdapter());
-		if (pTemplateAdapter)
-		{
-			oCurTemplate = pTemplateAdapter->getTemplate(isolate);
-		}
-		else
-		{
-			oCurTemplate = CreateEmbedObjectTemplate(isolate, pNativeObj);
-		}
-		v8::MaybeLocal<v8::Object> oTemplateMayBe = oCurTemplate->NewInstance(isolate->GetCurrentContext());
-		v8::Local<v8::Object> obj = oTemplateMayBe.ToLocalChecked();
-		obj->SetInternalField(0, v8::External::New(CV8Worker::GetCurrent(), pNativeObj));
+		args.GetReturnValue().Set(NewEmbedObject(isolate, oInfo.m_creator()));
+	}
 
-		NSJSBase::CJSEmbedObjectPrivate::CreateWeaker(obj);
-		args.GetReturnValue().Set(obj);
+	JSSmart<CJSObject> CreateEmbedObjectForHost(const std::string& name)
+	{
+		CEmbedObjectRegistrator& oRegistrator = CEmbedObjectRegistrator::getInstance();
+		CEmbedObjectRegistrator::store_t::iterator itFound = oRegistrator.m_infos.find(name);
+		if (itFound == oRegistrator.m_infos.end())
+			return nullptr;
+
+		CJSEmbedObject* pNativeObj = itFound->second.m_creator();
+		pNativeObj->SetHostObject();
+		CJSObjectV8* ret = new CJSObjectV8();
+		ret->value = NewEmbedObject(CV8Worker::GetCurrent(), pNativeObj);
+		return ret;
 	}
 
 	void FreeNativeObject(const v8::FunctionCallbackInfo<v8::Value>& args)
@@ -731,15 +752,21 @@ namespace NSJSBase
 		v8::Isolate* isolate = args.GetIsolate();
 		v8::HandleScope scope(isolate);
 
-		if (args.Length() != 1)
+		if (args.Length() != 1 || !args[0]->IsObject())
 		{
 			args.GetReturnValue().Set(v8::Undefined(isolate));
 			return;
 		}
 
+		// Only an embedded object the script made itself: the host keeps using
+		// its own ones. It is not deleted here: a method of it may still be
+		// running (the script can call FreeEmbedObject from valueOf or toString
+		// of an argument). From now on no call finds it, and the garbage
+		// collector or the end of the context deletes it.
 		v8::Local<v8::Object> obj = args[0].As<v8::Object>();
-		CJSEmbedObject* native = static_cast<CJSEmbedObject*>(V8ExternalValue(GetEmbedField(obj)));
-		delete native;
-		// weak persistent handle will be cleared and removed in CJSEmbedObjectPrivate destructor
+		CJSEmbedObject* native = unwrap_native(obj);
+		if (!native || native->IsHostObject())
+			return;
+		native->SetFreedByScript();
 	}
 }

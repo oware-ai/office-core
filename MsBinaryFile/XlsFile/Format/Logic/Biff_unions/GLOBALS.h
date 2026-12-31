@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -55,6 +60,7 @@ public:
 
 	int serialize_formatPr(std::wostream & stream);
 	int serialize_calcPr(std::wostream & stream);
+	int serialize_print(std::wostream & stream, BaseObjectPtr page_setup);
 
 	bool is_dialog = false;
 
@@ -65,6 +71,13 @@ public:
 	BaseObjectPtr m_VerticalPageBreaks;
 	BaseObjectPtr m_CalcMode;
 	BaseObjectPtr m_CalcRefMode;
+	BaseObjectPtr m_CalcCount;
+	BaseObjectPtr m_CalcIter;
+	BaseObjectPtr m_CalcDelta;
+	BaseObjectPtr m_CalcSaveRecalc;
+	BaseObjectPtr m_PrintRowCol;
+	BaseObjectPtr m_PrintGrid;
+	BaseObjectPtr m_GridSet;
 //--------------------------------------------------------------
 	GlobalWorkbookInfoPtr global_info_;
 

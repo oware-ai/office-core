@@ -36,7 +36,7 @@ endif()
 # zlib-ng (z).
 add_core_gtest(
     NAME    pdffile_test
-    SOURCES test.cpp pdf_reader.cpp
+    SOURCES test.cpp cff_font_test.cpp pdf_reader.cpp
     LIBS    UnicodeConverter kernel graphics PdfFile DjVuFile ooxmlsignature z
     GTEST_MAIN
 )

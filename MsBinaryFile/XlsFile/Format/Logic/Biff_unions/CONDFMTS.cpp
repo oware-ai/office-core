@@ -144,66 +144,41 @@ const bool CONDFMTS::loadContent(BinProcessor& proc)
 	for (size_t i = 0 ; i < m_arCFEx.size(); i++)
 	{
 		CFEx * cfEx = dynamic_cast<CFEx *>(m_arCFEx[i].ex.get());
-		if (cfEx)
+		if (!cfEx) continue;
+
+		CF12 * cf12 = cfEx->fIsCF12 ? dynamic_cast<CF12 *>(m_arCFEx[i].cf12.get()) : NULL;
+
+		for (size_t j = 0 ; j < m_arCONDFMT.size(); j++)
 		{
-			size_t ind_cf = (cfEx->fIsCF12 == 0) ? cfEx->content.icf : i;
+			CONDFMT		* format	= dynamic_cast<CONDFMT *>(m_arCONDFMT[j].get());
+			CONDFMT12	* format12	= dynamic_cast<CONDFMT12 *>(m_arCONDFMT[j].get());
+			CondFmt		* condFmt	= format ? dynamic_cast<CondFmt *>(format->m_CondFmt.get()) : NULL;
+			CondFmt12	* condFmt12	= format12 ? dynamic_cast<CondFmt12 *>(format12->m_CondFmt12.get()) : NULL;
 
-			for (size_t j = 0 ; j < m_arCONDFMT.size(); j++)
+			if (condFmt && condFmt->nID == cfEx->nID)
 			{
-				CONDFMT * CONDFMT_ = dynamic_cast<CONDFMT *>(m_arCONDFMT[j].get());
-				CondFmt *condFmt = CONDFMT_ ? dynamic_cast<CondFmt *>(CONDFMT_->m_CondFmt.get()) : NULL;
-				
-				if ((condFmt) && (condFmt->nID == cfEx->nID))
-				{
-					if (ind_cf >= CONDFMT_->m_arCF.size() && m_arCFEx[i].cf12)//4th or more conditions - 5804543.xls
-					{
-						CONDFMT_->m_arCF.push_back(m_arCFEx[i].cf12);
-						
-						//reset base ref
-						CF12* cf12 = dynamic_cast<CF12 *>(m_arCFEx[i].cf12.get());
-						if (cf12)
-						{
-							cf12->rgce1.set_base_ref(condFmt->getLocation());
-							cf12->rgce2.set_base_ref(condFmt->getLocation());
-							cf12->fmlaActive.set_base_ref(condFmt->getLocation());
-						}
+				if (cf12)
+				{// a further rule for the same cells: the fourth and later ones, and kinds that older programs don't know
+					cf12->rgce1.set_base_ref(condFmt->getLocation());
+					cf12->rgce2.set_base_ref(condFmt->getLocation());
+					cf12->fmlaActive.set_base_ref(condFmt->getLocation());
 
-					}
-					if (ind_cf < CONDFMT_->m_arCF.size())
-					{
-						CF* cf = dynamic_cast<CF *>(CONDFMT_->m_arCF[ind_cf].get());
-						if (cf)
-						{
-							cf->m_CFEx = m_arCFEx[i].ex;
-							cf->m_CF12 = m_arCFEx[i].cf12;
-						}
-						CF12* cf2 = dynamic_cast<CF12 *>(CONDFMT_->m_arCF[ind_cf].get());
-						if (cf2)
-						{
-							cf2->m_CFEx = m_arCFEx[i].ex;
-							cf2->m_CF12_2 = m_arCFEx[i].cf12;
-						}
-					}
+					format->m_arCF.push_back(m_arCFEx[i].cf12);
 				}
-				CONDFMT12 * CONDFMT12_ = dynamic_cast<CONDFMT12 *>(m_arCONDFMT[j].get());
-				if (CONDFMT12_ /*&& cfEx->fIsCF12 != 0*/)
-				{
-					CondFmt12 *condFmt12 = dynamic_cast<CondFmt12 *>(CONDFMT12_->m_CondFmt12.get());
-					if ((condFmt12->mainCF.nID == cfEx->nID) && (ind_cf < CONDFMT12_->m_arCF12.size()))
-					{
-						CF12* cf = dynamic_cast<CF12 *>(CONDFMT12_->m_arCF12[ind_cf].get());
-						if (cf)
-						{
-							cf->m_CFEx = m_arCFEx[i].ex;
-							cf->m_CF12_2 = m_arCFEx[i].cf12;
-						}
-					}
+				else if (!cfEx->fIsCF12 && cfEx->content.icf < format->m_arCF.size())
+				{// the rest of a rule
+					CF * cf = dynamic_cast<CF *>(format->m_arCF[cfEx->content.icf].get());
+					if (cf) cf->m_CFEx = m_arCFEx[i].ex;
 				}
+				break;
+			}
+			if (condFmt12 && cf12 && condFmt12->mainCF.nID == cfEx->nID)
+			{
+				format12->m_arCF12.push_back(m_arCFEx[i].cf12);
+				break;
 			}
 		}
 	}
-
-
 	return res;
 }
 
@@ -220,6 +195,12 @@ const bool CONDFMTS::saveContent(BinProcessor& proc)
             proc.mandatory(*i.cf12);
     }
     return true;
+}
+
+void CONDFMTS::append(const CONDFMTS& other)
+{
+	m_arCONDFMT.insert(m_arCONDFMT.end(), other.m_arCONDFMT.begin(), other.m_arCONDFMT.end());
+	m_arCFEx.insert(m_arCFEx.end(), other.m_arCFEx.begin(), other.m_arCFEx.end());
 }
 
 int CONDFMTS::serialize(std::wostream & stream)

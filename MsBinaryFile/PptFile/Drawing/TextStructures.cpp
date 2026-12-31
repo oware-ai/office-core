@@ -107,22 +107,18 @@ PPT::CFontProperty& PPT::CFontProperty::operator=(const CFontProperty& oSrc)
 
 std::wstring PPT::CFontProperty::getXmlArgsStr() const
 {
-    std::wstring str = L" typeface=\"" + Name + L"\"";
+    std::wstring str = L" typeface=\"" + XmlUtils::EncodeXmlString(Name) + L"\"";
     if (IsValidPitchFamily(PitchFamily))
-        str += L" pitchFamily=\"" + std::to_wstring((char)PitchFamily) + L"\"";
+        str += L" pitchFamily=\"" + std::to_wstring((signed char)PitchFamily) + L"\"";
     if (IsValidCharset(Charset))
-        str += L" charset=\"" + std::to_wstring((char)Charset) + L"\"";
+        str += L" charset=\"" + std::to_wstring((signed char)Charset) + L"\"";
 
     return str;
 }
 
 bool PPT::CFontProperty::IsValidCharset(int value)
 {
-    if (value <= 0 || value > 255)
-        return false;
-
-    std::set<int> BLCharset = { 128, 136, 129 };
-    return BLCharset.find(value) == BLCharset.end();
+    return value > 0 && value <= 255;
 }
 
 bool PPT::CFontProperty::IsValidPitchFamily(int value)
@@ -292,7 +288,9 @@ PPT::CTextPFRun& PPT::CTextPFRun::operator =(const CTextPFRun& oSrc)
 
     fontAlign = oSrc.fontAlign;
     textDirection = oSrc.textDirection;
-    wrapFlags = oSrc.wrapFlags;
+    charWrap = oSrc.charWrap;
+    wordWrap = oSrc.wordWrap;
+    overflow = oSrc.overflow;
 
     bIsOneLine = oSrc.bIsOneLine;
 
@@ -331,7 +329,9 @@ void PPT::CTextPFRun::ApplyBefore(const CTextPFRun& oSrc)
 
     if (!fontAlign.is_init())				fontAlign = oSrc.fontAlign;
     if (!textDirection.is_init())			textDirection = oSrc.textDirection;
-    if (!wrapFlags.is_init())				wrapFlags = oSrc.wrapFlags;
+    if (!charWrap.is_init())				charWrap = oSrc.charWrap;
+    if (!wordWrap.is_init())				wordWrap = oSrc.wordWrap;
+    if (!overflow.is_init())				overflow = oSrc.overflow;
 
     if ((0 == tabStops.size()) && (0 != oSrc.tabStops.size()))
     {
@@ -364,7 +364,9 @@ void PPT::CTextPFRun::ApplyAfter(const CTextPFRun& oSrc)
 
     if (oSrc.fontAlign.is_init())			fontAlign = oSrc.fontAlign;
     if (oSrc.textDirection.is_init())		textDirection = oSrc.textDirection;
-    if (oSrc.wrapFlags.is_init())			wrapFlags = oSrc.wrapFlags;
+    if (oSrc.charWrap.is_init())			charWrap = oSrc.charWrap;
+    if (oSrc.wordWrap.is_init())			wordWrap = oSrc.wordWrap;
+    if (oSrc.overflow.is_init())			overflow = oSrc.overflow;
 
     if (!oSrc.tabStops.empty())				tabStops = oSrc.tabStops;
 }
@@ -554,7 +556,9 @@ PPT::CSpan& PPT::CSpan::operator=(const CSpan& oSrc)
     m_oRun = oSrc.m_oRun;
     m_strText = oSrc.m_strText;
     m_bField = oSrc.m_bField;
+    m_sField = oSrc.m_sField;
     m_bBreak = oSrc.m_bBreak;
+    m_bCaps = oSrc.m_bCaps;
     m_arrInteractive = oSrc.m_arrInteractive;
 
     return *this;

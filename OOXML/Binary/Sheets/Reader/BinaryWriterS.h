@@ -147,6 +147,7 @@ namespace BinXlsxRW
 		void WriteDynamicFilter(const OOX::Spreadsheet::CDynamicFilter& oDynamicFilter);
 		void WriteColorFilter(const OOX::Spreadsheet::CColorFilter& oColorFilter);
 		void WriteTop10(const OOX::Spreadsheet::CTop10& oTop10);
+		void WriteIcon(const nullable_string& oIconSet, const nullable<SimpleTypes::CUnsignedDecimalNumber>& oIconId, const std::wstring& sExtUri);
 		void WriteSortCondition(const OOX::Spreadsheet::CSortCondition& oSortCondition);
 		void WriteSortState(const OOX::Spreadsheet::CSortState& oSortState);
 		void WriteTableColumn(const OOX::Spreadsheet::CTableColumn& oTableColumn);
@@ -203,6 +204,8 @@ namespace BinXlsxRW
 		BinaryCommonWriter m_oBcw;
 		NSFontCutter::CEmbeddedFontsManager* m_pEmbeddedFontsManager;
 	public:
+		OOX::Spreadsheet::CFonts* m_pFonts = nullptr;
+
 		BinarySharedStringTableWriter(NSBinPptxRW::CBinaryFileWriter &oCBufferedStream, NSFontCutter::CEmbeddedFontsManager* pEmbeddedFontsManager);
 		void Write(OOX::Spreadsheet::CSharedStrings& sharedString, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor);
 		void WriteSharedStrings(OOX::Spreadsheet::CSharedStrings& sharedString, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor);
@@ -259,6 +262,7 @@ namespace BinXlsxRW
 		void WriteDdeValues(const OOX::Spreadsheet::CDdeValues& ddeValues);
 		void WriteDdeValue(const OOX::Spreadsheet::CDdeValue& ddeValue);
 		void WriteDefinedName(const OOX::Spreadsheet::CDefinedName& definedName);
+		void WriteCellPictures(const std::vector<OOX::Spreadsheet::CCellPicture>& arPictures);
 		void WritePreservedSheets(const std::vector<OOX::Spreadsheet::CPreservedSheet>& arSheets);
 		void WriteSlicerCaches(OOX::Spreadsheet::CWorkbook& workbook, const OOX::Spreadsheet::CSlicerCaches& oSlicerCaches);
 		void WriteFileSharing(const OOX::Spreadsheet::CFileSharing& fileSharing);
@@ -317,6 +321,8 @@ namespace BinXlsxRW
 		DocWrapper::FontProcessor&				m_oFontProcessor;
 		NSBinPptxRW::CDrawingConverter*			m_pOfficeDrawingConverter;
 	public:
+		OOX::Spreadsheet::CFonts*				m_pFonts = nullptr;
+
 		BinaryWorksheetTableWriter(NSBinPptxRW::CBinaryFileWriter &oCBufferedStream, NSFontCutter::CEmbeddedFontsManager* pEmbeddedFontsManager, OOX::Spreadsheet::CIndexedColors* pIndexedColors, PPTX::Theme* pTheme, DocWrapper::FontProcessor& oFontProcessor, NSBinPptxRW::CDrawingConverter* pOfficeDrawingConverter);
 		
 		void Write(OOX::Spreadsheet::CWorkbook& workbook, std::map<std::wstring, OOX::Spreadsheet::CWorksheet*>& mapWorksheets);
@@ -328,7 +334,7 @@ namespace BinXlsxRW
 		
 		void WriteCellWatches(const OOX::Spreadsheet::CCellWatches& cellWatches);
 		void WriteCellWatch(const OOX::Spreadsheet::CCellWatch& cellWatch);
-		void WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet);
+		void WriteWorksheetProp(OOX::Spreadsheet::CSheet& oSheet, const OOX::Spreadsheet::CWorksheet& oWorksheet);
 		void WriteProtection(const OOX::Spreadsheet::CSheetProtection& protection);
 		void WriteProtectedRanges(const OOX::Spreadsheet::CProtectedRanges& protectedRanges);
 		void WriteProtectedRange(const OOX::Spreadsheet::CProtectedRange& protectedRanges);

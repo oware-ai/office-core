@@ -40,12 +40,17 @@
 
 #include "PieceTable.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <set>
+
 namespace DocFileFormat
 {
 	PieceTable::PieceTable (FileInformationBlock *fib, POLE::Stream *tableStream, POLE::Stream* wordStream)
 	{
 		m_bExtCharWord95 = (fib->m_nWordVersion > 0) && fib->m_FibBase.fExtChar;
 		m_iterCharSize = Pieces.end();
+		m_nWordVersion = fib->m_nWordVersion;
 
 		if (fib->m_FibWord97.lcbClx < 1/* || !fib->m_FibBase.fComplex*/) return;
 
@@ -124,6 +129,7 @@ namespace DocFileFormat
 
 						//add pcd
 						Pieces.push_back(pcd);
+						m_mapModifiers[cp] = pcd.prm;
 
 						//add positions
 						int f = (int)pcd.fc;
@@ -139,7 +145,7 @@ namespace DocFileFormat
 							if (FileCharacterPositions->find(c) == FileCharacterPositions->end())
 								FileCharacterPositions->insert(Int_Pair(c, f));
 
-							if (FileCharacterPositions->find(f) == FileCharacterPositions->end())
+							if (CharacterPositions->find(f) == CharacterPositions->end())
 								CharacterPositions->insert(Int_Pair(f, c));
 
 							f += multi;
@@ -155,12 +161,14 @@ namespace DocFileFormat
 
 					RELEASEARRAYOBJECTS(piecetable);
 				}				
-				else if (type == 1)	// skip this entry 
+				else if (type == 1)	// changes a piece can refer to
 				{
-					// short cb = FormatUtils::BytesToInt16( clx, pos + 1, fib->m_FibWord97.lcbClx );
-					// pos = pos + 1 + 2 + cb;
+					const int cb = pos + 3 <= (int)fib->m_FibWord97.lcbClx ? FormatUtils::BytesToUInt16( clx, pos + 1, fib->m_FibWord97.lcbClx ) : 0;
+					const int start = pos + 1 + 2;
+					pos = start + cb;
 
-					pos = pos + 1 + 2 + clx[pos + 1];
+					if (pos >= (int)fib->m_FibWord97.lcbClx) goon = false; // there is no piece table after it
+					else m_arModifiers.emplace_back(clx + start, clx + pos);
 				}
 				else
 				{
@@ -175,6 +183,270 @@ namespace DocFileFormat
 
 		RELEASEARRAYOBJECTS(clx);
 		m_carriageIter = Pieces.begin();
+	}
+
+	namespace
+	{
+		// Properties that Word also stores in a form for older versions
+		const std::vector<std::vector<int>> arSameProperty =
+		{
+			{ sprmCIco, sprmCCv }, { 0x4866, 0xCA71 }, { 0x6865, 0xCA72 }, { 0x2403, 0x2461 },
+			{ 0x840E, 0x845D }, { 0x840F, 0x845E }, { 0x8411, 0x8460 }, { 0x442D, 0xC64D },
+			{ 0x6424, 0xC64E }, { 0x6425, 0xC64F }, { 0x6426, 0xC650 }, { 0x6427, 0xC651 }, { 0x6428, 0xC652 }
+		};
+		bool IsSameProperty(int code1, int code2)
+		{
+			if (code1 == code2) return true;
+			for (const std::vector<int>& codes : arSameProperty)
+			{
+				if (codes.end() != std::find(codes.begin(), codes.end(), code1)) return codes.end() != std::find(codes.begin(), codes.end(), code2);
+			}
+			return false;
+		}
+		void Remove(std::vector<SinglePropertyModifier>& properties, int code)
+		{
+			properties.erase(std::remove_if(properties.begin(), properties.end(), [code](const SinglePropertyModifier& property) { return property.OpCode == code; }), properties.end());
+		}
+		int GetNumber(const SinglePropertyModifier& property)
+		{
+			if (property.argumentsSize == 1) return (signed char)property.Arguments[0];
+			if (property.argumentsSize == 2) return FormatUtils::BytesToInt16(property.Arguments, 0, 2);
+			return property.argumentsSize >= 4 ? FormatUtils::BytesToInt32(property.Arguments, 0, property.argumentsSize) : 0;
+		}
+
+		struct Tabs
+		{
+			std::map<short, unsigned char> added;
+			std::set<short> removed;
+
+			void Read(const SinglePropertyModifier& property)
+			{
+				const bool hasTolerance = property.OpCode == sprmPChgTabs;
+				const unsigned char* data = property.Arguments;
+				const size_t size = property.argumentsSize;
+				if (size < 1) return;
+
+				const size_t countRemoved = data[0], posAdded = 1 + countRemoved * (hasTolerance ? 4 : 2);
+				for (size_t i = 0; i < countRemoved && posAdded <= size; ++i)
+				{
+					const short pos = FormatUtils::BytesToInt16(const_cast<unsigned char*>(data), 1 + (int)i * 2, (int)size);
+					const int tolerance = hasTolerance ? FormatUtils::BytesToInt16(const_cast<unsigned char*>(data), 1 + (int)(countRemoved + i) * 2, (int)size) : 0;
+
+					for (std::map<short, unsigned char>::iterator it = added.begin(); it != added.end();)
+					{
+						if (std::abs(it->first - pos) <= tolerance) it = added.erase(it);
+						else ++it;
+					}
+					removed.insert(pos);
+				}
+				const size_t countAdded = posAdded < size ? data[posAdded] : 0;
+				if (posAdded + 1 + countAdded * 3 > size) return;
+				for (size_t i = 0; i < countAdded; ++i)
+				{
+					const short pos = FormatUtils::BytesToInt16(const_cast<unsigned char*>(data), (int)(posAdded + 1 + i * 2), (int)size);
+					added[pos] = data[posAdded + 1 + countAdded * 2 + i];
+					removed.erase(pos);
+				}
+			}
+			SinglePropertyModifier Write() const
+			{
+				std::vector<unsigned char> data;
+				const auto add = [&data](short pos) { data.push_back((unsigned char)(pos & 0xFF)); data.push_back((unsigned char)((pos >> 8) & 0xFF)); };
+
+				data.push_back((unsigned char)removed.size());
+				for (short pos : removed) add(pos);
+				data.push_back((unsigned char)added.size());
+				for (const std::pair<const short, unsigned char>& tab : added) add(tab.first);
+				for (const std::pair<const short, unsigned char>& tab : added) data.push_back(tab.second);
+
+				return SinglePropertyModifier(sprmPChgTabsPapx, (int)data.size(), data.data());
+			}
+		};
+
+		void ChangeParagraph(ParagraphPropertyExceptions& papx, const std::vector<SinglePropertyModifier>& changes)
+		{
+			std::vector<SinglePropertyModifier>& properties = *papx.grpprl;
+			std::set<int> changed;
+
+			for (const SinglePropertyModifier& change : changes)
+			{
+				if (change.Type == TAP) properties.push_back(change);
+				if (change.Type != PAP) continue;
+
+				switch ((int)change.OpCode)
+				{
+				case sprmPIstd:
+					papx.istd = (unsigned short)GetNumber(change);
+					break;
+				case sprmPIncLvl:
+					if (papx.istd >= 1 && papx.istd <= 9) papx.istd = (unsigned short)(std::max)(1, (std::min)(9, papx.istd + GetNumber(change)));
+					break;
+				case sprmPIstdPermute:
+				{
+					if (change.argumentsSize < 5) break;
+					const int first = FormatUtils::BytesToUInt16(change.Arguments, 1, change.argumentsSize), last = FormatUtils::BytesToUInt16(change.Arguments, 3, change.argumentsSize);
+					const int pos = 5 + (papx.istd - first) * 2;
+					if (papx.istd >= first && papx.istd <= last && pos + 2 <= (int)change.argumentsSize) papx.istd = FormatUtils::BytesToUInt16(change.Arguments, pos, change.argumentsSize);
+				}break;
+				case sprmPDtap:
+				{
+					// The depth in tables is relative here
+					int depth = 0;
+					for (const SinglePropertyModifier& property : properties)
+					{
+						if (property.OpCode == sprmPFInTable && property.argumentsSize > 0 && property.Arguments[0] == 1 && depth < 1) depth = 1;
+						if (property.OpCode == sprmPItap) depth = GetNumber(property);
+					}
+					depth = (std::max)(0, depth + GetNumber(change));
+
+					for (int code : { (int)sprmPFInTable, (int)sprmPItap }) Remove(properties, code);
+					if (depth < 1)
+					{
+						for (int code : { (int)sprmPFTtp, (int)sprmPFInnerTableCell, (int)sprmPFInnerTtp }) Remove(properties, code);
+						break;
+					}
+					unsigned char inTable = 1, value[4] = { (unsigned char)(depth & 0xFF), (unsigned char)((depth >> 8) & 0xFF), 0, 0 };
+					properties.push_back(SinglePropertyModifier(sprmPFInTable, 1, &inTable));
+					properties.push_back(SinglePropertyModifier(sprmPItap, 4, value));
+				}break;
+				case sprmPChgTabs:
+				case sprmPChgTabsPapx:
+				{
+					Tabs tabs;
+					for (const SinglePropertyModifier& property : properties)
+					{
+						if (property.OpCode == sprmPChgTabs || property.OpCode == sprmPChgTabsPapx) tabs.Read(property);
+					}
+					tabs.Read(change);
+					Remove(properties, sprmPChgTabs);
+					Remove(properties, sprmPChgTabsPapx);
+					properties.push_back(tabs.Write());
+				}break;
+				default:
+					properties.erase(std::remove_if(properties.begin(), properties.end(), [&](const SinglePropertyModifier& property)
+					{
+						return property.OpCode == change.OpCode || (IsSameProperty(property.OpCode, change.OpCode) && changed.end() == changed.find(property.OpCode));
+					}), properties.end());
+					properties.push_back(change);
+					changed.insert(change.OpCode);
+					break;
+				}
+			}
+		}
+		void ChangeCharacters(CharacterPropertyExceptions& chpx, const std::vector<SinglePropertyModifier>& changes)
+		{
+			std::vector<SinglePropertyModifier>& properties = *chpx.grpprl;
+			std::set<int> changed;
+
+			for (const SinglePropertyModifier& change : changes)
+			{
+				if (change.Type != CHP) continue;
+
+				if (change.OpCode == sprmCPlain)
+				{
+					// The text gets the look of its style, what makes it special stays
+					properties.erase(std::remove_if(properties.begin(), properties.end(), [](const SinglePropertyModifier& property)
+					{
+						return !property.fSpec && property.OpCode != sprmCIstd;
+					}), properties.end());
+					changed.clear();
+					continue;
+				}
+				properties.erase(std::remove_if(properties.begin(), properties.end(), [&](const SinglePropertyModifier& property)
+				{
+					return property.OpCode == change.OpCode || (IsSameProperty(property.OpCode, change.OpCode) && changed.end() == changed.find(property.OpCode));
+				}), properties.end());
+				properties.push_back(change);
+				changed.insert(change.OpCode);
+			}
+		}
+	}
+
+	unsigned short PieceTable::GetModifier(int cp) const
+	{
+		if (m_nWordVersion > 0) return 0; // these have other codes
+
+		std::map<int, unsigned short>::const_iterator it = m_mapModifiers.upper_bound(cp);
+		return it == m_mapModifiers.begin() ? 0 : (--it)->second;
+	}
+
+	int PieceTable::GetCharacterPosition(int fc) const
+	{
+		if (!CharacterPositions) return -1;
+
+		std::map<int, int>::const_iterator it = CharacterPositions->find(fc);
+		return it == CharacterPositions->end() ? -1 : it->second;
+	}
+
+	std::vector<SinglePropertyModifier> PieceTable::GetModifiers(unsigned short prm) const
+	{
+		std::vector<SinglePropertyModifier> result;
+		if (prm & 1)
+		{
+			const size_t index = prm >> 1;
+			if (index < m_arModifiers.size())
+			{
+				std::vector<unsigned char> data = m_arModifiers[index];
+				result = *PropertyExceptions(data.data(), (int)data.size(), m_nWordVersion).grpprl;
+			}
+			return result;
+		}
+
+		// A single property with an operand of one byte
+		static const std::map<int, int> codes =
+		{
+			{ 0x00, 0x2879 }, { 0x04, 0x2602 }, { 0x05, 0x2403 }, { 0x07, 0x2405 }, { 0x08, 0x2406 }, { 0x09, 0x2407 }, { 0x0C, 0x260A }, { 0x0D, 0x2470 },
+			{ 0x0E, 0x240C }, { 0x18, 0x2416 }, { 0x19, 0x2417 }, { 0x1D, 0x261B }, { 0x25, 0x2423 }, { 0x2C, 0x242A }, { 0x32, 0x2430 }, { 0x33, 0x2431 },
+			{ 0x35, 0x2433 }, { 0x36, 0x2434 }, { 0x37, 0x2435 }, { 0x38, 0x2436 }, { 0x39, 0x2437 }, { 0x3A, 0x2438 }, { 0x41, 0x0800 }, { 0x42, 0x0801 },
+			{ 0x43, 0x0802 }, { 0x47, 0x0806 }, { 0x4B, 0x080A }, { 0x4D, 0x2A0C }, { 0x4E, 0x0858 }, { 0x4F, 0x2859 }, { 0x50, 0x0811 }, { 0x51, 0x0818 },
+			{ 0x53, 0x2A33 }, { 0x55, 0x0835 }, { 0x56, 0x0836 }, { 0x57, 0x0837 }, { 0x58, 0x0838 }, { 0x59, 0x0839 }, { 0x5A, 0x083A }, { 0x5B, 0x083B },
+			{ 0x5C, 0x083C }, { 0x5E, 0x2A3E }, { 0x62, 0x2A42 }, { 0x68, 0x2A48 }, { 0x73, 0x2A53 }, { 0x74, 0x0854 }, { 0x75, 0x0855 }, { 0x76, 0x0856 },
+			{ 0x78, 0x2640 }
+		};
+		const std::map<int, int>::const_iterator code = codes.find((prm >> 1) & 0x7F);
+		if (prm == 0 || code == codes.end()) return result;
+
+		unsigned char data[3] = { (unsigned char)(code->second & 0xFF), (unsigned char)(code->second >> 8), (unsigned char)(prm >> 8) };
+		result.push_back(SinglePropertyModifier(data, 3, m_nWordVersion));
+		return result;
+	}
+
+	void PieceTable::Change(ParagraphPropertyExceptions& papx, const std::vector<SinglePropertyModifier>& changes)
+	{
+		ChangeParagraph(papx, changes);
+	}
+
+	void PieceTable::Change(CharacterPropertyExceptions& chpx, const std::vector<SinglePropertyModifier>& changes)
+	{
+		ChangeCharacters(chpx, changes);
+	}
+
+	ParagraphPropertyExceptions* PieceTable::ApplyModifier(ParagraphPropertyExceptions* papx, unsigned short prm)
+	{
+		if (!papx || !papx->grpprl || prm == 0) return papx;
+
+		std::unique_ptr<ParagraphPropertyExceptions>& result = m_mapChangedPapx[std::make_pair(papx, prm)];
+		if (!result)
+		{
+			result.reset(new ParagraphPropertyExceptions(*papx->grpprl));
+			result->istd = papx->istd;
+			ChangeParagraph(*result, GetModifiers(prm));
+		}
+		return result.get();
+	}
+
+	CharacterPropertyExceptions* PieceTable::ApplyModifier(CharacterPropertyExceptions* chpx, unsigned short prm)
+	{
+		if (!chpx || !chpx->grpprl || prm == 0) return chpx;
+
+		std::unique_ptr<CharacterPropertyExceptions>& result = m_mapChangedChpx[std::make_pair(chpx, prm)];
+		if (!result)
+		{
+			result.reset(new CharacterPropertyExceptions());
+			*result->grpprl = *chpx->grpprl;
+			ChangeCharacters(*result, GetModifiers(prm));
+		}
+		return result.get();
 	}
 
 	PieceTable::~PieceTable ()
@@ -349,6 +621,7 @@ namespace DocFileFormat
 		std::vector<wchar_t>* encodingChars = new std::vector<wchar_t>();
 
 		bool read = true;
+		int fcRead = 0;
 
 		for (std::list<PieceDescriptor>::iterator iter = Pieces.begin(); iter != Pieces.end(); ++iter)
 		{
@@ -356,6 +629,10 @@ namespace DocFileFormat
 
 			if (cp >= pcd.cpEnd)
 				continue;
+
+			// a later piece only goes on with the range if its text follows, the same text can be in several pieces
+			if (!read && (int)pcd.fc != fcRead)
+				break;
 
 			int pcdFcEnd = pcd.cpEnd - pcd.cpStart;
 
@@ -365,6 +642,7 @@ namespace DocFileFormat
 			}
 
 			pcdFcEnd += (int)pcd.fc;
+			fcRead = pcdFcEnd;
 
 			if (pcdFcEnd < fcStart)
 			{

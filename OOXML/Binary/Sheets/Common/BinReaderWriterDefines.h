@@ -115,8 +115,9 @@ namespace BinXlsxRW
 		CellStyle = 16,
 		SlicerStyles = 17,
 		ExtDxfs = 18,
-		TimelineStyles = 19
+		TimelineStyles = 19,
 
+		Colors = 200 // xml, only kept by the editor
 	};}
 	namespace c_oSerBorderTypes{enum c_oSerBorderTypes
 	{
@@ -201,7 +202,15 @@ namespace BinXlsxRW
 		Sz = 6,
 		Underline = 7,
 		VertAlign = 8,
-		Scheme = 9
+		Scheme = 9,
+
+		// Only kept by the editor
+		Family = 201,
+		Charset = 202,
+		Condense = 203,
+		Extend = 204,
+		Outline = 205,
+		Shadow = 206
 	};}
 	namespace c_oSerNumFmtTypes{enum c_oSerNumFmtTypes
 	{
@@ -215,6 +224,7 @@ namespace BinXlsxRW
 		Run = 1,
 		RPr = 2,
 		Text = 3,
+		Phonetic = 4
 	};}
 	namespace c_oSerWorkbookTypes{enum c_oSerWorkbookTypes
 	{
@@ -257,8 +267,11 @@ namespace BinXlsxRW
 		SourceFileType = 100,
 		// Euro-Office extension, next to SourceFileType: sheets the editor cannot show (Excel 4.0
 		// macro sheets, Excel 5.0 dialog sheets), carried through unchanged; only core parses the payload. The next
-		// Euro-Office record takes 102, here and in sdkjs (cell/model/Serialize.js).
-		PreservedSheets = 101
+		// Euro-Office record takes 103, here and in sdkjs (cell/model/Serialize.js).
+		PreservedSheets = 101,
+		// The files of the pictures in cells, for the editor to show them. Not used on saving
+		CellPictures = 102, // 0: picture of the file, 1: picture of the function IMAGE
+		KeptItems = 200 // see OOX::Spreadsheet::CKeptItems
 	};}
 	namespace c_oSerPreservedSheetTypes{enum c_oSerPreservedSheetTypes
 	{
@@ -275,7 +288,8 @@ namespace BinXlsxRW
 		DefinedName = 10,
 		DefinedNameXml = 11,
 		DefinedNameLocal = 12,
-		DefinedNameScope = 13
+		DefinedNameScope = 13,
+		Styles = 14
 	};}
 	namespace c_oSerWorkbookProtection {enum c_oSerWorkbookProtection{
 		AlgorithmName = 0,
@@ -416,7 +430,9 @@ namespace BinXlsxRW
 		WebPr = 24,
 		RangePr = 25,
 		IdExt = 26,
-		UId = 27
+		UId = 27,
+		// Euro-Office extension: the element as it is in the file
+		KeptXml = 200
 	};}
 	namespace c_oSerWorkbookVbaProjectTypes{enum c_oSerWorkbookVbaProjectTypes
 	{
@@ -524,7 +540,8 @@ namespace BinXlsxRW
 		TimelinesList = 48,
 		Timelines = 49,
 		Timeline = 50,
-		TableSingleCells = 51
+		TableSingleCells = 51,
+		KeptItems = 200 // see OOX::Spreadsheet::CKeptItems
 	};}
 	namespace c_oSerWorksheetProtection {enum c_oSerWorksheetPropTypes
 	{
@@ -564,7 +581,8 @@ namespace BinXlsxRW
 	{
 		Name = 0,
 		SheetId = 1,
-		State = 2
+		State = 2,
+		ChartSheet = 200 // see ChartSheetXml.h
 	};}
 	namespace c_oSerWorksheetColTypes{enum c_oSerWorksheetColTypes
 	{
@@ -576,7 +594,8 @@ namespace BinXlsxRW
 		Width		= 5,
 		CustomWidth = 6,
 		OutLevel	= 7,
-		Collapsed	= 8
+		Collapsed	= 8,
+		Phonetic	= 9
 	};}
 	namespace c_oSerHyperlinkTypes{enum c_oSerWorksheetColTypes
 	{
@@ -657,7 +676,12 @@ namespace BinXlsxRW
 		Print = 54,
 		ItemLst = 55,
 		Item = 56,
-		Shape = 57
+		Shape = 57,
+		Cf = 58,
+		Dde = 59,
+		UiObject = 60,
+		LinkedCell = 61,
+		ListFillRange = 62
 	};}
 	namespace c_oSerCellTypes{enum c_oSerCellTypes
 	{
@@ -1187,7 +1211,9 @@ namespace BinXlsxRW
 		MapId = 16,
 		Xpath = 17,
 		Denormalized = 18,
-		XmlDataType = 19
+		XmlDataType = 19,
+		CalculatedColumnFormulaArray = 20,
+		TotalsRowFormulaArray = 21
 	};}
 	namespace c_oSer_SortState{enum c_oSer_SortState
 	{
@@ -1200,7 +1226,12 @@ namespace BinXlsxRW
 		ConditionDescending = 6,
 		ConditionDxfId = 7,
 		ColumnSort = 8,
-		SortMethod = 9
+		SortMethod = 9,
+		// Euro-Office extensions
+		ConditionCustomList = 200,
+		ConditionIconSet = 201,
+		ConditionIconId = 202,
+		ConditionExtUri = 203
 	};}
 	namespace c_oSer_AutoFilter{enum c_oSer_AutoFilter
 	{
@@ -1221,7 +1252,10 @@ namespace BinXlsxRW
 		DynamicFilter = 7,
 		HiddenButton = 8,
 		ShowButton = 9,
-		FiltersBlank = 10
+		FiltersBlank = 10,
+		// Euro-Office extensions: the records of the icon are the ones of a sort condition
+		IconFilter = 200,
+		FiltersCalendarType = 201
 	};}
 	namespace c_oSer_Filter{enum c_oSer_Filter
 	{
@@ -1322,7 +1356,17 @@ namespace BinXlsxRW
 		HeightMM = 15,
 		MoveWithCells = 16,
 		SizeWithCells = 17,
-		ThreadedComment = 18
+		ThreadedComment = 18,
+		Note = 200
+	};}
+	namespace c_oSer_Note{enum c_oSer_Note
+	{
+		Text = 0,
+		Shape = 1,
+		Image = 2,
+		ImageExt = 3,
+		Author = 4,
+		TextChanged = 5
 	};}
 	namespace c_oSer_CommentData{enum c_oSer_CommentData
 	{
@@ -1351,7 +1395,8 @@ namespace BinXlsxRW
 		mentionpersonId = 7,
 		mentionId = 8,
 		startIndex = 9,
-		length = 10
+		length = 10,
+		extLst = 11
 	};}
 	namespace c_oSer_Person{enum c_oSer_Person
 	{

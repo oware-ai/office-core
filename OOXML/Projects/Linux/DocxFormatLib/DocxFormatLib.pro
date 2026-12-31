@@ -345,6 +345,7 @@ HEADERS += \
 	../../../XlsxFormat/Chart/ChartDrawing.h \
 	../../../XlsxFormat/Chart/ChartStyle.h \
 	../../../XlsxFormat/Comments/Comments.h \
+	../../../XlsxFormat/Comments/KeptNote.h \
 	../../../XlsxFormat/Comments/ThreadedComments.h \
 	../../../XlsxFormat/Drawing/CellAnchor.h \
 	../../../XlsxFormat/Drawing/Drawing.h \

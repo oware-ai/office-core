@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "DateAndTime.h"
 
 namespace DocFileFormat
@@ -79,12 +84,12 @@ namespace DocFileFormat
 
 		return (*this);
 	}
-	std::wstring DateAndTime::getString()
+	std::wstring DateAndTime::getString() const
 	{
-		return std::to_wstring(year) + L"-"	+	(month < 9 ? L"0" : L"" )	+ std::to_wstring(month)	+ L"-" +
-												(day < 9 ? L"0" : L"" )		+ std::to_wstring(day)		+ L"T" +
-												(hour < 9 ? L"0" : L"" )	+ std::to_wstring(hour)		+ L":" +
-												(minutes < 9 ? L"0" : L"" )	+ std::to_wstring(minutes)	+ L":00Z";
+		return std::to_wstring(year) + L"-"	+	(month < 10 ? L"0" : L"" )	+ std::to_wstring(month)	+ L"-" +
+												(day < 10 ? L"0" : L"" )		+ std::to_wstring(day)		+ L"T" +
+												(hour < 10 ? L"0" : L"" )	+ std::to_wstring(hour)		+ L":" +
+												(minutes < 10 ? L"0" : L"" )	+ std::to_wstring(minutes)	+ L":00Z";
 	}
 
 	void DateAndTime::setDefaultValues()

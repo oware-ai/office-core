@@ -33,9 +33,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FRAME.h"
 #include "GELFRAME.h"
 #include "SHAPEPROPS.h"
+#include "ChartStreams.h"
 #include "../Biff_records/Frame.h"
 #include "../Biff_records/Begin.h"
 #include "../Biff_records/LineFormat.h"
@@ -126,6 +132,9 @@ const bool FRAME::saveContent(BinProcessor& proc)
 
 int FRAME::serialize(std::wostream & _stream)
 {
+	if (ChartStreams::WriteShape(_stream, { m_SHAPEPROPS }, 0,
+			ChartStreams::LineData(m_LineFormat) + ChartStreams::AreaData(m_AreaFormat, m_GELFRAME)))
+		return 0;
 	AreaFormat * area = dynamic_cast<AreaFormat*>(m_AreaFormat.get());
 	LineFormat * line = dynamic_cast<LineFormat*>(m_LineFormat.get());
 
@@ -135,7 +144,10 @@ int FRAME::serialize(std::wostream & _stream)
 	bool bLine = false;
 	if ((line) && (line->fAuto == false)) bLine = true;
 
-	if (!bArea && !bLine) return 0;
+	Frame* frame = dynamic_cast<Frame*>(m_Frame.get());
+	const bool bShadow = frame && frame->frt == 4;
+
+	if (!bArea && !bLine && !bShadow) return 0;
 
 	CP_XML_WRITER(_stream)    
 	{
@@ -150,6 +162,7 @@ int FRAME::serialize(std::wostream & _stream)
 			}
 			
 			if (m_LineFormat && bLine) m_LineFormat->serialize(CP_XML_STREAM());
+			if (bShadow) ChartStreams::WriteShadow(CP_XML_STREAM());
 		}
 	}
 	return 0;

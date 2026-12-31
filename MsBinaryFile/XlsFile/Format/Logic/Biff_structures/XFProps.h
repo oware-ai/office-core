@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffStructure.h"
@@ -70,6 +75,7 @@ public:
 	
 	std::vector<XFPropPtr> arXFPropFont;
 	std::vector<XFPropPtr> arXFPropNumFmt;
+	std::wstring sNumFmtCode; // of a format that only has its number
 	std::vector<XFPropPtr> arXFPropFill;
 	std::vector<XFPropPtr> arXFPropAlignment;
 	

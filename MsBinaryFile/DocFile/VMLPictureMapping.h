@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -60,7 +65,7 @@ namespace DocFileFormat
 		/// Writes a border element
 		void writePictureBorder (const std::wstring & name, const BorderCode* brc);
 		void appendStyleProperty( std::wstring& style, const std::wstring& propName, const std::wstring& propValue ) const;
-		bool ParseEmbeddedEquation(std::pair<boost::shared_array<char>, size_t> & data, std::wstring & xmlString );
+		bool ParseEmbeddedEquation(const std::pair<boost::shared_array<char>, size_t> & data, std::wstring & xmlString, std::wstring & paraXmlString );
 		bool ParseEmbeddedBlob(const std::string & xmlString, std::wstring & newXmlString);
 		std::wstring GetShapeID(const Shape* pShape) const;
 	protected:
@@ -73,7 +78,6 @@ namespace DocFileFormat
 		static std::wstring GetTargetExt (Global::BlipType nType);
 		static std::wstring GetContentType (Global::BlipType nType);
 
-		bool m_isBlob = false;
 		bool m_isBullete = false;
 		bool m_isEquation = false;
 		bool m_isEmbedded = false;
@@ -82,7 +86,7 @@ namespace DocFileFormat
 		std::pair<boost::shared_array<char>, size_t> m_embeddedData;
 
 		std::wstring m_equationXml;
-		std::wstring m_blobXml;
+		std::wstring m_equationParaXml; // the equation with its own line, empty if the file has it only in the text
 		
 		std::wstring m_shapeId;
 	private:

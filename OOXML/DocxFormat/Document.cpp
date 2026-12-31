@@ -49,6 +49,7 @@
 #include "Logic/Table.h"
 #include "Logic/DocParts.h"
 #include "Logic/Vml.h"
+#include "Logic/SmartTag.h"
 
 namespace OOX
 {
@@ -235,7 +236,7 @@ namespace OOX
 	}
 //------------------------------------------------------------------------------------------------------------------------
 	CDocument::CDocument(OOX::Document *pMain, OOX::FileType type)
-		: File(pMain), IFileContainer(pMain), WritingElement(pMain)
+		: File(pMain), IFileContainer(pMain), WritingElementWithChilds<>(pMain)
 	{
 		m_bMacroEnabled = false;
 			
@@ -262,7 +263,7 @@ namespace OOX
 		}
 	}
 	CDocument::CDocument(OOX::Document *pMain, const CPath& oRootPath, const CPath& oPath, OOX::FileType type)
-		: File(pMain), IFileContainer(pMain), WritingElement(pMain)
+		: File(pMain), IFileContainer(pMain), WritingElementWithChilds<>(pMain)
 	{
 		m_bMacroEnabled = false;
 
@@ -310,13 +311,13 @@ namespace OOX
 			docx->m_bGlossaryRead = false;
 		}
 	}
-	CDocument::CDocument(XmlUtils::CXmlNode& oNode) : File(nullptr), IFileContainer(nullptr), WritingElement(nullptr)
+	CDocument::CDocument(XmlUtils::CXmlNode& oNode) : File(nullptr), IFileContainer(nullptr), WritingElementWithChilds<>(nullptr)
 	{
 		m_bMacroEnabled = false;
 			
 		CDocument::fromXML( oNode );
 	}
-	CDocument::CDocument(XmlUtils::CXmlLiteReader& oReader) : File(nullptr), IFileContainer(nullptr), WritingElement(nullptr)
+	CDocument::CDocument(XmlUtils::CXmlLiteReader& oReader) : File(nullptr), IFileContainer(nullptr), WritingElementWithChilds<>(nullptr)
 	{
 		m_bMacroEnabled = false;
 			
@@ -342,8 +343,8 @@ namespace OOX
 				pItem = new Logic::CCommentRangeEnd( document );
 			else if (L"commentRangeStart" == sName )
 				pItem = new Logic::CCommentRangeStart( document );
-			//else if (L"customXml" == sName )
-			//	pItem = new Logic::CCustomXml( document );
+			else if (L"customXml" == sName )
+				pItem = new Logic::CSmartTag( document );
 			else if (L"customXmlDelRangeEnd" == sName )
 				pItem = new Logic::CCustomXmlDelRangeEnd( document );
 			else if (L"customXmlDelRangeStart" == sName )
@@ -411,8 +412,7 @@ namespace OOX
 					{
 						if (document->m_arrSections.empty())
 						{
-							OOX::CDocument::_section section;
-							document->m_arrSections.push_back(section);
+							document->m_arrSections.emplace_back();
 						}
 						document->m_arrSections.back().sect = m_oSectPr.GetPointer();
 						document->m_arrSections.back().end_elm = document->m_arrItems.size(); //active root not added yet
@@ -500,11 +500,7 @@ namespace OOX
 
 	void CDocument::ClearItems()
 	{
-        for ( size_t i = 0; i < m_arrItems.size(); ++i)
-		{
-            if ( m_arrItems[i] )delete m_arrItems[i];
-		}
-		m_arrItems.clear();
+		WritingElementWithChilds<>::ClearItems();
 //----------
 		m_arrSections.clear();
 	}

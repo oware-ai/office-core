@@ -96,6 +96,7 @@
 #include "Biff_records/DConn.h"
 #include "Biff_records/CompressPictures.h"
 #include "Biff_records/Compat12.h"
+#include "Biff_records/Theme.h"
 #include "Biff_records/GUIDTypeLib.h"
 #include "Biff_records/EOF.h"
 #include "Biff_records/BOF.h"
@@ -327,24 +328,56 @@ const bool GlobalsSubstream::loadContent(BinProcessor& proc)
 					count--;
 				}
 			}break;
-			case rt_Backup:			proc.optional<Backup>();		break;
-			case rt_HideObj:		proc.optional<HideObj>();		break;
+			case rt_Backup:
+			{
+				if (proc.optional<Backup>())
+				{
+					m_Backup = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_HideObj:
+			{
+				if (proc.optional<HideObj>())
+				{
+					m_HideObj = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
 			case rt_ExternSheet:	proc.optional<ExternSheet>();	break;
 			case rt_CalcPrecision:
 			{
 				if (proc.optional<CalcPrecision>())
 				{
 					m_CalcPrecision = elements_.back();
+					CalcPrecision* precision = dynamic_cast<CalcPrecision*>(m_CalcPrecision.get());
+					global_info_->bFullPrecision = !precision || (bool)precision->fFullPrec;
 					elements_.pop_back();
 				}
 			}break;
-			case rt_RefreshAll:		proc.optional<RefreshAll>();	break;
-			case rt_BookBool:		proc.optional<BookBool>();		break;
+			case rt_RefreshAll:
+			{
+				if (proc.optional<RefreshAll>())
+				{
+					m_RefreshAll = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_BookBool:
+			{
+				if (proc.optional<BookBool>())
+				{
+					m_BookBool = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
 			case rt_Date1904:
 			{
 				if (proc.optional<Date1904>())
 				{
 					m_Date1904 = elements_.back();
+					Date1904* dates = dynamic_cast<Date1904*>(m_Date1904.get());
+					global_info_->bDate1904 = dates && dates->f1904DateSystem;
 					elements_.pop_back();
 				}
 			}break;
@@ -363,7 +396,15 @@ const bool GlobalsSubstream::loadContent(BinProcessor& proc)
 				}	
 			}break;
 			case rt_UsesELFs:		proc.optional<UsesELFs>();	break;
-			case rt_RecalcId:		proc.optional<RecalcId>();	break;
+			case rt_RecalcId:
+			{
+				if (proc.optional<RecalcId>())
+				{
+					RecalcId* recalc = dynamic_cast<RecalcId*>(elements_.back().get());
+					global_info_->nCalcId = recalc ? (recalc->dwBuild & 0x3ffff) : 0; // the bits above are flags of Excel's own
+					elements_.pop_back();
+				}
+			}break;
 			case rt_Palette:
 			case rt_Font:	
 			case rt_Format:
@@ -457,10 +498,23 @@ const bool GlobalsSubstream::loadContent(BinProcessor& proc)
 				if (proc.optional<MTRSettings>())
 				{
 					m_MTRSettings = elements_.back();
+					if (MTRSettings* threads = dynamic_cast<MTRSettings*>(m_MTRSettings.get()))
+					{
+						global_info_->bConcurrentCalc	= threads->fMTREnabled;
+						global_info_->nCalcThreads		= threads->fUserSetThreadCount ? threads->cUserThreadCount : 0;
+					}
 					elements_.pop_back();
 				}
 			}break;
-			case rt_ForceFullCalculation:	proc.optional<ForceFullCalculation>();	break;
+			case rt_ForceFullCalculation:
+			{
+				if (proc.optional<ForceFullCalculation>())
+				{
+					ForceFullCalculation* full = dynamic_cast<ForceFullCalculation*>(elements_.back().get());
+					global_info_->bForceFullCalc = full && full->fNoDeps;
+					elements_.pop_back();
+				}
+			}break;
 			case rt_SupBook:
 			{
 				count = proc.repeated<SUPBOOK>(0, 0);
@@ -570,8 +624,22 @@ const bool GlobalsSubstream::loadContent(BinProcessor& proc)
 					elements_.pop_back();
 				}
 			}break;
-			case rt_CompressPictures:	proc.optional<CompressPictures>();		break;
-			case rt_Compat12:			proc.optional<Compat12>();				break;
+			case rt_CompressPictures:
+			{
+				if (proc.optional<CompressPictures>())
+				{
+					m_CompressPictures = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
+			case rt_Compat12:
+			{
+				if (proc.optional<Compat12>())
+				{
+					m_Compat12 = elements_.back();
+					elements_.pop_back();
+				}
+			}break;
 			case rt_GUIDTypeLib:		proc.optional<GUIDTypeLib>();			break;
 
 			//case rt_XFCRC:
@@ -845,7 +913,7 @@ void GlobalsSubstream::UpdateXti()
 			{
 				val_1.link = L"[" + std::to_wstring(index_book->nExternIndex) + L"]";
 			}	
-			if (xti->itabFirst >= 0 /*|| itabLast >= 0*/)
+			if (xti->itabFirst >= -1) // -1: a sheet that is gone, #REF!
 			{
 				if (info->rgst.empty() && index_book->nExternIndex < 0)
 				{
@@ -856,11 +924,10 @@ void GlobalsSubstream::UpdateXti()
 					}
 					else if (static_cast<size_t>(xti->itabFirst) < global_info_->sheets_info.size())
 					{
-						strRange = XMLSTUFF::name2sheet_name(global_info_->sheets_info[xti->itabFirst].name, L"");
-						if (xti->itabFirst != xti->itabLast && global_info_->sheets_info.size() > static_cast<size_t>(xti->itabLast))
-						{
-							strRange += std::wstring(L":") + XMLSTUFF::name2sheet_name(global_info_->sheets_info[xti->itabLast].name, L"");
-						}
+						const bool several = xti->itabFirst != xti->itabLast && global_info_->sheets_info.size() > static_cast<size_t>(xti->itabLast);
+
+						strRange = XMLSTUFF::names2sheet_name(global_info_->sheets_info[xti->itabFirst].name,
+							several ? global_info_->sheets_info[xti->itabLast].name : std::wstring(), L"");
 					}
 					val_1.link = strRange;
 				}
@@ -869,9 +936,9 @@ void GlobalsSubstream::UpdateXti()
 					val_1.link = XMLSTUFF::xti_indexes2sheet_name(xti->itabFirst, xti->itabLast, info->rgst, val_1.link); 
 				}
 			}
-			else if (xti->itabFirst == -1 || xti->itabFirst == -2)
+			else if (xti->itabFirst == -2)
 			{
-				//sheet not found / workbook-level
+				//workbook-level
 			}
 			global_info_->arXti_External.push_back(val_1);
 		}
@@ -1002,6 +1069,13 @@ int GlobalsSubstream::serialize_format(std::wostream & _stream)
 	BookExt *book_ext = dynamic_cast<BookExt*>(m_BookExt.get());
 	CodeName *code_name = dynamic_cast<CodeName*>(m_CodeName.get());
 	FileSharing *file_sharing = dynamic_cast<FileSharing*>(m_FileSharing.get());
+	HideObj *hide_obj = dynamic_cast<HideObj*>(m_HideObj.get());
+	Backup *backup = dynamic_cast<Backup*>(m_Backup.get());
+	RefreshAll *refresh = dynamic_cast<RefreshAll*>(m_RefreshAll.get());
+	CompressPictures *compress = dynamic_cast<CompressPictures*>(m_CompressPictures.get());
+	BookBool *book_bool = dynamic_cast<BookBool*>(m_BookBool.get());
+	THEME *theme_records = dynamic_cast<THEME*>(m_THEME.get());
+	Theme *theme = theme_records ? dynamic_cast<Theme*>(theme_records->m_Theme.get()) : NULL;
 
 	CP_XML_WRITER(_stream)    
 	{
@@ -1016,21 +1090,44 @@ int GlobalsSubstream::serialize_format(std::wostream & _stream)
 				if (!file_sharing->stUNUsername.value().empty())
 				{
 					CP_XML_ATTR(L"userName", file_sharing->stUNUsername.value());
-					CP_XML_ATTR(L"password", file_sharing->wResPass);
+					if (file_sharing->wResPassNum != 0)
+						CP_XML_ATTR(L"reservationPassword", file_sharing->wResPass);
 				}
 			}
 		}
 		CP_XML_NODE(L"workbookPr")
 		{
+			if (global_info_ && global_info_->bDate1904)
+			{
+				CP_XML_ATTR(L"date1904", 1);
+			}
 			if (code_name)
 			{
 				CP_XML_ATTR(L"codeName", code_name->value);
 			}
 			if (book_ext)
 			{
-				CP_XML_ATTR(L"hidePivotFieldList", book_ext->fHidePivotList);
-				CP_XML_ATTR(L"filterPrivacy", book_ext->fFilterPrivacy);
+				if (book_ext->fHidePivotList)				CP_XML_ATTR(L"hidePivotFieldList", 1);
+				if (book_ext->fFilterPrivacy)				CP_XML_ATTR(L"filterPrivacy", 1);
+				if (book_ext->cb > 20 && !book_ext->grbit1.fShowInkAnnotation)	CP_XML_ATTR(L"showInkAnnotation", 0);
+				if (book_ext->cb > 21 && book_ext->grbit2.fPublishedBookItems)	CP_XML_ATTR(L"publishItems", 1);
+				if (book_ext->cb > 21 && book_ext->grbit2.fShowPivotChartFilter)	CP_XML_ATTR(L"showPivotChartFilter", 1);
 			}
+			if (hide_obj && (int)hide_obj->hideObj == 1)			CP_XML_ATTR(L"showObjects", L"placeholders");
+			if (hide_obj && (int)hide_obj->hideObj == 2)			CP_XML_ATTR(L"showObjects", L"none");
+			if (backup && (bool)backup->fBackup)			CP_XML_ATTR(L"backupFile", 1);
+			if (refresh && (bool)refresh->refreshAll)	CP_XML_ATTR(L"refreshAllConnections", 1);
+			if (compress && !(int)compress->fAutoCompressPictures)	CP_XML_ATTR(L"autoCompressPictures", 0);
+			if (book_bool)
+			{
+				if (book_bool->fHideBorderUnselLists)		CP_XML_ATTR(L"showBorderUnselectedTables", 0);
+				if (book_bool->fNoSaveSup)					CP_XML_ATTR(L"saveExternalLinkValues", 0);
+
+				const std::wstring update_links = book_bool->grUpdateLinks;
+				if (update_links == L"never" || update_links == L"always")
+					CP_XML_ATTR(L"updateLinks", update_links);
+			}
+			if (theme && theme->dwThemeVersion > 0)			CP_XML_ATTR(L"defaultThemeVersion", theme->dwThemeVersion);
 		}
 	}
 	return 0;

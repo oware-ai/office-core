@@ -66,6 +66,8 @@ namespace PPTX
 			void Merge(nullable<TextFont>& font) const;
 
 			virtual void toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const;
+			// A font of a theme. The empty name means that the font depends on the language
+			void ToThemePPTY(BYTE nRecord, NSBinPptxRW::CBinaryFileWriter* pWriter) const;
 			virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 			virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;
 
@@ -80,6 +82,9 @@ namespace PPTX
 
 		protected:
 			virtual void FillParentPointersForChilds();
+
+		private:
+			void Write(NSBinPptxRW::CBinaryFileWriter* pWriter, const std::wstring& sTypeface) const;
 		};
 	} // namespace Logic
 } // namespace PPTX

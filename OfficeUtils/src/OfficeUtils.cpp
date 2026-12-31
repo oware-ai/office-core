@@ -50,7 +50,7 @@ COfficeUtils::COfficeUtils(OnProgressCallback* fCallback)
 	m_fCallback = fCallback;
 }
 
-HRESULT COfficeUtils::ExtractToDirectory(const std::wstring& _zipFile, const std::wstring& _unzipDir,  wchar_t* password, SHORT extract_without_path, bool checkEscapePath)
+HRESULT COfficeUtils::ExtractToDirectory(const std::wstring& _zipFile, const std::wstring& _unzipDir,  wchar_t* password, SHORT extract_without_path, bool checkEscapePath, std::vector<std::wstring>* damaged)
 {
 #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
 	std::wstring zipFile = CorrectPathW(_zipFile);
@@ -60,7 +60,7 @@ HRESULT COfficeUtils::ExtractToDirectory(const std::wstring& _zipFile, const std
 	std::wstring unzipDir = _unzipDir;
 #endif
 
-	if( ZLibZipUtils::UnzipToDir( zipFile.c_str(), unzipDir.c_str(), m_fCallback, password, ( extract_without_path > 0 ) ? (true) : (false), false, checkEscapePath ) == 0 )
+	if( ZLibZipUtils::UnzipToDir( zipFile.c_str(), unzipDir.c_str(), m_fCallback, password, ( extract_without_path > 0 ) ? (true) : (false), false, checkEscapePath, damaged ) == 0 )
 	{
 		return S_OK;
 	}
@@ -70,7 +70,7 @@ HRESULT COfficeUtils::ExtractToDirectory(const std::wstring& _zipFile, const std
 	}
 }
 
-HRESULT COfficeUtils::ExtractToDirectory(BYTE* data, size_t len, const std::wstring& _unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath)
+HRESULT COfficeUtils::ExtractToDirectory(BYTE* data, size_t len, const std::wstring& _unzipDir, wchar_t* password, short extract_without_path, bool checkEscapePath, std::vector<std::wstring>* damaged)
 {
 #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
 	std::wstring unzipDir = CorrectPathW(_unzipDir);
@@ -78,7 +78,7 @@ HRESULT COfficeUtils::ExtractToDirectory(BYTE* data, size_t len, const std::wstr
 	std::wstring unzipDir = _unzipDir;
 #endif
 
-	if( ZLibZipUtils::UnzipToDir( data, len, unzipDir.c_str(), m_fCallback, password, ( extract_without_path > 0 ) ? (true) : (false), false, checkEscapePath ) == 0 )
+	if( ZLibZipUtils::UnzipToDir( data, len, unzipDir.c_str(), m_fCallback, password, ( extract_without_path > 0 ) ? (true) : (false), false, checkEscapePath, damaged ) == 0 )
 	{
 		return S_OK;
 	}
@@ -437,5 +437,36 @@ namespace  NSZip
 			return false;
 		}
 		return false;
+	}
+
+	bool DecompressUnfinished(const BYTE* pSrcBuffer, ULONG lSrcBufferLen, BYTE* pDstBuffer, ULONG nSize)
+	{
+		if (!pSrcBuffer || !pDstBuffer || 0 == nSize || lSrcBufferLen > 0xFFFFFFFFul || nSize > 0xFFFFFFFFul)
+			return false;
+
+		z_stream stream = {};
+		if (Z_OK != inflateInit(&stream))
+			return false;
+
+		stream.next_in = const_cast<Bytef*>(pSrcBuffer);
+		stream.avail_in = (uInt)lSrcBufferLen;
+		stream.next_out = pDstBuffer;
+		stream.avail_out = (uInt)nSize;
+
+		int nResult = inflate(&stream, Z_SYNC_FLUSH);
+		bool bComplete = (Z_OK == nResult || Z_STREAM_END == nResult) && 0 == stream.avail_out;
+
+		if (bComplete && Z_OK == nResult)
+		{
+			// whatever is left must not be more data, nor a checksum that does not match
+			BYTE nMore = 0;
+			stream.next_out = &nMore;
+			stream.avail_out = 1;
+			nResult = inflate(&stream, Z_SYNC_FLUSH);
+			bComplete = (Z_OK == nResult || Z_STREAM_END == nResult || Z_BUF_ERROR == nResult) && 1 == stream.avail_out;
+		}
+
+		inflateEnd(&stream);
+		return bComplete;
 	}
 }

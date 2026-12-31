@@ -59,7 +59,7 @@ namespace NExtractTools
 		NSDirectory::CreateDirectory(sTempUnpackedXLSX);
 
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedXLSX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedXLSX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			//check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -163,6 +163,8 @@ namespace NExtractTools
 			}
 
 			nRes = oCXlsxSerializer.saveToFile(sTo, sFrom, convertParams.m_bTempIsXmlOptions ? params.getXmlOptionsFrom() : L"");
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";
@@ -310,6 +312,8 @@ namespace NExtractTools
 			params.m_bMacro = oCXlsxSerializer.getMacroEnabled();
 			convertParams.m_nEditorBinSourceFileType = oCXlsxSerializer.getSourceFileType();
 		}
+		if (SUCCEEDED_X2T(nRes))
+			NSKeptPackage::Restore(sFrom, convertParams.m_sTempResultOOXMLDirectory);
 		// remove EditorWithChanges because it isn't in Temp
 		if (sFrom != sTargetBin)
 			NSFile::CFileBinary::Remove(sTargetBin);
@@ -382,6 +386,8 @@ namespace NExtractTools
 
 			params.m_bMacro = params.m_bMacro & (oXlsb.m_pVbaProject || oXlsb.GetGlobalinfo()->bMacrosExist);
 			nRes = oXlsb.WriteNative(sTo, oContentTypes) ? S_OK : AVS_FILEUTILS_ERROR_CONVERT;
+			if (FAILED_X2T(nRes))
+				return nRes;
 			if(!params.m_bMacro)
 			{
 				nRes = NSCommon::ooxmlm_dir2ooxml_dir(sFrom, sTo, params, convertParams, NSCommon::OOXML_DOCUMENT_TYPE::Sheet, NSCommon::OOXML_DOCUMENT_SUBTYPE::Main);

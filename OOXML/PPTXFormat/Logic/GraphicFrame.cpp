@@ -130,6 +130,8 @@ namespace PPTX
 				WritingElement_ReadAttributes_Read_else_if(oReader, L"name", olePic->oleObject->m_oName);
 			WritingElement_ReadAttributes_End(oReader)
 
+			olePic->oleObject->m_oImgW = olePic->oleObject->m_oDxaOrig;
+			olePic->oleObject->m_oImgH = olePic->oleObject->m_oDyaOrig;
 			if(olePic->oleObject->m_oDxaOrig.IsInit())
 			{
 				olePic->oleObject->m_oDxaOrig = (int)Emu_To_Twips(olePic->oleObject->m_oDxaOrig.get());
@@ -142,6 +144,20 @@ namespace PPTX
 			{
 				olePic->oleObject->m_oDrawAspect = (BYTE)1;
 			}
+		}
+		void GraphicFrame::ReadAttributesLink(XmlUtils::CXmlLiteReader& oReader)
+		{
+			nullable_bool oUpdateAutomatic;
+			WritingElement_ReadAttributes_Start(oReader)
+				WritingElement_ReadAttributes_ReadSingle(oReader, L"updateAutomatic", oUpdateAutomatic)
+			WritingElement_ReadAttributes_End(oReader)
+			olePic->oleObject->setLink(oUpdateAutomatic.get_value_or(false));
+		}
+		void GraphicFrame::ReadAttributesEmbed(XmlUtils::CXmlLiteReader& oReader)
+		{
+			WritingElement_ReadAttributes_Start(oReader)
+				WritingElement_ReadAttributes_ReadSingle(oReader, L"followColorScheme", olePic->oleObject->m_oFollowColorScheme)
+			WritingElement_ReadAttributes_End(oReader)
 		}
 		void GraphicFrame::ReadAttributes3(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -227,6 +243,10 @@ namespace PPTX
 							if (xfrm.IsInit())
 								xfrm->Merge(olePic->spPr.xfrm);
 						}
+						else if (strName1 == L"link")
+							ReadAttributesLink(oReader);
+						else if (strName1 == L"embed")
+							ReadAttributesEmbed(oReader);
 					}
 				}
 				else if (strName == L"relIds")
@@ -445,7 +465,12 @@ namespace PPTX
 				else if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DIAGRAM) xfrm->node_name = L"dgm:xfrm";
 				else if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DSP_DRAWING) xfrm->node_name = L"dsp:xfrm";
 
-				xfrm->toXmlWriter(pWriter);
+				Xfrm oFrame(*xfrm); // only groups have a child size
+				oFrame.chOffX.reset();
+				oFrame.chOffY.reset();
+				oFrame.chExtX.reset();
+				oFrame.chExtY.reset();
+				oFrame.toXmlWriter(pWriter);
 			}
 			if (table.is_init())
 			{
@@ -801,14 +826,18 @@ namespace PPTX
 		{
 			std::wstring sXml;
 			
+			const bool bSheet = m_namespace == L"xdr"; // only there is a macro and client data
 			sXml += L"<" + m_namespace + L":graphicFrame";
 
-			sXml += L" macro=\"" + (macro.IsInit() ? XmlUtils::EncodeXmlString(*macro) : L"") + L"\">";
+			if (bSheet)
+				sXml += L" macro=\"" + (macro.IsInit() ? XmlUtils::EncodeXmlString(*macro) : L"") + L"\"";
+			sXml += L">";
 
 			sXml += toXML2();
 
 			sXml += L"</" + m_namespace + L":graphicFrame>";			
-			sXml += L"<" + m_namespace + L":clientData/>";
+			if (bSheet)
+				sXml += L"<" + m_namespace + L":clientData/>";
 
 			return sXml;
 		}

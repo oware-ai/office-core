@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #ifndef PPTX_LOGIC_SLIDE_GRPSPPR_INCLUDE_H_
 #define PPTX_LOGIC_SLIDE_GRPSPPR_INCLUDE_H_
@@ -43,6 +48,7 @@
 #include "EffectProperties.h"
 #include "Scene3d.h"
 #include "ExtP.h"
+#include "../KeptExtensions.h"
 
 namespace PPTX
 {
@@ -76,7 +82,7 @@ namespace PPTX
 			EffectProperties			EffectList;
 			nullable<Scene3d>			scene3d;
 
-			std::vector<Ext>			extLst;
+			CKeptExtensions				keptExt;
 
 			nullable_limit<Limit::BWMode>	bwMode;
 

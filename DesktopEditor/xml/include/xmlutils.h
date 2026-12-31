@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #ifndef _BUILD_XMLUTILS_CROSSPLATFORM_H_
 #define _BUILD_XMLUTILS_CROSSPLATFORM_H_
 
@@ -82,6 +87,8 @@ namespace XmlUtils
 
 		void Clear();
 		bool IsValid();
+		// Reading has stopped because the text is not well-formed
+		bool HasError();
 
 		bool FromFile	(const wchar_t* sFilePath);
 		bool FromFile	(const std::wstring& sFilePath);

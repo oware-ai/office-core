@@ -285,6 +285,11 @@ namespace DocFileFormat
 	{
         AddPart( L"docProps", L"app.xml", DocPrContentTypes::App, L"");
         AddPart( L"docProps", L"core.xml", DocPrContentTypes::Core, L"");
+		if (!docFile->m_sXmlCustom.empty())
+		{
+			AddPart( L"docProps", L"custom.xml", DocPrContentTypes::Custom, L"");
+			MainRelationshipsFile.Relationships.push_back( Relationship( std::wstring( L"rId4"), L"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties", L"docProps/custom.xml") );
+		}
 	}
 	void OpenXmlPackage::RegisterDocument()
 	{
@@ -483,6 +488,10 @@ namespace DocFileFormat
         DocumentContentTypesFile._defaultTypes.insert( std::make_pair( L"vml", std::wstring( OpenXmlContentTypes::Vml ) ));
 
         return AddPart( mapping, L"word", fileName, VMLPictureMapping::GetContentType( blipType ), OpenXmlRelationshipTypes::Image );
+	}
+	int OpenXmlPackage::RegisterExternalImage(const IMapping* mapping, const std::wstring& uri)
+	{
+		return AddPart(mapping, L"", uri, L"", OpenXmlRelationshipTypes::Image, L"External");
 	}
 	int OpenXmlPackage::RegisterHyperlink(const IMapping* mapping, const std::wstring& link)
 	{

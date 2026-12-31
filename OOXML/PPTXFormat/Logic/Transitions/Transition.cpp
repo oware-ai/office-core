@@ -33,12 +33,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Transition.h"
+
+#include "../../KeptObject.h"
+#include "../../KeptParts.h"
 
 namespace PPTX
 {
 	namespace Logic
 	{
+			static const BYTE c_nChangedRecord = 201; // what was kept of a transition that was changed
+
 			void Transition::fromXML(XmlUtils::CXmlNode& node)
 			{
                 XmlMacroReadAttributeBase(node, L"advClick", advClick);
@@ -68,7 +78,31 @@ namespace PPTX
 					}
 				}
 				
+				Keep(node.GetXml());
 				FillParentPointersForChilds();
+			}
+			void Transition::Read(XmlUtils::CXmlNode& oPart, nullable<Transition>& oTransition)
+			{
+				oTransition = oPart.ReadNode(L"p:transition");
+				if (oTransition.is_init())
+					return;
+
+				std::vector<XmlUtils::CXmlNode> arNodes;
+				oPart.GetNodes(L"mc:AlternateContent", arNodes);
+				for (XmlUtils::CXmlNode& oAlternate : arNodes)
+				{
+					XmlUtils::CXmlNode oNode = oAlternate.ReadNodeNoNS(L"Choice").ReadNodeNoNS(L"transition");
+					if (oNode.IsValid())
+					{
+						oTransition = oNode;
+						oTransition->Keep(oAlternate.GetXml());
+						return;
+					}
+				}
+			}
+			void Transition::Keep(const std::wstring& sXml)
+			{
+				m_sKept = sXml;
 			}
 			std::wstring Transition::toXML() const
 			{
@@ -98,6 +132,16 @@ namespace PPTX
 				if (_T("") != trSerialize.m_strNodeName)
 				{
 					pWriter->WriteRecord1(0, trSerialize);
+				}
+
+				std::wstring sKept = CKeptObject::StoreXml(m_sKept, CKeptParts::GetContainer(*this, pWriter), pWriter);
+				if (sKept.empty()) // the file of the sound is missing: the effect is still good
+					sKept = CKeptObject::StoreXml(CKeptObject::RemoveSounds(m_sKept), CKeptParts::GetContainer(*this, pWriter), pWriter);
+				if (!sKept.empty())
+				{
+					pWriter->StartRecord(CKeptParts::c_nRecord);
+					pWriter->WriteString(sKept);
+					pWriter->EndRecord();
 				}
 			}
 			void Transition::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
@@ -131,7 +175,19 @@ namespace PPTX
 						{
 							trSerialize.fromPPTY(pReader);
 							break;
-						}						
+						}
+						case CKeptParts::c_nRecord:
+						case c_nChangedRecord:
+						{
+							const LONG nEnd = pReader->GetPos() + pReader->GetRecordSize() + 4;
+							std::wstring sKept = pReader->GetString2();
+							if (c_nChangedRecord == _rec)
+								m_sKeptSound = CKeptObject::RestoreXml(CKeptObject::GetSound(sKept), pReader);
+							else
+								m_sKept = CKeptObject::RestoreXml(sKept, pReader);
+							pReader->Seek(nEnd);
+							break;
+						}
 						default:
 						{
 							pReader->SkipRecord();
@@ -143,11 +199,19 @@ namespace PPTX
 			}
 			void Transition::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
 			{
+				if (!m_sKept.empty())
+				{
+					pWriter->WriteString(m_sKept);
+					return;
+				}
+
+				// Programs that don't know what is required use the simpler effect
+				const std::wstring sRequires = 0 == trSerialize.m_strNodeName.compare(0, 5, L"p159:") ? L"p159" : L"p14";
 				pWriter->WriteString(_T("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">\
 <mc:Choice \
 xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" \
 xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" \
-Requires=\"p159\">"));
+Requires=\"") + sRequires + _T("\">"));
 
 				pWriter->StartNode(_T("p:transition"));
 				pWriter->StartAttributes();
@@ -159,6 +223,7 @@ Requires=\"p159\">"));
 
 				if (trSerialize.m_strNodeName != _T(""))
 					trSerialize.toXmlWriter(pWriter);
+				pWriter->WriteString(m_sKeptSound);
 
 				pWriter->EndNode(_T("p:transition"));
 
@@ -173,6 +238,7 @@ Requires=\"p159\">"));
 
 				if (trSerialize.m_strNodeName != _T(""))
 					trSerialize.toXmlWriterOld(pWriter);
+				pWriter->WriteString(m_sKeptSound);
 
 				pWriter->EndNode(_T("p:transition"));
 

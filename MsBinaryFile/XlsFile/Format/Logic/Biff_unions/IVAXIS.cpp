@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "IVAXIS.h"
 #include "AXS.h"
 #include "CRTMLFRT.h"
@@ -117,14 +122,11 @@ const bool IVAXIS::loadContent(BinProcessor& proc)
 		m_AXS = elements_.back();
 		elements_.pop_back();
 	}
-	if (proc.optional<CRTMLFRT>())
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
 	{
-		m_CRTMLFRT = elements_.back();
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
 		elements_.pop_back();
 	}
-	
-	// fix
-	proc.optional<CRTMLFRT>(); ///????
 
 	if (proc.mandatory<End>())				elements_.pop_back();
 
@@ -153,6 +155,7 @@ int IVAXIS::serialize(std::wostream & _stream)
 {
 	CatSerRange * cat_ser_range = dynamic_cast<CatSerRange*>(m_CatSerRange.get());
 	Axis		* axis			= dynamic_cast<Axis*>		(m_Axis.get());
+	AXS			*axs			= dynamic_cast<AXS*>		(m_AXS.get());
 	AxcExt		* axcExt		= dynamic_cast<AxcExt*>		(m_AxcExt.get());
 
 	int axes_type = axis ? axis->wType + 1 : 1;
@@ -173,28 +176,26 @@ int IVAXIS::serialize(std::wostream & _stream)
 			{
 				CP_XML_NODE(L"c:orientation"){  CP_XML_ATTR(L"val", L"minMax"); }
 			}
+			if (axcExt)
+			{
+				axcExt->serialize_scaling(CP_XML_STREAM());
+
+				// The intervals that were chosen automatically are in the records too; only this tells them apart
+				double value = 0;
+				if (CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMajorUnit, value) || CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMajorTimeUnit, value))
+					axcExt->fAutoMajor = true;
+				if (CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMinorUnit, value) || CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMinorTimeUnit, value))
+					axcExt->fAutoMinor = true;
+				if (CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingBaseTimeUnit, value))
+					axcExt->fAutoBase = true;
+				if (axs && axs->m_bRadar)
+					axcExt->fAutoDate = false;
+			}
 		}
-		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", 0); }
+		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", axs && axs->is_deleted() ? 1 : 0); }
 		
 //-------------------------------------------------------------------------------
-		CP_XML_NODE(L"c:axPos")
-		{
-			if (axes_type == 1)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-			else if (axes_type == 2)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"r");
-				else				CP_XML_ATTR(L"val", L"l");
-			}
-			else
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-		}
+		CP_XML_NODE(L"c:axPos") { CP_XML_ATTR(L"val", m_sPosition); }
 //-----------------------------------------------------------------------------------
 		if (m_AXS)
 			m_AXS->serialize(_stream);
@@ -202,35 +203,30 @@ int IVAXIS::serialize(std::wostream & _stream)
 		if (m_AxcExt)
 			m_AxcExt->serialize(_stream);
 	
-		if (cat_ser_range)
+		if (cat_ser_range && !bDataAxis)
 		{
-			CP_XML_NODE(L"c:crosses")
-			{
-				if (cat_ser_range->fMaxCross == true)	CP_XML_ATTR(L"val", L"max");
-				else									CP_XML_ATTR(L"val", L"autoZero");
-			}
+			// In files of Excel 2007 and later the setting says that the interval is the automatic one
+			double value = 0;
+			const bool modern		= CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingNoMultiLevel, value);
+			const bool auto_labels	= CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingLabelInterval, value) || (!modern && cat_ser_range->catLabel <= 1);
+			const bool auto_marks	= CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingMarkInterval, value) || (!modern && cat_ser_range->catMark <= 1);
 
-			if (cat_ser_range->catLabel > 1 && cat_ser_range->catLabel < 32000)
+			if (!auto_labels && cat_ser_range->catLabel > 0 && cat_ser_range->catLabel <= 31999)
 			{
-				CP_XML_NODE(L"c:tickLblSkip")
-				{
-					CP_XML_ATTR(L"val", cat_ser_range->catLabel);
-				}
+				CP_XML_NODE(L"c:tickLblSkip") { CP_XML_ATTR(L"val", cat_ser_range->catLabel); }
 			}
-			if (cat_ser_range->catMark > 1 && cat_ser_range->catMark < 32000)
+			if (!auto_marks && cat_ser_range->catMark > 0 && cat_ser_range->catMark <= 31999)
 			{
-				CP_XML_NODE(L"c:tickMarkSkip")
-				{
-					CP_XML_ATTR(L"val", cat_ser_range->catMark);
-				}
+				CP_XML_NODE(L"c:tickMarkSkip") { CP_XML_ATTR(L"val", cat_ser_range->catMark); }
 			}
 		}
-		CatLab* label = m_CatLab ? dynamic_cast<CatLab*>(m_CatLab.get()) : NULL;
-		if (label)
+		CatLab* label = dynamic_cast<CatLab*>(m_CatLab.get());
+
+		if (!bDataAxis)
 		{
 			CP_XML_NODE(L"c:lblAlgn")
 			{
-				switch(label->at)
+				switch(label ? label->at : 2)
 				{
 				case 0x0001:	CP_XML_ATTR(L"val", L"l");	break;
 				case 0x0003:	CP_XML_ATTR(L"val", L"r");	break;
@@ -238,10 +234,14 @@ int IVAXIS::serialize(std::wostream & _stream)
 				default:		CP_XML_ATTR(L"val", L"ctr"); break;
 				}
 			}
-			CP_XML_NODE(L"c:lblOffset")
-			{
-				CP_XML_ATTR(L"val", label->wOffset);
-			}
+			double value = 0;
+			CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingNoMultiLevel, value);
+
+			CP_XML_NODE(L"c:noMultiLvlLbl") { CP_XML_ATTR(L"val", value != 0 ? 1 : 0); }
+		}
+		CP_XML_NODE(L"c:lblOffset")
+		{
+			CP_XML_ATTR(L"val", label ? label->wOffset : 100);
 		}
 	}
 	

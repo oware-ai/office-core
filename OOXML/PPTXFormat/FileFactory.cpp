@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FileFactory.h"
 #include "FileMap.h"
 #include "FileTypes.h"
@@ -75,6 +80,7 @@
 #include "../DocxFormat/CustomXml.h"
 #include "../DocxFormat/App.h"
 #include "../DocxFormat/Core.h"
+#include "KeptTags.h"
 
 namespace PPTX
 {
@@ -157,7 +163,12 @@ namespace PPTX
 		else if (relation.Type() == OOX::FileTypes::DiagramQuickStyle)
 			return smart_ptr<OOX::File>(new OOX::CDiagramQuickStyle(pMain, filename));
 		else if (relation.Type() == OOX::FileTypes::OleObject)
-			return smart_ptr<OOX::File>(new OOX::OleObject(pMain, filename));
+		{
+			smart_ptr<OOX::OleObject> oleFile(new OOX::OleObject(pMain, filename));
+			if (relation.IsExternal())
+				oleFile->set_filename(relation.Target().GetPath(), true);
+			return oleFile.smart_dynamic_cast<OOX::File>();
+		}
 		else if (relation.Type() == OOX::FileTypes::MicrosoftOfficeUnknown) //ms package
 			return smart_ptr<OOX::File>(new OOX::OleObject( pMain, filename, true ));
 		else if (relation.Type() == OOX::FileTypes::VbaProject)
@@ -170,6 +181,9 @@ namespace PPTX
 			return smart_ptr<OOX::File>(new OOX::ActiveX_xml(pMain, filename, filename));
 		else if (relation.Type() == OOX::FileTypes::ActiveX_bin)
 			return smart_ptr<OOX::File>(new OOX::ActiveX_bin(pMain, filename));
+
+		else if (relation.Type() == PPTX::CKeptTags::c_sRelationType && !relation.IsExternal())
+			return smart_ptr<OOX::File>(new PPTX::CKeptTags::CFile(pMain, filename));
 
 		return smart_ptr<OOX::File>(new OOX::UnknowTypeFile(pMain));
 	}

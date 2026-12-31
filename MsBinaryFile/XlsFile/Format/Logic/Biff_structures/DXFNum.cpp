@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "DXFN.h"
 
 #include "../../../../../OOXML/Base/Unit.h"
@@ -60,8 +65,12 @@ void DXFNum::load(CFRecord& record)
 	else
 	{
 		record >> fmt_id;
+
 	}
 	fmt_id.ifmt = global_info->RegisterNumFormat(fmt_id.ifmt, user_defined.fmt.value()); // return update
+
+	if (!parent->fIfmtUser)
+		builtin_format = global_info->GetNumFormat((_UINT16)fmt_id.ifmt);
 }
 
 void DXFNum::save(CFRecord& record)
@@ -90,6 +99,8 @@ int DXFNum::serialize(std::wostream & stream)
  			
 			if (parent->fIfmtUser)
  				CP_XML_ATTR(L"formatCode", /*XmlUtils::EncodeXmlString*/(user_defined.fmt.value()));
+			else if (!builtin_format.empty())
+				CP_XML_ATTR(L"formatCode", builtin_format);
 		}
 	}
 	return 0;

@@ -104,6 +104,12 @@ Done:
       ODP, and checks the notes slide, the notes master and its theme in the PPTX.
       `docx_vml_textbox_tracked_changes.cpp` round-trips `ExampleFiles/docx/` through
       Editor.bin and checks that tracked changes inside legacy VML text boxes are kept.
+      `docx_picture_no_nvpr.cpp` round-trips `ExampleFiles/docx2bin/picture_nvpr.docx`
+      through Editor.bin and checks that the picture is written without `pic:nvPr`.
+      `x2t_exit_code.cpp` checks x2t's exit codes (`getReturnErrorCode`): no failure may
+      exit with 0 once the process keeps only the low byte, and an ODF package the reader
+      can't type (`ods2bin/untyped.ods`) must fail the Editor.bin import, and the crash
+      test's ODS with `text:s text:c="2147483647"` must open.
 - [x] `X2tConverter/test/TestOOOXml2Odf` (`ooxml2odf_math_test`) — 45 cases for
       `StarMath::COOXml2Odf`, which converts OOXML math (`m:oMath`) to StarMath/MathML when
       OdfFormatLib writes ODF. It has a `.pro` but was missed by the first migration. Links
@@ -115,6 +121,28 @@ Done:
       Studio project existed and the suite had never built as committed (a duplicate global
       in `Test57197.cpp`). Links the static format libraries in a group, like `test_odf`;
       own `main()`. Fixtures under `ExampleFiles/` are staged in the working directory.
+      `BUILD_X2T_AS_LIBRARY_DYLIB`. Conversion fixtures under `test/ExampleFiles/`
+      (`xlsb2xlsx/`, `xlsx2xlsb/`) are staged under a run root and the `WORKING_DIRECTORY`
+      is nested four levels deep so the suite's `absolute("../../../../") + OOXML/test/ExampleFiles`
+      lookup resolves to the staged copy. **Build-only / quarantined:** the target compiles and
+      links, but the 41 conversion cases fail at runtime in headless CI — `X2T_Convert` produces no
+      output file, so the post-conversion comparisons fail. The CTest run is disabled
+      (`set_tests_properties(ooxml_test PROPERTIES DISABLED TRUE)`) pending diagnosis of the headless
+      conversion by someone able to run X2T locally.
+- [x] `OOXML/PPTXFormat/test` — new suite (`pptx_comments_test`), not a `.pro` migration.
+      Regression coverage for modern PowerPoint comments (issue #143): each case drives a
+      full in-process pptx→bin→pptx round trip via `X2T_Convert` (same x2tlib +
+      dylib-entry-point wiring as `OOXML/test`, `GTEST_MAIN`; narrow UTF-8 paths on
+      non-Windows — see PR #166). Three committed fixtures under `ExampleFiles/` (derived
+      by the committed `make_fixtures.py` from the modern seed): modern GUID-author
+      comments, the same document downgraded to classic `p:cmAuthorLst`, and modern
+      authors with no id attribute at all. Asserts modernity is preserved in both
+      directions (no `p188` leakage into classic output), author GUID/name/initials and
+      per-comment `authorId` survive the round trip in document order, and — the
+      sdkjs-visible part of the fix — the binary intermediate carries the author `idx` /
+      comment `authorIdx` attribute (tag 0x00 after the record start byte 0xfa). The
+      missing-author-ids fixture exercises the guarded `CommentAuthor::toXmlWriter`
+      (pre-fix: null deref, suite aborts; post-fix: graceful write).
 - [x] `OfficeUtils/tests` — deps: kernel, UnicodeConverter. The committed `tests/zip/`
       fixtures are staged next to the binary: the suite resolves fixtures relative to the
       process directory (`<binary dir>/../zip`), and writes its `unzip`/`temp` output dirs
@@ -143,6 +171,18 @@ Done:
       ECMA-376 `CT_Lvl` element order of `toXML()`'s output (including a fully-populated
       level covering all twelve possible child elements), plus `fromXML()`'s tolerance of
       non-schema-ordered input.
+- [x] `OOXML/PPTXFormat/test/linked_ole` — new suite (`pptx_linked_ole_test`), not a `.pro` migration.
+      Added to cover linked OLE objects (`TargetMode="External"` + `<p:link>`), which were
+      exported as an embedded part that did not exist, so PowerPoint asked to repair the
+      file. Links the format-library group directly, the same way `MsBinaryFile/PptFile/test`
+      does, because `x2tlib` hides the `PPTXFormat` classes; `OfficeFileFormatChecker2.cpp` is
+      compiled into the target. `GTEST_MAIN`. No fixture files — relationships and `<p:oleObj>` snippets are inline, and
+      the rels-generator cases write a 1x1 PNG preview into a temp directory. Covers each step
+      of the round trip: `FileFactory` marking external OLE relationships as links, the
+      editor-binary round trip of the link target and update mode (including sdkjs writing the
+      type attribute as embed), `CRelsGenerator` writing `TargetMode="External"` and skipping
+      a payload-less embedded object, `Pic` writing `<p:link>` / `<p:embed/>` / a plain picture,
+      and reading `<p:link updateAutomatic>` on both the `CXmlNode` and the lite-reader paths.
 - [x] `DesktopEditor/raster/test` — new suite (`raster_formats_test`), not a `.pro`
       migration. Covers the PNM (`raster/Pnm`) and Sun Raster (`raster/Ras`) decoders that
       replaced CxImage's JasPer based decoding, through `CBgraFrame::Decode` /

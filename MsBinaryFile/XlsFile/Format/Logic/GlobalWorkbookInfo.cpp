@@ -37,10 +37,13 @@
  * SPDX-FileCopyrightText: Euro-Office contributors
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
+#include <cmath>
+
 #include "GlobalWorkbookInfo.h"
 
 #include "Biff_records/Font.h"
 #include "Biff_records/Format.h"
+#include "Biff_records/PhoneticInfo.h"
 
 #include "../../../../DesktopEditor/graphics/pro/Fonts.h"
 #include "../../../../OOXML/Base/Unit.h"
@@ -48,9 +51,22 @@
 namespace XLS
 {
 
-std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & fontName, double fontSize, double dpi, long fontStyle, NSFonts::IFontManager *pFontManager)
+// old Windows named the parts of a font for other scripts like fonts of their own: "Arial Cyr" is Arial
+static std::wstring FontWithoutScript(const std::wstring& name)
+{
+	for (const wchar_t* script : {L" Cyr", L" CE", L" Greek", L" Tur", L" Baltic"})
+	{
+		const std::wstring end(script);
+		if (name.size() > end.size() && 0 == name.compare(name.size() - end.size(), end.size(), end))
+			return name.substr(0, name.size() - end.size());
+	}
+	return name;
+}
+
+std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & name, double fontSize, double dpi, long fontStyle, NSFonts::IFontManager *pFontManager)
 {
 	if (pFontManager == NULL) return std::pair<float, float>(7,8);
+	const std::wstring fontName = FontWithoutScript(name);
 
 	int hr = FALSE;
 
@@ -62,44 +78,37 @@ std::pair<float, float> GetMaxDigitSizePixelsImpl(const std::wstring & fontName,
 		}
 	}
 
-    float maxWidth = 0;
-    float maxHeight = 0;
-
-	float minWidth = 0xffff;
-	float minHeight = 0xffff;
-
-    //for (int i = 0; i <= 9; ++i)
-    {
-		//if (FALSE == (hr = pFontManager->LoadString2( std::to_wstring(i), 0, 0)))
-		//	return std::pair<float, float>(7,8);
-
-		if (FALSE == (hr = pFontManager->LoadString2( L"xxxxx", 0, 0)))
-			return std::pair<float, float>(7,8);      
-		 
-		TBBox box;
-		try
+	const auto measure = [pFontManager](const std::wstring& text, TBBox& box)
+	{
+		if (FALSE == pFontManager->LoadString2(text, 0, 0)) return false;
+		box = pFontManager->MeasureString();
+		return box.fMaxX > -0xffff + 1 && box.fMaxY > -0xffff + 1 && box.fMinX < 0xffff - 1 && box.fMinY < 0xffff - 1;
+	};
+	// Excel counts columns in whole pixels of the widest digit. The difference between a long and a short
+	// string is what the digit moves the pen, without the space at its sides.
+	const int count = 10;
+	float width = 0, height = 0;
+	try
+	{
+		for (wchar_t digit = L'0'; digit <= L'9'; ++digit)
 		{
-           box = pFontManager->MeasureString();
-		}catch(...)
-		{
-            return std::pair<float, float>(7,8);
-		}
-
-		if (box.fMaxX < -0xffff+1 || box.fMaxY < -0xffff+1 ||
-			box.fMinX > 0xffff-1 || box.fMinY > 0xffff-1)		
+			TBBox one, more;
+			if (!measure(std::wstring(1, digit), one) || !measure(std::wstring(count + 1, digit), more))
 				return std::pair<float, float>(7,8);
-          
-        if (box.fMaxX - box.fMinX > maxWidth)   maxWidth = box.fMaxX - box.fMinX;
-        if (box.fMaxY - box.fMinY > maxHeight)  maxHeight = box.fMaxY - box.fMinY;
-       
-		if (box.fMaxX - box.fMinX < minWidth)   minWidth = box.fMaxX - box.fMinX;
-        if (box.fMaxY - box.fMinY < minHeight)  minHeight = box.fMaxY - box.fMinY;
-    }
 
-	double width = (minWidth + 2 * maxWidth) /3. /5.;
-    return std::pair<float, float>(width, maxHeight);
+			width = (std::max)(width, ((more.fMaxX - more.fMinX) - (one.fMaxX - one.fMinX)) / count);
+			height = (std::max)(height, one.fMaxY - one.fMinY);
+		}
+	}
+	catch(...)
+	{
+		return std::pair<float, float>(7,8);
+	}
+	width = std::round(width);
+	return width < 1 ? std::pair<float, float>(7,8) : std::pair<float, float>(width, height);
 }
 std::vector<GlobalWorkbookInfo::_xti>				GlobalWorkbookInfo::arXti_External_static;
+std::vector<std::vector<GlobalWorkbookInfo::_externalName>>	GlobalWorkbookInfo::arExternalNames_static;
 std::unordered_map<int, std::wstring>				GlobalWorkbookInfo::mapTableNames_static;
 std::unordered_map<int, std::vector<std::wstring>>	GlobalWorkbookInfo::mapTableColumnNames_static;
 std::vector<std::wstring>							GlobalWorkbookInfo::arDefineNames_static;
@@ -206,6 +215,7 @@ GlobalWorkbookInfo::~GlobalWorkbookInfo()
 	}
 
 	arXti_External_static.clear();
+	arExternalNames_static.clear();
 	mapTableNames_static.clear();
 	mapTableColumnNames_static.clear();
 	arDefineNames_static.clear();
@@ -241,9 +251,19 @@ const size_t GlobalWorkbookInfo::RegisterFontId(const FontInfo& font)
 		return it_find->second;
 	}
 }
+BaseObjectPtr GlobalWorkbookInfo::GetFont(int ifnt) const
+{
+	const int index = ifnt < 4 ? ifnt : ifnt - 1;
+	return index >= 0 && index < (int)m_arFonts.size() ? m_arFonts[index] : BaseObjectPtr();
+}
+bool GlobalWorkbookInfo::ShowsPhonetic(const CellRef& cell) const
+{
+	const PhoneticInfo* info = dynamic_cast<const PhoneticInfo*>(m_PhoneticInfo.get());
+	return info && info->IsShown(cell);
+}
 const size_t GlobalWorkbookInfo::RegisterFillId(const FillInfo& fill)
 {
-	if(0 == fill.fls)
+	if(0 == fill.fls && fill.ext.empty())
 	{
 		return 0;
 	}
@@ -313,6 +333,27 @@ void GlobalWorkbookInfo::RegisterNumFormat(BaseObjectPtr element)
 		pFindFormat->second = element;
 	}
 }
+std::wstring GlobalWorkbookInfo::GetNumFormat(_UINT16 ifmt) const
+{
+	const auto own = m_mapNumFormats.find(ifmt); // the records have the number of the output already
+	Format* format = own != m_mapNumFormats.end() ? dynamic_cast<Format*>(own->second.get()) : NULL;
+
+	if (format && !format->stFormat.empty())
+	{
+		std::wstring code = format->stFormat; // is kept as it is written to XML
+		const std::pair<std::wstring, std::wstring> entities[] =
+			{ { L"&lt;", L"<" }, { L"&gt;", L">" }, { L"&quot;", L"\"" }, { L"&apos;", L"'" }, { L"&#39;", L"'" }, { L"&amp;", L"&" } };
+		for (const auto& entity : entities)
+		{
+			for (size_t pos = code.find(entity.first); pos != std::wstring::npos; pos = code.find(entity.first, pos + entity.second.size()))
+				code.replace(pos, entity.first.size(), entity.second);
+		}
+		return code;
+	}
+	const auto known = mapDefaultFormatCodeNum.find(ifmt);
+	return known != mapDefaultFormatCodeNum.end() ? known->second : L"General";
+}
+
 _UINT16 GlobalWorkbookInfo::RegisterNumFormat(_UINT16 ifmt, const std::wstring & format_code_)
 {
 	std::wstring format_code = format_code_;
@@ -462,6 +503,32 @@ void GlobalWorkbookInfo::GetDigitFontSizePixels()
     catch(...)
     {
     }    
+}
+
+GlobalWorkbookInfo::_sheet_info* GlobalWorkbookInfo::CurrentSheetInfo()
+{
+	return current_sheet > 0 && (size_t)current_sheet <= sheets_info.size() ? &sheets_info[current_sheet - 1] : nullptr;
+}
+
+double GlobalWorkbookInfo::ColumnWidth(const _sheet_info& sheet, int column)
+{
+	GetDigitFontSizePixels();
+	const double digit = defaultDigitFontSize.first > 0.01 ? defaultDigitFontSize.first : 7.;
+
+	const auto own = sheet.customColumnsWidth.find(column);
+	if (own == sheet.customColumnsWidth.end() && !sheet.defaultColumnPadded)
+	{
+		// the space around the text, and then to the next 8 pixels
+		return std::ceil((sheet.defaultColumnWidth * digit + 5) / 8.) * 8. * 9525.;
+	}
+	const double width = own != sheet.customColumnsWidth.end() ? own->second : sheet.defaultColumnWidth;
+	return width > 0 ? std::floor((256. * width + std::floor(128. / digit)) / 256. * digit) * 9525. : 0;
+}
+
+double GlobalWorkbookInfo::RowHeight(const _sheet_info& sheet, int row) const
+{
+	const auto own = sheet.customRowsHeight.find(row);
+	return (own != sheet.customRowsHeight.end() ? own->second : sheet.defaultRowHeight) * 12700.;
 }
 
 void GlobalWorkbookInfo::CalculateAnchor(int colL, int colR, int rwT, int rwB, _UINT32 & x, _UINT32 &y, _UINT32 &cx, _UINT32 & cy)

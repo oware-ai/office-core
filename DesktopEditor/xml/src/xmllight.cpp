@@ -99,6 +99,11 @@ namespace XmlUtils
 		return m_pInternal->IsValid();
 	}
 
+	bool CXmlLiteReader::HasError()
+	{
+		return m_pInternal->HasError();
+	}
+
 	bool CXmlLiteReader::FromFile(const wchar_t* sFilePath)
 	{
 		return m_pInternal->FromFile(sFilePath);

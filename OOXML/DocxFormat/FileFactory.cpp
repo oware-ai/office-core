@@ -157,7 +157,7 @@ namespace OOX
 			return smart_ptr<OOX::File>(new PPTX::Theme( pMain, oFileName ));
 		else if ( oRelation.Type() == FileTypes::ThemeOverride)
 			return smart_ptr<OOX::File>(new PPTX::Theme( pMain, oFileName ));
-		else if ( oRelation.Type() == FileTypes::HyperLink)
+		else if ( oRelation.Type() == FileTypes::HyperLink || oRelation.Type() == FileTypes::SubDocument)
 			return smart_ptr<OOX::File>(new HyperLink( pMain, oRelation.Target()));
 		else if ( oRelation.Type() == FileTypes::OleObject)
 			return smart_ptr<OOX::File>(new OleObject( pMain, oFileName ));
@@ -282,7 +282,7 @@ namespace OOX
 			return smart_ptr<OOX::File>(new CEndnotes( pMain, oRootPath, oFileName ));
 		else if ( pRelation->Type() == FileTypes::WebSetting)
 			return smart_ptr<OOX::File>(new CWebSettings( pMain, oFileName ));
-		else if ( pRelation->Type() == FileTypes::HyperLink)
+		else if ( pRelation->Type() == FileTypes::HyperLink || pRelation->Type() == FileTypes::SubDocument)
 			return smart_ptr<OOX::File>(new HyperLink( pMain, pRelation->Target()));
 		else if ( pRelation->Type() == FileTypes::OleObject)
 			return smart_ptr<OOX::File>(new OleObject( pMain, oFileName ));

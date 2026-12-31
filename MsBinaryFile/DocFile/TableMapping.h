@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "DocumentMapping.h"
@@ -88,7 +93,7 @@ namespace DocFileFormat
 		void AddCell( const TableCell& _tableCell );
 		bool IsEmpty() const;
 		void Clear();
-		void Convert( IMapping* mapping, const std::vector<short>* grid, bool bFirstRow = true, bool bLastRow = true);
+		void Convert( IMapping* mapping, const std::vector<short>* grid, const TableRowPropertiesMapping* firstRow, bool bFirstRow = true, bool bLastRow = true);
 		~TableRow();
 
 	private:
@@ -156,6 +161,7 @@ namespace DocFileFormat
 
 		int cpStart;
 		int cpEnd;
+		int cpRest = -1; // where text without an end of its row begins
 		unsigned int depth;
 		std::vector<TableRow> rows;
 

@@ -74,9 +74,19 @@ namespace PPTX
 			nullable_int			dur;
 			nullable_limit<Limit::TransitionSpeed> spd;
 
+			// The transition of a slide, layout or master. It is often in mc:AlternateContent
+			static void Read(XmlUtils::CXmlNode& oPart, nullable<Transition>& oTransition);
+			// sXml: p:transition, or the mc:AlternateContent it is in
+			void Keep(const std::wstring& sXml);
+
 		protected:
 			virtual void FillParentPointersForChilds();
 			void Normalize();
+
+		private:
+			// As it was in the file: effects and sounds that the editor doesn't know. sndAc if the transition was changed
+			std::wstring m_sKept;
+			std::wstring m_sKeptSound;
 		};
 	} // namespace Logic
 } // namespace PPTX

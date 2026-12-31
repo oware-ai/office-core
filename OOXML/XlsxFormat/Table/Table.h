@@ -209,6 +209,8 @@ namespace OOX
 
 			nullable_string m_oTotalsRowFormula;
 			nullable_string m_oCalculatedColumnFormula;
+			nullable_bool m_oTotalsRowFormulaArray;
+			nullable_bool m_oCalculatedColumnFormulaArray;
 			nullable<CXmlColumnPr> m_oXmlColumnPr;
 		//ext
 		};

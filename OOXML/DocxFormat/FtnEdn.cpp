@@ -48,6 +48,7 @@
 #include "Logic/Paragraph.h"
 #include "Logic/Sdt.h"
 #include "Logic/Table.h"
+#include "Logic/SmartTag.h"
 
 namespace OOX
 {
@@ -104,8 +105,8 @@ namespace OOX
 						AssignPtrXmlContent(pItem, Logic::CCommentRangeEnd, oItem)
 					else if ( L"w:commentRangeStart" == sName )
 						AssignPtrXmlContent(pItem, Logic::CCommentRangeStart, oItem)
-					//else if ( L"w:customXml" == sName )
-					//	pItem = new Logic::CCustomXml( oItem );
+					else if ( L"w:customXml" == sName )
+						AssignPtrXmlContent(pItem, Logic::CSmartTag, oItem)
 					else if ( L"w:customXmlDelRangeEnd" == sName )
 						AssignPtrXmlContent(pItem, Logic::CCustomXmlDelRangeEnd, oItem)
 					else if ( L"w:customXmlDelRangeStart" == sName )
@@ -192,8 +193,8 @@ namespace OOX
 				AssignPtrXmlContent(pItem, Logic::CCommentRangeEnd, oReader)
 			else if ( L"w:commentRangeStart" == sName )
 				AssignPtrXmlContent(pItem, Logic::CCommentRangeStart, oReader)
-			//else if ( L"w:customXml" == sName )
-			//	pItem = new Logic::CCustomXml( oReader );
+			else if ( L"w:customXml" == sName )
+				AssignPtrXmlContent(pItem, Logic::CSmartTag, oReader)
 			else if ( L"w:customXmlDelRangeEnd" == sName )
 				AssignPtrXmlContent(pItem, Logic::CCustomXmlDelRangeEnd, oReader)
 			else if ( L"w:customXmlDelRangeStart" == sName )

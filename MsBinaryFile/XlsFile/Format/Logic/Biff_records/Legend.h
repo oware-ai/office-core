@@ -58,7 +58,7 @@ public:
 	void writeFields(CFRecord& record);
 
 	using BiffRecord::serialize;
-	int serialize(std::wostream & _stream, int sz);
+	int serialize(std::wostream & _stream, int sz, const std::wstring & entries); // entries come right after the position
 
 	static const ElementType	type = typeLegend;
 
@@ -76,6 +76,7 @@ public:
 
 //-----------------------------
 	BaseObjectPtr m_CrtLayout12;
+	bool m_bOverlay = false;
 };
 
 } // namespace XLS

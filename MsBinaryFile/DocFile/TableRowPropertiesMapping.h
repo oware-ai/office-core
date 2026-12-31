@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -44,6 +49,8 @@
 
 namespace DocFileFormat
 {
+  class WordDocument;
+
   class TableRowPropertiesMapping: public PropertiesMapping, public IMapping
   {
     private: 
@@ -52,9 +59,13 @@ namespace DocFileFormat
       //XMLTools::XMLElement* _tblBorders;
       //BorderCode brcLeft, brcTop, brcBottom, brcRight, brcHorz, brcVert;
       CharacterPropertyExceptions* _rowEndChpx;
+      WordDocument* _document;
+      const TableRowPropertiesMapping* _firstRow; // the table gets its properties
+      std::wstring _justification;
+      std::wstring _exceptions;
 
     public: 
-	  TableRowPropertiesMapping( XMLTools::CStringXmlWriter* writer, CharacterPropertyExceptions* rowEndChpx );
+	  TableRowPropertiesMapping( XMLTools::CStringXmlWriter* writer, WordDocument* document, CharacterPropertyExceptions* rowEndChpx, const TableRowPropertiesMapping* firstRow );
 	  virtual ~TableRowPropertiesMapping();
 	  virtual void Apply( IVisitable* visited );
   };

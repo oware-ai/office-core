@@ -137,7 +137,7 @@ unsigned char* VirtualStreamReader::ReadBytes( unsigned int count, bool isResult
 			if (position > stream->size())	count = 0;
 			else							count = (unsigned int)(stream->size() - position);
 		}
-		rdBytes = new unsigned char[count];
+		rdBytes = new unsigned char[count]();
 	}
 
 	if ( stream != nullptr  && rdBytes != nullptr )

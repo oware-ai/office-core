@@ -39,7 +39,11 @@
  */
 #include "TableWriter.h"
 #include "TxBodyConverter.h"
+#include "../../../DesktopEditor/xml/include/xmlutils.h"
+#include <cmath>
+#include <cwchar>
 #include <numeric>
+#include <set>
 #include <algorithm>
 
 #define VECSUM(cont) \
@@ -453,6 +457,70 @@ void TableWriter::FillRow(PPTX::Logic::TableRow &oRow, ProtoTableRow& arrCells)
     }
 }
 
+namespace
+{
+// Spaces and breaks are stored in different ways
+void AddVisible(std::wstring& strResult, const std::wstring& strText)
+{
+    for (const wchar_t cChar : strText)
+    {
+        if (cChar > 0x20 && 0xA0 != cChar && 0x2028 != cChar)
+            strResult += cChar;
+    }
+}
+}
+
+bool TableWriter::isModernTableCurrent()
+{
+    XmlUtils::CXmlNode oFrame, oGraphic, oData, oTable, oTransform, oNode;
+    if (!oFrame.FromXmlString(m_pTableElement->m_xmlRawData) || !oFrame.GetNode(L"a:graphic", oGraphic) ||
+        !oGraphic.GetNode(L"a:graphicData", oData) || !oData.GetNode(L"a:tbl", oTable))
+        return false;
+
+    const double dUnit = 1587.5;
+    if (m_pTableElement->m_bAnchorEnabled && oFrame.GetNode(L"p:xfrm", oTransform) && oTransform.GetNode(L"a:ext", oNode) &&
+        std::abs(std::wcstod(oNode.GetAttribute(L"cx").c_str(), nullptr) - m_pTableElement->m_rcAnchor.GetWidth() * dUnit) > 2 * dUnit)
+        return false;
+
+    std::multiset<std::wstring> arModern, arOld;
+    for (XmlUtils::CXmlNode& oRow : oTable.GetNodes(L"a:tr"))
+    {
+        for (XmlUtils::CXmlNode& oCell : oRow.GetNodes(L"a:tc"))
+        {
+            if (!oCell.GetAttribute(L"hMerge").empty() || !oCell.GetAttribute(L"vMerge").empty() || !oCell.GetNode(L"a:txBody", oNode))
+                continue;
+            std::wstring strCell;
+            for (XmlUtils::CXmlNode& oParagraph : oNode.GetNodes(L"a:p"))
+            {
+                XmlUtils::CXmlNode oField, oText;
+                if (oParagraph.GetNode(L"a:fld", oField))
+                    return true; // has another text in the old file
+                for (XmlUtils::CXmlNode& oRun : oParagraph.GetNodes(L"a:r"))
+                {
+                    if (oRun.GetNode(L"a:t", oText))
+                        AddVisible(strCell, oText.GetText());
+                }
+            }
+            if (!strCell.empty())
+                arModern.insert(strCell);
+        }
+    }
+    std::vector<CElementPtr> arrCells, arrSpliters;
+    prepareShapes(arrCells, arrSpliters);
+    for (const CElementPtr& pCell : arrCells)
+    {
+        std::wstring strCell;
+        for (const CParagraph& oParagraph : static_cast<CShapeElement*>(pCell.get())->m_pShape->m_oText.m_arParagraphs)
+        {
+            for (const CSpan& oSpan : oParagraph.m_arSpans)
+                AddVisible(strCell, oSpan.m_strText);
+        }
+        if (!strCell.empty())
+            arOld.insert(strCell);
+    }
+    return arModern == arOld;
+}
+
 std::wstring TableWriter::getXmlForGraphicFrame(int ID, int idx) const
 {
     //the table may contain links and references to other objects (images???)
@@ -463,6 +531,16 @@ std::wstring TableWriter::getXmlForGraphicFrame(int ID, int idx) const
     PPTX::Logic::GraphicFrame graphic_frame;
     graphic_frame.fromXMLString(rXml);
 
+    // Moved by an old program
+    if (m_pTableElement->m_bAnchorEnabled && graphic_frame.xfrm.IsInit())
+    {
+        const double dUnit = 1587.5, dLeft = m_pTableElement->m_rcAnchor.left * dUnit, dTop = m_pTableElement->m_rcAnchor.top * dUnit;
+        if (std::abs(graphic_frame.xfrm->offX.get_value_or(0) - dLeft) > 2 * dUnit || std::abs(graphic_frame.xfrm->offY.get_value_or(0) - dTop) > 2 * dUnit)
+        {
+            graphic_frame.xfrm->offX = PPT::round(dLeft);
+            graphic_frame.xfrm->offY = PPT::round(dTop);
+        }
+    }
     if (graphic_frame.nvGraphicFramePr.IsInit())
     {
         graphic_frame.nvGraphicFramePr->cNvPr.id = ID; // or change in the connection map for animations

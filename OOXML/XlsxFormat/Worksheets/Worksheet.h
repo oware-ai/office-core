@@ -48,6 +48,7 @@
 #include "WorksheetChildOther.h"
 #include "ConditionalFormatting.h"
 #include "DataValidation.h"
+#include "../KeptItems.h"
 
 #include "../Drawing/Drawing.h"
 #include "../Table/Table.h"
@@ -157,6 +158,7 @@ namespace OOX
 			nullable<OOX::Spreadsheet::CSortState>					m_oSortState;
 			nullable<OOX::Spreadsheet::CProtectedRanges>			m_oProtectedRanges;
 			nullable<OOX::Spreadsheet::CCellWatches>				m_oCellWatches;
+			CKeptItems												m_oKeptItems;
 
 			nullable<OOX::Drawing::COfficeArtExtensionList>			m_oExtLst;
 

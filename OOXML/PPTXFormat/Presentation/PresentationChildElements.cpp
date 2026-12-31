@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PresentationChildElements.h"
 
 namespace PPTX
@@ -479,20 +484,18 @@ namespace PPTX
 //----------------------------------------------------------------------------------------------------------------------
 		void CustShow::fromXML(XmlUtils::CXmlNode& node)
 		{
-			XmlUtils::CXmlNode oNodeSldIdLst;
-			if (node.GetNode(L"p:sldIdLst", oNodeSldIdLst))
-			{
-				if (oNodeSldIdLst.IsValid())
-				{
-					std::vector<XmlUtils::CXmlNode> arrNodeSldId;
-					if (oNodeSldIdLst.GetNodes(L"sldId", arrNodeSldId))
+			XmlMacroReadAttributeBase(node, L"name", name);
+			XmlMacroReadAttributeBase(node, L"id", id);
 
-					for (auto n : arrNodeSldId)
-					{
-						arSldIdLst.emplace_back();
-						XmlMacroReadAttributeBase(n, L"r:id", arSldIdLst.back());
-					}
-				}
+			XmlUtils::CXmlNode oNodeSldLst;
+			std::vector<XmlUtils::CXmlNode> arrNodeSld;
+			if (!node.GetNode(L"p:sldLst", oNodeSldLst) || !oNodeSldLst.GetNodes(L"*", arrNodeSld))
+				return;
+
+			for (XmlUtils::CXmlNode& n : arrNodeSld)
+			{
+				arSldIdLst.emplace_back();
+				XmlMacroReadAttributeBase(n, L"r:id", arSldIdLst.back());
 			}
 		}
 		std::wstring CustShow::toXML() const
@@ -502,71 +505,50 @@ namespace PPTX
 		void CustShow::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
 		{
 			pWriter->StartNode(L"p:custShow");
-
 			pWriter->StartAttributes();
+			pWriter->WriteAttribute2(L"name", name);
+			pWriter->WriteAttribute(L"id", id);
 			pWriter->EndAttributes();
 
-			pWriter->StartNode(L"p:sldIdLst");
+			pWriter->StartNode(L"p:sldLst");
 			pWriter->EndAttributes();
-			for (auto sld : arSldIdLst)
+			for (const OOX::RId& sld : arSldIdLst)
 			{
-				pWriter->StartNode(L"p:sldId");
-				std::wstring sRid = sld.ToString();
-				if (sRid.empty() == false)
-				{
-					pWriter->WriteAttribute(L"r:id", sRid);
-				}
+				pWriter->StartNode(L"p:sld");
+				pWriter->StartAttributes();
+				pWriter->WriteAttribute(L"r:id", sld.ToString());
 				pWriter->EndAttributes();
-				pWriter->EndNode(L"p:sldId");
+				pWriter->EndNode(L"p:sld");
 			}
-			pWriter->EndNode(L"p:sldIdLst");
+			pWriter->EndNode(L"p:sldLst");
 
 			pWriter->EndNode(L"p:custShow");
 		}
 		void CustShow::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{
-			pWriter->StartRecord(0);
-
-			_UINT32 len = (_UINT32)arSldIdLst.size();
-			pWriter->WriteULONG(len);
-
-			for (_UINT32 i = 0; i < len; ++i)
-			{
-				pWriter->WriteString(arSldIdLst[i].ToString());
-			}
-
-			pWriter->EndRecord();
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
+			pWriter->WriteString2(0, name);
+			pWriter->WriteInt2(1, id);
+			for (int nSlide : arSlides)
+				pWriter->WriteInt1(2, nSlide);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
 		}
 		void CustShow::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
 		{
 			LONG _end_rec = pReader->GetPos() + pReader->GetRecordSize() + 4;
 
+			pReader->Skip(1); // start attributes
 			while (pReader->GetPos() < _end_rec)
 			{
-				BYTE _rec = pReader->GetUChar();
-
-				switch (_rec)
-				{
-				case 0:
-				{
-					pReader->Skip(4); // len
-					ULONG lCount = pReader->GetULong();
-
-					for (ULONG i = 0; i < lCount; ++i)
-					{
-						pReader->Skip(1);
-
-						arSldIdLst.emplace_back();
-						arSldIdLst.back() = pReader->GetString2();
-					}
-					
-				}break;
-				default:
-				{
-					pReader->SkipRecord();
+				BYTE _at = pReader->GetUChar_TypeNode();
+				if (0 == _at)
+					name = pReader->GetString2();
+				else if (1 == _at)
+					id = pReader->GetLong();
+				else if (2 == _at)
+					arSlides.push_back(pReader->GetLong());
+				else
 					break;
-				}
-				}
 			}
 			pReader->Seek(_end_rec);
 		}

@@ -32,12 +32,18 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "VmlPath.h"
 #include "../../../OOXML/Common/SimpleTypes_Base.h"
 
 #include <boost/shared_ptr.hpp>
+#include <set>
 
 namespace ODRAW
 {
@@ -64,6 +70,7 @@ namespace ODRAW
     public:
 		std::vector<long>					m_arAbsMaxAdjustments;
 		std::vector<long>					m_arAdjustments;
+		std::set<size_t>					m_arStoredAdjustments; // handles the file has a position for, the others have the default of the shape
         std::vector<double>					m_arGuides;
 		long								m_eJoin;
         bool								m_bConcentricFill;

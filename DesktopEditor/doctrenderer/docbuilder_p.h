@@ -70,6 +70,7 @@
 #include "../../OfficeUtils/src/OfficeUtils.h"
 
 #include "../common/ProcessEnv.h"
+#include "x2t_params.h"
 #include "../xml/include/xmlutils.h"
 
 #include "docbuilder_addon.h"
@@ -752,10 +753,10 @@ namespace NSDoctRenderer
 
 			std::wstring sXmlConvert;
 			std::wstring sTaskError;
-			if (!NSX2tParams::MakeConvertTask(sFile, sFolder, m_strAllFonts, RemoveUnsafeX2tParams(sParams), UTF8_TO_U(sOptions), sXmlConvert, sTaskError))
+			if (!NSX2tParams::MakeConvertTask(sFile, sFolder, m_strAllFonts, sParams, UTF8_TO_U(sOptions), sXmlConvert, sTaskError))
 			{
-				CV8RealTimeWorker::LoggingError(L"error (convert)", L"convert parameters rejected: " + sTaskError);
-				return 1;
+				CV8RealTimeWorker::LoggingError(L"error (open)", L"x2t task refused: " + sTaskError);
+				return NSX2tParams::c_nErrorConvertParams;
 			}
 
 			std::wstring sConverterExe = m_sX2tPath + L"/x2t";
@@ -917,39 +918,6 @@ namespace NSDoctRenderer
 			return sExtCopy;
 		}
 
-		static bool IsUnsafeX2tParam(const std::wstring& sName)
-		{
-			static const wchar_t* c_arUnsafeParams[] = {
-				L"m_sFileFrom",
-				L"m_sFileTo",
-				L"m_sTempDir"
-			};
-
-			for (const wchar_t* sUnsafe : c_arUnsafeParams)
-			{
-				if (sName == sUnsafe)
-					return true;
-			}
-			return false;
-		}
-
-		static std::wstring RemoveUnsafeX2tParams(const std::wstring& sParams)
-		{
-			XmlUtils::CXmlNode oRoot;
-			if (sParams.empty() || !oRoot.FromXmlString(L"<TaskQueueDataConvert>" + sParams + L"</TaskQueueDataConvert>"))
-				return L"";
-
-			std::wstring sResult;
-			std::vector<XmlUtils::CXmlNode> arNodes;
-			oRoot.GetChilds(arNodes);
-			for (XmlUtils::CXmlNode& oNode : arNodes)
-			{
-				if (!IsUnsafeX2tParam(oNode.GetName()))
-					sResult += oNode.GetXml();
-			}
-			return sResult;
-		}
-
 		int OpenFile(const std::wstring& path, const std::wstring& params)
 		{
 			Init();
@@ -1058,7 +1026,6 @@ namespace NSDoctRenderer
 			{
 				sConvertionParams = std::wstring(params);
 				NSStringUtils::string_replace(sConvertionParams, L"\'", L"&quot;");
-				sConvertionParams = RemoveUnsafeX2tParams(sConvertionParams);
 			}
 
 			std::wstring sFileBin = L"/Editor.bin";
@@ -1084,7 +1051,16 @@ namespace NSDoctRenderer
 					}
 				}
 
-				this->m_pWorker->SaveFileWithChanges(type, m_sFileDir + L"/Editor2.bin", sJsonParams, isEnterContext);
+				// x2t converts Editor2.bin: one left from an earlier save must not
+				// stand in for this one when writing it fails.
+				std::wstring sEditor2 = m_sFileDir + L"/Editor2.bin";
+				NSFile::CFileBinary::Remove(sEditor2);
+				if (this->m_pWorker->SaveFileWithChanges(type, sEditor2, sJsonParams, isEnterContext))
+				{
+					NSFile::CFileBinary::Remove(sEditor2);
+					CV8RealTimeWorker::LoggingError(L"error (save)", L"the document was not written");
+					return 1;
+				}
 				sFileBin = L"/Editor2.bin";
 			}
 
@@ -1093,26 +1069,26 @@ namespace NSDoctRenderer
 
 			std::string sOptions = NSProcessEnv::Save();
 
+			NSX2tParams::CSaveTask oTask;
+			oTask.m_sFileFrom = m_sFileDir + sFileBin;
+			oTask.m_sFileTo = _path;
+			oTask.m_nFormatTo = type;
+			oTask.m_bFromChanges = m_oParams.m_bSaveWithDoctrendererMode;
+			oTask.m_sAllFonts = m_strAllFonts;
+			oTask.m_sParams = sConvertionParams;
+			oTask.m_sTempDir = sDstTmpDir;
+			oTask.m_sOptions = UTF8_TO_U(sOptions);
+			oTask.m_sAddon = oSaveAddon.GetX2tSaveAddon(m_pParent, m_nFileType);
+			oTask.m_bServerMode = m_bIsServerSafeVersion;
+			oTask.m_sOutputFolder = m_sFolderForSaveOnlyUseNames;
+
 			std::wstring sXmlConvert;
 			std::wstring sTaskError;
-			NSX2tParams::CSaveTask oSave;
-			oSave.m_sFileFrom = m_sFileDir + sFileBin;
-			oSave.m_sFileTo = _path;
-			oSave.m_nFormatTo = type;
-			oSave.m_bFromChanges = m_oParams.m_bSaveWithDoctrendererMode;
-			oSave.m_sAllFonts = m_strAllFonts;
-			oSave.m_sParams = sConvertionParams;
-			oSave.m_sTempDir = sDstTmpDir;
-			oSave.m_sOptions = UTF8_TO_U(sOptions);
-			oSave.m_sAddon = oSaveAddon.GetX2tSaveAddon(m_pParent, m_nFileType);
-			oSave.m_bServerMode = m_bIsServerSafeVersion;
-			oSave.m_sOutputFolder = m_sFolderForSaveOnlyUseNames;
-
-			if (!NSX2tParams::MakeSaveTask(oSave, sXmlConvert, sTaskError))
+			if (!NSX2tParams::MakeSaveTask(oTask, sXmlConvert, sTaskError))
 			{
 				NSDirectory::DeleteDirectory(sDstTmpDir);
-				CV8RealTimeWorker::LoggingError(L"error (save)", L"convert parameters rejected: " + sTaskError);
-				return 1;
+				CV8RealTimeWorker::LoggingError(L"error (save)", L"x2t task refused: " + sTaskError);
+				return NSX2tParams::c_nErrorConvertParams;
 			}
 
 			std::wstring sConverterExe = m_sX2tPath + L"/x2t";

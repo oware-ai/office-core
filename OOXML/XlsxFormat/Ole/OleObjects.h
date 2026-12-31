@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #ifndef OOX_OLEOBJECTS_FILE_INCLUDE_H_
 #define OOX_OLEOBJECTS_FILE_INCLUDE_H_
@@ -39,6 +44,7 @@
 #include "../WritingElement.h"
 #include "../../Base/Nullable.h"
 #include "../../DocxFormat/Media/OleObject.h"
+#include "../../Common/SimpleTypes_Spreadsheet.h"
 
 namespace SimpleTypes
 {
@@ -73,6 +79,10 @@ namespace OOX
 			virtual void fromXML(XmlUtils::CXmlLiteReader& oReader);
 
 			virtual EElementType getType () const;
+
+			// See CCellAnchor
+			SimpleTypes::Spreadsheet::ECellAnchorType GetPlacement() const;
+			void SetPlacement(SimpleTypes::Spreadsheet::ECellAnchorType ePlacement);
 
 		private:
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -53,6 +58,8 @@ public:
 
 	int serialize(std::wostream & _stream);
 	int serialize(std::wostream & _stream, bool secondary);
+	void serialize_crosses(std::wostream & _stream, BaseObject* crossed);
+	std::wstring get_position(size_t index);
 
 	std::vector<BaseObjectPtr >	m_arAxes;
 	std::vector<BaseObjectPtr >	m_arATTACHEDLABEL;
@@ -61,10 +68,15 @@ public:
 	std::vector<std::pair<int, int>>	m_arAxesId;
 	
 	BaseObjectPtr						m_PlotArea_FRAME;
-	BaseObjectPtr						m_Wall_FRAME;
-	BaseObjectPtr						m_Floor_FRAME;
+	BaseObjectPtr						m_Wall;		// the AXS of the category and of the value axis
+	BaseObjectPtr						m_Floor;
 
 	bool								bAxisCategories;
+	bool								m_bTranspose = false;		// horizontal bars
+	bool								m_bRadar = false;
+	bool								m_bRadarLabels = true;
+	_UINT16								m_nValueFormat = 0;			// the number formats of the data
+	_UINT16								m_nCategoryFormat = 0;
 };
 
 } // namespace XLS

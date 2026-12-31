@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Converter.h"
 
 #include "WordDocument.h"
@@ -46,6 +51,7 @@
 #include "NumberingMapping.h"
 #include "CommentsMapping.h"
 #include "SettingsMapping.h"
+#include "ExtraPartsMapping.h"
 #include "MainDocumentMapping.h"
 #include "WordprocessingDocument.h"
 #include "ConversionContext.h"
@@ -112,6 +118,10 @@ namespace DocFileFormat
 			SettingsMapping settingsMapping( &context );
 			doc->DocProperties->Convert( &settingsMapping );
 		}
+
+	//the theme, the custom XML and the settings for web pages
+		ExtraPartsMapping extraPartsMapping( &context );
+		extraPartsMapping.Write();
 
 		return S_OK;
 	}

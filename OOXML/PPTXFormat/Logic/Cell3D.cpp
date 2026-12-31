@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "Cell3D.h"
 
 namespace PPTX
@@ -89,11 +94,62 @@ namespace PPTX
 		}
 		void Cell3D::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{
-			// TODO:
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
+			pWriter->WriteLimit2(0, prstMaterial);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
+
+			pWriter->WriteRecord2(0, bevel);
+			pWriter->WriteRecord2(1, lightRig);
+		}
+		void Cell3D::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			LONG _end_rec = pReader->GetPos() + pReader->GetRecordSize() + 4;
+
+			// Older versions wrote an empty record
+			if (pReader->GetPos() < _end_rec)
+				pReader->Skip(1); // start attributes
+
+			while (pReader->GetPos() < _end_rec)
+			{
+				BYTE _at = pReader->GetUChar_TypeNode();
+				if (_at == NSBinPptxRW::g_nodeAttributeEnd)
+					break;
+
+				if (0 == _at)
+					prstMaterial = pReader->GetUChar();
+			}
+
+			while (pReader->GetPos() < _end_rec)
+			{
+				BYTE _at = pReader->GetUChar();
+				switch (_at)
+				{
+					case 0:
+					{
+						bevel = new Bevel();
+						bevel->fromPPTY(pReader);
+						bevel->m_name = L"a:bevel";
+						break;
+					}
+					case 1:
+					{
+						lightRig = new LightRig();
+						lightRig->fromPPTY(pReader);
+						break;
+					}
+					default:
+					{
+						pReader->SkipRecord();
+						break;
+					}
+				}
+			}
+
+			pReader->Seek(_end_rec);
 		}
 		void Cell3D::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
 		{
-			// TODO:
+			pWriter->WriteString(toXML());
 		}
 		void Cell3D::FillParentPointersForChilds()
 		{

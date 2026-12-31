@@ -51,6 +51,7 @@
 #include "MetaFile.h"
 #include "MetaFileTypes.h"
 #include "MetaFileObjects.h"
+#include "SymbolFonts.h"
 
 #include <cmath>
 
@@ -360,7 +361,31 @@ namespace MetaFile
 
 		}
 
-		void DrawString(std::wstring& wsText, unsigned int unCharsCount, double _dX, double _dY, double* pDx, int iGraphicsMode, double dXScale, double dYScale, bool bUseGID)
+		// The average width of the characters of a font, for a font size of 1. 0, if the font does not say.
+		static double GetAverageWidth(NSFonts::IFontManager* pFontManager, const std::wstring& wsFaceName, int lStyle)
+		{
+			NSFonts::CFontSelectFormat oFormat;
+			oFormat.wsName = new std::wstring(wsFaceName);
+			oFormat.bBold = new INT((lStyle & 0x01) ? TRUE : FALSE);
+			oFormat.bItalic = new INT((lStyle & 0x02) ? TRUE : FALSE);
+			const NSFonts::CFontInfo* pInfo = pFontManager->GetFontInfoByParams(oFormat);
+			return pInfo ? pInfo->m_shAvgCharWidth / 1000.0 : 0;
+		}
+
+		// A character of another font at the place that it had in the font of the text
+		void DrawSymbol(unsigned int unUnicode, double dX, double dY, double dFontSize, const TSymbolFit& oFit)
+		{
+			double dM11, dM12, dM21, dM22, dRx, dRy;
+			m_pRenderer->GetTransform(&dM11, &dM12, &dM21, &dM22, &dRx, &dRy);
+			dX += oFit.dShiftX * dFontSize;
+			dY += oFit.dShiftY * dFontSize;
+			m_pRenderer->SetTransform(dM11 * oFit.dScaleX, dM12 * oFit.dScaleX, dM21 * oFit.dScaleY, dM22 * oFit.dScaleY,
+									  dM11 * dX + dM21 * dY + dRx, dM12 * dX + dM22 * dY + dRy);
+			m_pRenderer->CommandDrawTextCHAR(unUnicode, 0, 0, 0, 0);
+			m_pRenderer->SetTransform(dM11, dM12, dM21, dM22, dRx, dRy);
+		}
+
+		void DrawString(std::wstring& wsFileText, unsigned int unCharsCount, double _dX, double _dY, double* pDx, int iGraphicsMode, double dXScale, double dYScale, bool bUseGID)
 		{
 			CheckEndPath();
 			const IFont* pFont = m_pFile->GetFont();
@@ -416,6 +441,62 @@ namespace MetaFile
 			float fUndX1 = 0, fUndY1 = 0, fUndX2 = 0, fUndY2 = 0, fUndSize = 1;
 
 			NSFonts::IFontManager* pFontManager = m_pFile->GetFontManager();
+
+			std::wstring wsText = wsFileText;
+			std::vector<double> arSymbolDx;
+			std::vector<TSymbolFit> arSymbolFits;
+			const double dSymbolSize = dLogicalFontHeight * m_dScaleY;
+			bool bReplacedSymbols = false;
+			double dUsualWidth = 0;
+			if (!bUseGID && NULL != pFontManager)
+			{
+				pFontManager->LoadFontByName(wsFaceName, dFontHeight, lStyle, 72, 72);
+				bReplacedSymbols = IsReplacedSymbolFont(wsFaceName, pFontManager->GetName());
+				if (bReplacedSymbols)
+					dUsualWidth = SymbolFontAverageWidth(wsFaceName);
+				else if (0 != pFont->GetWidth())
+					dUsualWidth = GetAverageWidth(pFontManager, wsFaceName, lStyle);
+			}
+			const double dStretch = !bUseGID && NULL != pFontManager
+				? TextStretch(pFont->GetHeight(), pFont->GetWidth(), dUsualWidth, pFont->IsStretchedWithPicture() ? m_dScaleX / m_dScaleY : 1) : 1;
+
+			if (bReplacedSymbols)
+			{
+				wsText = SymbolFontToUnicode(wsFileText, wsFaceName, pFontManager->GetName());
+				const std::wstring wsFileFace = wsFaceName;
+				// 1000 points: sizes of characters are in 1/1000 of the font size
+				pFontManager->LoadFontByName(c_wsSymbolReplacement, 1000, 0, 72, 72);
+				if (pFontManager->GetName() == c_wsSymbolReplacement)
+				{
+					wsFaceName = c_wsSymbolReplacement;
+					m_pRenderer->put_FontName(wsFaceName);
+				}
+				else
+					pFontManager->LoadFontByName(wsFaceName, 1000, 0, 72, 72);
+
+				// The font is shared with the drawing, which leaves the transform of the last text in it
+				pFontManager->SetTextMatrix(1, 0, 0, 1, 0, 0);
+				for (size_t unIndex = 0; unIndex < wsText.length(); ++unIndex)
+				{
+					const TSymbolFontChar* pChar = FindSymbolFontChar(wsFileFace, wsFileText[unIndex]);
+					if (!pChar)
+					{
+						arSymbolDx.clear();
+						arSymbolFits.clear();
+						break;
+					}
+					arSymbolDx.push_back(pChar->shAdvance / 1000.0 * dSymbolSize * dStretch / (m_dScaleX * dFontScale));
+					TSymbolFit oFit;
+					if (0 != pFontManager->GetGIDByUnicode(pChar->ushUnicode))
+					{
+						const TBBox oBox = pFontManager->MeasureChar2(pChar->ushUnicode).box;
+						oFit = FitSymbol(*pChar, oBox.fMinX, oBox.fMinY, oBox.fMaxX, oBox.fMaxY);
+					}
+					arSymbolFits.push_back(oFit);
+				}
+				if (NULL == pDx && !arSymbolDx.empty())
+					pDx = arSymbolDx.data();
+			}
 
 			std::vector<std::wstring> arSplitString;
 
@@ -499,7 +580,7 @@ namespace MetaFile
 
 						pFontManager->LoadString1(wsTempText, 0, 0);
 						TBBox oBox = pFontManager->MeasureString2();
-						dTempTextW += dMmToPt * (oBox.fMaxX - oBox.fMinX);
+						dTempTextW += dMmToPt * (oBox.fMaxX - oBox.fMinX) * dStretch;
 
 						fL = 0;
 						fW = (float)dTempTextW;
@@ -508,8 +589,8 @@ namespace MetaFile
 					{
 						pFontManager->LoadString1(wsString, 0, 0);
 						TBBox oBox = pFontManager->MeasureString2();
-						fL = (float)dMmToPt * (oBox.fMinX);
-						fW = (float)dMmToPt * (oBox.fMaxX - oBox.fMinX);
+						fL = (float)(dMmToPt * dStretch * oBox.fMinX);
+						fW = (float)(dMmToPt * dStretch * (oBox.fMaxX - oBox.fMinX));
 					}
 
 					// Calculate the position of the underline
@@ -692,6 +773,14 @@ namespace MetaFile
 				if (bUseGID)
 					m_pRenderer->put_FontStringGID(TRUE);
 
+				double dTextM11, dTextM12, dTextM21, dTextM22, dTextRx, dTextRy;
+				if (1 != dStretch)
+				{
+					m_pRenderer->GetTransform(&dTextM11, &dTextM12, &dTextM21, &dTextM22, &dTextRx, &dTextRy);
+					m_pRenderer->SetTransform(dTextM11 * dStretch, dTextM12 * dStretch, dTextM21, dTextM22, dTextRx, dTextRy);
+					dX /= dStretch;
+				}
+
 				// Drawing the text itself
 				if (NULL == pDx)
 					m_pRenderer->CommandDrawText(wsString, dX, dY, 0, 0);
@@ -702,16 +791,22 @@ namespace MetaFile
 					if (pUnicode && unUnicodeLen)
 					{
 						double dOffset = 0;
-						double dKoefX = m_dScaleX * dFontScale;
+						double dKoefX = m_dScaleX * dFontScale / dStretch;
 						for (unsigned int unCharIndex = 0; unCharIndex < unUnicodeLen; unCharIndex++)
 						{
-							m_pRenderer->CommandDrawTextCHAR(pUnicode[unCharIndex], dX + dOffset, dY, 0, 0);
+							if (unCharIndex < arSymbolFits.size())
+								DrawSymbol(pUnicode[unCharIndex], dX + dOffset, dY, dSymbolSize, arSymbolFits[unCharIndex]);
+							else
+								m_pRenderer->CommandDrawTextCHAR(pUnicode[unCharIndex], dX + dOffset, dY, 0, 0);
 							dOffset += (pDx[unCharIndex] * dKoefX);
 						}
 
 						delete[] pUnicode;
 					}
 				}
+
+				if (1 != dStretch)
+					m_pRenderer->SetTransform(dTextM11, dTextM12, dTextM21, dTextM22, dTextRx, dTextRy);
 
 				if (bUseGID)
 					m_pRenderer->put_FontStringGID(FALSE);

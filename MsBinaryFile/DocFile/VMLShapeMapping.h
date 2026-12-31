@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -82,6 +87,9 @@ namespace DocFileFormat
 
 		void WriteGroup(const GroupContainer* pContainer);
 		void WriteShape (const ShapeContainer* pContainer);
+		void WriteShapeName(const std::wstring& sName);
+		void WriteWrap();
+		static std::wstring GetColor(int nColor, const ODRAW::OfficeArtCOLORREF& oColor);
 
 		std::wstring GenShapeId(const Shape* pShape) const;
 		bool copyPicture( BlipStoreEntry* bse );
@@ -96,7 +104,7 @@ namespace DocFileFormat
 		std::wstring getTextboxAnchor( unsigned int anchor ) const;
 				
 		std::wstring buildStyle		( const Shape* shape, const ChildAnchor* anchor, const std::vector<ODRAW::OfficeArtFOPTEPtr>& options, int zIndex, bool &twistDimensions) const;
-		void AppendOptionsToStyle	( std::wstring& style, const std::vector<ODRAW::OfficeArtFOPTEPtr>& options, int zIndex ) const;
+		void AppendOptionsToStyle	( std::wstring& style, const std::vector<ODRAW::OfficeArtFOPTEPtr>& options, int zIndex, bool bTurnedOver ) const;
 		
 		int UpdateFromGuides(const int val) const;
 
@@ -104,13 +112,13 @@ namespace DocFileFormat
 		std::wstring getArrowStyle	( unsigned int op ) const;
 		std::wstring getArrowLength	( unsigned int op ) const;
 		std::wstring getArrowWidth	( unsigned int op ) const;
-		std::wstring getFillMethod	( unsigned int p ) const;
 		std::wstring getFillColorString( const ODRAW::OfficeArtFOPTEPtr& pOpt ) const;
 
 		std::wstring getFillType	( unsigned int p ) const;
 		std::wstring getShadowType	( unsigned int p ) const;
 
 		std::wstring getWrapType	(const Spa* pSpa) const;
+		std::wstring getWrapSide	(const Spa* pSpa) const;
 
 		void WriteBeginShapeNode	(const Shape* pShape);
 		void WriteEndShapeNode		(const Shape* pShape);

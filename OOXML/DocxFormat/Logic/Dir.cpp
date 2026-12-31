@@ -107,8 +107,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -168,8 +168,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 				else if ( _T("w:tbl") == sName )
 					AssignPtrXmlContent(pItem, CTbl, oReader)
 				else if ( _T("w:tc") == sName )
@@ -211,7 +211,7 @@ namespace OOX
 		void CDir::ReadAttributes(XmlUtils::CXmlLiteReader& oReader)
 		{
 			WritingElement_ReadAttributes_Start( oReader )
-			WritingElement_ReadAttributes_Read_if     ( oReader, _T("val"), m_oVal )
+			WritingElement_ReadAttributes_Read_if     ( oReader, _T("w:val"), m_oVal )
 			WritingElement_ReadAttributes_End( oReader )
 		}
 

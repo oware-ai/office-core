@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -42,19 +47,20 @@
 
 namespace DocFileFormat
 {
-  static const wchar_t FootnotePositionMap[4][12] =
+  static const wchar_t NotePositionMap[4][12] =
   {
-    L"beneathText",
-    L"docEnd",
+    L"sectEnd",
     L"pageBottom",
-    L"sectEnd"
+    L"beneathText",
+    L"docEnd"
   };
 
-  static const wchar_t ZoomTypeMap[3][9] =
+  static const wchar_t ZoomTypeMap[4][9] =
   {
     L"none",
     L"fullPage",
-    L"bestFit"
+    L"bestFit",
+    L"textFit"
   };
 	
   class SettingsMapping: public PropertiesMapping, public IMapping
@@ -69,6 +75,17 @@ namespace DocFileFormat
       
 	private:
 	  void writeRsidList();
+      void writeNoteSettings( const WordDocumentProperties* dop );
+      void appendNoteSettings( XMLTools::XMLElement& oNotePr, short nPosition, short nFormat, short nStart, short nRestart );
       void writeCompatibilitySettings( const WordDocumentProperties* dop );
+      void writeFlag( const wchar_t* sName, bool bValue );
+      void writeValue( const wchar_t* sName, const std::wstring& sValue );
+      void writeDocumentFlags( const WordDocumentProperties* dop );
+      void writeProtection( const WordDocumentProperties* dop );
+      void writeVariables();
+      void writeMathSettings( const WordDocumentProperties* dop );
+      void writeThemeSettings();
+      void writeShapeDefaults();
+      std::wstring getStyleId( int istd );
   };
 }

@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "FontCollection.h"
 
 namespace PPTX
@@ -114,8 +119,8 @@ namespace PPTX
 		void FontCollection::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{
 			pWriter->WriteRecord1(0, latin);
-			pWriter->WriteRecord1(1, ea);
-			pWriter->WriteRecord1(2, cs);
+			ea.ToThemePPTY(1, pWriter);
+			cs.ToThemePPTY(2, pWriter);
 			pWriter->WriteRecordArray(3, 0, Fonts);
 		}
 		void FontCollection::fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)

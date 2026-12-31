@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "AFDOper.h"
 
 namespace XLS
@@ -127,56 +132,48 @@ void AFDOper::save(CFRecord& record)
     }
 }
 
+std::wstring AFDOper::getValue(const std::wstring &str) const
+{
+	switch (vt)
+	{
+		case 0x02:
+		{
+			double number = 0;
+			if (vtValueRk.rk & 2)
+			{
+				number = ((_INT32)vtValueRk.rk) >> 2;
+			}
+			else
+			{
+				const _UINT64 bits = ((_UINT64)(vtValueRk.rk & 0xFFFFFFFC)) << 32;
+				memcpy(&number, &bits, sizeof(number));
+			}
+			return STR::double2short((vtValueRk.rk & 1) ? number / 100. : number);
+		}
+		case 0x04:	return STR::double2short(vtValueNum.val);
+		case 0x06:	return str;
+		case 0x08:	return vtValueBool.bes == 1 ? L"1" : L"0";
+		case 0x0C:
+		case 0x0E:	return L" ";
+		default:	return L"";
+	}
+}
 int AFDOper::serialize(std::wostream & strm, const std::wstring &node_name, const std::wstring &val)
 {
-	if (grbitSign < 1 || grbitSign > 6) return 0;
+	if (!isSet()) return 0;
+
+	static const wchar_t* operators[] = { L"", L"lessThan", L"", L"lessThanOrEqual", L"greaterThan", L"notEqual", L"greaterThanOrEqual" };
 
 	CP_XML_WRITER(strm)
 	{
 		CP_XML_NODE(node_name)
 		{
-			switch(grbitSign)
-			{
-				case 0x0001: CP_XML_ATTR(L"operator", L"lessThan");			break;
-				case 0x0002: CP_XML_ATTR(L"operator", L"equal");			break;
-				case 0x0003: CP_XML_ATTR(L"operator", L"lessThanOrEqual");	break;
-				case 0x0004: CP_XML_ATTR(L"operator", L"greaterThan");		break;
-				case 0x0005: CP_XML_ATTR(L"operator", L"notEqual");			break;
-				case 0x0006: CP_XML_ATTR(L"operator", L"greaterThanOrEqual");break;
-			}
-			if (false == val.empty())
-			{
-				CP_XML_ATTR(L"val", val);
-			}
-			else
-			{
-				switch(vt)
-				{
-					case  0x02:	CP_XML_ATTR(L"val", vtValueRk.rk);		break;
-					case  0x04:	CP_XML_ATTR(L"val", vtValueNum.val);	break;
-					case  0x06: //??
-					{
-						std::wstring val;
-						for (unsigned char i = 0; i < vtValueStr.cch; i++) 
-							if (vtValueStr.fCompare == 0) val += L"?"; else val += L"*";
+			if (vt == 0x0E)
+				CP_XML_ATTR(L"operator", L"notEqual");
+			else if (!isEqual() && grbitSign < 7)
+				CP_XML_ATTR(L"operator", operators[grbitSign]);
 
-						CP_XML_ATTR(L"val", val);	
-					}break;
-					case  0x08:	
-					{
-							CP_XML_ATTR(L"val", vtValueBool.bes == 1 ? L"1" : L"0"); 
-					}break;	
-					case 0x0C:	//All blanks are matched.
-					case 0x0E:	//All non-blanks are matched.
-					{
-						CP_XML_ATTR(L"val", L" ");
-					}break;
-					case 0x00:
-					default:
-					{
-					}break;
-				}
-			}
+			CP_XML_ATTR(L"val", getValue(val));
 		}
 	}
 	return 1;

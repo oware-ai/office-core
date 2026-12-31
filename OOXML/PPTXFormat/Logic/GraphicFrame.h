@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 
@@ -75,6 +80,8 @@ namespace PPTX
 
 			void ReadAttributes2(XmlUtils::CXmlLiteReader& oReader);
 			void ReadAttributes3(XmlUtils::CXmlLiteReader& oReader);
+			void ReadAttributesLink(XmlUtils::CXmlLiteReader& oReader);
+			void ReadAttributesEmbed(XmlUtils::CXmlLiteReader& oReader);
 			
 			virtual std::wstring toXML() const;
 					std::wstring toXML2() const;

@@ -43,6 +43,7 @@
 
 #include "../../Base/Nullable.h"
 #include "../../Common/ComplexTypes.h"
+#include "RunContent.h"
 
 #include "../../PPTXFormat/Logic/Ln.h"
 #include "../../PPTXFormat/Logic/Effects/Reflection.h"
@@ -62,6 +63,8 @@ namespace OOX
 		public:
 			WritingElement_AdditionMethods(CStylisticSets)
 			CStylisticSets(OOX::Document *pMain = nullptr);
+			CStylisticSets(const CStylisticSets& other);
+			CStylisticSets& operator=(const CStylisticSets& other);
 			virtual ~CStylisticSets();
 
 			virtual std::wstring toXML() const;
@@ -186,6 +189,9 @@ namespace OOX
 			nullable<ComplexTypes::Word::CNumSpacing>	m_oNumSpacing;
 			nullable<ComplexTypes::Word::CNumForm>	m_oNumForm;
 			nullable<CStylisticSets>				m_oStylisticSets;
+
+			// The text above the text of the run. Not a property: the binary format keeps it with them, see KeptXml
+			nullable<CRuby>							m_oRuby;
 			nullable<ComplexTypes::Word::COnOff2>	m_oCntxtAlts;
 			nullable<PPTX::Logic::Reflection>		m_oReflection;
 			nullable<PPTX::Logic::Glow>				m_oGlow;

@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 
 #include "SpTreeElem.h"
 #include "Shape.h"
@@ -448,6 +453,7 @@ namespace PPTX
 				if ( oReader.IsEmptyNode() )
 					return;
 				int nCurDepth = oReader.GetDepth();
+				std::wstring sKeptChoice; // an object that is shown as the picture in Fallback
 				while( oReader.ReadNextSiblingNode( nCurDepth ) )
 				{
 					std::wstring strName = oReader.GetName();
@@ -458,6 +464,12 @@ namespace PPTX
 					if (strName == L"mc:Choice")
 					{
 						ReadAttributesRequires(oReader);
+						if (CKeptObject::IsKept(m_sRequires))
+						{
+							m_sRequires.clear();
+							sKeptChoice = oReader.GetOuterXml(); // Moves to the end of the element
+							continue;
+						}
 
 						oReader.ReadNextSiblingNode(nCurDepth + 1);
 
@@ -473,6 +485,8 @@ namespace PPTX
 					{
 						oReader.ReadNextSiblingNode(nCurDepth + 1);
 						fromXML(oReader);
+						if (!sKeptChoice.empty() && m_elem.is<Logic::Pic>())
+							m_elem.as<Logic::Pic>().keptObject.ReadChoice(sKeptChoice);
 					}
 				}
 			}
@@ -559,6 +573,8 @@ namespace PPTX
 
 							fromXML(oNodeC);
 							isEmpty = false;
+							if (m_elem.is<Logic::Pic>())
+								m_elem.as<Logic::Pic>().keptObject.Read(node);
 						}
 					}	
 				}
@@ -739,7 +755,7 @@ namespace PPTX
 			if (m_elem.is_init())
 				m_elem->toXmlWriter(pWriter);
 		}
-		std::wstring SpTreeElem::GetSlicerRequires()
+		std::wstring SpTreeElem::GetRequires()
 		{
 			if (m_elem.IsInit() && m_elem.is<PPTX::Logic::GraphicFrame>())
 			{
@@ -751,6 +767,10 @@ namespace PPTX
 				else if(oGraphicFrame.slicerExt.IsInit())
 				{
 					return L"sle15";
+				}
+				else if (oGraphicFrame.chartRec.IsInit() && oGraphicFrame.chartRec->m_bChartEx)
+				{
+					return L"cx4";
 				}
 			}
 			return L"";

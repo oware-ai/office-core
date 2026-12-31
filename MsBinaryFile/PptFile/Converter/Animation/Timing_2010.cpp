@@ -948,7 +948,7 @@ void Timing_2010::FillAudio(CRecordExtTimeNodeContainer *pETNC, PPTX::Logic::Aud
     if (pCVEC->m_bVisualShapeAtom && m_pRels)
     {
         CExFilesInfo* pInfo1 = m_pExMedia->LockAudioFromCollection(pCVEC->m_oVisualShapeAtom.m_nObjectIdRef);
-        if (pInfo1)
+        if (pInfo1 && !pInfo1->m_strFilePath.empty())
         {
             bool bExternal(false);
             oAudio.cMediaNode.tgtEl.embed =
@@ -971,7 +971,7 @@ void Timing_2010::FillAudio(CRecordClientVisualElementContainer *pCVEC, PPTX::Lo
     if (pCVEC->m_bVisualShapeAtom)
     {
         CExFilesInfo* pInfo1 = m_pExMedia->LockAudioFromCollection(pCVEC->m_oVisualShapeAtom.m_nObjectIdRef);
-        if (pInfo1 && m_pRels)
+        if (pInfo1 && m_pRels && !pInfo1->m_strFilePath.empty())
         {
             bool bExternal(false);
             oAudio.cMediaNode.tgtEl.embed =

@@ -510,6 +510,22 @@ void ods_table_state::set_table_hidden(bool Val)
 	table_properties->content_.table_display_ = !Val;
 
 }
+// Marks the table as the cached copy of sheet table_name of the linked file href (a cache of external references)
+void ods_table_state::set_table_source(const std::wstring & href, const std::wstring & table_name)
+{
+	office_element_ptr source_elm;
+	create_element(L"table", L"table-source", source_elm, context_);
+
+	table_table_source* source = dynamic_cast<table_table_source*>(source_elm.get());
+	if (!source || !office_table_) return;
+
+	source->table_linked_source_attlist_.common_xlink_attlist_.href_ = href;
+	source->table_linked_source_attlist_.common_xlink_attlist_.type_ = xlink_type(xlink_type::Simple);
+	source->table_table_source_attlist_.table_table_name_ = table_name;
+	source->table_table_source_attlist_.table_mode_ = table_mode(table_mode::CopyResultsOnly);
+
+	office_table_->add_child_element(source_elm);
+}
 void ods_table_state::set_table_rtl(bool Val)
 {
 	if (!office_table_style_)return;
@@ -526,6 +542,13 @@ void ods_table_state::set_table_print_ranges(const std::wstring &ranges)
 	if (table == NULL)return;
 
 	table->attlist_.table_print_ranges_ = ranges;
+}
+void ods_table_state::set_table_print(bool val)
+{
+	table_table* table = dynamic_cast<table_table*>(office_table_.get());
+	if (table == NULL)return;
+
+	table->attlist_.table_print_ = val;
 }
 void ods_table_state::set_table_tab_color(_CP_OPT(color) & _color)
 {
@@ -1277,41 +1300,42 @@ void ods_table_state::set_cell_formula(std::wstring & formula)
 	std::wstring odfFormula = formulas_converter_table.convert_formula(formula);
 
 //test external link
-	bool bExternal = !ods_context->externals_.empty();
-	boost::wregex re(L"([\\[]\\d+[\\]])+");
-
-	while(bExternal)
+	if (!ods_context->externals_.empty())
 	{
+		boost::wregex re(L"\\[\\d+\\]");
 		boost::wsmatch result;
-		bExternal = boost::regex_search(odfFormula, result, re);
-		if (!bExternal) break;
-		
-		std::wstring refExternal = result[1].str();
-		int idExternal = XmlUtils::GetInteger(refExternal.substr(1, refExternal.length() - 1)) - 1;
-
-		bExternal = (idExternal >= 0 && idExternal < (int)ods_context->externals_.size());
-
-		while(idExternal >= 0 && idExternal < (int)ods_context->externals_.size())
+		// One pass from left to right: the search goes on behind the inserted name, which may contain
+		// a [n] of its own (file:///C:/data/Book[1].xlsx).
+		size_t from = 0;
+		while (from < odfFormula.length() &&
+			boost::regex_search(odfFormula.cbegin() + from, odfFormula.cend(), result, re))
 		{
-			size_t pos = odfFormula.find(refExternal);
-			if (pos == std::wstring::npos)
-				break;
+			const std::wstring refExternal = result[0].str();
+			const size_t pos = static_cast<size_t>(result[0].first - odfFormula.cbegin());
+			const int idExternal = XmlUtils::GetInteger(refExternal.substr(1, refExternal.length() - 2)) - 1;
+			if (idExternal < 0 || idExternal >= (int)ods_context->externals_.size())
+			{
+				from = pos + refExternal.length();
+				continue;
+			}
 
-			std::wstring new_formula; 
-			
-			if (pos > 0 && odfFormula[pos - 1] == L'\'')
-			{
-				new_formula = odfFormula.substr(0, pos - 1);
-				new_formula += L"'" + ods_context->externals_[idExternal].ref + L"'#";
+			// The sheet part may be quoted ('[1]Data') and absolute ($[1]Data, $'[1]Data').
+			size_t start = pos;
+			const bool bQuoted = (start > 0 && odfFormula[start - 1] == L'\'');
+			if (bQuoted) start--;
+			const bool bAbsolute = (start > 0 && odfFormula[start - 1] == L'$');
+			if (bAbsolute) start--;
+			// The sheet keeps its $ after the source: ['file'#$Data.$A$1]. LibreOffice reads a $ before
+			// the source as #NAME?. The end of a range keeps the source too: a sheet without a source
+			// would name a sheet of this document.
+			std::wstring new_formula = odfFormula.substr(0, start);
+			new_formula += L"'" + ods_context->externals_[idExternal].ref + L"'#";
+			if (bAbsolute)
+				new_formula += L"$";
+			if (bQuoted)
 				new_formula += L"'";
-			}
-			else
-			{
-				new_formula = odfFormula.substr(0, pos);
-				new_formula += L"'" + ods_context->externals_[idExternal].ref + L"'#";
-			}
-			pos += refExternal.length();
-			new_formula += odfFormula.substr(pos, odfFormula.length() - pos);
+			from = new_formula.length();
+			new_formula += odfFormula.substr(pos + refExternal.length());
 			odfFormula = new_formula;
 		}
 	}

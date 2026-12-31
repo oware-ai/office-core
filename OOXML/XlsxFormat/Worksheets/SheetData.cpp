@@ -62,6 +62,7 @@
 #include "../ComplexTypes_Spreadsheet.h"
 
 #include "../../Binary/Presentation/BinaryFileReaderWriter.h"
+#include "../../Binary/Sheets/Reader/CellFormatController/DateReader.h"
 #include "../../Binary/Sheets/Writer/CSVWriter.h"
 #include "../../../DesktopEditor/common/StreamWriter.h"
 #include "../../../DesktopEditor/common/StringExt.h"
@@ -678,7 +679,7 @@ namespace OOX
 				m_oValueMetadata = NSFile::CUtf8Converter::GetUnicodeStringFromUTF8((BYTE*)sValue, (LONG)strlen(sValue));
 			}
 		}
-		void CCellXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream)
+		void CCellXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream, bool bDate1904)
 		{
 			_INT16 nType = XLSB::rt_CellBlank;
 			if(m_oFormula.m_bIsInit && SimpleTypes::Spreadsheet::celltypeSharedString == m_oType.GetValue())
@@ -696,8 +697,28 @@ namespace OOX
                     case SimpleTypes::Spreadsheet::celltypeSharedString: nType = XLSB::rt_CellIsst; break;
                     case SimpleTypes::Spreadsheet::celltypeError: nType = XLSB::rt_CellError; break;
                     case SimpleTypes::Spreadsheet::celltypeBool: nType = XLSB::rt_CellBool; break;
+					case SimpleTypes::Spreadsheet::celltypeDate: 
+					{
+						std::wstring tmp(m_oValue.m_oValue.m_sBuffer, m_oValue.m_oValue.m_nLen);
+						DateReader dateChecker;
+						double result = 0;
+						bool bTime = false, bDate = false;
+						bool bValid = dateChecker.GetDateCellValue(tmp, result, bDate, bTime);
+						if (bValid && bDate && bDate1904)
+						{
+							result -= 1462; // 1904-01-01 is 1462 when counting from 1900 and 0 when counting from 1904
+							bValid = result >= 0;
+						}
+						if (bValid)
+						{
+							nType = XLSB::rt_CellReal;
+							m_oValue.m_dValue = result;
+						}
+						else if (m_oValue.m_oValue.m_nLen > 0)
+							nType = XLSB::rt_CellSt;
+					}break;
 					case SimpleTypes::Spreadsheet::celltypeInlineStr:
-                    case SimpleTypes::Spreadsheet::celltypeStr: nType = XLSB::rt_CellSt; break;
+					case SimpleTypes::Spreadsheet::celltypeStr: nType = XLSB::rt_CellSt; break;
 				}
 			}
 			bool bIsBlankFormula = false;
@@ -761,29 +782,32 @@ namespace OOX
 			oStream.XlsbStartRecord(nType, nLen);
 			oStream.WriteULONG(m_nCol & 0x3FFF);
 
-
 			oStream.WriteULONG(nFlags2);
 			//todo RkNumber
-			switch(nType)
+			switch (nType)
 			{
-                case XLSB::rt_CellReal:
-                case XLSB::rt_FmlaNum:
+				case XLSB::rt_CellReal:
+				case XLSB::rt_FmlaNum:
+				{
 					oStream.WriteDoubleReal(m_oValue.m_dValue);
-				break;
-                case XLSB::rt_CellIsst:
+				}break;
+				case XLSB::rt_CellIsst:
+				{
 					oStream.WriteULONG(m_oValue.m_nValue);
-				break;
-                case XLSB::rt_CellSt:
-                case XLSB::rt_FmlaString:
+				}break;
+				case XLSB::rt_CellSt:
+				case XLSB::rt_FmlaString:
+				{
 					oStream.WriteStringData(m_oValue.m_oValue.m_sBuffer, m_oValue.m_oValue.m_nLen);
-				break;
-                case XLSB::rt_CellError:
-                case XLSB::rt_FmlaError:
-                case XLSB::rt_CellBool:
-                case XLSB::rt_FmlaBool:
+				}break;
+				case XLSB::rt_CellError:
+				case XLSB::rt_FmlaError:
+				case XLSB::rt_CellBool:
+				case XLSB::rt_FmlaBool:
+				{
 					oStream.WriteBYTE(m_oValue.m_nValue);
-				break;
-                default: break;
+				}break;
+				default: break;
 			}
 
 			_UINT16 nFlags = 0;
@@ -825,6 +849,7 @@ namespace OOX
 			m_nS = 0;
 			m_oCustomFormat.FromBool(false);
 			m_dHt = 0;
+			m_dDyDescent = 0;
 			m_oHidden.FromBool(false);
 			m_oCustomHeight.FromBool(false);
 			m_nOutlineLevel = 0;
@@ -859,9 +884,12 @@ namespace OOX
 				}
 			}
 		}
+		// Of dyDescent in Editor.bin
+		static const double c_dDyDescentUnits = 1000000.;
+
 		void CRowXLSB::toXLSB(NSBinPptxRW::CXlsbBinaryWriter& oStream)
 		{
-            oStream.XlsbStartRecord(XLSB::rt_RowHdr, 17);
+            oStream.XlsbStartRecord(XLSB::rt_RowHdr, 21);
 			oStream.WriteULONG(m_nR & 0xFFFFF);
 			oStream.WriteULONG(m_nS);
 			oStream.WriteUSHORT(((_UINT16)(m_dHt * 20)) & 0x1FFF);//pt to twips;
@@ -871,7 +899,7 @@ namespace OOX
 			{
 				byteExtra1 |= 0x1;
 			}
-			if(m_oThickTop.ToBool())
+			if(m_oThickBot.ToBool())
 			{
 				byteExtra1 |= 0x2;
 			}
@@ -902,6 +930,8 @@ namespace OOX
 			oStream.WriteBYTE(byteExtra3);
 			//ccolspan
 			oStream.WriteULONG(0);
+			// Not in xlsb. Rows of Editor.bin have it at the end
+			oStream.WriteULONG((_UINT32)(m_dDyDescent * c_dDyDescentUnits + 0.5));
 
 			oStream.XlsbEndRecord();
 		}
@@ -951,10 +981,10 @@ namespace OOX
 			{
 				m_oCollapsed.FromStringA(sValue);
 			}
-//			else if ( strcmp("x14ac:dyDescent", sName) == 0 )
-//			{
-//				m_dDyDescent = atof(sValue);
-//			}
+			else if ( strcmp("x14ac:dyDescent", sName) == 0 )
+			{
+				m_dDyDescent = (std::min)((std::max)(atof(sValue), 0.), 1000.);
+			}
 			else if ( strcmp("thickBot", sName) == 0 )
 			{
 				m_oThickBot.FromStringA(sValue);
@@ -1016,8 +1046,8 @@ namespace OOX
 				size_t m_nAllocatedSlots = 0;
 			};
 
-			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool) :
-				m_oStream(oStream), m_oPool(oPool), m_nBufferedCells(0), m_bDisabled(false),
+			CSharedFormulaRows(NSBinPptxRW::CXlsbBinaryWriter& oStream, Pool& oPool, bool bDate1904) :
+				m_oStream(oStream), m_oPool(oPool), m_bDate1904(bDate1904), m_nBufferedCells(0), m_bDisabled(false),
 				m_nNextSi(SharedFormula::c_nFirstSi)
 			{
 			}
@@ -1357,12 +1387,13 @@ namespace OOX
 							oFormula.m_oFormula.Clean();
 						}
 					}
-					oSlot.m_oCell.toXLSB(m_oStream);
+					oSlot.m_oCell.toXLSB(m_oStream, m_bDate1904);
 				}
 			}
 
 			NSBinPptxRW::CXlsbBinaryWriter& m_oStream;
 			Pool& m_oPool;
+			const bool m_bDate1904;
 			SharedFormula::CKeyBuilder m_oKeyBuilder;
 			std::deque<Row*> m_arQueue;
 			size_t m_nBufferedCells;
@@ -1400,6 +1431,10 @@ namespace OOX
 		}
 		void CFormula::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			// The other cells of an array formula: only the first one has it in the file
+			if (m_sText.empty() && !m_oT.IsInit() && !m_oRef.IsInit() && !m_oSi.IsInit() && !m_oCa.IsInit())
+				return;
+
 			writer.WriteString(_T("<f"));
 			WritingStringNullableAttrString(L"t", m_oT, m_oT->ToString());
 			WritingStringNullableAttrBool(L"aca", m_oAca);
@@ -2551,6 +2586,27 @@ namespace OOX
 				}
 			}
 		}
+		// BrtCellSt is the text of a cell without a formula, like <is> in xlsx: keep it as rich text, where the xlsx writer,
+		// the shared strings and the editor look for the text of an inline string cell. BrtFmlaString is the cached text
+		// of a formula and stays the value.
+		static void SetXlsbCellText(CCell& oCell, bool bInline, const std::wstring& sText)
+		{
+			oCell.m_oType.Init();
+			if (bInline)
+			{
+				oCell.m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeInlineStr);
+				oCell.m_oRichText.Init();
+				CText* pText = new CText();
+				pText->m_sText = sText;
+				oCell.m_oRichText->m_arrItems.push_back(pText);
+			}
+			else
+			{
+				oCell.m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeStr);
+				oCell.m_oValue.Init();
+				oCell.m_oValue->m_sText = sText;
+			}
+		}
 		void CCell::fromXLSB (NSBinPptxRW::CBinaryFileReader& oStream, _UINT16 nType, _UINT32 nRow)
 		{
 			LONG nEnd = oStream.XlsbReadRecordLength() + oStream.GetPos();
@@ -2608,10 +2664,7 @@ namespace OOX
 			}
             else if (XLSB::rt_CellSt == nType || XLSB::rt_FmlaString == nType)
 			{
-				m_oType.Init();
-                m_oType->SetValue(XLSB::rt_CellSt == nType ? SimpleTypes::Spreadsheet::celltypeInlineStr : SimpleTypes::Spreadsheet::celltypeStr);
-				m_oValue.Init();
-				m_oValue->m_sText = oStream.GetString2();
+				SetXlsbCellText(*this, XLSB::rt_CellSt == nType, oStream.GetString2());
 			}
             else if (XLSB::rt_CellIsst == nType)
 			{
@@ -2640,6 +2693,7 @@ namespace OOX
 				{
 					m_oType.reset(nullptr);
 					m_oValue.reset(nullptr);
+					m_oRichText.reset(nullptr);
 				}
 			}
 			if(0 != (nFlags & 0x2000))
@@ -2668,7 +2722,9 @@ namespace OOX
 				{
 					if(value == L"TRUE" || value == L"FALSE")
 						cellType = SimpleTypes::Spreadsheet::celltypeBool;
-					else if(std::all_of(value.begin(), value.end(), [](const char c) { return std::isdigit(c); }) && value.size() <= 10 && value.size() > 0)
+					// Only the ASCII digits 0-9: a wchar_t cut to char would let e.g. U+0433 (Cyrillic) pass as '3'.
+					else if(std::all_of(value.begin(), value.end(), [](const wchar_t c) { return c >= L'0' && c <= L'9'; })
+						&& value.size() <= 10 && value.size() > 0)
 					{
 						if(value.size() < 10 )
 						{
@@ -2727,6 +2783,18 @@ namespace OOX
 					}
 				}
 			return cellType;
+		}
+		// Reads the value of a cell typed as a number (t="n"). Only text that is a finite number as a whole is read;
+		// anything else leaves the cell at 0.
+		static void readNumberCellValue(const std::wstring &value, bool &isReal, double &realCache)
+		{
+			wchar_t *tail = nullptr;
+			const double tempVal = std::wcstod(value.c_str(), &tail);
+			if(tail != value.c_str() && *tail == L'\0' && std::isfinite(tempVal))
+			{
+				realCache = tempVal;
+				isReal = true;
+			}
 		}
 		XLS::BaseObjectPtr CCell::toBin(sharedFormula &sharedFormulas)
 		{
@@ -2795,6 +2863,11 @@ namespace OOX
 				m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeStr);
 				if(m_oValue.IsInit())
 					m_oType->SetValue(processCellType(m_oValue.get().m_sText, isReal, realCache));
+			}
+			else if(m_oType->GetValue() == SimpleTypes::Spreadsheet::celltypeNumber && m_oValue.IsInit())
+			{
+				// t="n" says the type but the value still has to be read
+				readNumberCellValue(m_oValue.get().m_sText, isReal, realCache);
 			}
 			switch (m_oType->GetValue())
 			{
@@ -3529,6 +3602,11 @@ namespace OOX
 				if(m_oValue.IsInit())
 					m_oType->SetValue(processCellType(m_oValue.get().m_sText, isReal, realCache));
             }
+            else if(m_oType->GetValue() == SimpleTypes::Spreadsheet::celltypeNumber && m_oValue.IsInit())
+            {
+                // t="n" says the type but the value still has to be read
+                readNumberCellValue(m_oValue.get().m_sText, isReal, realCache);
+            }
             auto cellType = m_oType->GetValue();
             //cell master record
             CFRecordPtr CellRecord;
@@ -3771,7 +3849,7 @@ namespace OOX
         {
             ReadAttributes(obj);
         }
-        bool CCell::fromBin(XLS::StreamCacheReaderPtr& reader)
+        bool CCell::fromBin(XLS::StreamCacheReaderPtr& reader, _INT64& nNextCol)
         {
             auto recordType = reader->getNextRecordType();
             if(recordType == XLSB::rt_Table)
@@ -3782,36 +3860,56 @@ namespace OOX
             if(recordType == XLSB::rt_CellMeta)
             {
                 auto metaRecord = reader->getNextRecord(XLSB::rt_CellMeta);
-                _INT32 metavalue;
-                *metaRecord >> metavalue;
-                m_oCellMetadata = metavalue;
+                _INT32 metavalue = 0;
+                if(metaRecord->loadAnyData(metavalue))
+                    m_oCellMetadata = metavalue;
                 recordType = reader->getNextRecordType();
             }
             if(recordType == XLSB::rt_ValueMeta)
             {
                 auto metaRecord = reader->getNextRecord(XLSB::rt_ValueMeta);
-                _INT32 metavalue;
-                *metaRecord >> metavalue;
-                m_oValueMetadata = metavalue;
+                _INT32 metavalue = 0;
+                if(metaRecord->loadAnyData(metavalue))
+                    m_oValueMetadata = metavalue;
                 recordType = reader->getNextRecordType();
             }
+            // the column of the record: read from a long record, the one after the previous cell record of the row for
+            // a short record. A long record too short for its column keeps the previous record's column.
+            _INT64 nCol = nNextCol - 1;
+            // false when the record is too short for its column and flags: the record is still read to its end (and a
+            // formula's records after it), but the cell is left without a column, which CRow::fromBin drops
+            bool bCell = true;
             if(recordType >= XLSB::rt_CellBlank && recordType <= XLSB::rt_CellIsst)
             {
                 auto cellRecord = reader->getNextRecord(recordType);
-                ReadCellInfo(cellRecord);
+                bCell = ReadCellInfo(cellRecord, nCol);
                 ReadValue(cellRecord, recordType);
 
             }
             else if(recordType >= XLSB::rt_FmlaString && recordType <= XLSB::rt_FmlaError)
             {
                 auto cellRecord = reader->getNextRecord(recordType);
-                ReadCellInfo(cellRecord);
+                bCell = ReadCellInfo(cellRecord, nCol);
                 ReadValue(cellRecord, recordType);
                 m_oFormula.Init();
                 m_oFormula->fromBin(reader, cellRecord);
             }
+            else if(recordType >= XLSB::rt_ShortBlank && recordType <= XLSB::rt_ShortIsst)
+            {
+                // record types 12 to 18 (SheetJS names them BrtShortBlank .. BrtShortIsst; not in MS-XLSB): the cell
+                // record 11 numbers lower without the column; the cell is the one after the previous cell of the row
+                auto cellRecord = reader->getNextRecord(recordType);
+                nCol = nNextCol;
+                bCell = ReadCellInfo(cellRecord, nCol, false);
+                ReadValue(cellRecord, static_cast<XLS::CFRecordType::TypeId>(recordType - XLSB::rt_ShortBlank + XLSB::rt_CellBlank));
+            }
             else
                 return false;
+            // a column outside the 16384 columns of a sheet leaves the cell out too; the next short record still follows
+            // the record's column, as in LibreOffice (after a negative column it can be outside the sheet as well)
+            if(bCell && 0 <= nCol && nCol <= 16383)
+                m_oCol = static_cast<_UINT32>(nCol);
+            nNextCol = nCol < 16384 ? nCol + 1 : 16384;
             recordType = reader->getNextRecordType();
             if(recordType == XLSB::rt_FRTBegin)
             {
@@ -4043,10 +4141,7 @@ namespace OOX
                                     std::wstring pSt = L"";
                                     if(!(XLSB::rt_CellSt == nType ? static_cast<XLSB::CellSt*>(pSource)->value.value() : static_cast<XLSB::FmlaString*>(pSource)->value.value()).empty())
                                          pSt = XLSB::rt_CellSt == nType ? static_cast<XLSB::CellSt*>(pSource)->value.value() : static_cast<XLSB::FmlaString*>(pSource)->value.value();
-                                    m_oType.Init();
-                                    m_oType->SetValue(XLSB::rt_CellSt == nType ? SimpleTypes::Spreadsheet::celltypeInlineStr : SimpleTypes::Spreadsheet::celltypeStr);
-                                    m_oValue.Init();
-                                    m_oValue->m_sText = pSt;
+                                    SetXlsbCellText(*this, XLSB::rt_CellSt == nType, pSt);
                                 }
                                break;
                             default: break;
@@ -4098,19 +4193,24 @@ namespace OOX
                 m_oFormula->m_oR2 = static_cast<std::wstring >(CellRef(rwInput2, colInput2, true, true));
             }
         }
-        void CCell::ReadCellInfo(XLS::CFRecordPtr& record)
+        // reads the column of a long record into nCol and the flags; false when the record is too short for them
+        bool CCell::ReadCellInfo(XLS::CFRecordPtr& record, _INT64& nCol, bool bColumn)
         {
+            if(bColumn)
             {
-                _INT32 col;
-                *record >> col;
-                m_oCol = col;
+                _INT32 col = 0;
+                if(!record->loadAnyData(col))
+                    return false;
+                nCol = col;
             }
-            _UINT32 flags;
-            *record >> flags;
+            _UINT32 flags = 0;
+            if(!record->loadAnyData(flags))
+                return false;
             if(GETBITS(flags, 0, 23))
                 m_oStyle   = GETBITS(flags, 0, 23);
             if(GETBIT(flags, 24))
                 m_oShowPhonetic = true;
+            return true;
         }
         void CCell::WriteCellInfo(XLS::CFRecordPtr& record)
         {
@@ -4131,62 +4231,64 @@ namespace OOX
             {
                 case XLSB::rt_CellBlank:
                     break;
+                // a value the record is too short for is left out (the cell stays without a value), never taken from
+                // an earlier cell
                 case XLSB::rt_CellRk:
                 {
+                    XLS::RkNumber number = {};
+                    if(!record->loadAnyData(number))
+                        break;
                     m_oValue.Init();
-                    XLS::RkNumber number;
-                    *record >> number;
                     m_oValue->m_sText = number.value();
                     break;
                 }
                 case XLSB::rt_FmlaNum:
                 case XLSB::rt_CellReal:
                 {
+                    double number = 0.;
+                    if(!record->loadAnyData(number))
+                        break;
                     m_oValue.Init();
-                    XLS::Xnum number;
-                    *record >> number;
-                    m_oValue->m_sText = OOX::Spreadsheet::SpreadsheetCommon::WriteDouble(number.data.value);
+                    m_oValue->m_sText = OOX::Spreadsheet::SpreadsheetCommon::WriteDouble(number);
                     break;
                 }
                 case XLSB::rt_CellIsst:
                 {
+                    _UINT32 number = 0;
+                    if(!record->loadAnyData(number))
+                        break;
                     m_oType.Init();
                     m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeSharedString);
                     m_oValue.Init();
-
-                    _UINT32 number;
-                    *record >> number;
                     m_oValue->m_sText = std::to_wstring(number);
                     break;
                 }
                 case XLSB::rt_FmlaString:
                 case XLSB::rt_CellSt:
                 {
-                    m_oType.Init();
-                    m_oType->SetValue(XLSB::rt_CellSt == typeId ? SimpleTypes::Spreadsheet::celltypeInlineStr : SimpleTypes::Spreadsheet::celltypeStr);
-                    m_oValue.Init();
-
                     XLSB::XLWideString wstr;
                     *record >> wstr;
-                    m_oValue->m_sText = wstr;
+                    SetXlsbCellText(*this, XLSB::rt_CellSt == typeId, wstr);
                     break;
                 }
                 case XLSB::rt_FmlaBool:
                 case XLSB::rt_CellBool:
                 {
+                    BYTE value = 0;
+                    if(!record->loadAnyData(value))
+                        break;
                     m_oType.Init();
                     m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeBool);
                     m_oValue.Init();
-                    BYTE value;
-                    *record >> value;
                     m_oValue->m_sText = value ? L"1" : L"0";
                     break;
                 }
                 case XLSB::rt_FmlaError:
                 case XLSB::rt_CellError:
                 {
-                    BYTE errCode;
-                     *record >> errCode;
+                    BYTE errCode = 0;
+                    if(!record->loadAnyData(errCode))
+                        break;
                     m_oType.Init();
                     m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeError);
                     m_oValue.Init();
@@ -4549,6 +4651,7 @@ namespace OOX
 				WritingStringNullableAttrBool(L"thickTop", m_oThickTop);
 				WritingStringNullableAttrBool(L"thickBot", m_oThickBot);
 				WritingStringNullableAttrBool(L"ph", m_oPh);
+				WritingStringNullableAttrDouble(L"x14ac:dyDescent", m_oDyDescent, m_oDyDescent->GetValue());
 			writer.WriteString(_T(">"));
 		}
 		void CRow::toXMLEnd(NSStringUtils::CStringBuilder& writer) const
@@ -4647,12 +4750,21 @@ namespace OOX
                 auto rowHeaderRecord = reader->getNextRecord(XLSB::rt_RowHdr);
                 ReadAttributes(rowHeaderRecord);
             }
+            // the column after the previous cell record, for a BrtShort* record (a skipped blank cell counts); a short
+            // record first in a row has no previous cell and goes to column A (writers start a row with a long record)
+            _INT64 nNextCol = 0;
             while(1)
             {
                 CCell *pCell = new CCell(m_pMainDocument);
 				pCell->m_oRow = m_oR->GetValue()-1;
-                if(pCell->fromBin(reader))
+                if(pCell->fromBin(reader, nNextCol))
                 {
+                    // a cell record without a usable column (see CCell::fromBin) is dropped
+                    if(!pCell->m_oCol.IsInit())
+                    {
+                        delete pCell;
+                        continue;
+                    }
                     //trying to squeeze empty cells
                     if(!compressCell(pCell))
                         m_arrItems.push_back(pCell);
@@ -4918,6 +5030,13 @@ namespace OOX
 				m_oPh->FromBool(true);
 			}
 			//todo ccolspan
+			oStream.GetULong();
+			const _UINT32 nDyDescent = nEnd - oStream.GetPos() >= 4 ? oStream.GetULong() : 0;
+			if (0 != nDyDescent)
+			{
+				m_oDyDescent.Init();
+				m_oDyDescent->SetValue(nDyDescent / c_dDyDescentUnits);
+			}
 			oStream.Seek(nEnd);
 		}
 		void CRow::CheckIndex()
@@ -5276,7 +5395,10 @@ namespace OOX
 				NSBinPptxRW::CXlsbBinaryWriter& oStream = *xlsx->m_pXlsbWriter;
 				if (!xlsx->m_pSheetDataRowPool)
 					xlsx->m_pSheetDataRowPool = std::make_shared<CSheetDataRowPool>();
-				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool);
+				const CWorkbook* pWorkbook = xlsx->m_pWorkbook;
+				const bool bDate1904 = pWorkbook && pWorkbook->m_oWorkbookPr.IsInit() &&
+					pWorkbook->m_oWorkbookPr->m_oDate1904.IsInit() && pWorkbook->m_oWorkbookPr->m_oDate1904->ToBool();
+				CSharedFormulaRows oRows(oStream, *xlsx->m_pSheetDataRowPool, bDate1904);
 				m_oXlsbPos.Init();
 				m_oXlsbPos->SetValue(oStream.GetPositionAbsolute());
 
@@ -6183,6 +6305,35 @@ namespace OOX
                 m_oRef = convert.convert(oRefersTo->substr(1));
             }
         }
+		static void ReadKeptNoteShape(CKeptNote& oNote, const std::wstring& sXml, OOX::CVmlDrawing* pVmlDrawing)
+		{
+			// what comes before the shape are the types of shapes and the layout, they are written anew
+			const size_t nStart = sXml.rfind(L"<v:shape ");
+			if (std::wstring::npos == nStart) return;
+
+			oNote.sShape = sXml.substr(nStart);
+			KeptNote::RemoveAttribute(oNote.sShape, L"o:gfxdata");
+
+			const std::wstring sRelId = KeptNote::GetBetween(oNote.sShape, L"o:relid=\"", L"\"");
+			if (sRelId.empty()) return;
+
+			smart_ptr<OOX::File> pFile = pVmlDrawing->Find(OOX::RId(sRelId));
+			OOX::Image* pImage = dynamic_cast<OOX::Image*>(pFile.GetPointer());
+			NSFile::CFileBinary oFile;
+			BYTE* pData = nullptr;
+			DWORD nSize = 0;
+			if (nullptr == pImage || pImage->IsExternal() || !NSFile::CFileBinary::ReadAllBytes(pImage->filename().GetPath(), &pData, nSize)) return;
+
+			char* pBase64 = nullptr;
+			int nBase64Size = 0;
+			if (NSFile::CBase64Converter::Encode(pData, (int)nSize, pBase64, nBase64Size))
+			{
+				oNote.sImage = std::wstring(pBase64, pBase64 + nBase64Size);
+				oNote.sImageExt = pImage->filename().GetExtention();
+				RELEASEARRAYOBJECTS(pBase64);
+			}
+			RELEASEARRAYOBJECTS(pData);
+		}
 		void CWorksheet::PrepareComments(OOX::Spreadsheet::CComments* pComments, OOX::Spreadsheet::CThreadedComments* pThreadedComments, OOX::Spreadsheet::CLegacyDrawingWorksheet* pLegacyDrawing)
 		{
 			OOX::CVmlDrawing* pVmlDrawing = nullptr;
@@ -6288,6 +6439,18 @@ namespace OOX
 							if (nullptr != pSi)
 								pCommentItem->m_oText.reset(pSi);
 
+							if (nullptr == pThreadedComment && pCommentItem->m_sAuthor.IsInit() && nullptr != pSi)
+							{
+								NSStringUtils::CStringBuilder oWriter;
+								oWriter.WriteString(L"<text>");
+								pSi->toXML2(oWriter);
+								oWriter.WriteString(L"</text>");
+
+								pCommentItem->m_oNote.Init();
+								pCommentItem->m_oNote->sText = oWriter.GetData();
+								pCommentItem->m_oNote->sAuthor = *pCommentItem->m_sAuthor;
+							}
+
 							pCommentItem->m_pThreadedComment = pThreadedComment;
 							pCommentItem->m_bThreadedCommentCopy = bThreadedCommentCopy;
 
@@ -6334,6 +6497,8 @@ namespace OOX
 								CCommentItem* pCommentItem = pPair->second;
 								if (pShape->m_sGfxData.IsInit())
 									pCommentItem->m_sGfxdata = *pShape->m_sGfxData;
+								if (pCommentItem->m_oNote.IsInit())
+									ReadKeptNoteShape(*pCommentItem->m_oNote, i < pVmlDrawing->m_arrItemsXml.size() ? pVmlDrawing->m_arrItemsXml[i] : L"", pVmlDrawing);
 								std::vector<int> m_aAnchor;
 								pClientData->getAnchorArray(m_aAnchor);
 								if (8 <= m_aAnchor.size())

@@ -82,6 +82,23 @@ void URLMoniker::load(XLS::CFRecord& record)
 	}
 }
 
+std::wstring URLMoniker::readText(IBinaryReader* reader, _UINT32 size)
+{
+	if (size > reader->GetSize() - reader->GetPosition()) return L"";
+
+	const boost::shared_array<unsigned char> data(reader->ReadBytes(size, true));
+	std::wstring result;
+	for (_UINT32 i = 0; data && i + 1 < size && (data[i] || data[i + 1]); i += 2)
+		result += (wchar_t)(data[i] | (data[i + 1] << 8));
+	return result;
+}
+
+void URLMoniker::load(IBinaryReader* reader)
+{
+	const _UINT32 size = reader->ReadUInt32();
+	url = readText(reader, size); // a serial number and flags can follow the 0 at its end
+}
+
 void URLMoniker::save(XLS::CFRecord& record)
 {
     if(!url.empty() && url.at(url.size()-1) != L'\0')

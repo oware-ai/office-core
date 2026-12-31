@@ -157,7 +157,7 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 			{
 				pTextColor->extPropData.color.serialize(CP_XML_STREAM(), L"color");
 			}
-			else if (icvFore < 0x7fff) 
+			else if (icvFore >= 0 && icvFore < 0x7fff) // -1: not changed
 			{
 				CP_XML_NODE(L"color")
 				{
@@ -166,9 +166,12 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 			}
 			if (!extOnly)
 			{
-				CP_XML_NODE(L"charset")
+				if (stxp.bCharSet != 0)
 				{
-					CP_XML_ATTR(L"val", stxp.bCharSet);
+					CP_XML_NODE(L"charset")
+					{
+						CP_XML_ATTR(L"val", stxp.bCharSet);
+					}
 				}
 				//CP_XML_NODE(L"condense")
 				//{
@@ -178,9 +181,12 @@ int DXFFntD::serialize(std::wostream & stream, bool extOnly)
 				//{
 				//	CP_XML_ATTR(L"val", stxp.fExtend);
 				//}
-				CP_XML_NODE(L"family")
+				if (const int family = GetFontFamily(stxp.bFamily))
 				{
-					CP_XML_ATTR(L"val", stxp.bFamily);
+					CP_XML_NODE(L"family")
+					{
+						CP_XML_ATTR(L"val", family);
+					}
 				}
 				if (tsNinch.ftsItalic == 0)
 				{

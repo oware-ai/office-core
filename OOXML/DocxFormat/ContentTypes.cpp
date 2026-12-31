@@ -91,6 +91,9 @@ namespace OOX
 			m_mTable.insert(std::make_pair(L"docm", L"application/vnd.ms-word.document.macroEnabled.12"));
 			m_mTable.insert(std::make_pair(L"docx", L"application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
 			m_mTable.insert(std::make_pair(L"vml", L"application/vnd.openxmlformats-officedocument.vmlDrawing"));
+			m_mTable.insert(std::make_pair(L"odttf", L"application/vnd.openxmlformats-officedocument.obfuscatedFont"));
+			m_mTable.insert(std::make_pair(L"ttf", L"application/x-font-ttf"));
+			m_mTable.insert(std::make_pair(L"fntdata", L"application/x-fontdata"));
 			m_mTable.insert(std::make_pair(L"vsd", L"application/vnd.visio"));
 			m_mTable.insert(std::make_pair(L"vsdx", L"application/vnd.ms-visio.drawing"));
 		}

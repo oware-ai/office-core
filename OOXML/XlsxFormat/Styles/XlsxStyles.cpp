@@ -782,12 +782,12 @@ namespace OOX
 				m_oCellXfs->toXML(writer);
 			if (m_oCellStyles.IsInit())
 				m_oCellStyles->toXML(writer);
-			if (m_oColors.IsInit())
-				m_oColors->toXML(writer);
 			if (m_oDxfs.IsInit())
 				m_oDxfs->toXML(writer);
 			if (m_oTableStyles.IsInit())
 				m_oTableStyles->toXML(writer);
+			if (m_oColors.IsInit())
+				m_oColors->toXML(writer);
 			if (m_oExtLst.IsInit())
 				writer.WriteString(m_oExtLst->toXMLWithNS(L""));
 
@@ -1269,7 +1269,7 @@ xmlns:x16r2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/02/main\">"
 				m_oTableStyles->m_oCount.Init();
 				m_oTableStyles->m_oCount->SetValue(0);
 			}
-			if (!m_oTableStyles->m_oDefaultPivotStyle.IsInit())
+			if (!m_oTableStyles->m_oDefaultTableStyle.IsInit())
 				m_oTableStyles->m_oDefaultTableStyle = _T("TableStyleMedium2");
 			if (!m_oTableStyles->m_oDefaultPivotStyle.IsInit())
 				m_oTableStyles->m_oDefaultPivotStyle = _T("PivotStyleLight16");

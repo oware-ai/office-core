@@ -14,12 +14,18 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Enums/RecordType.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/ReadStructures.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/RoundTripExtractor.cpp
+	${PPT_FILE_SOURCES_DIR}/Reader/RoundTripPart.cpp
+	${PPT_FILE_SOURCES_DIR}/Reader/PresentationSettings.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/PPTDocumentInfoOneUser.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/Records.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/PPTFileReader.cpp
 	${PPT_FILE_SOURCES_DIR}/Reader/SlidePersist.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/Converter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ShapeWriter.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPackage.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPicture.cpp
+	${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernShape.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.cpp
 	${PPT_FILE_SOURCES_DIR}/PPTXWriter/StylesWriter.cpp
@@ -253,6 +259,11 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Enums/_includer.h
     ${PPT_FILE_SOURCES_DIR}/Enums/enums.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/BulletsConverter.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/DiagramWriter.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPackage.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernPicture.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/ModernShape.h
+    ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TitleCase.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TableWriter.h
     ${PPT_FILE_SOURCES_DIR}/PPTXWriter/TxBodyConverter.h
     ${PPT_FILE_SOURCES_DIR}/Reader/ClassesAtom.h
@@ -265,6 +276,8 @@ add_library(PptFormatLib STATIC
     ${PPT_FILE_SOURCES_DIR}/Reader/ReadStructures.h
     ${PPT_FILE_SOURCES_DIR}/Reader/Records.h
     ${PPT_FILE_SOURCES_DIR}/Reader/RoundTripExtractor.h
+    ${PPT_FILE_SOURCES_DIR}/Reader/RoundTripPart.h
+    ${PPT_FILE_SOURCES_DIR}/Reader/PresentationSettings.h
     ${PPT_FILE_SOURCES_DIR}/Reader/SlideInfo.h
     ${PPT_FILE_SOURCES_DIR}/Reader/SlidePersist.h
     ${PPT_FILE_SOURCES_DIR}/Records/Animations/AnimationInfoAtom.h

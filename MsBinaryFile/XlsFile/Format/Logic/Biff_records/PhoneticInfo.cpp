@@ -33,7 +33,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PhoneticInfo.h"
+#include "../GlobalWorkbookInfo.h"
 
 namespace XLS
 {
@@ -56,6 +62,28 @@ BaseObjectPtr PhoneticInfo::clone()
 void PhoneticInfo::readFields(CFRecord& record)
 {
 	record >> phs >> sqref;
+}
+
+bool PhoneticInfo::IsShown(const CellRef& cell) const
+{
+	for (const Ref8U& ref : sqref.rgrefs)
+	{
+		if (cell.getRow() >= ref.getRowFirst() && cell.getRow() <= ref.getRowLast() &&
+			cell.getColumn() >= ref.getColumnFirst() && cell.getColumn() <= ref.getColumnLast())
+			return true;
+	}
+	return false;
+}
+
+void PhoneticInfo::registerFont(GlobalWorkbookInfo& info)
+{
+	fontId = phs.registerFont(info);
+}
+
+int PhoneticInfo::serialize(std::wostream & stream)
+{
+	phs.serialize(stream, fontId);
+	return 0;
 }
 
 } // namespace XLS

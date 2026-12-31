@@ -66,6 +66,24 @@ namespace OOX
 		CStylisticSets::CStylisticSets(OOX::Document *pMain) : WritingElementWithChilds<ComplexTypes::Word::CStylisticSet>(pMain)
 		{
 		}
+		// The items belong to the list, so a copy needs its own
+		CStylisticSets::CStylisticSets(const CStylisticSets& other) : WritingElementWithChilds<ComplexTypes::Word::CStylisticSet>(other.m_pMainDocument)
+		{
+			*this = other;
+		}
+		CStylisticSets& CStylisticSets::operator=(const CStylisticSets& other)
+		{
+			if (this == &other)
+				return *this;
+
+			ClearItems();
+			for (const ComplexTypes::Word::CStylisticSet* item : other.m_arrItems)
+			{
+				if (item)
+					m_arrItems.push_back(new ComplexTypes::Word::CStylisticSet(*item));
+			}
+			return *this;
+		}
 		CStylisticSets::~CStylisticSets() {}
 		void CStylisticSets::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{
@@ -77,7 +95,7 @@ namespace OOX
 			{
 				std::wstring sName = oReader.GetNameNoNS();
 
-				if (L"stylisticSet" == sName)
+				if (L"styleSet" == sName)
 				{
 					m_arrItems.push_back(PPTX::CreatePtrXmlContent<ComplexTypes::Word::CStylisticSet>(oReader));
 				}
@@ -94,7 +112,7 @@ namespace OOX
 			{
 				if (m_arrItems[i])
 				{
-					sResult += m_arrItems[i]->ValNode(L"w14:stylisticSet");
+					sResult += m_arrItems[i]->ValNode(L"w14:styleSet");
 				}
 			}
 
@@ -270,6 +288,8 @@ namespace OOX
 
 				if ( L"w:b" == sName )
 					FROM_XML_ELEM(m_oBold, oReader, pRun)
+				else if ( L"w:ruby" == sName )
+					m_oRuby = oReader;
 				else if ( L"w:bCs" == sName )
 					FROM_XML_ELEM(m_oBoldCs, oReader, pRun)
 				else if ( L"w:bdr" == sName )
@@ -310,7 +330,7 @@ namespace OOX
 					FROM_XML_ELEM(m_oLang, oReader, pRun)
 				else if ( L"w:noProof" == sName )
 					FROM_XML_ELEM(m_oNoProof, oReader, pRun)
-				else if ( L"m:oMath" == sName )
+				else if ( L"w:oMath" == sName || L"m:oMath" == sName )
 					FROM_XML_ELEM(m_oMath, oReader, pRun)
 				else if ( L"w:moveFrom" == sName )
 					m_oMoveFrom = oReader;
@@ -481,7 +501,7 @@ namespace OOX
 			if ( oNode.GetNode( L"w:noProof", oChild ) )
 				m_oNoProof = oChild;
 
-			if ( oNode.GetNode( L"m:oMath", oChild ) )
+			if ( oNode.GetNode( L"w:oMath", oChild ) || oNode.GetNode( L"m:oMath", oChild ) )
 				m_oMath = oChild;
 
 			if ( oNode.GetNode( L"w:outline", oChild ) )
@@ -608,7 +628,7 @@ namespace OOX
 			if (m_oLang.IsInit())			sResult += m_oLang->ValNode(L"w:lang");
 			if (m_oEastAsianLayout.IsInit())sResult += m_oEastAsianLayout->ValNode(L"w:eastAsianLayout");	
 			if (m_oSpecVanish.IsInit())		sResult += m_oSpecVanish->ValNode(L"w:specVanish");
-			if (m_oMath.IsInit())			sResult += m_oMath->ValNode(L"m:oMath");
+			if (m_oMath.IsInit())			sResult += m_oMath->ValNode(L"w:oMath");
 //---ext----------------------------------------------------------------------------------------------------
 			NSBinPptxRW::CXmlWriter xmlWriter;
 			xmlWriter.m_lDocType = XMLWRITER_DOC_TYPE_WORDART;
@@ -714,6 +734,7 @@ namespace OOX
 			m_oNumSpacing.reset();
 			m_oNumForm.reset();
 			m_oStylisticSets.reset();
+			m_oRuby.reset();
 			m_oCntxtAlts.reset();
 			m_oReflection.reset();
 			m_oGlow.reset();

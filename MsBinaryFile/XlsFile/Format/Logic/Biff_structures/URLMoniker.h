@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BitMarkedStructs.h"
@@ -51,6 +56,9 @@ public:
 	XLS::BiffStructurePtr clone();
 
 	virtual void load(XLS::CFRecord& record);
+	virtual void load(IBinaryReader* reader);
+	// A text of this many bytes, up to the 0 in it
+	static std::wstring readText(IBinaryReader* reader, _UINT32 size);
     virtual void save(XLS::CFRecord& record);
 
 

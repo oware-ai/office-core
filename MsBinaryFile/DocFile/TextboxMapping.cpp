@@ -160,12 +160,13 @@ namespace DocFileFormat
 
 		ParagraphPropertyExceptions* papx_prev = nullptr;
 		int cp = cpStart;
+		size_t nEmpty = m_pXmlWriter->GetLength();
 		while (cp < cpEnd && cp >= cpStart && !bUsed)
 		{
 			int fc = m_document->FindFileCharPos(cp);
 			if (fc < 0) break;
 
-			ParagraphPropertyExceptions* papx = findValidPapx(fc);
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 			if (papx_prev && papx_prev == papx)//file(21).doc
 				break;
 			papx_prev = papx;
@@ -189,6 +190,9 @@ namespace DocFileFormat
 
 		if (bkd)
 			bkd->bUsed = true;
+
+		if (m_pXmlWriter->GetLength() == nEmpty)
+			m_pXmlWriter->WriteString(L"<w:p/>"); // needs at least one paragraph
 
 		m_pXmlWriter->WriteNodeEnd(L"w:txbxContent");
 		m_pXmlWriter->WriteNodeEnd(L"v:textbox");

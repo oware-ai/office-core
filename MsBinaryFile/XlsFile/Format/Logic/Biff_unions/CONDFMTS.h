@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../CompositeObject.h"
@@ -54,6 +59,9 @@ public:
 	static const ElementType	type = typeCONDFMTS;
 
 	int serialize(std::wostream & stream);
+
+	// Adds the rules of the next part of the same sheet
+	void append(const CONDFMTS& other);
 
 	std::vector<BaseObjectPtr> m_arCONDFMT; //CONDFMT or CONDFMT12
 	

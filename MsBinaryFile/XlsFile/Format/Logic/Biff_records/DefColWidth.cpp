@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "DefColWidth.h"
 
 namespace XLS
@@ -58,9 +63,10 @@ void DefColWidth::readFields(CFRecord& record)
 	GlobalWorkbookInfoPtr global_info = record.getGlobalWorkbookInfo();
 	record >> cchdefColWidth;
 
-	if (!global_info->sheets_info.empty())
+	GlobalWorkbookInfo::_sheet_info* sheet = global_info->CurrentSheetInfo();
+	if (sheet && !sheet->defaultColumnPadded)
 	{
-		global_info->sheets_info.back().defaultColumnWidth = cchdefColWidth ;
+		sheet->defaultColumnWidth = cchdefColWidth;
 	}
 }
 

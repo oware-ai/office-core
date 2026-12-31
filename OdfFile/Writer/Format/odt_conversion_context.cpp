@@ -117,6 +117,23 @@ void odt_conversion_context::start_document()
 	root_text_->office_text_attlist_.text_use_soft_page_breaks_ = true;
 }
 
+// The "record changes" switch of the document goes in the text:track-changes attribute of the
+// text:tracked-changes element of the body, where LibreOffice reads and writes it. Call before the body
+// is converted: the changed regions are then added to this element.
+void odt_conversion_context::set_record_changes(bool val)
+{
+	if (!root_document_) return;
+
+	office_element_ptr elm;
+	create_element(L"text", L"tracked-changes", elm, this);
+
+	text_tracked_changes* changes = dynamic_cast<text_tracked_changes*>(elm.get());
+	if (!changes) return;
+
+	changes->text_track_changes_ = val;
+	root_document_->add_child_element(elm);
+}
+
 void odt_conversion_context::end_document()
 {
 	if (false == mapSequenceDecls.empty())
@@ -332,9 +349,12 @@ void odt_conversion_context::end_drawing_context()
 }
 void odt_conversion_context::start_paragraph(bool styled)
 {
-	if (pendingBreakType) // for bug when we have text and after conversion we have early break column (check bug 73365)
+	// a header, footer, note, comment or text box paragraph does not take a break that is pending in the body
+	const bool break_before = pendingBreakType && false == is_child_text_context();
+	if (break_before) // for bug when we have text and after conversion we have early break column (check bug 73365)
 	{
-		add_paragraph_break(m_pendingBreakType);
+		// the break followed text in the previous paragraph: it goes before the paragraph that starts now
+		text_context()->set_break_before(m_pendingBreakType);
 		m_pendingBreakType = -1;
 		pendingBreakType = false;
 	}
@@ -352,7 +372,7 @@ void odt_conversion_context::start_paragraph(bool styled)
 		case fieldToc:			start_table_of_content();	break;
 		}	
 	}
-	if (is_paragraph_in_current_section_ && false == styled) 
+	if ((is_paragraph_in_current_section_ || break_before) && false == styled) // the break needs a paragraph style
 	{
 		styles_context()->create_style(L"", odf_types::style_family::Paragraph, true, false, -1);					
 		styled = true;
@@ -600,6 +620,62 @@ void odt_conversion_context::end_bookmark (int id)
 		text_context()->add_element_in_span_or_par(bookmark_elm);
 	}
 }
+// A field with no ODF element of its own (IF, ADDIN, STYLEREF, MERGEFIELD, ...) keeps its instruction as LibreOffice
+// writes it: a fieldmark of the type vnd.oasis.opendocument.field.UNHANDLED with the instruction in its code parameter,
+// around the result. Without a field:fieldmark-separator, start to end is the result.
+void odt_conversion_context::start_fieldmark()
+{
+	if (current_fields.empty()) return;
+
+	_field_state & field = current_fields.back();
+	if (field.fieldmark) return; // a second separator
+	if (field.type != fieldUnknown && field.type != fieldStyleRef) return;
+	if (field.instr_has_field) return;
+
+	const std::wstring trimmed = boost::algorithm::trim_copy(field.instrText);
+	if (trimmed.empty()) return;
+	// Form fields are fieldmarks of their own type in ODF (vnd.oasis.opendocument.field.FORMCHECKBOX, ...), not
+	// unhandled fields.
+	const std::wstring field_name = boost::algorithm::to_upper_copy(trimmed.substr(0, trimmed.find_first_of(L" \t\\")));
+	if (field_name == L"FORMCHECKBOX" || field_name == L"FORMDROPDOWN") return;
+	// LibreOffice doesn't wrap the shape of a SHAPE field in a fieldmark either.
+	if (field_name == L"SHAPE") return;
+	// Inside the result of a text field the range can't be marked: the result text goes into that field.
+	if (text_context()->in_field_) return;
+
+	office_element_ptr start_elm;
+	create_element(L"field", L"fieldmark-start", start_elm, this);
+
+	field_fieldmark_start* start = dynamic_cast<field_fieldmark_start*>(start_elm.get());
+	if (!start) return;
+
+	start->text_name_ = L"__Fieldmark__" + std::to_wstring(++fieldmark_count_);
+	start->field_type_ = L"vnd.oasis.opendocument.field.UNHANDLED";
+
+	office_element_ptr param_elm;
+	create_element(L"field", L"param", param_elm, this);
+
+	field_param* param = dynamic_cast<field_param*>(param_elm.get());
+	if (param)
+	{
+		param->field_name_ = L"vnd.oasis.opendocument.field.code";
+		param->field_value_ = trimmed; // LibreOffice trims the code too; a reader that adds spaces can't grow it
+		start->add_child_element(param_elm);
+	}
+	text_context()->add_element_in_span_or_par(start_elm);
+	field.fieldmark = true;
+}
+void odt_conversion_context::end_fieldmark()
+{
+	if (current_fields.empty() || false == current_fields.back().fieldmark) return;
+
+	current_fields.back().fieldmark = false;
+
+	office_element_ptr end_elm;
+	create_element(L"field", L"fieldmark-end", end_elm, this);
+	if (end_elm)
+		text_context()->add_element_in_span_or_par(end_elm);
+}
 void odt_conversion_context::start_hyperlink(const std::wstring& link, const std::wstring& location)
 {
 	if (false == current_fields.empty() && current_fields.back().status == 1 && false == current_fields.back().in_span)
@@ -726,6 +802,9 @@ void odt_conversion_context::end_sequence()
 {
 	text_context()->end_span();
 	text_context()->end_element();
+
+	if (current_fields.back().span_around)
+		text_context()->end_span();
 }
 std::map<std::wstring, std::wstring> odt_conversion_context::parse_instr_options(const std::wstring& value)
 {
@@ -783,9 +862,42 @@ void odt_conversion_context::set_field_instr()
 	{
 		current_fields.back().type = fieldStyleRef;
 	}
+	else
+	{
+		// Document information fields, typed by their first word: "TITLE" or "AUTHOR" also occur inside other
+		// instructions. As in LibreOffice's DOCX import, AUTHOR, USERNAME and USERINITIALS stay fixed (Word updates
+		// them only on request), TITLE and SUBJECT are fixed when the instruction sets a new value.
+		const std::wstring trimmed = boost::algorithm::trim_left_copy(instr);
+		const size_t name_end = trimmed.find_first_of(L" \t\\");
+		const std::wstring field_name = boost::algorithm::to_upper_copy(trimmed.substr(0, name_end));
+		const std::wstring rest = std::wstring::npos == name_end ? L"" : trimmed.substr(name_end);
+		std::wstring argument = boost::algorithm::trim_copy(rest.substr(0, rest.find(L'\\')));
+		// TITLE "" sets no value (LibreOffice reads the quoted argument).
+		if (argument.size() >= 2 && argument[0] == L'"' && argument[argument.size() - 1] == L'"')
+			argument = argument.substr(1, argument.size() - 2);
+
+		if (field_name == L"TITLE" || field_name == L"SUBJECT")
+		{
+			current_fields.back().type = field_name == L"TITLE" ? fieldTitle : fieldSubject;
+			current_fields.back().value = argument;
+		}
+		else if (field_name == L"FILENAME")
+		{
+			current_fields.back().type = fieldFileName;
+			current_fields.back().format = std::wstring::npos != rest.find(L"\\p") ? L"full" : L"name-and-extension";
+		}
+		else if (field_name == L"AUTHOR" || field_name == L"USERNAME")
+		{
+			current_fields.back().type = fieldAuthorName;
+		}
+		else if (field_name == L"USERINITIALS")
+		{
+			current_fields.back().type = fieldAuthorInitials;
+		}
+	}
 
 	size_t res1 = instr.find(L"HYPERLINK");
-	if (std::wstring::npos != res1 && !bStyleRef)
+	if (std::wstring::npos != res1 && current_fields.back().type == fieldUnknown)
 	{
 		current_fields.back().type = fieldHyperlink;
 		current_fields.back().in_span = false;
@@ -830,17 +942,51 @@ void odt_conversion_context::set_field_instr()
 	res1 = instr.find(L"PAGEREF");
 	if (std::wstring::npos != res1 && current_fields.back().type == 0 )
 	{
-		current_fields.back().type = fieldPageRef;
-		if (instr.length() > 9)
-			current_fields.back().value = instr.substr(9, instr.length() - 5);
+		// Inside a table of contents or another index (field types above 0xff) the page number stays text, as in
+		// LibreOffice: an ODF index body holds generated text, not fields.
+		bool bInIndex = false;
+		for (size_t i = 0; i + 1 < current_fields.size(); ++i)
+		{
+			if (current_fields[i].type > 0xff)
+				bInIndex = true;
+		}
+		if (bInIndex)
+		{
+			current_fields.back().type = fieldPageRef; // no element: the result is kept as text
+		}
+		else
+		{
+			// A bookmark reference that shows the page, or with \p "above"/"below", as LibreOffice reads PAGEREF.
+			current_fields.back().type = fieldRef;
+			current_fields.back().format = L"page";
+
+			std::map<std::wstring, std::wstring> options = parse_instr_options(instr.substr(res1 + 7));
+			for (std::map<std::wstring, std::wstring>::iterator it = options.begin(); it != options.end(); ++it)
+			{
+				if (it->first == L" ")//field-argument
+				{
+					current_fields.back().value = it->second;
+					boost::algorithm::trim(current_fields.back().value);
+				}
+				else if (it->first == L"h")
+				{
+					current_fields.back().bHyperlinks = true;
+				}
+				else if (it->first == L"p")
+				{
+					current_fields.back().format = L"direction";
+				}
+			}
+		}
 	}
 	res1 = instr.find(L"REF");
 	if (std::wstring::npos != res1 && current_fields.back().type == 0)
 	{
 		current_fields.back().type = fieldRef;
 
-		std::wstring options_str;
-		if (instr.size() > 3) options_str = instr.substr(4);
+		// The options follow the field name, however many spaces come before it: Word writes " REF name \h ", the ODT
+		// reader "REF name \h".
+		const std::wstring options_str = instr.substr(res1 + 3);
 		std::map<std::wstring, std::wstring> options = parse_instr_options(options_str);
 
 		for (std::map<std::wstring, std::wstring>::iterator it = options.begin(); it != options.end(); ++it)
@@ -888,6 +1034,8 @@ void odt_conversion_context::set_field_instr()
 	if (std::wstring::npos != res1 && current_fields.back().type == 0)
 	{
 		current_fields.back().type = fieldSeq;
+		// text:sequence is written by start_sequence(), which the in-span path of a simple field never calls
+		current_fields.back().in_span = false;
 		std::map<std::wstring, std::wstring> options = parse_instr_options(instr.substr(4));
 		
 		for (std::map<std::wstring, std::wstring>::iterator it = options.begin(); it != options.end(); ++it)
@@ -906,13 +1054,21 @@ void odt_conversion_context::set_field_instr()
 	if (std::wstring::npos != res1 && current_fields.back().type == 0)
 	{
 		current_fields.back().type = fieldXE;
-		std::map<std::wstring, std::wstring> options = parse_instr_options(instr.substr(3));
-		
+		// The entry text follows "XE" (Word writes a space before it, but not always after the
+		// field start); parse_instr_options already strips its quotes.
+		const std::wstring argument = instr.substr(res1 + 2);
+		std::map<std::wstring, std::wstring> options = parse_instr_options(argument);
+		// An unquoted entry ends at the blank before the next switch; a quoted one is kept as written.
+		const size_t first = argument.find_first_not_of(L' ');
+		const bool quoted = first != std::wstring::npos && argument[first] == L'"';
+
 		for (std::map<std::wstring, std::wstring>::iterator it = options.begin(); it != options.end(); ++it)
 		{
 			if (it->first == L" ")//field-argument
 			{
-				current_fields.back().value = it->second.substr(0, it->second.length() - 1);	
+				current_fields.back().value = it->second;
+				if (!quoted)
+					boost::algorithm::trim(current_fields.back().value);
 			}
 		}
 	}
@@ -1067,6 +1223,10 @@ void odt_conversion_context::start_field(bool in_span)
 	if (false == current_fields.empty() && current_fields.back().status == 0 && current_fields.back().instrText.empty() )
 		return; //start_field from sdt
 
+	// A field nested in the instruction of the open field: that instruction is saved without it.
+	if (false == current_fields.empty() && current_fields.back().status == 0)
+		current_fields.back().instr_has_field = true;
+
 	_field_state field;
 	current_fields.push_back(field);
 	current_fields.back().in_span = in_span;
@@ -1077,6 +1237,9 @@ void odt_conversion_context::separate_field()
 
 	set_field_instr();
 	current_fields.back().result = true;
+	// The result starts here: the fieldmark starts in the paragraph of the separator, so that start and end stay in
+	// the same text (not in a table cell or header that opens before the first result run).
+	start_fieldmark();
 }
 void odt_conversion_context::set_master_page_name(std::wstring master_name)
 {
@@ -1264,7 +1427,10 @@ void odt_conversion_context::end_field()
 		else if (current_fields.back().type == fieldDropDown)	start_drop_down();
 		else if (current_fields.back().type == fieldUserDefined)start_user_defined();
 		else
+		{
 			current_fields.back().elm = text_context()->start_field(current_fields.back().type, current_fields.back().value, current_fields.back().format);
+			start_fieldmark();
+		}
 	}
 	if (current_fields.back().status == 2)
 	{
@@ -1276,7 +1442,11 @@ void odt_conversion_context::end_field()
 			else if (current_fields.back().type == fieldSeq)		end_sequence();
 			else if (current_fields.back().type == fieldDropDown)	end_drop_down();
 			else if (current_fields.back().type == fieldUserDefined)end_user_defined();
-			else text_context()->end_field();
+			// A field that wrote no element (IF, ADDIN, PAGEREF, STYLEREF, an unknown field) has nothing to close; the
+			// open text field belongs to an outer field.
+			else if (current_fields.back().elm)						text_context()->end_field();
+
+			end_fieldmark();
 		
 			current_fields.pop_back();
 		}
@@ -1285,9 +1455,18 @@ void odt_conversion_context::end_field()
 	{
 		current_fields.pop_back();
 	}
+	else if (current_fields.back().status == 1 && current_fields.back().in_span)
+	{
+		// A simple field without result runs: no element was started; close its fieldmark, if any, and drop it, so
+		// that it does not take the next run as its result.
+		end_fieldmark();
+		current_fields.pop_back();
+	}
 	if (false == current_fields.empty())
 	{
-		if (current_fields.back().type < 0xff	&& current_fields.back().type != fieldHyperlink 
+		// Back in the outer field: its text field is open again only if it wrote one.
+		if (current_fields.back().elm			&& current_fields.back().type < 0xff
+												&& current_fields.back().type != fieldHyperlink
 												&& current_fields.back().type != fieldSeq
 												&& current_fields.back().type != fieldDropDown)
 			text_context()->in_field_ = true;
@@ -1416,6 +1595,8 @@ void odt_conversion_context::flush_section()
 }
 void odt_conversion_context::start_run(bool styled)
 {
+	bool span_started = false;
+
 	if (!current_fields.empty() && current_fields.back().status == 1 && false == current_fields.back().in_span && current_fields.back().type < 0xff)
 	{
 		current_fields.back().status = 2;
@@ -1425,14 +1606,25 @@ void odt_conversion_context::start_run(bool styled)
 			std::wstring location;
 			start_hyperlink(current_fields.back().value, location);
 		}
-		else if (current_fields.back().type == fieldSeq)		start_sequence();
+		else if (current_fields.back().type == fieldSeq)
+		{
+			// text:sequence holds only text: the first result run's span goes around it, end_sequence closes it
+			text_context()->start_span(styled);
+			span_started = true;
+			current_fields.back().span_around = text_context()->in_span();
+
+			start_sequence();
+		}
 		else if (current_fields.back().type == fieldDropDown)	start_drop_down();
 		else if (current_fields.back().type == fieldUserDefined)start_user_defined();
 		else
+		{
 			current_fields.back().elm = text_context()->start_field(current_fields.back().type, current_fields.back().value, current_fields.back().format);
+		}
 	}	
 	
-	text_context()->start_span(styled);
+	if (false == span_started)
+		text_context()->start_span(styled);
 
 	if (drop_cap_state_.enabled)
 	{
@@ -1449,11 +1641,6 @@ void odt_conversion_context::start_run(bool styled)
 }
 void odt_conversion_context::end_run()
 {
-	if (!current_fields.empty() && current_fields.back().status == 1 && current_fields.back().in_span)
-	{
-		end_field();
-	}
-	
 	text_context()->end_span();
 
 	//if (current_field_.enabled == true && current_field_.started== false && current_field_.type == 1)
@@ -1611,19 +1798,30 @@ bool odt_conversion_context::start_change (int &id, int type, std::wstring &auth
 		// id gets a region of its own, under an id of its own.
 		std::map<std::pair<size_t, std::wstring>, _text_changes_state::_deletion>::iterator deletion =
 			text_changes_state_.deletions.find(std::make_pair(text_context_.size(), deletion_key));
-		if (deletion != text_changes_state_.deletions.end())
+		if (deletion != text_changes_state_.deletions.end() && deletion->second.mark &&
+			deletion->second.mark == last_child(text_context()))
 		{
-			if (deletion->second.mark && deletion->second.mark == last_child(text_context()))
-			{
-				text_changes_state_.current_types.push_back(type);
+			text_changes_state_.current_types.push_back(type);
 
-				start_text_context();
-				text_context()->start_element(deletion->second.region);
-				text_context()->start_paragraph();
-				return true;
-			}
-			strId += L"_" + std::to_wstring(++text_changes_state_.repeated_ids);
+			start_text_context();
+			text_context()->start_element(deletion->second.region);
+			text_context()->start_paragraph();
+			return true;
 		}
+	}
+	if (type == 1 || type == 2)
+	{
+		// An insertion over several paragraphs comes as one w:ins per paragraph, all with the same id, and other
+		// producers reuse an id for an insertion and a deletion or for deletions in different paragraphs. Each
+		// piece gets a region of its own; a repeated id would repeat the region's xml:id, and other
+		// applications then drop the change marks.
+		if (!text_changes_state_.region_ids.insert(strId).second)
+		{
+			strId += L"_" + std::to_wstring(++text_changes_state_.repeated_ids);
+			text_changes_state_.region_ids.insert(strId);
+		}
+		if (type == 1)
+			text_changes_state_.open_insertions.push_back(strId);
 	}
 
 	text_changes_state_.current_types.push_back(type);
@@ -1707,6 +1905,12 @@ void odt_conversion_context::end_change (int id, int type)
 	//if (!text_changes_state_.main_text_context) return;
 	
 	std::wstring strId = (type == 3 ? L"ctfmt" : L"ct") + std::to_wstring(id);
+
+	if (type == 1 && !text_changes_state_.open_insertions.empty())
+	{
+		strId = text_changes_state_.open_insertions.back();
+		text_changes_state_.open_insertions.pop_back();
+	}
 
 	if (type == 2)//delete
 	{

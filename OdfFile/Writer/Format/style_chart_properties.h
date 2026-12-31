@@ -92,7 +92,7 @@ public:
 	_CP_OPT(odf_types::Bool) mean_value_;	
 	_CP_OPT(odf_types::Bool) error_upper_indicator_;	
 	_CP_OPT(odf_types::Bool) error_lower_indicator_;
-	_CP_OPT(odf_types::Bool) treat_empty_cells_;
+	_CP_OPT(std::wstring) treat_empty_cells_;
 	_CP_OPT(odf_types::Bool) japanese_candle_stick_;
 	
 	_CP_OPT(odf_types::chart_symbol_type) symbol_type_;
@@ -103,6 +103,7 @@ public:
 	_CP_OPT(int) spline_order_;
 	_CP_OPT(int) spline_resolution_;
 	_CP_OPT(int) pie_offset_;	
+	_CP_OPT(int) angle_offset_;
 	_CP_OPT(bool) pie_bubble_;
 	_CP_OPT(int) interval_minor_divisor_;
 

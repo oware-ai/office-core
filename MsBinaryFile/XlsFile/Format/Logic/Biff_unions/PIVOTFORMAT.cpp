@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PIVOTFORMAT.h"
 #include "PIVOTRULE.h"
 
@@ -61,6 +66,7 @@ BaseObjectPtr PIVOTFORMAT::clone()
 // PIVOTFORMAT = SxFormat PIVOTRULE [SxDXF]
 const bool PIVOTFORMAT::loadContent(BinProcessor& proc)
 {
+	global_info_ = proc.getGlobalWorkbookInfo();
 	if(!proc.mandatory<SxFormat>())
 	{
 		return false;
@@ -77,9 +83,35 @@ const bool PIVOTFORMAT::loadContent(BinProcessor& proc)
 	{
 		m_SxDXF = elements_.back();
 		elements_.pop_back();
+
+		// now, because the styles are written before the pivot tables
+		if (SxDXF* dxf = dynamic_cast<SxDXF*>(m_SxDXF.get()))
+		{
+			std::wstringstream text;
+			dxf->dxfn.serialize(text);
+			dxf_id_ = global_info_->RegistrDxfn(text.str());
+		}
 	}
 
 	return true;
+}
+
+int PIVOTFORMAT::serialize(std::wostream & strm)
+{
+	SxFormat* format = dynamic_cast<SxFormat*>(m_SxFormat.get());
+	if (!format || !m_PIVOTRULE) return 0;
+
+	CP_XML_WRITER(strm)
+	{
+		CP_XML_NODE(L"format")
+		{
+			if (format->rlType == 0)	CP_XML_ATTR(L"action", L"blank");
+			if (dxf_id_ >= 0)			CP_XML_ATTR(L"dxfId", dxf_id_);
+
+			m_PIVOTRULE->serialize(CP_XML_STREAM());
+		}
+	}
+	return 0;
 }
 
 const bool PIVOTFORMAT::saveContent(BinProcessor& proc)

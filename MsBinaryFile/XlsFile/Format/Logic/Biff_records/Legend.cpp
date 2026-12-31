@@ -89,9 +89,13 @@ void Legend::writeFields(CFRecord& record)
 	record << wSpace << flags;
 }
 
-int Legend::serialize(std::wostream & _stream, int size)
+int Legend::serialize(std::wostream & _stream, int size, const std::wstring & entries)
 {
 	CrtLayout12 *crtLayout = dynamic_cast<CrtLayout12 *> (m_CrtLayout12.get());
+
+	// where the legend was put; Excel 97 keeps only the resulting position
+	static const wchar_t* positions[] = { L"b", L"tr", L"t", L"r", L"l" };
+	const wchar_t* position = crtLayout && crtLayout->autolayouttype < 5 ? positions[crtLayout->autolayouttype] : NULL;
 	
 	double x1Kf = x / 4000.;
 	double y1Kf = y / 4000.;
@@ -111,7 +115,11 @@ int Legend::serialize(std::wostream & _stream, int size)
 		{
 			CP_XML_NODE(L"c:legendPos")
 			{
-				if (y1Kf > 0.5 && y1Kf > x1Kf)
+				if (position)
+				{
+					CP_XML_ATTR(L"val", position);
+				}
+				else if (y1Kf > 0.5 && y1Kf > x1Kf)
 				{
 					CP_XML_ATTR(L"val", "b");
 					x = x - (size - 1 ) * dx / 2;
@@ -142,16 +150,22 @@ int Legend::serialize(std::wostream & _stream, int size)
 					dy = dy * size;
 				}
 			}
-			CP_XML_NODE(L"c:layout");
-			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", 0);}
+			_stream << entries;
+			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", m_bOverlay ? 1 : 0);}
 		}
 		else if (m_CrtLayout12)
 		{
+			if (position)
+			{
+				CP_XML_NODE(L"c:legendPos") { CP_XML_ATTR(L"val", position); }
+			}
+			_stream << entries;
 			m_CrtLayout12->serialize(_stream);
-			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", 0);}
+			CP_XML_NODE(L"c:overlay") {CP_XML_ATTR(L"val", m_bOverlay ? 1 : 0);}
 		}
 		else
 		{
+			_stream << entries;
 			CP_XML_NODE(L"c:layout")
 			{
 				CP_XML_NODE(L"c:manualLayout")

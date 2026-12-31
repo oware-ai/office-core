@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #include "Shape.h"
 
 using namespace PPT;
@@ -44,6 +49,23 @@ CRecordShape::CRecordShape()
 CRecordShape::~CRecordShape()
 {
 
+}
+
+void CRecordConnectorRule::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)
+{
+    m_oHeader = oHeader;
+    if (m_oHeader.RecLen < 24)
+    {
+        StreamUtils::StreamSkip(m_oHeader.RecLen, pStream);
+        return;
+    }
+    StreamUtils::StreamSkip(4, pStream); // id of the rule
+    m_nStartID      = (UINT)StreamUtils::ReadDWORD(pStream);
+    m_nEndID        = (UINT)StreamUtils::ReadDWORD(pStream);
+    m_nConnectorID  = (UINT)StreamUtils::ReadDWORD(pStream);
+    m_nStartSite    = (UINT)StreamUtils::ReadDWORD(pStream);
+    m_nEndSite      = (UINT)StreamUtils::ReadDWORD(pStream);
+    StreamUtils::StreamSkip(m_oHeader.RecLen - 24, pStream);
 }
 
 void CRecordShape::ReadFromStream(SRecordHeader &oHeader, POLE::Stream *pStream)

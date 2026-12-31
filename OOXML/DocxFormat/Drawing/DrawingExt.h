@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../../Base/Nullable.h"
@@ -133,6 +138,7 @@ namespace OOX
 
 		private:
 			void ReadAttributes(XmlUtils::CXmlLiteReader& oReader);
+			void ReadContent(XmlUtils::CXmlLiteReader& oReader);
 
 		public:
             nullable_string											m_sUri;
@@ -174,6 +180,11 @@ namespace OOX
 
 			nullable_string m_oFileKey;
 			nullable_string m_oInstanceId;
+
+			// c:ext as it is in the file, see KeptChartExt.h
+			std::wstring m_sKeptXml;
+			// m_sKeptXml with the values of oTyped, an extension with the same uri
+			std::wstring MergeKept(const COfficeArtExtension& oTyped) const;
 
 			nullable<OOX::Spreadsheet::CT_DLbl> m_oChartDataLabel;
 			nullable<OOX::Spreadsheet::CSeriesFiltering> m_oChartFiltering;

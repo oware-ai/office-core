@@ -42,6 +42,7 @@
 #include "../Base/WinColor.h"  // GetSysColor
 #include "../../DesktopEditor/common/StringExt.h"
 #include "../Base/Unit.h"
+#include <cmath>
 #include <boost/lexical_cast.hpp>
 
 namespace SimpleTypes
@@ -634,7 +635,7 @@ namespace SimpleTypes
 
 	__int64 CCoordinate::ToEmu() const
 	{
-		return (__int64)Pt_To_Emu( m_dValue );
+		return std::llround(Pt_To_Emu( m_dValue ));
 	}
 	double CCoordinate::ToCm() const
 	{

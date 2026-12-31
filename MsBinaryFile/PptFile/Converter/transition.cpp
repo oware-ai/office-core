@@ -145,7 +145,8 @@ void Transition::ConvertEffect()
             break;
         }
         pTrBase->dir = new PPTX::Limit::Orient;
-        pTrBase->dir->SetBYTECode(oldTransition.m_nEffectDirection);
+        // only the blinds are vertical first
+        pTrBase->dir->SetBYTECode(oldTransition.m_nEffectType == 2 ? !oldTransition.m_nEffectDirection : oldTransition.m_nEffectDirection);
         newTransition.base.base.reset(pTrBase);
     }break;
     case 0:
@@ -155,14 +156,18 @@ void Transition::ConvertEffect()
         // case was not documented
         if ((UINT)oldTransition.m_nEffectDirection > 1)
             break;
+        // a cut that isn't through black is no transition at all
+        if (oldTransition.m_nEffectType == 0 && oldTransition.m_nEffectDirection == 0)
+            break;
 
         auto pTrBase = new PPTX::Logic::OptionalBlackTransition;
         if      (oldTransition.m_nEffectType == 0) pTrBase->name	= L"cut";
         else if (oldTransition.m_nEffectType == 5) pTrBase->name	= L"dissolve";
         else if (oldTransition.m_nEffectType == 6) pTrBase->name	= L"fade";
 
-        if (oldTransition.m_nEffectDirection)
-            pTrBase->thruBlk = (bool)oldTransition.m_nEffectDirection;
+        // this fade is always through black, the smooth one has a type of its own
+        if (oldTransition.m_nEffectDirection || oldTransition.m_nEffectType == 6)
+            pTrBase->thruBlk = true;
 
         newTransition.base.base.reset(pTrBase);
     }break;
@@ -176,14 +181,14 @@ void Transition::ConvertEffect()
         pTrBase->dir = new PPTX::Limit::EightDirectionVal;
         switch(oldTransition.m_nEffectDirection)
         {
-        case 0:	param_value = L"r"; break;
-        case 1:	param_value = L"b"; break;
-        case 2:	param_value = L"l"; break;
-        case 3:	param_value = L"t"; break;
-        case 4:	param_value = L"br"; break;
-        case 5:	param_value = L"bl"; break;
-        case 6:	param_value = L"tr"; break;
-        case 7:	param_value = L"tl"; break;
+        case 0:	param_value = L"l"; break;
+        case 1:	param_value = L"u"; break;
+        case 2:	param_value = L"r"; break;
+        case 3:	param_value = L"d"; break;
+        case 4:	param_value = L"lu"; break;
+        case 5:	param_value = L"ru"; break;
+        case 6:	param_value = L"ld"; break;
+        case 7:	param_value = L"rd"; break;
         default:
             break;
         }
@@ -198,10 +203,10 @@ void Transition::ConvertEffect()
         pTrBase->dir = new PPTX::Limit::CornerDirectionVal;
         switch(oldTransition.m_nEffectDirection)
         {
-        case 0:	param_value = L"ru"; break;
-        case 1:	param_value = L"lu"; break;
-        case 2:	param_value = L"rd"; break;
-        case 3:	param_value = L"ld"; break;
+        case 4:	param_value = L"lu"; break;
+        case 5:	param_value = L"ru"; break;
+        case 6:	param_value = L"ld"; break;
+        case 7:	param_value = L"rd"; break;
         default:
             break;
         }
@@ -268,9 +273,17 @@ void Transition::ConvertEffect()
 
 void Transition::ConvertAudioEffect()
 {
-    if (!HasAudio()) return;
+    if (!HasAudio())
+    {
+        // without a sound of its own it stops the previous one
+        if (oldTransition.m_bStopSound)
+            newTransition.sndAc = new PPTX::Logic::SndAc;
+        return;
+    }
 
     InitSound();
+    if (oldTransition.m_bLoopSound)
+        newTransition.sndAc->stSnd->loop = true;
     WriteAudioRId();
     WriteSoundName();
 }
@@ -294,7 +307,7 @@ void Transition::InitSound()
 
 bool Transition::HasAudio() const
 {
-    return oldTransition.m_bAudioPresent && pRels != nullptr;
+    return oldTransition.m_bAudioPresent && pRels != nullptr && !oldTransition.m_oAudio.m_strAudioFileName.empty();
 }
 
 void Transition::WriteSoundName()

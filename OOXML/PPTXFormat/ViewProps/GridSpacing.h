@@ -57,8 +57,8 @@ namespace PPTX
 			virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 			virtual void toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const;
 
-			int cx;
-			int cy;
+			int cx = 72008;
+			int cy = 72008;
 
 		protected:
 			virtual void FillParentPointersForChilds();

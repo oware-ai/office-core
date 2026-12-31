@@ -43,10 +43,11 @@ namespace BinDocxRW
 {
 const double eps     = 0.001;
 
-const int align_Right   = 0;
-const int align_Left    = 1;
-const int align_Center  = 2;
-const int align_Justify = 3;
+const int align_Right       = 0;
+const int align_Left        = 1;
+const int align_Center      = 2;
+const int align_Justify     = 3;
+const int align_Distributed = 4;
 
 const int vertalignjc_Top    = 0x00;
 const int vertalignjc_Center = 0x01;
@@ -193,7 +194,10 @@ extern int g_nCurFormatVersion;
 		LegacyIndent = 35,
 		LegacySpace = 36,
 		lvl_Jc = 37,
-		Nsid = 38
+		Nsid = 38,
+		Tmpl = 39,
+		RestartAfterBreak = 40,
+		AbstractNum_Name = 41
 	};}
 	namespace c_oSerOtherTableTypes{enum c_oSerOtherTableTypes
 	{
@@ -626,6 +630,7 @@ extern int g_nCurFormatVersion;
 		linebreakClearLeft = 33,
 		linebreakClearRight = 34,
 		ptab = 35,
+		annotationRef = 36,
 		pptxDrawingAlternative = 0x99
 	};}
 	// children of c_oSerRunType::ptab (absolute position tab); each holds the OOXML attribute value as a string
@@ -785,7 +790,9 @@ extern int g_nCurFormatVersion;
 		ColorTheme = 4,
 		SpacePoint = 5,
 		Size8Point = 6,
-		ValueType = 7
+		ValueType = 7,
+		Frame		= 200,
+		Shadow		= 201
 	};}
 	namespace c_oSerShdType{enum c_oSerShdType
 	{
@@ -880,7 +887,10 @@ extern int g_nCurFormatVersion;
 		ProviderId = 12,
 		CommentContent = 13,
 		DateUtc = 14,
-		UserData = 15
+		UserData = 15,
+		KeepContent = 16,
+		NumIdPositions = 17,
+		FileText = 18 // of the content, if the text was changed since
 	};}
 	namespace c_oSer_SettingsType{enum c_oSer_SettingsType
 	{
@@ -1128,7 +1138,8 @@ extern int g_nCurFormatVersion;
 		Tooltip = 3,
 		History = 4,
 		DocLocation = 5,
-		TgtFrame = 6
+		TgtFrame = 6,
+		SubDocument = 7
 	};}
 	namespace c_oSer_FldSimpleType{ enum c_oSer_FldSimpleType
 	{
@@ -1243,7 +1254,9 @@ extern int g_nCurFormatVersion;
 		Descr = 4,
 		Form = 5,
 		HlinkClick = 6,
-		HlinkHover = 7
+		HlinkHover = 7,
+		CreationId = 8,
+		KeptExt = 200
 
 	};}
 	namespace c_oSerEmbedded{enum c_oSerEmbedded

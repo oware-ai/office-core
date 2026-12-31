@@ -312,6 +312,7 @@ namespace PPTX
 
 	void FileContainer::read(const OOX::CPath& filename, FileMap& map)
 	{
+		m_sReadPath = filename.GetPath();
 		OOX::CRels rels(filename);
 		OOX::CPath path = filename.GetDirectory();
 		read(rels, path, map);

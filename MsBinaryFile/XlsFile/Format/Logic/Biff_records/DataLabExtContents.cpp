@@ -113,22 +113,8 @@ int DataLabExtContents::serialize(std::wostream & _stream)
 				CP_XML_STREAM() << XmlUtils::EncodeXmlString(rgchSep.value());
 			}
 		}
-		if (is_area == false)
-		{
-			CP_XML_NODE(L"c:showCatName")
-			{
-				CP_XML_ATTR (L"val", fCatName); 
-			}		
-			CP_XML_NODE(L"c:showSerName") {	CP_XML_ATTR (L"val" , 0); }	
-		}
-		else
-		{
-			CP_XML_NODE(L"c:showCatName") {	CP_XML_ATTR (L"val" , 0); }	
-			CP_XML_NODE(L"c:showSerName")
-			{
-				CP_XML_ATTR (L"val" , fSerName); 
-			}		
-		}
+		CP_XML_NODE(L"c:showCatName") {	CP_XML_ATTR (L"val", fCatName); }
+		CP_XML_NODE(L"c:showSerName") {	CP_XML_ATTR (L"val", fSerName); }
 
 
 	}

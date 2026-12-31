@@ -57,6 +57,8 @@
 #include "../../XlsbFormat/Biff12_unions/EXTERNNAME.h"
 #include "../../XlsbFormat/Biff12_records/SupNameStart.h"
 #include "../../XlsbFormat/Biff12_records/SupNameFmla.h"
+#include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_structures/ExtPtgRef3D.h"
+#include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_structures/ExtPtgArea3D.h"
 #include "../../XlsbFormat/Biff12_records/SupNameBits.h"
 #include "../../XlsbFormat/Biff12_unions/EXTERNTABLE.h"
 #include "../../XlsbFormat/Biff12_records/ExternTableStart.h"
@@ -76,6 +78,11 @@
 #include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_structures/BIFF12/CellRef.h"
 #include "../../../MsBinaryFile/XlsFile/Format/Logic/Biff_structures/ExtPtgErr.h"
 #include "../../Binary/XlsbFormat/FileTypes_SpreadsheetBin.h"
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cwchar>
+#include <exception>
 #include <string>
 
 namespace OOX
@@ -192,35 +199,39 @@ namespace Spreadsheet
 	{
 		ReadAttributes(obj);
 	}
-	XLS::BaseObjectPtr CExternalDefinedName::toBin()
+	XLS::BaseObjectPtr CExternalDefinedName::toBin(const std::vector<std::wstring>& sheetNames)
 	{
 		XLSB::ExternalReferenceType type;
 		type = XLSB::ExternalReferenceType::WORKBOOK;
 		auto ptr(new XLSB::EXTERNNAME(type));
 		XLS::BaseObjectPtr objectPtr(ptr);
 
+		// An external name always has all three records (BrtSupNameStart BrtSupNameFmla BrtSupNameBits): a name
+		// without refersTo gets an empty formula (not defined in the external workbook), a name without sheetId
+		// workbook scope. The reader drops a name that lacks one of them, and the whole link when another name follows.
+		auto nameStart(new XLSB::SupNameStart);
 		if(m_oName.IsInit())
-		{
-			auto nameStart(new XLSB::SupNameStart);
 			nameStart->name = m_oName.get();
-			ptr->m_BrtSupNameStart = XLS::BaseObjectPtr{nameStart};
-		}
+		ptr->m_BrtSupNameStart = XLS::BaseObjectPtr{nameStart};
+
+		auto nameFmla(new XLSB::SupNameFmla);
+		ptr->m_BrtSupNameFmla = XLS::BaseObjectPtr{nameFmla};
 		if(m_oRefersTo.IsInit())
 		{
-			auto nameFmla(new XLSB::SupNameFmla);
-			ptr->m_BrtSupNameFmla = XLS::BaseObjectPtr{nameFmla};
 			if(m_oRefersTo.get() == L"#REF!")
 				m_oRefersTo = L"#N/A";
-			nameFmla->fmla = m_oRefersTo.get();
+			// A cell or range of the external workbook is written as ExtPtgRef3D / ExtPtgArea3D with its sheet index;
+			// the formula parser only knows this workbook's sheets and wrote #NAME? for it.
+			if(!nameFmla->fmla.setExternalReference(m_oRefersTo.get(), sheetNames))
+				nameFmla->fmla = m_oRefersTo.get();
 		}
-		if(m_oSheetId.IsInit())
-		{
-			auto supBits(new XLSB::SupNameBits(type));
-			ptr->m_BrtSupNameBits = XLS::BaseObjectPtr{supBits};
-			supBits->sbt = 0x0000;
-			supBits->contentsExtName.iSheet = m_oSheetId->GetValue()+1;
-			supBits->contentsExtName.fBuiltIn = false;
-		}
+
+		auto supBits(new XLSB::SupNameBits(type));
+		ptr->m_BrtSupNameBits = XLS::BaseObjectPtr{supBits};
+		supBits->sbt = 0x0000;
+		// iSheet: 0 = workbook scope, otherwise the one-based index of the sheet in the link's sheet names.
+		supBits->contentsExtName.iSheet = m_oSheetId.IsInit() ? m_oSheetId->GetValue() + 1 : 0;
+		supBits->contentsExtName.fBuiltIn = false;
 		return objectPtr;
 	}
 	void CExternalDefinedName::ReadAttributes(XLS::BaseObjectPtr& obj)
@@ -239,14 +250,21 @@ namespace Spreadsheet
 			if (ptrSupNameFmla != nullptr)
 			{
 				auto ref = ptrSupNameFmla->fmla.getAssembledFormula();
+				// A reference to a cell or range of the external workbook starts with "=", as Excel writes it in XLSX.
+				const auto& ptgs = ptrSupNameFmla->fmla.rgce.getPtgs();
+				const bool isReference = ptgs.size() == 1 && (dynamic_cast<XLS::ExtPtgRef3D*>(ptgs[0].get()) ||
+															  dynamic_cast<XLS::ExtPtgArea3D*>(ptgs[0].get()));
+				if (isReference && !ref.empty() && ref[0] != L'=')
+					ref = L"=" + ref;
 				if (!ref.empty())
 					m_oRefersTo = ref;
 			}
 
 			auto ptrSupNameBits = static_cast<XLSB::SupNameBits*>(ptr->m_BrtSupNameBits.get());
-			if (ptrSupNameBits != nullptr)
+			// iSheet 0 = workbook scope (no sheetId); otherwise one-based, sheetId is zero-based.
+			if (ptrSupNameBits != nullptr && ptrSupNameBits->contentsExtName.iSheet > 0)
 			{
-				m_oSheetId = ptrSupNameBits->contentsExtName.iSheet;
+				m_oSheetId = ptrSupNameBits->contentsExtName.iSheet - 1;
 			}
 
 		}
@@ -315,12 +333,12 @@ namespace Spreadsheet
 			m_arrItems.push_back(new CExternalDefinedName(item));
 		}
 	}
-	std::vector<XLS::BaseObjectPtr> CExternalDefinedNames::toBin()
+	std::vector<XLS::BaseObjectPtr> CExternalDefinedNames::toBin(const std::vector<std::wstring>& sheetNames)
 	{
 		std::vector<XLS::BaseObjectPtr> objectVector;
 		for(auto i:m_arrItems)
 		{
-			objectVector.push_back(i->toBin());
+			objectVector.push_back(i->toBin(sheetNames));
 		}
 		return objectVector;
 	}
@@ -354,11 +372,28 @@ namespace Spreadsheet
 			}
 		}
 	}
+	// True when the whole value of a cached date (t="d") is a finite number, with or without a fraction: the editor
+	// writes the serial number of the date there (the fraction is the time of day), not an ISO 8601 date.
+	static bool ExternalDateSerial(const std::wstring& text, double& number)
+	{
+		const wchar_t* begin = text.c_str();
+		wchar_t* end = nullptr;
+		number = std::wcstod(begin, &end);
+		return end != begin && *end == L'\0' && std::isfinite(number);
+	}
 	void CExternalCell::toXML(NSStringUtils::CStringBuilder& writer) const
 	{
 		writer.WriteString(L"<cell");
 		WritingStringNullableAttrString(L"r", m_oRef, m_oRef.get());
-		WritingStringNullableAttrString(L"t", m_oType, m_oType->ToString());
+		// t="d" wants an ISO 8601 date. A serial number there is written as a number cell, without t, as Excel writes
+		// cached numbers: LibreOffice skips external date cells, so the cached value was lost there.
+		double serial = 0;
+		const bool dateSerial = m_oType.IsInit() && SimpleTypes::Spreadsheet::celltypeDate == m_oType->GetValue() &&
+								m_oValue.IsInit() && ExternalDateSerial(m_oValue->m_sText, serial);
+		if (!dateSerial)
+		{
+			WritingStringNullableAttrString(L"t", m_oType, m_oType->ToString());
+		}
 		WritingStringNullableAttrInt2(L"vm", m_oValueMetadata);
 		writer.WriteString(L">");
 		if (m_oValue.IsInit())
@@ -370,6 +405,20 @@ namespace Spreadsheet
 		NSStringUtils::CStringBuilder writer;
 		toXML(writer);
 		return writer.GetData().c_str();
+	}
+	// The value of a number cell (t="n") of an external workbook. Read like std::stod (leading blanks, the number up to
+	// the first other character), but a value without a number or outside the range of double gives 0 instead of
+	// throwing; LibreOffice also reads a value without a number as 0. A value too small for a normal double keeps what
+	// wcstod returns (5e-324 stays 5e-324, 1e-400 gives 0): std::stod threw for those too.
+	static double ExternalCellNumber(const std::wstring& value)
+	{
+		const wchar_t* begin = value.c_str();
+		wchar_t* end = nullptr;
+		errno = 0;
+		const double number = std::wcstod(begin, &end);
+		if (end == begin || (errno == ERANGE && std::fabs(number) == HUGE_VAL))
+			return 0;
+		return number;
 	}
 	XLS::BaseObjectPtr CExternalCell::toBin()
 	{
@@ -397,12 +446,10 @@ namespace Spreadsheet
 			valuePtr->m_source = XLS::BaseObjectPtr{blanc};
 			return objectPtr;
 		}
-		if(!m_oType.IsInit())
-		{
-			m_oType.Init();
-			m_oType->SetValue(SimpleTypes::Spreadsheet::celltypeStr);
-		}
-		switch(m_oType->GetValue())
+		// t is optional and defaults to n (CT_ExternalCell); Excel writes cached numbers without it.
+		const SimpleTypes::Spreadsheet::ECellTypeType type =
+			m_oType.IsInit() ? m_oType->GetValue() : SimpleTypes::Spreadsheet::celltypeNumber;
+		switch(type)
 		{
 			case SimpleTypes::Spreadsheet::celltypeStr:
 			{
@@ -422,10 +469,46 @@ namespace Spreadsheet
 			}
 			case SimpleTypes::Spreadsheet::celltypeNumber:
 			{
+				if (m_oValue->m_sText.empty())
+				{
+					// <v></v>: an empty cell, as for a cell without <v>.
+					auto blank(new XLSB::ExternCellBlank);
+					blank->col = valuePtr->m_Col;
+					valuePtr->m_source = XLS::BaseObjectPtr{blank};
+					break;
+				}
 				auto doubleVal(new XLSB::ExternCellReal);
 				doubleVal->col = valuePtr->m_Col;
-				doubleVal->value.data.value = std::stod(m_oValue->m_sText);
+				doubleVal->value.data.value = ExternalCellNumber(m_oValue->m_sText);
 				valuePtr->m_source = XLS::BaseObjectPtr{doubleVal};
+				break;
+			}
+			case SimpleTypes::Spreadsheet::celltypeDate:
+			{
+				// XLSB has no date cell. The editor writes a cached date of the other workbook as its serial number
+				// with t="d": keep a number as a number and any other value (an ISO 8601 date) as text.
+				const std::wstring& text = m_oValue->m_sText;
+				double number = 0;
+				if (text.empty())
+				{
+					auto blank(new XLSB::ExternCellBlank);
+					blank->col = valuePtr->m_Col;
+					valuePtr->m_source = XLS::BaseObjectPtr{blank};
+				}
+				else if (ExternalDateSerial(text, number))
+				{
+					auto doubleVal(new XLSB::ExternCellReal);
+					doubleVal->col = valuePtr->m_Col;
+					doubleVal->value.data.value = number;
+					valuePtr->m_source = XLS::BaseObjectPtr{doubleVal};
+				}
+				else
+				{
+					auto str(new XLSB::ExternCellString);
+					str->col = valuePtr->m_Col;
+					str->value = text;
+					valuePtr->m_source = XLS::BaseObjectPtr{str};
+				}
 				break;
 			}
 			case SimpleTypes::Spreadsheet::celltypeError:
@@ -922,7 +1005,15 @@ namespace Spreadsheet
 			if (m_oSheetNames.IsInit())
 				externalBOOK->m_BrtSupTabs = m_oSheetNames->toBin();
 			if(m_oDefinedNames.IsInit())
-				externalBOOK->m_arEXTERNNAME = m_oDefinedNames->toBin();
+			{
+				std::vector<std::wstring> sheetNames;
+				if (m_oSheetNames.IsInit())
+				{
+					for (auto& item : m_oSheetNames->m_arrItems)
+						sheetNames.push_back((item && item->m_sVal.IsInit()) ? *item->m_sVal : std::wstring());
+				}
+				externalBOOK->m_arEXTERNNAME = m_oDefinedNames->toBin(sheetNames);
+			}
 			if(m_oSheetDataSet.IsInit())
 				externalBOOK->m_arEXTERNTABLE = m_oSheetDataSet->toBin();
 		}
@@ -1017,74 +1108,71 @@ namespace Spreadsheet
 		toXML(writer);
 		return writer.GetData().c_str();
 	}
+	// The <val> of a cached DDE value of type t="n": a value without a number, outside the range of double, or an
+	// infinite or NaN value ("inf", "nan") gives 0 instead of stopping the conversion or writing a number xlsb cannot hold.
+	static double DdeValueNumber(const std::wstring& value)
+	{
+		try
+		{
+			const double number = std::stod(value);
+			return std::isfinite(number) ? number : 0;
+		}
+		catch (const std::exception&)
+		{
+			return 0;
+		}
+	}
+	// The error code (BErr) of a cached DDE value of type t="e"; an unknown error text gives #N/A.
+	static unsigned char DdeValueError(const std::wstring& value)
+	{
+		if (value == L"#NULL!") return 0x00;
+		if (value == L"#DIV/0!") return 0x07;
+		if (value == L"#VALUE!") return 0x0F;
+		if (value == L"#REF!") return 0x17;
+		if (value == L"#NAME?") return 0x1D;
+		if (value == L"#NUM!") return 0x24;
+		if (value == L"#GETTING_DATA") return 0x2B;
+		return 0x2A;
+	}
 	XLS::BaseObjectPtr CDdeValue::toBin()
 	{
 		XLSB::DDEOLEITEMVALUEPtr ptr(new XLSB::DDEOLEITEMVALUE);
-		if(!m_oType.IsInit())
-			return ptr;
-		auto type = m_oType->GetValue();
-		switch(type)
+		// CT_DdeValue holds one <val>; t defaults to "n".
+		const std::wstring value = (!m_arrItems.empty() && m_arrItems.front()) ? m_arrItems.front()->m_sText : L"";
+		const auto type = m_oType.IsInit() ? m_oType->GetValue() : SimpleTypes::Spreadsheet::ddevaluetypeN;
+		switch (type)
 		{
-			case XLSB::rt_SupNameNum:
-				{
-					ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameNum};
-					if(!m_arrItems.empty())
-					{
-						auto castedSource = reinterpret_cast<XLSB::SupNameNum*>(ptr->m_source.get());
-						castedSource->value.data.value = std::stod(m_arrItems.back()->m_sText);
-						m_arrItems.pop_back();
-					}
-				}
-				break;
-				case XLSB::rt_SupNameBool:
-				{
-                    ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameBool};
-					if(!m_arrItems.empty())
-					{
-						auto castedSource = reinterpret_cast<XLSB::SupNameBool*>(ptr->m_source.get());
-                        castedSource->value = std::stoi(m_arrItems.back()->m_sText);
-						m_arrItems.pop_back();
-					}
-
-				}
-				break;
-				case XLSB::rt_SupNameErr:
-				{
-                    ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameErr};
-					if(!m_arrItems.empty())
-					{
-						auto castedSource = reinterpret_cast<XLSB::SupNameErr*>(ptr->m_source.get());
-                        auto error = m_arrItems.back()->m_sText.c_str();
-
-						if(error == L"#NULL!"){ castedSource->value = 0x00;}
-						else if(error == L"#DIV/0!"){castedSource->value = 0x07;}
-						else if(error == L"#VALUE!"){ castedSource->value = 0x0F;}
-						else if(error == L"#REF!"){ castedSource->value = 0x17;}
-						else if(error == L"#NAME?"){ castedSource->value = 0x1D;}
-						else if(error == L"#NUM!"){castedSource->value = 0x24;}
-						else if(error == L"#N/A"){castedSource->value = 0x2A;}
-						else if(error == L"#GETTING_DATA"){castedSource->value = 0x2B;}
-
-						m_arrItems.pop_back();
-					}
-				}
-				break;
-				case XLSB::rt_SupNameSt:
-				{
-					ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameSt};
-					if(!m_arrItems.empty())
-					{
-						auto castedSource = reinterpret_cast<XLSB::SupNameSt*>(ptr->m_source.get());
-						castedSource->value = m_arrItems.back()->m_sText;
-						m_arrItems.pop_back();
-					}
-				}
-				break;
-				case XLSB::rt_SupNameNil:
-				{
-					ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameNil};
-				}
-				break;
+		case SimpleTypes::Spreadsheet::ddevaluetypeN:
+		{
+			auto source = new XLSB::SupNameNum;
+			source->value.data.value = DdeValueNumber(value);
+			ptr->m_source = XLS::BaseObjectPtr{source};
+		}
+		break;
+		case SimpleTypes::Spreadsheet::ddevaluetypeB:
+		{
+			auto source = new XLSB::SupNameBool;
+			source->value = static_cast<unsigned char>(value == L"1" || value == L"true");
+			ptr->m_source = XLS::BaseObjectPtr{source};
+		}
+		break;
+		case SimpleTypes::Spreadsheet::ddevaluetypeE:
+		{
+			auto source = new XLSB::SupNameErr;
+			source->value = DdeValueError(value);
+			ptr->m_source = XLS::BaseObjectPtr{source};
+		}
+		break;
+		case SimpleTypes::Spreadsheet::ddevaluetypeStr:
+		{
+			auto source = new XLSB::SupNameSt;
+			source->value = value;
+			ptr->m_source = XLS::BaseObjectPtr{source};
+		}
+		break;
+		default:
+			ptr->m_source = XLS::BaseObjectPtr{new XLSB::SupNameNil};
+			break;
 		}
 		return ptr;
 	}
@@ -1250,11 +1338,14 @@ namespace Spreadsheet
 	XLS::BaseObjectPtr CDdeValues::toBin()
 	{
 		XLSB::DDEOLEITEMVALUESPtr ptr(new XLSB::DDEOLEITEMVALUES);
-		auto castedPtr = static_cast<XLSB::SupNameValueStart*>(ptr->m_BrtSupNameValueStart.get());
-		if(m_oRows.IsInit())
-			castedPtr->cRw = m_oRows->GetValue();
-		if(m_oCols.IsInit())
-		castedPtr->cCol = m_oCols->GetValue();
+		// BrtSupNameValueStart starts every DDEOLEITEMVALUES; rows and cols default to 1 as in CT_DdeValues.
+		auto castedPtr = new XLSB::SupNameValueStart;
+		ptr->m_BrtSupNameValueStart = XLS::BaseObjectPtr(castedPtr);
+		// MS-XLSB allows 1 to 1048576 rows and 1 to 16384 columns.
+		const unsigned int rows = m_oRows.IsInit() ? m_oRows->GetValue() : 1;
+		const unsigned int cols = m_oCols.IsInit() ? m_oCols->GetValue() : 1;
+		castedPtr->cRw = static_cast<_INT32>((std::min)((std::max)(rows, 1u), 1048576u));
+		castedPtr->cCol = static_cast<_INT32>((std::min)((std::max)(cols, 1u), 16384u));
 		for (auto &item : m_arrItems)
 				ptr->m_arDDEOLEITEMVALUE.push_back(item->toBin());
        return ptr;
@@ -1333,30 +1424,17 @@ namespace Spreadsheet
 		XLSB::DDEOLEITEMPtr ptr(new XLSB::DDEOLEITEM(type));
 		if (m_oDdeValues.IsInit())
 				ptr->m_DDEOLEITEMVALUES = m_oDdeValues->toBin();
-		if(m_oName.IsInit())
-		{
-			ptr->m_BrtSupNameStart = XLS::BaseObjectPtr{new XLSB::SupNameStart};
-			auto ptrSupNameStart = static_cast<XLSB::SupNameStart*>(ptr->m_BrtSupNameStart.get());
-			ptrSupNameStart->name = m_oName.get();
-		}
-		if(m_oOle.IsInit() || m_oAdvise.IsInit() || m_oPreferPic.IsInit())
-		{
-			ptr->m_BrtSupNameBits = XLS::BaseObjectPtr{new XLSB::SupNameBits(type)};
-			auto ptrSupNameBits = static_cast<XLSB::SupNameBits*>(ptr->m_BrtSupNameBits.get());
-			ptrSupNameBits->sbt = 0x0001;
-			if(m_oOle.IsInit())
-			{
-				ptrSupNameBits->contentsDDE.fOLE = m_oOle->ToBool();
-			}
-			if(m_oAdvise.IsInit())
-			{
-				ptrSupNameBits->contentsDDE.fWantAdvise  = m_oAdvise->ToBool();
-			}
-			if(m_oPreferPic.IsInit())
-			{
-				ptrSupNameBits->contentsDDE.fWantPict = m_oPreferPic->ToBool();
-			}
-		}
+		// DDEOLEITEM needs BrtSupNameStart; the name defaults to "0" as in CT_DdeItem.
+		ptr->m_BrtSupNameStart = XLS::BaseObjectPtr{new XLSB::SupNameStart};
+		auto ptrSupNameStart = static_cast<XLSB::SupNameStart*>(ptr->m_BrtSupNameStart.get());
+		ptrSupNameStart->name = m_oName.IsInit() ? m_oName.get() : L"0";
+		// DDEOLEITEM needs BrtSupNameBits; the flags default to false as in CT_DdeItem.
+		ptr->m_BrtSupNameBits = XLS::BaseObjectPtr{new XLSB::SupNameBits(type)};
+		auto ptrSupNameBits = static_cast<XLSB::SupNameBits*>(ptr->m_BrtSupNameBits.get());
+		ptrSupNameBits->sbt = 0x0001;
+		ptrSupNameBits->contentsDDE.fOLE = m_oOle.IsInit() && m_oOle->ToBool();
+		ptrSupNameBits->contentsDDE.fWantAdvise = m_oAdvise.IsInit() && m_oAdvise->ToBool();
+		ptrSupNameBits->contentsDDE.fWantPict = m_oPreferPic.IsInit() && m_oPreferPic->ToBool();
 		return ptr;
 	}
 	void CDdeItem::fromBin(XLS::BaseObjectPtr& obj)
@@ -1602,24 +1680,17 @@ namespace Spreadsheet
 	{
 		XLSB::ExternalReferenceType type;
 		XLSB::DDEOLEITEMPtr coleItem(new XLSB::DDEOLEITEM(type));
-		if(m_oName.IsInit())
-		{
-			coleItem->m_BrtSupNameStart = XLS::BaseObjectPtr{new XLSB::SupNameStart};
-			auto castedName = static_cast<XLSB::SupNameStart*>(coleItem->m_BrtSupNameStart.get());
-			castedName->name = m_oName.get();
-		}
-		if(m_oIcon.IsInit() || m_oAdvise.IsInit() || m_oPreferPic.IsInit())
-		{
-			coleItem->m_BrtSupNameBits = XLS::BaseObjectPtr{new XLSB::SupNameBits(type)};
-			auto ptrSupNameBits = static_cast<XLSB::SupNameBits*>(coleItem->m_BrtSupNameBits.get());
-			ptrSupNameBits->sbt = 0x0002;
-			if(m_oIcon.IsInit())
-				ptrSupNameBits->contentsOLE.fIcon = m_oIcon->ToBool();
-			if(m_oAdvise.IsInit())
-				ptrSupNameBits->contentsOLE.fWantAdvise = m_oAdvise->ToBool();
-			if(m_oPreferPic.IsInit())
-				ptrSupNameBits->contentsOLE.fWantPict = m_oPreferPic->ToBool();
-		}
+		// DDEOLEITEM needs BrtSupNameStart; CT_OleItem requires a name, an item without one keeps an empty name.
+		coleItem->m_BrtSupNameStart = XLS::BaseObjectPtr{new XLSB::SupNameStart};
+		auto castedName = static_cast<XLSB::SupNameStart*>(coleItem->m_BrtSupNameStart.get());
+		castedName->name = m_oName.IsInit() ? m_oName.get() : L"";
+		// DDEOLEITEM needs BrtSupNameBits; the flags default to false as in CT_OleItem.
+		coleItem->m_BrtSupNameBits = XLS::BaseObjectPtr{new XLSB::SupNameBits(type)};
+		auto ptrSupNameBits = static_cast<XLSB::SupNameBits*>(coleItem->m_BrtSupNameBits.get());
+		ptrSupNameBits->sbt = 0x0002;
+		ptrSupNameBits->contentsOLE.fIcon = m_oIcon.IsInit() && m_oIcon->ToBool();
+		ptrSupNameBits->contentsOLE.fWantAdvise = m_oAdvise.IsInit() && m_oAdvise->ToBool();
+		ptrSupNameBits->contentsOLE.fWantPict = m_oPreferPic.IsInit() && m_oPreferPic->ToBool();
 		return coleItem;
 	}
 	void COleItem::fromBin(XLS::BaseObjectPtr& obj)
@@ -1932,6 +2003,8 @@ namespace Spreadsheet
 		{
 			XLSB::ExternalLinkStreamPtr externalLinkStreamStream(new XLSB::ExternalLinkStream);
 
+			// The sheet names of this link only: the sheet indexes of its references count from its first sheet.
+			xlsb->GetGlobalinfo()->external_sheets_info.clear();
 			xlsb->ReadBin(oPath, externalLinkStreamStream.get());
 
 			externalLinkStreamStream->UpdateXti(xlsb->GetGlobalinfo(), m_rId);
@@ -1944,7 +2017,8 @@ namespace Spreadsheet
 					if (ptr != nullptr)
 					{
 						auto ptr1 = static_cast<XLSB::BeginSupBook*>(ptr->m_BrtBeginSupBook.get());
-						if (ptr1 != nullptr)
+						// No link type (BrtBeginSupBook too short for it): the link stays empty, as without the record.
+						if (ptr1 != nullptr && ptr1->sbt.value())
 						{
 							switch (ptr1->sbt.value().get())
 							{

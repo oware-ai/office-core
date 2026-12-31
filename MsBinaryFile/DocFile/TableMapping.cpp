@@ -41,6 +41,8 @@
 #include "TableMapping.h"
 #include "TablePropertiesMapping.h"
 
+#include <algorithm>
+
 namespace DocFileFormat
 {
 	TableCell::TableCell( DocumentMapping* _documentMapping, int _cp, unsigned int _depth) : cp(_cp), depth(_depth), documentMapping(_documentMapping)
@@ -210,7 +212,7 @@ namespace DocFileFormat
 		cells.clear();
 	}
 
-	void TableRow::Convert(IMapping* mapping, const std::vector<short>* grid, bool bFirstRow, bool bLastRow)
+	void TableRow::Convert(IMapping* mapping, const std::vector<short>* grid, const TableRowPropertiesMapping* firstRow, bool bFirstRow, bool bLastRow)
 	{
 		if ( mapping != nullptr )
 		{
@@ -236,7 +238,7 @@ namespace DocFileFormat
 			std::vector<CharacterPropertyExceptions*>* chpxs = documentMapping->m_document->GetCharacterPropertyExceptions( fcRowEnd, fcRowEnd + 1 );
 			if (chpxs)
 			{
-				TableRowPropertiesMapping trpMapping( documentMapping->GetXMLWriter(), *(chpxs->begin()) );
+				TableRowPropertiesMapping trpMapping( documentMapping->GetXMLWriter(), documentMapping->m_document, *(chpxs->begin()), firstRow );
 				tapx.Convert( &trpMapping );
 			}
 
@@ -334,7 +336,7 @@ namespace DocFileFormat
 		int fc = documentMapping->m_document->FindFileCharPos(_cp);
 		if (fc < 0) { return false; }
 
-		ParagraphPropertyExceptions* papx = documentMapping->findValidPapx(fc);
+		ParagraphPropertyExceptions* papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -347,8 +349,8 @@ namespace DocFileFormat
 			int fc_1 = documentMapping->m_document->FindFileCharPos(_cp - 1);
 			int fc_2 = documentMapping->m_document->FindFileCharPos(_cp + 1);
 			
-			ParagraphPropertyExceptions* papx_1 = documentMapping->findValidPapx(fc_1);
-			ParagraphPropertyExceptions* papx_2 = documentMapping->findValidPapx(fc_2);
+			ParagraphPropertyExceptions* papx_1 = documentMapping->findValidPapx(fc_1, _cp - 1);
+			ParagraphPropertyExceptions* papx_2 = documentMapping->findValidPapx(fc_2, _cp + 1);
 			
 			if (papx_1 == papx_2)
 			{
@@ -369,7 +371,7 @@ namespace DocFileFormat
 
 		ParagraphPropertyExceptions* papx = nullptr;
 
-		papx = documentMapping->findValidPapx( fc );
+		papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -390,7 +392,7 @@ namespace DocFileFormat
 
 		ParagraphPropertyExceptions* papx = nullptr;
 
-		papx = documentMapping->findValidPapx( fc );
+		papx = documentMapping->findValidPapx(fc, _cp);
 
 		TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -406,6 +408,7 @@ namespace DocFileFormat
 		{
 			int paragraphBeginCP = _cp;
 			int lastCellCP = _cp;
+			int rowBeginCP = _cp;
 
 			ParagraphPropertyExceptions* papxBackup = documentMapping->_lastValidPapx;
 			SectionPropertyExceptions* sepxBackup = documentMapping->_lastValidSepx;
@@ -415,7 +418,7 @@ namespace DocFileFormat
 
 			ParagraphPropertyExceptions* papx = nullptr;
 
-			papx = documentMapping->findValidPapx( fc );
+			papx = documentMapping->findValidPapx(fc, _cp);
 
 			TableInfo tai( papx, documentMapping->m_document->nWordVersion );
 
@@ -429,7 +432,7 @@ namespace DocFileFormat
 				fc = documentMapping->m_document->FindFileCharPos(_cp);
 				if (fc < 0) break;
 
-				papx = documentMapping->findValidPapx( fc );
+				papx = documentMapping->findValidPapx(fc, _cp);
 
 				tai = TableInfo( papx, documentMapping->m_document->nWordVersion );
 
@@ -444,7 +447,7 @@ namespace DocFileFormat
 					fc = documentMapping->m_document->FindFileCharPos(_cp);
 					if (fc < 0) break;
 
-					papx = documentMapping->findValidPapx( fc );
+					papx = documentMapping->findValidPapx(fc, _cp);
 
 					tai = TableInfo( papx, documentMapping->m_document->nWordVersion );
 
@@ -511,6 +514,7 @@ namespace DocFileFormat
 						AddRow( tableRow );
 						tableRow.Clear();
 						paragraphBeginCP++;
+						rowBeginCP = _cp + 1;
 					}
 					else if ( IsParagraphMarker( _cp ) )
 					{
@@ -530,7 +534,8 @@ namespace DocFileFormat
 			}
 			while ( ( tai.fInTable ) && ( tai.iTap == _depth ) );
 
-            if (paragraphBeginCP < _cp && tableCell.IsEmpty() && cell && (documentMapping->m_document->Text->at(_cp-1) == 0x0007))
+            if (paragraphBeginCP < _cp && tableCell.IsEmpty() && cell &&
+                static_cast<size_t>(_cp) <= documentMapping->m_document->Text->size() && (documentMapping->m_document->Text->at(_cp-1) == 0x0007))
             {
                 DocParagraph para(documentMapping, paragraphBeginCP, _cp);
                 tableCell.AddItem(para);
@@ -542,6 +547,10 @@ namespace DocFileFormat
                     AddRow(tableRow);
                 ++_cp;
             }
+			else if (!tableRow.IsEmpty() || !tableCell.IsEmpty())
+			{
+				cpRest = rowBeginCP;
+			}
 
 			cpEnd = ( _cp - 1 );
 
@@ -618,6 +627,18 @@ namespace DocFileFormat
 		if (mapping)
 			documentMapping	= static_cast<DocumentMapping*>(mapping);
 
+		if (rows.empty())
+		{
+			// a table without rows can't be opened, its text are paragraphs
+			for (int cp = cpStart; cp >= cpStart && cp < cpEnd;)
+			{
+				const int next = documentMapping->writeParagraph(cp, 0x7fffffff);
+				if (next <= cp) break;
+				cp = next;
+			}
+			return;
+		}
+
 		ParagraphPropertyExceptions* papxBackup	=	documentMapping->_lastValidPapx;
 		SectionPropertyExceptions* sepxBackup	=	documentMapping->_lastValidSepx;
 
@@ -643,14 +664,31 @@ namespace DocFileFormat
 		documentMapping->_lastValidPapx = papxBackup;
 		documentMapping->_lastValidSepx = sepxBackup;
 
+		XMLTools::CStringXmlWriter unused;
+		TableRowPropertiesMapping firstRow( &unused, documentMapping->m_document, nullptr, nullptr );
+		row1Tapx.Convert( &firstRow );
+
+		const bool inPositionedTable = documentMapping->_inPositionedTable;
+		documentMapping->_inPositionedTable = row1Tapx.grpprl->end() != std::find_if( row1Tapx.grpprl->begin(), row1Tapx.grpprl->end(), []( const SinglePropertyModifier& property )
+		{
+			return property.OpCode == sprmTPc || property.OpCode == sprmTDxaAbs || property.OpCode == sprmTDyaAbs;
+		} );
+
 		for ( size_t i = 0; i < rows.size(); ++i)
 		{
-			rows[i].Convert( mapping, &grid, (i == 0), (i + 1 == rows.size()) );
+			rows[i].Convert( mapping, &grid, &firstRow, (i == 0), (i + 1 == rows.size()) );
 		}
+		documentMapping->_inPositionedTable = inPositionedTable;
 
 		//close w:tbl
         documentMapping->GetXMLWriter()->WriteNodeEnd( L"w:tbl" );
 
+		for (int cp = cpRest; cp >= 0 && cp < cpEnd;)
+		{
+			const int next = documentMapping->writeParagraph(cp, 0x7fffffff);
+			if (next <= cp) break;
+			cp = next;
+		}
 	}
 
 }

@@ -152,6 +152,8 @@ namespace PPT
 		CRelsGenerator*	m_pRels;
 
         PPT::CTheme* m_pTheme;
+        const PPT::CTheme* m_pModernTheme; // the theme that the original of a shape refers to
+        std::wstring m_strModernColorMap;
 
         LONG m_lNextShapeID;
 
@@ -183,6 +185,9 @@ namespace PPT
             std::wstring	ConvertTable	();
 			std::wstring	ConvertGroup	();
 			std::wstring	ConvertShape	();
+			// a placeholder that has everything from the one of the master
+			std::wstring	ConvertMasterPlaceholder(CElementPtr pElement, unsigned int nId);
+			static bool		HasLayoutPosition(const CElementPtr& pElement);
             std::wstring	ConvertImage	();
             std::wstring	ConvertLine		(CPen		& pen);
             std::wstring	ConvertShadow	(CShadow	& shadow);
@@ -345,6 +350,9 @@ namespace PPT
         HRESULT SetPen(std::wstring bsXML);
         HRESULT SetBrush(std::wstring bsXML);
     public:
+        // strColorMap: the own mapping of a slide, else that of the theme
+        static bool IsChangedPicture(const CImageElement* pImageElement); // by an old program, as a picture
+        void SetModernTheme(const PPT::CTheme* pTheme, const std::wstring& strColorMap = L"");
         void SetRelsGenerator(CRelsGenerator* pGenerator)
 		{
 			m_pRels = pGenerator;
@@ -464,7 +472,11 @@ namespace PPT
         std::wstring ConvertTableRow();
         std::wstring ConvertTableCell();
 		void WriteShapeInfo();
+		bool IsConnector() const;
 		void WriteImageInfo();
+		void WriteImagePlaceholder(const CImageElement* pImageElement);
+		bool WriteDiagram(CImageElement* pImageElement); // false: write the picture
+		bool WriteModernPicture(CImageElement* pImageElement); // false: write the picture
 		void WriteOleObjectInfo(const std::wstring& strRid, const std::wstring& xfrm);
 		void WriteTextInfo(CTextCFRun *pLastCF = nullptr);
         static std::wstring WriteBullets(CTextPFRun* pPF, CRelsGenerator *pRels);

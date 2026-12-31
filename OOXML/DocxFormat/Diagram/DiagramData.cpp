@@ -573,13 +573,15 @@ namespace OOX
 	{
 		pWriter->StartNode(node_name);
 		pWriter->EndAttributes();
+		// The order of CT_LayoutVariablePropertySet
+		if (m_oOrgChart.IsInit())		m_oOrgChart->toXmlWriter(pWriter);
 		if (m_oChMax.IsInit())			m_oChMax->toXmlWriter(pWriter);
 		if (m_oChPref.IsInit())			m_oChPref->toXmlWriter(pWriter);
+		if (m_oBulletEnabled.IsInit())	m_oBulletEnabled->toXmlWriter(pWriter);
 		if (m_oDir.IsInit())			m_oDir->toXmlWriter(pWriter);
+		if (m_oHierBranch.IsInit())		m_oHierBranch->toXmlWriter(pWriter);
 		if (m_oAnimOne.IsInit())		m_oAnimOne->toXmlWriter(pWriter);
 		if (m_oAnimLvl.IsInit())		m_oAnimLvl->toXmlWriter(pWriter);
-		if (m_oBulletEnabled.IsInit())	m_oBulletEnabled->toXmlWriter(pWriter);
-		if (m_oHierBranch.IsInit())		m_oHierBranch->toXmlWriter(pWriter);
 		if (m_oResizeHandles.IsInit())	m_oResizeHandles->toXmlWriter(pWriter);
 		pWriter->WriteNodeEnd(node_name);
 	}

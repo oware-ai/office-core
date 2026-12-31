@@ -78,6 +78,7 @@ bool PropertyString::Read (XLS::CFStreamPtr stream)
 	_INT32 size;
 	*stream >> size;
 
+	if (size > 0 && static_cast<size_t>(size) > stream->getStreamSize() - stream->getStreamPointer()) return false;
 	if (size > 0)
 	{
 		char *s = new char[size];
@@ -114,21 +115,27 @@ bool PropertyWString::Read(XLS::CFStreamPtr stream)
 	_INT32 size;
 	*stream >> size;
 
-	if (size > 0)
+	// the number of characters with the last zero, not of bytes
+	const size_t bytes = size > 0 ? 2 * static_cast<size_t>(size) : 0;
+	if (bytes == 0) return true;
+	if (bytes > stream->getStreamSize() - stream->getStreamPointer()) return false;
+
+	std::vector<UTF16> text(size);
+	stream->read(text.data(), bytes);
+	while (!text.empty() && text.back() == 0) text.pop_back();
+
+	if (sizeof(wchar_t) == 4)
 	{
-		char *s = new char[size];
-		stream->read(s, size);
-
-		if (sizeof(wchar_t) == 4)
-		{
-			value = convertUtf16ToWString((UTF16*)s, size / 2);
-		}
-		else
-		{
-			value = std::wstring((wchar_t*)s, size / 2);
-		}		
-
-		delete[]s;
+		value = text.empty() ? L"" : convertUtf16ToWString(text.data(), text.size());
+	}
+	else
+	{
+		value = std::wstring(text.begin(), text.end());
+	}
+	if (bytes % 4 != 0 && !stream->isEOF())
+	{
+		_UINT16 padding;
+		*stream >> padding;
 	}
 	return true;
 }
@@ -161,6 +168,7 @@ std::wstring PropertyDTM::toString()
 	boost::posix_time::ptime daysFrom1601(boost::gregorian::date(1601, 1, 1));
 	boost::posix_time::ptime date_time_ = daysFrom1601 + boost::posix_time::milliseconds(temp / 10000);
 
+	short	Sec = (short)date_time_.time_of_day().seconds();
 	short	Min = (short)date_time_.time_of_day().minutes();
 	short	Hour = (short)date_time_.time_of_day().hours();
 	short	Day = (short)date_time_.date().day();
@@ -176,7 +184,8 @@ std::wstring PropertyDTM::toString()
 
 	value += L"T";
 	value +=	(Hour < 10 ? L"0" : L"") + std::to_wstring(Hour) + L":" +
-				(Min < 10 ? L"0" : L"") + std::to_wstring(Min) + L":00Z";
+				(Min < 10 ? L"0" : L"") + std::to_wstring(Min) + L":" +
+				(Sec < 10 ? L"0" : L"") + std::to_wstring(Sec) + L"Z";
 	return value;
 }
 //-------------------------------------------------------------------

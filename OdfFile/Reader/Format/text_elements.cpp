@@ -469,6 +469,8 @@ void paragraph::docx_convert(oox::docx_conversion_context & Context, _CP_OPT(std
     {
         Context.get_section_context().dump_ = strm.str();
     }
+	// index marks belong to this paragraph from its first element on, also those in front of a drop cap
+	const void* index_paragraph = Context.set_alphabetical_index_paragraph(this);
     process_paragraph_drop_cap_attr(attrs_, Context);
 
 	size_t index = 0;
@@ -529,19 +531,18 @@ void paragraph::docx_convert(oox::docx_conversion_context & Context, _CP_OPT(std
 		{
 			Context.add_alphabetical_index_text(content_[i]);
 		}
-		else
-		{
-			content_[i]->docx_convert(Context);
+		content_[i]->docx_convert(Context);
 			
-			if (Context.get_drop_cap_context().state() > 0)		
-				Context.get_drop_cap_context().state(0);//disable
+		if (Context.get_drop_cap_context().state() > 0)		
+			Context.get_drop_cap_context().state(0);//disable
 		
-		}
 		if (Context.is_table_content())
 		{
 			Context.get_table_content_context().next_level_index();
 		}
 	}
+	Context.drop_alphabetical_index_marks(this);
+	Context.set_alphabetical_index_paragraph(index_paragraph);
 
     if (textStyle > 0)
 	{
@@ -655,7 +656,8 @@ void h::add_attributes( const xml::attributes_wc_ptr & Attributes )
     CP_APPLY_ATTR(L"text:restart-numbering"	, restart_numbering_);
     CP_APPLY_ATTR(L"text:start-value"		, start_value_);
     CP_APPLY_ATTR(L"text:is-list-header"	, is_list_header_);
-	CP_APPLY_ATTR(L"text:level"				, outline_level_); // openoffice xml 1.0
+	if (!outline_level_)
+		CP_APPLY_ATTR(L"text:level"			, outline_level_); // openoffice xml 1.0
 
     paragraph_.add_attributes(Attributes);
 
@@ -939,6 +941,15 @@ void section::add_child_element( xml::sax * Reader, const std::wstring & Ns, con
 
 void section::docx_convert(oox::docx_conversion_context & Context)
 {
+	// Headers, footers and notes have no sections in DOCX: write only the content. A section started here would stay
+	// open after the header and the body's w:sectPr would lose its header and footer references.
+	if (Context.process_headers_footers_)
+	{
+		for (size_t i = 0; i < content_.size(); i++)
+			content_[i]->docx_convert(Context);
+		return;
+	}
+
 	bool bAddSection = false;
 	const bool bHidden = section_attr_.display_ && section_attr_.display_->get_type() == odf_types::text_display::None;
 	if ( false == Context.get_drawing_state_content())

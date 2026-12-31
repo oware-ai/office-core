@@ -40,6 +40,7 @@
 
 #include "CInterpretatorSvgBase.h"
 #include "../../../BgraFrame.h"
+#include "../../Common/SymbolFonts.h"
 
 #include <algorithm>
 #include <numeric>
@@ -268,12 +269,111 @@ namespace MetaFile
 			wChar = (wchar_t)pFontManeger->GetUnicodeByGID(wChar);
 	}
 
-	void CInterpretatorSvgBase::WriteText(const std::wstring &wsText, const TPointD &oCoord, const TRectL &oBounds, const TPointD &oScale, const std::vector<double>& arDx, bool bUseGID)
+	namespace
+	{
+		// The outline of a character of 1000 points, as path data at its place in the picture
+		class CSymbolPath : public NSFonts::ISimpleGraphicsPath
+		{
+		public:
+			CSymbolPath(double dX, double dY, double dSizeX, double dSizeY, const TSymbolFit& oFit)
+				: m_dX(dX), m_dY(dY), m_dSizeX(dSizeX), m_dSizeY(dSizeY), m_oFit(oFit)
+			{}
+
+			bool _MoveTo(double x, double y) override
+			{
+				m_wsPath += L"M" + Point(x, y);
+				return true;
+			}
+			bool _LineTo(double x, double y) override
+			{
+				m_wsPath += L"L" + Point(x, y);
+				return true;
+			}
+			bool _CurveTo(double x1, double y1, double x2, double y2, double x3, double y3) override
+			{
+				m_wsPath += L"C" + Point(x1, y1) + Point(x2, y2) + Point(x3, y3);
+				return true;
+			}
+			bool _Close() override
+			{
+				m_wsPath += L"Z ";
+				return true;
+			}
+
+			const std::wstring& Get() const { return m_wsPath; }
+		private:
+			std::wstring Point(double x, double y) const
+			{
+				// The outline is in millimetres
+				const double dKoef = 72 / 25.4 / 1000;
+				return ConvertToWString(m_dX + (x * dKoef * m_oFit.dScaleX + m_oFit.dShiftX) * m_dSizeX) + L',' +
+				       ConvertToWString(m_dY + (y * dKoef * m_oFit.dScaleY + m_oFit.dShiftY) * m_dSizeY) + L' ';
+			}
+
+			double m_dX;
+			double m_dY;
+			double m_dSizeX;
+			double m_dSizeY;
+			TSymbolFit m_oFit;
+			std::wstring m_wsPath;
+		};
+	}
+
+	std::wstring CInterpretatorSvgBase::CreateSymbolPath(const std::wstring& wsText, double dX, double dY, double dFontHeight, double dStretch, const std::vector<double>& arDx) const
+	{
+		std::wstring wsPath;
+		#ifndef BUILDING_WASM_MODULE
+		NSFonts::IFontManager* pFontManager = m_pParser->GetFontManager();
+		const IFont* pFont = m_pParser->GetFont();
+		if (nullptr == pFontManager || nullptr == pFont)
+			return wsPath;
+
+		const std::wstring wsFaceName = pFont->GetFaceName();
+		const int nStyle = (pFont->GetWeight() > 550 ? 0x01 : 0) | (pFont->IsItalic() ? 0x02 : 0);
+
+		// 1000 points: sizes of characters are in 1/1000 of the font size
+		pFontManager->LoadFontByName(wsFaceName, 1000, nStyle, 72, 72);
+		const bool bReplaced = IsReplacedSymbolFont(wsFaceName, pFontManager->GetName());
+		if (bReplaced)
+		{
+			pFontManager->LoadFontByName(c_wsSymbolReplacement, 1000, nStyle, 72, 72);
+			if (pFontManager->GetName() != c_wsSymbolReplacement)
+				pFontManager->LoadFontByName(wsFaceName, 1000, nStyle, 72, 72);
+		}
+		pFontManager->SetTextMatrix(1, 0, 0, 1, 0, 0);
+
+		for (size_t unIndex = 0; unIndex < wsText.length(); ++unIndex)
+		{
+			const TSymbolFontChar* pChar = FindSymbolFontChar(wsFaceName, wsText[unIndex]);
+			if (nullptr == pChar)
+				return L"";
+
+			const wchar_t wChar = bReplaced ? (wchar_t)pChar->ushUnicode : wsText[unIndex];
+			TSymbolFit oFit;
+			if (bReplaced && 0 != pFontManager->GetGIDByUnicode(wChar))
+			{
+				const TBBox oBox = pFontManager->MeasureChar2(wChar).box;
+				oFit = FitSymbol(*pChar, oBox.fMinX, oBox.fMinY, oBox.fMaxX, oBox.fMaxY);
+			}
+
+			CSymbolPath oPath(dX, dY, dFontHeight * dStretch, dFontHeight, oFit);
+			pFontManager->LoadString1(std::wstring(1, wChar), 0, 0);
+			pFontManager->GetStringPath(&oPath);
+			wsPath += oPath.Get();
+
+			dX += arDx[unIndex];
+		}
+		#endif
+		return wsPath;
+	}
+
+	void CInterpretatorSvgBase::WriteText(const std::wstring &wsText, const TPointD &oCoord, const TRectL &oBounds, const TPointD &oScale, const std::vector<double>& arTextDx, bool bUseGID)
 	{
 		if (nullptr == m_pParser || nullptr == m_pParser->GetFont())
 			return;
 
 		std::wstring wsNormalizedText{wsText};
+		std::vector<double> arDx{arTextDx};
 
 		AddClip();
 
@@ -326,6 +426,21 @@ namespace MetaFile
 
 		arNodeAttributes.Add(L"font-size", dFontHeight);
 
+		// Symbol and MT Extra have codes of their own, which a browser does not know, even if it has the font
+		const bool bSymbols = !bUseGID && IsReplacedSymbolFont(pFont->GetFaceName(), L"") &&
+		                      std::all_of(wsText.begin(), wsText.end(), [pFont](wchar_t wChar) { return nullptr != FindSymbolFontChar(pFont->GetFaceName(), wChar); });
+		double dStretch = 1;
+		if (bSymbols)
+		{
+			dStretch = TextStretch(pFont->GetHeight(), pFont->GetWidth(), SymbolFontAverageWidth(pFont->GetFaceName()), 1);
+			if (arDx.size() < wsText.length())
+			{
+				arDx.clear();
+				for (wchar_t wChar : wsText)
+					arDx.push_back(FindSymbolFontChar(pFont->GetFaceName(), wChar)->shAdvance / 1000.0 * dFontHeight * dStretch);
+			}
+		}
+
 		NSStringUtils::CStringBuilder oFontName;
 		oFontName.WriteEncodeXmlString(pFont->GetFaceName());
 
@@ -363,7 +478,7 @@ namespace MetaFile
 				                  dFontHeight, nStyle, m_pParser->GetFontManager());
 			}
 			#endif
-			arNodeAttributes.Add(L"font-family", oFontName.GetData());
+			arNodeAttributes.Add(L"font-family", bSymbols ? L"'FreeSerif','Cambria Math','STIX Two Math','Times New Roman',serif" : oFontName.GetData());
 		}
 
 		if (pFont->GetWeight() > 550)
@@ -463,6 +578,28 @@ namespace MetaFile
 		}
 
 		AddTransform(arNodeAttributes, &oTransform);
+
+		if (bSymbols)
+		{
+			// Outlines look the same with every font that the reader has
+			const std::wstring wsPath = CreateSymbolPath(wsText, dXCoord, dYCoord, dFontHeight, dStretch, arDx);
+			if (!wsPath.empty())
+			{
+				NodeAttributes arPathAttributes;
+				for (const NodeAttribute& oAttribute : arNodeAttributes)
+				{
+					if (L"fill" == oAttribute.first || L"transform" == oAttribute.first)
+						arPathAttributes.Add(oAttribute.first, oAttribute.second);
+				}
+				arPathAttributes.Add(L"d", wsPath);
+				WriteNode(L"path", arPathAttributes);
+
+				if (bWriteG)
+					m_pXmlWriter->WriteNodeEnd(L"g");
+				return;
+			}
+			wsNormalizedText = SymbolFontToUnicode(wsText, pFont->GetFaceName(), L"");
+		}
 
 		arNodeAttributes.Add(L"xml:space", L"preserve");
 

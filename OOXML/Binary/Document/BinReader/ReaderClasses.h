@@ -32,11 +32,17 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "HeaderFooterWriter.h"
 
 #include "../../../Base/Unit.h"
+#include "../../../Common/SchemaOrder.h"
 #include "../../../DocxFormat/Logic/RunProperty.h"
 #include "../../../DocxFormat/Logic/ParagraphProperty.h"
 #include "../BinWriter/BinReaderWriterDefines.h"
@@ -87,6 +93,7 @@ public:
     CThemeColor ThemeColor;
 
     std::wstring     sObject;
+    std::wstring     sKept; // see KeptXml.h
 
     bool bColor;
     bool bThemeColor;
@@ -282,7 +289,10 @@ public:
 	bool Solved;
 	_UINT32 DurableId;
     std::wstring Text;
+	std::wstring FileText; // what sContent had, if the text was changed since
 	std::wstring sContent;
+	std::wstring sTextStyleId;
+	std::wstring sReferenceStyleId;
     
 	std::wstring sParaId;
     std::wstring sParaIdParent;
@@ -292,6 +302,7 @@ public:
 	bool bIdFormat;
 	bool bSolved;
 	bool bDurableId;
+	bool bFileText = false;
 
 public:
 	CComment(IdCounter& oParaIdCounter, IdCounter& oFormatIdCounter);
@@ -305,6 +316,7 @@ public:
 	static std::wstring writeRef(CComment* pComment, const std::wstring& sBefore, const std::wstring& sRef, const std::wstring& sAfter);
 
 	static void writeContentWritePart(CComment* pComment, std::wstring& sText, _INT32 nPrevIndex, _INT32 nCurIndex, std::wstring& sRes);
+	std::wstring writeReferenceStyle() const;
 	static std::wstring writeContent(CComment* pComment);
 	static std::wstring writeContentExt(CComment* pComment);
 	static std::wstring writeContentExtensible(CComment* pComment);
@@ -356,6 +368,7 @@ public:
 	bool Edited;
 	CDrawingPropertyWrapPoint Start;
 	std::vector<CDrawingPropertyWrapPoint*> Points;
+	SimpleTypes::CWrapText WrapText; // both sides, if Editor.bin has no value
 
 	bool bWrappingType;
 	bool bEdited;
@@ -381,6 +394,8 @@ public:
 	_INT64 DistR;
 	_INT64 DistB;
     bool LayoutInCell;
+	bool AllowOverlap = true;
+	bool Locked = false;
 	_UINT32 RelativeHeight;
     bool BSimplePos;
 	_INT64 EffectExtentL;
@@ -468,6 +483,7 @@ public:
 	NSStringUtils::CStringBuilder writer;
 
 	bool bHistory;
+	bool bSubDocument = false; // <w:subDoc>, the content is only there to show it
 
 public:
 	CHyperlink();

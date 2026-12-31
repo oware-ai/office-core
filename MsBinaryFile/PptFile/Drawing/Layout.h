@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 #include "Element.h"
 #include "../Enums/_includer.h"
@@ -60,12 +65,18 @@ public:
     bool					m_bHasSlideNumber;
     bool					m_bHasFooter;
     int						m_nFormatDate;
+    int						m_nDateFormat = 0; // of a current date
     vector_string			m_PlaceholdersReplaceString[3]; //0-dates, 1 - headers, 2 - footers
 
     bool					m_bShowMasterShapes;
     std::wstring			m_strLayoutType;
 
     std::wstring			m_sName;
+
+    // the layout of a newer PowerPoint, only if it still matches the old records
+    RoundTripPart			m_oRoundTripLayout;
+    std::map<unsigned int, RoundTripPlaceholder> m_mapRoundTripPlaceholders;
+    bool					m_bRoundTripBackground = false; // the background is not the one of the master
 
     CLayout();
     void Clear();

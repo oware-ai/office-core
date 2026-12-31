@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "PresentationPr.h"
 
 #include "./Browse.h"
@@ -123,6 +128,8 @@ namespace PPTX
 				PenClr.toXmlWriter(pWriter);
 				pWriter->WriteString(L"</p:penClr>");
 			}
+			if (!m_sExtensions.empty())
+				pWriter->WriteString(L"<p:extLst>" + m_sExtensions + L"</p:extLst>");
 
 			pWriter->EndNode(L"p:showPr");
 		}

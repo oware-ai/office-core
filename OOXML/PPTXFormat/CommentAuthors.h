@@ -81,6 +81,9 @@ namespace PPTX
 			virtual void fromPPTY(NSBinPptxRW::CBinaryFileReader* pReader);
 
 			virtual void FillParentPointersForChilds();
+
+		private:
+			void ReadPresence(XmlUtils::CXmlNode& node);
 		};
 	}
 	
@@ -91,6 +94,13 @@ namespace PPTX
 //--------------------------------------------------------------------------------------
 		bool bModern = false;
 		std::map<std::wstring, int> mapAuthors;
+		// As they are after the editor, which only knows names and has no authors without comments. m_arAuthors are the
+		// ones of the file then
+		std::vector<PPTX::Logic::CommentAuthor> m_arFromEditor;
+
+		const PPTX::Logic::CommentAuthor* Find(const nullable_int& idx) const;
+		// Id of the author with this name, who is added if there is none
+		std::wstring GetId(const std::wstring& sName, const std::wstring& sUserId);
 //--------------------------------------------------------------------------------------
 		Authors(OOX::Document* pMain);
 		Authors(OOX::Document* pMain, const OOX::CPath& filename, FileMap& map);

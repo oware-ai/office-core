@@ -140,6 +140,8 @@ _UINT32 COfficePPTFile::LoadFromFile(std::wstring sSrcFileName, std::wstring sDs
 
         oPPTXWriter.m_xmlApp  = ((PPT::CPPTFileReader*)m_pReader)->m_oDocumentInfo.m_app_xml;
         oPPTXWriter.m_xmlCore = ((PPT::CPPTFileReader*)m_pReader)->m_oDocumentInfo.m_core_xml;
+        oPPTXWriter.m_xmlCustom = ((PPT::CPPTFileReader*)m_pReader)->m_oDocumentInfo.m_custom_xml;
+        oPPTXWriter.m_arTitlesOfParts = ((PPT::CPPTFileReader*)m_pReader)->m_oDocumentInfo.m_arTitlesOfParts;
 
         oPPTXWriter.CreateFile(((PPT::CPPTFileReader*)m_pReader)->m_oDocumentInfo.m_arUsers[0]);
 		oPPTXWriter.CloseFile();

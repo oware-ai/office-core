@@ -33,7 +33,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "DVAXIS.h"
+#include "../Biff_records/Text.h"
+#include "ATTACHEDLABEL.h"
+#include "../Biff_records/YMult.h"
 #include "AXM.h"
 #include "AXS.h"
 #include "CRTMLFRT.h"
@@ -113,9 +121,9 @@ const bool DVAXIS::loadContent(BinProcessor& proc)
 		elements_.pop_back();
 	}
 
-	if (proc.optional<CRTMLFRT>())
+	for (int nCount = proc.repeated<CRTMLFRT>(0, 0); nCount > 0; --nCount)
 	{
-		m_CRTMLFRT = elements_.back();
+		m_arCRTMLFRT.insert(m_arCRTMLFRT.begin(), elements_.back());
 		elements_.pop_back();
 	}
 	
@@ -144,11 +152,22 @@ int DVAXIS::serialize(std::wostream & _stream)
 {
 	ValueRange	*value_range	= dynamic_cast<ValueRange*>	(m_ValueRange.get());
 	Axis		*axis			= dynamic_cast<Axis*>		(m_Axis.get());
-	CRTMLFRT	*crtMltFrt		= dynamic_cast<CRTMLFRT*>	(m_CRTMLFRT.get());
+	AXS			*axs			= dynamic_cast<AXS*>		(m_AXS.get());
+
 	
 	int axes_type = axis ? axis->wType + 1 : 1;
 
-	bool bLogarithScale = false;
+	double	log_base	= 10; // the records only have powers of 10; other bases have their own settings
+	bool	own_base	= CRTMLFRT::GetNumber(m_arCRTMLFRT, CRTMLFRT::settingLogBase, log_base) && log_base > 0;
+	bool	logarithmic	= value_range && value_range->fLog;
+
+	const auto get_value = [&](double record, CRTMLFRT::Setting setting)
+	{
+		double value = 0;
+		if (logarithmic && own_base && CRTMLFRT::GetNumber(m_arCRTMLFRT, setting, value))
+			return value;
+		return logarithmic ? pow(10, record) : record;
+	};
 
 	CP_XML_WRITER(_stream)    
 	{
@@ -163,81 +182,65 @@ int DVAXIS::serialize(std::wostream & _stream)
 				if ((value_range) && (value_range->fReversed)) CP_XML_ATTR(L"val", L"maxMin");
 				else CP_XML_ATTR(L"val", L"minMax"); 
 			}
-			if (value_range)
+			if (logarithmic)
 			{
-				if (value_range->fLog == true)
-				{
-					CP_XML_NODE(L"c:logBase") {  CP_XML_ATTR(L"val", 10); }
-					bLogarithScale = true;
-				}				
-				if (value_range->fAutoMax == false)
-				{
-					CP_XML_NODE(L"c:max") 
-					{ 
-						if (bLogarithScale)	CP_XML_ATTR(L"val", pow(10, value_range->numMax.data.value));
-						else				CP_XML_ATTR(L"val", value_range->numMax.data.value);
-					}
-				}			
-				if (value_range->fAutoMin == false)
-				{
-					CP_XML_NODE(L"c:min") 
-					{
-						if (bLogarithScale)	CP_XML_ATTR(L"val", pow(10, value_range->numMin.data.value));
-						else				CP_XML_ATTR(L"val", value_range->numMin.data.value); 
-					}
-				}
+				CP_XML_NODE(L"c:logBase") {  CP_XML_ATTR(L"val", STR::double2short(log_base)); }
+			}
+			if (value_range && value_range->fAutoMax == false)
+			{
+				CP_XML_NODE(L"c:max") { CP_XML_ATTR(L"val", STR::double2short(get_value(value_range->numMax.data.value, CRTMLFRT::settingMax))); }
+			}
+			if (value_range && value_range->fAutoMin == false)
+			{
+				CP_XML_NODE(L"c:min") { CP_XML_ATTR(L"val", STR::double2short(get_value(value_range->numMin.data.value, CRTMLFRT::settingMin))); }
 			}
 		}
-		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", 0); }
+		CP_XML_NODE(L"c:delete"){  CP_XML_ATTR(L"val", axs && axs->is_deleted() ? 1 : 0); }
 //-------------------------------------------------------------------------------
-		CP_XML_NODE(L"c:axPos")
-		{
-			if (axes_type == 1)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-			else if (axes_type == 2)
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"r");
-				else				CP_XML_ATTR(L"val", L"l");
-			}
-			else
-			{
-				if (m_bSecondary)	CP_XML_ATTR(L"val", L"t");
-				else				CP_XML_ATTR(L"val", L"b");
-			}
-		}
+		CP_XML_NODE(L"c:axPos") { CP_XML_ATTR(L"val", m_sPosition); }
 //----------------------------------------------------------------------------------------------
 		if (m_AXS)
 		{
 			m_AXS->serialize(_stream);
 		}
 
-		if (value_range)
+		if (value_range && value_range->fAutoMajor == false)
 		{
-			CP_XML_NODE(L"c:crosses")
+			CP_XML_NODE(L"c:majorUnit") { CP_XML_ATTR(L"val", STR::double2short(get_value(value_range->numMajor.data.value, CRTMLFRT::settingMajorUnit))); }
+		}
+		if (value_range && value_range->fAutoMinor == false)
+		{
+			CP_XML_NODE(L"c:minorUnit") { CP_XML_ATTR(L"val", STR::double2short(get_value(value_range->numMinor.data.value, CRTMLFRT::settingMinorUnit))); }
+		}
+		AXM		*units			= dynamic_cast<AXM*>(m_AXM.get());
+		YMult	*multiplier		= units ? dynamic_cast<YMult*>(units->m_YMult.get()) : NULL;
+
+		if (multiplier && multiplier->axmid != 0)
+		{
+			CP_XML_NODE(L"c:dispUnits")
 			{
-				if (value_range->fMaxCross == true)	CP_XML_ATTR(L"val", L"max");
-				else								CP_XML_ATTR(L"val", L"autoZero");
-			}
-			CP_XML_NODE(L"c:auto")	{  CP_XML_ATTR(L"val", !value_range->fAutoCross); }
-			
-			if (value_range->fAutoMajor == false)
-			{
-				CP_XML_NODE(L"c:majorUnit")
+				static const wchar_t* names[] = { L"hundreds", L"thousands", L"tenThousands", L"hundredThousands", L"millions",
+					L"tenMillions", L"hundredMillions", L"billions", L"trillions" };
+
+				if (multiplier->axmid > 0 && multiplier->axmid <= 9)
 				{
-					if (bLogarithScale)	CP_XML_ATTR(L"val", pow(10, value_range->numMajor.data.value));
-					else				CP_XML_ATTR(L"val", value_range->numMajor.data.value);
+					CP_XML_NODE(L"c:builtInUnit") { CP_XML_ATTR(L"val", names[multiplier->axmid - 1]); }
 				}
-			}
-			if (value_range->fAutoMinor == false)
-			{
-				CP_XML_NODE(L"c:minorUnit")
+				else
 				{
-					if (bLogarithScale)	CP_XML_ATTR(L"val", pow(10, value_range->numMinor.data.value));
-					else				CP_XML_ATTR(L"val", value_range->numMinor.data.value);
-				}		
+					CP_XML_NODE(L"c:custUnit") { CP_XML_ATTR(L"val", STR::double2short(multiplier->numLabelMultiplier.data.value)); }
+				}
+				ATTACHEDLABEL* label = dynamic_cast<ATTACHEDLABEL*>(units->m_ATTACHEDLABEL.get());
+
+				Text* text = label ? dynamic_cast<Text*>(label->m_TextProperties.get()) : NULL;
+
+				if (multiplier->fAutoShowMultiplier && text && !text->fDeleted)
+				{
+					CP_XML_NODE(L"c:dispUnitsLbl")
+					{
+						label->serialize(CP_XML_STREAM());
+					}
+				}
 			}
 		}
 	}

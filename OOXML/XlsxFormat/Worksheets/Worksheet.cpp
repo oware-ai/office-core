@@ -252,6 +252,14 @@ namespace OOX
 
                         if (workSheetStream->m_FRTWORKSHEET != nullptr)
                             m_oExtLst = workSheetStream->m_FRTWORKSHEET;
+
+                        // keep a sheet rule's link to an x14 rule only when the sheet has that x14 rule
+                        PrepareConditionalFormatting();
+                        for (auto conditionalFormatting : m_arrConditionalFormatting)
+                            for (auto rule : conditionalFormatting->m_arrItems)
+                                if (rule && rule->m_oExtId.IsInit() &&
+                                    0 == m_mapConditionalFormattingEx.count(rule->m_oExtId.get()))
+                                    rule->m_oExtId.reset();
                     }
 
                     //workSheetStream.reset();
@@ -735,11 +743,23 @@ namespace OOX
 				return;
 
 			int nDocumentDepth = oReader.GetDepth();
+			if (0 == nDocumentDepth)
+				m_oKeptItems.ReadNamespaces(oReader);
 			std::wstring sName;
 
 			while ( oReader.ReadNextSiblingNode( nDocumentDepth ) )
 			{
 				sName = XmlUtils::GetNameNoNS(oReader.GetName());
+
+				if (CKeptItems::IsWorksheetItem(sName))
+				{
+					// Moves to the end of the element
+					const std::wstring sXml = m_oKeptItems.Read(sName, oReader, m_oReadPath);
+					XmlUtils::CXmlLiteReader oItemReader;
+					if (L"dataConsolidate" == sName && oItemReader.FromString(sXml) && oItemReader.ReadNextNode())
+						m_oDataConsolidate = oItemReader; // for XLSB
+					continue;
+				}
 
 				if (L"cols" == sName)
 					m_oCols = oReader;
@@ -813,7 +833,10 @@ namespace OOX
 					m_arrConditionalFormatting.push_back(pConditionalFormatting);
 				}
 				else if (L"sheetFormatPr" == sName)
+				{
+					m_oKeptItems.ReadSheetFormatPr(oReader);
 					m_oSheetFormatPr = oReader;
+				}
 				else if (L"sheetViews" == sName)
 					m_oSheetViews = oReader;
 				else if (L"protectedRanges" == sName)

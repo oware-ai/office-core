@@ -118,6 +118,7 @@ namespace OOX
 			virtual void fromXML(XmlUtils::CXmlNode &oNode);
 			virtual void fromXML(XmlUtils::CXmlLiteReader& oReader);
 			void fromStringXML(const std::wstring & xml_string);
+			void ReadNextTextBoxes();
 
 			virtual std::wstring toXML() const;
 			virtual EElementType getType() const;

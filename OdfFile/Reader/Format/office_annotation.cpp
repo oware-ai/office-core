@@ -135,11 +135,11 @@ void office_annotation::docx_convert(oox::docx_conversion_context & Context)
  	std::wstring author;
 	if (dc_date_)
 	{
-		date = XmlUtils::EncodeXmlString(dynamic_cast<dc_date * >(dc_date_.get())->content_);
+		date = dynamic_cast<dc_date * >(dc_date_.get())->content_;
 	}
 	if (dc_creator_)
 	{
-		author = XmlUtils::EncodeXmlString(dynamic_cast<dc_creator * >(dc_creator_.get())->content_);
+		author = dynamic_cast<dc_creator * >(dc_creator_.get())->content_;
 	}
 	////////////////////////////////////////
 
@@ -330,7 +330,7 @@ void officeooo_annotation::pptx_convert(oox::pptx_conversion_context & Context)
     }
 
 	Context.get_comments_context().add_date(date);
-	Context.get_comments_context().add_content(Context.get_text_context().end_comment_content());
+	Context.get_comments_context().add_content(XmlUtils::EncodeXmlString(Context.get_text_context().end_comment_content()));
 	
 //////////////////////////////////////////////////////////////////
     /// Process the draw style

@@ -53,7 +53,7 @@ namespace NExtractTools
 
 			   // unzip pptx to folder
 		COfficeUtils oCOfficeUtils(NULL);
-		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedPPTX, NULL, 0))
+		if (S_OK != oCOfficeUtils.ExtractToDirectory(sFrom, sTempUnpackedPPTX, NULL, 0, true, &convertParams.m_arDamagedParts))
 		{
 			// check crypt
 			COfficeFileFormatChecker OfficeFileFormatChecker;
@@ -103,6 +103,8 @@ namespace NExtractTools
 
 				delete pptx_file;
 			}
+			NSDamagedParts::Store(sFrom, sTo, convertParams.m_arDamagedParts, !convertParams.m_sTempParamOOXMLFile.empty());
+			NSKeptPackage::Store(sFrom, sTo, convertParams.m_arDamagedParts);
 		}
 
 		convertParams.m_sTempParamOOXMLFile = L"";
@@ -181,6 +183,8 @@ namespace NExtractTools
 			params.m_bMacro = pptx_file->GetMacroEnabled();
 			delete pptx_file;
 		}
+		if (SUCCEEDED_X2T(nRes))
+			NSKeptPackage::Restore(sFrom, convertParams.m_sTempResultOOXMLDirectory);
 		// remove EditorWithChanges because it isn't in Temp
 		if (sFrom != sTargetBin)
 			NSFile::CFileBinary::Remove(sTargetBin);

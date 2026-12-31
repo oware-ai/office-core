@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../Common/Base/FormatUtils.h"
@@ -52,6 +57,7 @@ namespace DocFileFormat
 	class StyleSheetInformation
 	{
 		friend class StyleSheet;
+		friend class SettingsMapping;
 		friend class StyleSheetMapping;
 
 	private:  

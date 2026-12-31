@@ -166,17 +166,24 @@ namespace PPTX
 		}
 		void TextFont::toPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
 		{
+			Write(pWriter, pWriter->m_pCommon->m_pNativePicker->GetTypefacePick(*this));
+		}
+		void TextFont::ToThemePPTY(BYTE nRecord, NSBinPptxRW::CBinaryFileWriter* pWriter) const
+		{
+			// The picker lists the fonts of the file and gives a name instead of an empty one
+			const std::wstring sPick = pWriter->m_pCommon->m_pNativePicker->GetTypefacePick(*this);
+			pWriter->StartRecord(nRecord);
+			Write(pWriter, typeface.empty() ? typeface : sPick);
+			pWriter->EndRecord();
+		}
+		void TextFont::Write(NSBinPptxRW::CBinaryFileWriter* pWriter, const std::wstring& sTypeface) const
+		{
 			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
 			pWriter->WriteString2(0, charset);
 			pWriter->WriteString2(1, panose);
 			pWriter->WriteString2(2, pitchFamily);
 
-			/*
-			pWriter->WriteString1(3, typeface);
-			*/
-
-			std::wstring sPick = pWriter->m_pCommon->m_pNativePicker->GetTypefacePick(*this);
-			pWriter->WriteString1(3, sPick);
+			pWriter->WriteString1(3, sTypeface);
 
 			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
 		}

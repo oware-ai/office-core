@@ -95,29 +95,16 @@ int AttachedLabel::serialize(std::wostream & _stream)
 		}
 		CP_XML_NODE(L"c:showPercent")
 		{
-			CP_XML_ATTR (L"val" , fShowPercent); 
+			CP_XML_ATTR (L"val" , fShowPercent || fShowLabelAndPerc); 
 		}
 		CP_XML_NODE(L"c:showBubbleSize")
 		{
 			CP_XML_ATTR (L"val" , fShowBubbleSizes); 
 		}
 
-		if (is_area == false)
-		{
-			CP_XML_NODE(L"c:showCatName")	
-			{
-				CP_XML_ATTR (L"val" ,fShowLabel); 
-			}
-			CP_XML_NODE(L"c:showSerName") {	CP_XML_ATTR (L"val" , 0); }	
-		}
-		else
-		{
-			CP_XML_NODE(L"c:showCatName") {	CP_XML_ATTR (L"val" , 0); }	
-			CP_XML_NODE(L"c:showSerName")
-			{
-				CP_XML_ATTR (L"val" , fShowSeriesName || fShowLabel); 
-			}			
-		}
+		// for areas the label is the name of the series
+		CP_XML_NODE(L"c:showCatName") {	CP_XML_ATTR (L"val", !is_area && (fShowLabel || fShowLabelAndPerc)); }
+		CP_XML_NODE(L"c:showSerName") {	CP_XML_ATTR (L"val", fShowSeriesName || (is_area && fShowLabel)); }
 	}
 	return 0;
 }

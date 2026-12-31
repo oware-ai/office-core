@@ -47,6 +47,9 @@
 #include "../Common/Base/TextMark.h"
 #include "../Common/Base/FormatUtils.h"
 
+#include <algorithm>
+#include <memory>
+#include <sstream>
 #include <boost/algorithm/string.hpp>
 
 namespace DocFileFormat
@@ -171,7 +174,9 @@ namespace DocFileFormat
 			currentFc = m_document->FindFileCharPos(currentCp);
 
 
-			if (currentFc != oldElem + m_document->GetCharSize(lastCp))
+			const bool bOtherChanges = currentCp < cpEnd && m_document->FIB->m_FibBase.fComplex && m_document->m_PieceTable && m_document->m_PieceTable->GetModifier(currentCp) != m_document->m_PieceTable->GetModifier(lastCp);
+
+			if (bOtherChanges || currentFc != oldElem + m_document->GetCharSize(lastCp))
 			{
 				output.emplace_back(currentStartcp, currentCp);
 				currentStartcp = currentCp;
@@ -222,7 +227,7 @@ namespace DocFileFormat
 				bool sectionEnd = isSectionEnd(cpParaEnd);
 				cpParaEnd++;
 				
-				return writeParagraph(cp, cpParaEnd, sectionEnd, false, START_END_PARAGRAPH);
+				return writeParagraphParts(cp, cpParaEnd, cpParaEnd, sectionEnd);
 			}
 			else
 			{
@@ -230,64 +235,63 @@ namespace DocFileFormat
 
 				int inpCpEnd = ( std::min )( cpEnd, cpParaEnd );
 				int	fc		 = m_document->FindFileCharPos( cp );
-				int	fcEnd	 = m_document->FindFileCharPos( inpCpEnd );
+				int	fcEnd	 = ( inpCpEnd > cp ) ? m_document->FindFileCharPosEnd( inpCpEnd ) : m_document->FindFileCharPos( inpCpEnd );
 
 				if ( fc < 0 || fcEnd < 0 || fc == fcEnd )
 					return -1;
 
-				std::vector<std::pair<int, int>> cpStartEnd = get_subsequence( cp, inpCpEnd, fc, fcEnd );
-				if (cpStartEnd.empty())
-				{
-					return -1;
-				} 
-				if ( cpStartEnd.size() == 1 )
-				{
-					return writeParagraph(cpStartEnd.front().first, cpStartEnd.front().second, false, false, START_END_PARAGRAPH);
-				}
-
-				int retCp = cpParaEnd;
-				for (auto elem : cpStartEnd)
-				{
-					int curCpStart = elem.first;
-					int curCpEnd  = elem.second;
-
-					if (elem == cpStartEnd.front())
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, START_PARAGRAPH);
-					}
-					else if (elem == cpStartEnd.back())
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, END_PARAGRAPH);
-					}
-					else
-					{
-						retCp = writeParagraph(curCpStart, curCpEnd, false, false, NOSTART_NOEND_PARAGRAPH);
-					}
-				}
-				return retCp;
+				return writeParagraphParts(cp, inpCpEnd, cpParaEnd, false);
 			}
 		}
 
 		return cpParaEnd;
 	}
 
+	// Writes the parts of a paragraph that are stored at different places or were changed in a different way
+	int DocumentMapping::writeParagraphParts(int cp, int cpEnd, int cpParagraphEnd, bool sectionEnd)
+	{
+		const std::vector<std::pair<int, int>> parts = get_subsequence(cp, cpEnd, m_document->FindFileCharPos(cp), 0);
+
+		int result = cpParagraphEnd;
+		for (size_t i = 0; i < parts.size(); ++i)
+		{
+			const int state = (i == 0 ? START_PARAGRAPH : 0) | (i + 1 == parts.size() ? END_PARAGRAPH : 0);
+			result = writeParagraph(parts[i].first, parts[i].second, sectionEnd && i == 0, false, state, cpParagraphEnd);
+		}
+		return result;
+	}
+
 	// Writes a Paragraph that starts at the given cpStart and 
 	// ends at the given cpEnd
 	
-	int DocumentMapping::writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad, int paragraphState )
+	int DocumentMapping::writeParagraph( int initialCp, int cpEnd, bool sectionEnd, bool lastBad, int paragraphState, int cpParagraphEnd )
 	{
 		(void)lastBad;
 		int		cp							=	initialCp;
 		int		fc							=	m_document->FindFileCharPos(cp);
 		int		fcEnd						=	(cpEnd > initialCp) ? m_document->FindFileCharPosEnd(cpEnd) : m_document->FindFileCharPos(cpEnd);
-        bool    PBookmark                   = false;
 
-		ParagraphPropertyExceptions* papx	=	findValidPapx(fc);
+		ParagraphPropertyExceptions* papx	=	findValidPapx(fc, cp);
 
 		// get all CHPX between these boundaries to determine the count of runs
 
-		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions(fc, fcEnd);
+		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions(fc, fcEnd, cp);
 		std::vector<int>* chpxFcs = m_document->GetFileCharacterPositions(fc, fcEnd);
+
+		if (fcEnd > fc && fc >= 0)
+		{
+			// the text before the first properties
+			if (!chpxs && !chpxFcs)
+			{
+				chpxs = new std::vector<CharacterPropertyExceptions*>(1, &_defaultChpx);
+				chpxFcs = new std::vector<int>({ fc, fcEnd });
+			}
+			else if (chpxs && chpxFcs && chpxFcs->front() > fc)
+			{
+				chpxs->insert(chpxs->begin(), &_defaultChpx);
+				chpxFcs->insert(chpxFcs->begin(), fc);
+			}
+		}
 
 		CharacterPropertyExceptions* paraEndChpx = nullptr;
 
@@ -295,6 +299,13 @@ namespace DocFileFormat
 		{
 			// the last of these CHPX formats the paragraph end mark
 			paraEndChpx = *(chpxs->rbegin());
+		}
+		if (cpParagraphEnd > cpEnd && (paragraphState & START_PARAGRAPH))
+		{
+			// the end mark is in another part
+			const int fcMark = m_document->FindFileCharPos(cpParagraphEnd - 1);
+			std::unique_ptr<std::vector<CharacterPropertyExceptions*>> markChpxs(fcMark < 0 ? nullptr : m_document->GetCharacterPropertyExceptions(fcMark, fcMark + 1, cpParagraphEnd - 1));
+			if (markChpxs && !markChpxs->empty()) paraEndChpx = markChpxs->back();
 		}
 
 		// start paragraph
@@ -319,7 +330,7 @@ namespace DocFileFormat
 		}
 //-----------------------------------------------------------		
 		//_cacheListNum		= getListNumCache(fc, fcEnd);
-		m_context->_docx->_isSectionPageBreak = 0;
+		if (paragraphState & START_PARAGRAPH) m_context->_docx->_isSectionPageBreak = 0;
 		if (sectionEnd)
 		{
 			// this is the last paragraph of this section
@@ -327,7 +338,8 @@ namespace DocFileFormat
 
 			if ( papx && ( paragraphState & START_PARAGRAPH ) )
 			{
-				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi, findValidSepx(cpEnd), _sectionNr);
+				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi, findValidSepx((std::max)(cpEnd, cpParagraphEnd)), _sectionNr);
+				oMapping.SetInPositionedTable(_inPositionedTable);
 				papx->Convert(&oMapping);
 
 				m_context->_docx->_isSectionPageBreak = oMapping.get_section_page_break();
@@ -342,6 +354,7 @@ namespace DocFileFormat
 			if ( papx && ( paragraphState & START_PARAGRAPH ) )
 			{
 				ParagraphPropertiesMapping oMapping(m_pXmlWriter, m_context, m_document, paraEndChpx, isBidi);
+				oMapping.SetInPositionedTable(_inPositionedTable);
 				papx->Convert(&oMapping);
 			}
 		}
@@ -379,72 +392,20 @@ namespace DocFileFormat
 
 				std::vector<wchar_t>* chpxChars = m_document->GetChars(fcChpxStart, fcChpxEnd, cp);
 
-				std::vector<int> annot = searchAnnotation(chpxChars, cp);
-				if (!annot.empty())
+				std::vector<std::vector<wchar_t>> runs = splitAtBookmarks(chpxChars, cp);
+				if (runs.empty())
 				{
-					std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &annot);
-					if (runs) 
-					{
-						for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-						{
-							if (writeAnnotations(cp))
-							{
-								cp = writeRun(&(*iter), chpxs->at(it), cp);
-							}
-						}
-
-						RELEASEOBJECT(runs);
-					}
+					cp = writeRun(chpxChars, chpxs->at(it), cp);
 				}
-				else
+				for (std::vector<wchar_t>& run : runs)
 				{
-					std::vector<int> bookmarks = searchBookmarks(chpxChars, cp);
+					writeAnnotations(cp);
+					writePermissions(cp);
 
-					if (!bookmarks.empty())
-					{
-						std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &bookmarks);
-						if (runs) 
-						{
-							for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-							{
-                                if (writeBookmarks(cp, PBookmark))
-								{
-									cp = writeRun(&(*iter), chpxs->at(it), cp);
-								}
-                                PBookmark = true;
-                                if (cp == m_document->FIB->m_RgLw97.ccpText - 1)
-                                    writeBookmarks(cp, PBookmark);
-							}
-
-							RELEASEOBJECT(runs);
-                            PBookmark = false;
-						}
-					}
+					if (writeBookmarks(cp))
+						cp = writeRun(&run, chpxs->at(it), cp);
 					else
-					{
-						std::vector<int> permissions = searchPermission(chpxChars, cp);
-
-						if (!permissions.empty())
-						{
-							std::vector<std::vector<wchar_t>>* runs = splitCharList(chpxChars, &permissions);
-							if (runs)
-							{
-								for (std::vector<std::vector<wchar_t> >::iterator iter = runs->begin(); iter != runs->end(); ++iter)
-								{
-									if (writePermissions(cp))
-									{
-										cp = writeRun(&(*iter), chpxs->at(it), cp);
-									}
-								}
-
-								RELEASEOBJECT(runs);
-							}
-						}
-						else
-						{
-                            cp = writeRun(chpxChars, chpxs->at(it), cp);
-						}
-					}
+						cp += (int)run.size();
 				}
 
 				RELEASEOBJECT(chpxChars);
@@ -491,6 +452,15 @@ namespace DocFileFormat
         m_pXmlWriter->WriteNodeEnd(L"", true, false);
 	}
 
+	void DocumentMapping::writeRevisionBegin(const std::wstring& name, short author, const DateAndTime& date)
+	{
+		XMLTools::XMLElement revision(name);
+		m_document->AppendRevision(revision, author, date);
+
+		std::wstring xml = revision.GetXMLString(); // without its end
+		m_pXmlWriter->WriteString(xml.substr(0, xml.rfind(L"/>")) + L">");
+	}
+
 	// Writes a run with the given characters and CHPX
 
 	int DocumentMapping::writeRun (std::vector<wchar_t>* chars, CharacterPropertyExceptions* chpx, int initialCp)
@@ -502,23 +472,21 @@ namespace DocFileFormat
 		{
 			RevisionData rev = RevisionData(chpx);
 
+			if (1 == chars->size() && (TextMark::ParagraphEnd == chars->front() || TextMark::CellOrRowMark == chars->front()))
+			{
+				// the changes of an end mark are properties of the paragraph
+				rev.Type = NoRevision;
+				rev.IsChanged = false;
+			}
+
 			if (Deleted == rev.Type)
 			{
-				WideString* author = dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt));
-
-                m_pXmlWriter->WriteNodeBegin(L"w:del", true);
-				m_pXmlWriter->WriteAttribute(L"w:author", FormatUtils::XmlEncode(*author));
-				m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
-				m_pXmlWriter->WriteNodeEnd(L"", true, false);
+				if (rev.WasInserted) writeRevisionBegin(L"w:ins", rev.InsertedMark.Isbt, rev.InsertedMark.Dttm);
+				writeRevisionBegin(L"w:del", rev.Isbt, rev.Dttm);
 			}
 			else if ( rev.Type == Inserted )
 			{
-				WideString* author = dynamic_cast<WideString*>(m_document->RevisionAuthorTable->operator[](rev.Isbt));
-
-                m_pXmlWriter->WriteNodeBegin(L"w:ins", true);
-                m_pXmlWriter->WriteAttribute(L"w:author", FormatUtils::XmlEncode(*author));
-                m_pXmlWriter->WriteAttribute(L"w:date", FormatUtils::XmlEncode(rev.Dttm.getString()));
-                m_pXmlWriter->WriteNodeEnd(L"", true, false);
+				writeRevisionBegin(L"w:ins", rev.Isbt, rev.Dttm);
 			}
 
 			//start run
@@ -575,6 +543,7 @@ namespace DocFileFormat
 			if (Deleted == rev.Type)
 			{
                 m_pXmlWriter->WriteNodeEnd(L"w:del");
+				if (rev.WasInserted) m_pXmlWriter->WriteNodeEnd(L"w:ins");
 			}
 			else if (Inserted == rev.Type)
 			{
@@ -638,14 +607,12 @@ namespace DocFileFormat
 		bool bWord			= search( f.begin(), f.end(), Word.begin(),			Word.end())				!= f.end();
 		bool bHYPERLINK		= search( f.begin(), f.end(), HYPERLINK.begin(),	HYPERLINK.end())		!= f.end();
 		bool bQUOTE			= search( f.begin(), f.end(), QUOTE.begin(),		QUOTE.end())			!= f.end();
-		(void)bQUOTE;
 		bool bEquation		= search( f.begin(), f.end(), Equation.begin(),		Equation.end())			!= f.end();
 		(void)bEquation;
 		bool bPAGE			= search( f.begin(), f.end(), PAGE.begin(),			PAGE.end())				!= f.end();
 		(void)bPAGE;
 		bool bTOC			= search( f.begin(), f.end(), TOC.begin(),			TOC.end())				!= f.end();
 		bool bSHAPE			= search( f.begin(), f.end(), SHAPE.begin(),		SHAPE.end())			!= f.end();
-		(void)bSHAPE;
 		bool bNREF			= search( f.begin(), f.end(), NREF.begin(),			NREF.end())				!= f.end();
 		(void)bNREF;
 
@@ -660,6 +627,17 @@ namespace DocFileFormat
 
         if (bTOC || bTocn)
 			_bContentWrite = true;
+
+		if (bSHAPE && isInlineShapeField(cpFieldStart, cpFieldEnd))
+		{
+			_fieldLevels.back().bInlineShape = true;
+			return;
+		}
+		if (bQUOTE && isEquationField(cpFieldStart, cpFieldEnd))
+		{
+			_fieldLevels.back().bEquation = true;
+			return;
+		}
 
 		if ( bFORM )
 		{
@@ -702,7 +680,9 @@ namespace DocFileFormat
 		}
 		else if ( ( bMERGEFORMAT || bExcel || bWord || bOpendocument )
 				&& 
-				( ( bEMBED || bLINK ) && bChart) )
+				( ( bEMBED || bLINK ) && bChart)
+				// a chart with its workbook is an object like any other
+				&& !( bEMBED && bExcel && m_document->nWordVersion == 0 && searchNextTextMark( m_document->Text, cpFieldStart, TextMark::Picture ) < cpFieldEnd ) )
 		{
             m_pXmlWriter->WriteNodeBegin( L"w:fldChar", true );
                 m_pXmlWriter->WriteAttribute( L"w:fldCharType", L"begin" );
@@ -770,6 +750,9 @@ namespace DocFileFormat
 
 				RevisionData oData = RevisionData(chpxObj);
 
+				// the run has its own properties already
+				m_pXmlWriter->WriteString(L"</w:r><w:r>");
+
 				CharacterPropertiesMapping* rPr = new CharacterPropertiesMapping(m_pXmlWriter, m_document, &oData, _lastValidPapx, false);
 				if(rPr)
 				{
@@ -823,6 +806,14 @@ namespace DocFileFormat
 						CharacterPropertyExceptions* chpxSep = chpxs->front();
 						
 						OleObject ole ( chpxSep, m_document);
+						if (bEMBED && ole.Program.empty())
+						{
+							// only the field says which program the object is for
+							std::wistringstream oWords(f);
+							std::wstring sWord;
+							while (oWords >> sWord && std::wstring::npos == sWord.find(EMBED)) {}
+							oWords >> ole.Program;
+						}
 						OleObjectMapping oleObjectMapping( &oleObjectWriter, m_context, &pic, _caller, oVmlMapper.m_shapeId );
 						
 						if (oVmlMapper.m_isEmbedded)
@@ -896,6 +887,11 @@ namespace DocFileFormat
 		{
 			wchar_t c = chars->at(i), code = c;
 
+			if (!_fieldLevels.empty() && (_fieldLevels.back().bEquation || _fieldLevels.back().bInlineShape) && !_fieldLevels.back().bSeparate
+				&& TextMark::FieldSeparator != code && TextMark::FieldEndMark != code)
+			{
+				continue;
+			}
 			if (TextMark::Tab == code)
 			{
                 writeTextElement(text, textType);
@@ -928,8 +924,16 @@ namespace DocFileFormat
 				XMLTools::XMLElement elem(L"w:br");
 				//СЗ в МРФ Техноград о предоставлении ТП 1 квартал 2019_MO_Q31.doc
 				//Документ на бланке 2.doc
-                elem.AppendAttribute(L"w:type", L"textWrapping");
-                elem.AppendAttribute(L"w:clear", L"all");
+				for (const SinglePropertyModifier& property : *chpx->grpprl)
+				{
+					// where the text goes on next to pictures and frames
+					static const wchar_t* sides[] = { L"left", L"right", L"all" };
+					if (property.OpCode != sprmCLbcCRJ || property.argumentsSize < 1 || property.Arguments[0] < 1 || property.Arguments[0] > 3) continue;
+
+					elem.AppendAttribute(L"w:type", L"textWrapping");
+					elem.AppendAttribute(L"w:clear", sides[property.Arguments[0] - 1]);
+					break;
+				}
 
 				m_pXmlWriter->WriteString(elem.GetXMLString());
 			}
@@ -985,10 +989,13 @@ namespace DocFileFormat
 				{
 					_fieldLevels.back().bSeparate = true;
                     
-					XMLTools::XMLElement elem( L"w:fldChar" );
-                    elem.AppendAttribute( L"w:fldCharType", L"separate" );
+					if (!_fieldLevels.back().bEquation && !_fieldLevels.back().bInlineShape)
+					{
+						XMLTools::XMLElement elem( L"w:fldChar" );
+						elem.AppendAttribute( L"w:fldCharType", L"separate" );
 
-					m_pXmlWriter->WriteString( elem.GetXMLString() );
+						m_pXmlWriter->WriteString( elem.GetXMLString() );
+					}
 				}
 				if (_embeddedObject)	_skipRuns += 2;
 			}
@@ -1022,6 +1029,14 @@ namespace DocFileFormat
 
 				if (_fieldLevels.empty())
 					_bContentWrite = false;
+			}
+			else if (fSpec && (code == 0x0003 || code == 0x0004) && textType == L"t")
+			{
+				writeTextElement(text, textType);
+				text.clear();
+
+				XMLTools::XMLElement elem(code == 0x0003 ? L"w:separator" : L"w:continuationSeparator");
+				m_pXmlWriter->WriteString(elem.GetXMLString());
 			}
 			else if ((TextMark::Symbol == code) && fSpec)
 			{
@@ -1061,7 +1076,8 @@ namespace DocFileFormat
 
 					if (pShape) ///*&& (false == pShape->isLastIdentify())
 					{
-						VMLShapeMapping oVmlWriter (m_context, m_pXmlWriter, pSpa, &pictDiscr,  _caller);
+						const bool bInlineShape = !_fieldLevels.empty() && _fieldLevels.back().bInlineShape;
+						VMLShapeMapping oVmlWriter (m_context, m_pXmlWriter, pSpa, &pictDiscr,  _caller, bInlineShape);
 						
 						std::wstring strNode = pShape->m_bOLE ? L"w:object" : L"w:pict";
 
@@ -1087,6 +1103,10 @@ namespace DocFileFormat
 
 				if ((!_fieldLevels.empty()) && (_fieldLevels.back().bSeparate))
 					_fieldLevels.back().bResult = bPicture;
+			}
+			else if (TextMark::Picture == code && fSpec && !_fieldLevels.empty() && _fieldLevels.back().bInlineShape && _fieldLevels.back().bResult)
+			{
+				// an empty picture for versions which don't know shapes in the line of text; the shape itself is written
 			}
 			else if (TextMark::Picture == code && fSpec)
 			{
@@ -1143,12 +1163,8 @@ namespace DocFileFormat
                                 {
                                     //oMath can't be written in Run
                                     //m_pXmlWriter->WriteString(oVmlMapper.m_equationXml);
-                                    _writeAfterRun = oVmlMapper.m_equationXml;
-                                    bFormula = true;
-                                }
-                                else if (oVmlMapper.m_isBlob)
-                                {
-                                    _writeAfterRun = oVmlMapper.m_blobXml;
+                                    _writeAfterRun = (!oVmlMapper.m_equationParaXml.empty() && isOnlyTextOfParagraph(cp + (int)i))
+                                        ? oVmlMapper.m_equationParaXml : oVmlMapper.m_equationXml;
                                     bFormula = true;
                                 }
                             }
@@ -1371,10 +1387,23 @@ namespace DocFileFormat
 		}
 		return ret;
 	}
-	ParagraphPropertyExceptions* DocumentMapping::findValidPapx(int fc)
+	ParagraphPropertyExceptions* DocumentMapping::findValidPapx(int fc, int cp)
 	{
 		ParagraphPropertyExceptions* ret	= nullptr;
 		std::vector<int>* pVector			= m_document->AllPapxVector;
+		unsigned short prm					= 0;
+
+		if (m_document->FIB->m_FibBase.fComplex && m_document->m_PieceTable)
+		{
+			// The parts of a paragraph can be stored at different places, its properties are the ones of its mark
+			const int cpMark = m_document->GetParagraphMark(cp < 0 ? m_document->m_PieceTable->GetCharacterPosition(fc) : cp);
+			const int fcMark = cpMark < 0 ? -1 : m_document->FindFileCharPos(cpMark);
+			if (fcMark >= 0)
+			{
+				fc = fcMark;
+				prm = m_document->m_PieceTable->GetModifier(cpMark);
+			}
+		}
 		
 		int nMin = 0;
 		int nMax = (int)pVector->size();
@@ -1398,8 +1427,14 @@ namespace DocFileFormat
 			if ( fc >= nMinVal )
 			{
 				ret = m_document->AllPapx->find(nMinVal)->second;
+				if (!ret) return &_defaultPapx;
+				if (prm != 0) ret = m_document->m_PieceTable->ApplyModifier(ret, prm);
 
 				_lastValidPapx = ret;
+			}
+			else
+			{
+				return &_defaultPapx;
 			}
 		}
 		return ret;
@@ -1478,7 +1513,7 @@ namespace DocFileFormat
 				cp = writeTableRow( cp, &grid, nestingLevel );
 				//?fc = m_document->FindFileCharPos(cp );
 				fc = m_document->m_PieceTable->FileCharacterPositions->operator []( cp );
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1491,7 +1526,7 @@ namespace DocFileFormat
 				cp = writeTableRow( cp, &grid, nestingLevel );
 				fc = m_document->FindFileCharPos( cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1512,7 +1547,7 @@ namespace DocFileFormat
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
+		ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 		TableInfo tai( papx, m_document->nWordVersion );
 
 		int fcRowEnd = findRowEndFc( cp, cp, nestingLevel );
@@ -1647,55 +1682,31 @@ namespace DocFileFormat
 		}
 	}
 
-	// Finds the FC of the next row end mark.
 	int DocumentMapping::findRowEndFc(int initialCp, int& rowEndCp, unsigned int nestingLevel )
 	{
+		const std::vector<wchar_t>& text = *m_document->Text;
+		const bool bInnerTable = nestingLevel > 1;
+
+		// An inner table has an "inner table trailer paragraph", an outer one a "table trailer paragraph"
+		const wchar_t mark = bInnerTable ? TextMark::ParagraphEnd : TextMark::CellOrRowMark;
+
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
-		TableInfo tai( papx, m_document->nWordVersion );
+		TableInfo tai( findValidPapx(fc, cp), m_document->nWordVersion );
 
-		if ( nestingLevel > 1 )
+		while ( tai.fInTable && !( bInnerTable ? tai.fInnerTtp : tai.fTtp ) )
 		{
-			//Its an inner table.
-			//Search the "inner table trailer paragraph"
-			while ( ( !tai.fInnerTtp ) && ( tai.fInTable ) )
-			{
-				while ( m_document->Text->at( cp ) != TextMark::ParagraphEnd )
-				{
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-
+			while ( static_cast<size_t>(cp) < text.size() && text[cp] != mark )
 				cp++;
-			}
-		}
-		else 
-		{
-			//Its an outer table.
-			//Search the "table trailer paragraph"
-			while ( ( !tai.fTtp ) && ( tai.fInTable ) )
-			{
-				while ( true )
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::CellOrRowMark)
-					{ break; }
-					cp++;
-				}
 
-				fc = m_document->FindFileCharPos( cp );
+			// The rest of the text can be without a mark, e.g. after the last inner table
+			if ( static_cast<size_t>(cp) >= text.size() )
+				break;
 
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-				cp++;
-			}
+			fc = m_document->FindFileCharPos( cp );
+			tai = TableInfo( findValidPapx(fc, cp), m_document->nWordVersion );
+			cp++;
 		}
 
 		rowEndCp = cp;
@@ -1708,59 +1719,8 @@ namespace DocFileFormat
 		if (static_cast<size_t>(initialCp) >= m_document->Text->size())
 		{ return initialCp; }
 
-		int cp = initialCp;
-		int fc = m_document->FindFileCharPos( cp );
-
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
-		TableInfo tai( papx, m_document->nWordVersion );
-
-		if ( nestingLevel > 1 )
-		{
-			//Its an inner table.
-			//Search the "inner table trailer paragraph"
-			while ( ( !tai.fInnerTtp ) && ( tai.fInTable ) )
-			{
-				while ( true )
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::ParagraphEnd)
-					{ break; }
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-
-				cp++;
-			}
-		}
-		else 
-		{
-			//Its an outer table.
-			//Search the "table trailer paragraph"
-			while ( ( !tai.fTtp ) && ( tai.fInTable ) )
-			{
-				while (true)
-				{
-					if (static_cast<size_t>(cp) >= m_document->Text->size())
-					{ break; }
-					if (m_document->Text->at( cp ) == TextMark::CellOrRowMark)
-					{ break; }
-					cp++;
-				}
-
-				fc = m_document->FindFileCharPos( cp );
-
-				papx = findValidPapx( fc );
-				tai = TableInfo( papx, m_document->nWordVersion );
-				cp++;
-			}
-		}
-
-		return fc;
+		int rowEndCp = initialCp;
+		return findRowEndFc( initialCp, rowEndCp, nestingLevel );
 	}
 
 	/// Writes the table row that starts at the given cp value and ends at the next row end mark
@@ -1769,7 +1729,7 @@ namespace DocFileFormat
 		int cp = initialCp;
 		int fc = m_document->FindFileCharPos( cp );
 
-		ParagraphPropertyExceptions* papx = findValidPapx( fc );
+		ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 		TableInfo tai( papx, m_document->nWordVersion );
 
 		//start w:tr
@@ -1780,7 +1740,7 @@ namespace DocFileFormat
 		TablePropertyExceptions tapx( findValidPapx( fcRowEnd ), m_document->DataStream, m_document->nWordVersion);
 
 		std::vector<CharacterPropertyExceptions*>* chpxs = m_document->GetCharacterPropertyExceptions( fcRowEnd, fcRowEnd + 1 );
-		TableRowPropertiesMapping* trpMapping = new TableRowPropertiesMapping( m_pXmlWriter, *(chpxs->begin()) );
+		TableRowPropertiesMapping* trpMapping = new TableRowPropertiesMapping( m_pXmlWriter, m_document, *(chpxs->begin()), nullptr );
 		tapx.Convert( trpMapping );
 		
 		RELEASEOBJECT( trpMapping );
@@ -1792,7 +1752,7 @@ namespace DocFileFormat
 		{
 			//It's an inner table.
 			//Write until the first "inner trailer paragraph" is reached
-			while ( ( ( m_document->Text->at( cp ) != TextMark::ParagraphEnd ) || !( tai.fInnerTtp ) ) && tai.fInTable )
+			while ( static_cast<size_t>(cp) < m_document->Text->size() && ( ( m_document->Text->at( cp ) != TextMark::ParagraphEnd ) || !( tai.fInnerTtp ) ) && tai.fInTable )
 			{
 				cp = writeTableCell( cp, &tapx, grid, gridIndex, cellIndex, nestingLevel );
 				cellIndex++;
@@ -1800,7 +1760,7 @@ namespace DocFileFormat
 				//each cell has it's own PAPX
 				fc = m_document->FindFileCharPos(cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1808,7 +1768,7 @@ namespace DocFileFormat
 		{
 			//It's a outer table
 			//Write until the first "row end trailer paragraph" is reached
-			while ( ( ( m_document->Text->at( cp ) != TextMark::CellOrRowMark ) || !( tai.fTtp ) ) 
+			while ( static_cast<size_t>(cp) < m_document->Text->size() && ( ( m_document->Text->at( cp ) != TextMark::CellOrRowMark ) || !( tai.fTtp ) ) 
 				&& tai.fInTable )
 			{
 				cp = writeTableCell( cp, &tapx, grid, gridIndex, cellIndex, nestingLevel );
@@ -1817,7 +1777,7 @@ namespace DocFileFormat
 				//each cell has it's own PAPX
 				fc = m_document->FindFileCharPos( cp );
 
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cp);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 		}
@@ -1868,7 +1828,7 @@ namespace DocFileFormat
 			//cp = writeParagraph(cp);
 			int fc = m_document->FindFileCharPos( cp );
 
-			ParagraphPropertyExceptions* papx = findValidPapx( fc );
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
 			TableInfo tai( papx, m_document->nWordVersion );
 
 			if ( tai.iTap > nestingLevel )
@@ -1896,16 +1856,16 @@ namespace DocFileFormat
 		{
 			int fc = m_document->FindFileCharPos( initialCp );
 
-			ParagraphPropertyExceptions* papx = findValidPapx( fc );
+			ParagraphPropertyExceptions* papx = findValidPapx(fc, initialCp);
 			TableInfo tai( papx, m_document->nWordVersion );
 
-			while ( !tai.fInnerTableCell )
+			while ( static_cast<size_t>(cpCellEnd) < m_document->Text->size() && !tai.fInnerTableCell )
 			{
 				cpCellEnd++;
 
 				fc = m_document->FindFileCharPos( cpCellEnd );
 				
-				papx = findValidPapx( fc );
+				papx = findValidPapx(fc, cpCellEnd);
 				tai = TableInfo( papx, m_document->nWordVersion );
 			}
 
@@ -1913,7 +1873,7 @@ namespace DocFileFormat
 		}
 		else 
 		{
-			while ( m_document->Text->at( cpCellEnd ) != TextMark::CellOrRowMark )
+			while ( static_cast<size_t>(cpCellEnd) < m_document->Text->size() && m_document->Text->at( cpCellEnd ) != TextMark::CellOrRowMark )
 			{
 				cpCellEnd++;
 			}
@@ -1922,6 +1882,117 @@ namespace DocFileFormat
 		}
 
 		return cpCellEnd;
+	}
+	// Word writes an equation in the text for older versions as { QUOTE equation } with the equation again as the result
+	// A shape in the line of text is stored as the result of a SHAPE field: the shape and an empty picture
+	bool DocumentMapping::isInlineShapeField(int cpFieldStart, int cpFieldEnd)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+		if (m_document->nWordVersion > 0 || cpFieldEnd >= (int)oText.size()) return false;
+
+		const std::wstring sField(oText.begin() + cpFieldStart + 1, oText.begin() + cpFieldEnd);
+		const size_t nStart = sField.find_first_not_of(L' ');
+		const size_t nSeparator = sField.find((wchar_t)TextMark::FieldSeparator);
+		if (std::wstring::npos == nStart || std::wstring::npos == nSeparator || 0 != sField.compare(nStart, 6, L"SHAPE ")) return false;
+
+		return sField.substr(nSeparator + 1) == std::wstring{ (wchar_t)TextMark::DrawnObject, (wchar_t)TextMark::Picture };
+	}
+
+	bool DocumentMapping::isEquationField(int cpFieldStart, int cpFieldEnd)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+		if (m_document->nWordVersion > 0 || cpFieldEnd >= (int)oText.size()) return false;
+
+		std::wstring sInstruction, sResult;
+		int cpPicture = -1;
+		bool bResult = false;
+
+		for (int cp = cpFieldStart + 1; cp < cpFieldEnd; ++cp)
+		{
+			const wchar_t c = oText[cp];
+
+			if (TextMark::FieldBeginMark == c) return false;
+			if (TextMark::FieldSeparator == c) { bResult = true; continue; }
+			if (L' ' == c) continue;
+			if (bResult && TextMark::Picture == c) cpPicture = cp;
+
+			(bResult ? sResult : sInstruction) += c;
+		}
+		const std::wstring sPicture(1, TextMark::Picture);
+		if (sInstruction != L"QUOTE" + sPicture || sResult != sPicture) return false;
+
+		const int fc = m_document->FindFileCharPos(cpPicture);
+		if (fc < 0) return false;
+
+		std::unique_ptr<std::vector<CharacterPropertyExceptions*>> pChpxs(m_document->GetCharacterPropertyExceptions(fc, fc + 1));
+		if (!pChpxs || pChpxs->empty()) return false;
+
+		PictureDescriptor oPicture(pChpxs->front(), m_document->DataStream, 0x7fffffff, m_document->nWordVersion);
+
+		return oPicture.shapeContainer && oPicture.shapeContainer->ExtractOption(ODRAW::wzEquationXML);
+	}
+	bool DocumentMapping::isOnlyTextOfParagraph(int cp)
+	{
+		const std::vector<wchar_t>& oText = *m_document->Text;
+
+		auto isEnd = [](wchar_t c)
+		{
+			return TextMark::ParagraphEnd == c || TextMark::CellOrRowMark == c || TextMark::PageBreakOrSectionMark == c;
+		};
+		return cp >= 0 && cp + 1 < (int)oText.size() && isEnd(oText[cp + 1]) && (cp == 0 || isEnd(oText[cp - 1]));
+	}
+	void DocumentMapping::writeNoteSeparators(const std::wstring& sNode, bool bEndnotes)
+	{
+		const int nFirstStory = bEndnotes ? 3 : 0;
+		int nNoticeId = 1; // after the ids of the notes
+		if (bEndnotes && m_document->EndnoteReferenceCharactersPlex) nNoticeId += (int)m_document->EndnoteReferenceCharactersPlex->Elements.size();
+		if (!bEndnotes && m_document->FootnoteReferenceCharactersPlex) nNoticeId += (int)m_document->FootnoteReferenceCharactersPlex->Elements.size();
+
+		static const wchar_t* arTypes[3] = { L"separator", L"continuationSeparator", L"continuationNotice" };
+		const int arIds[3] = { -1, 0, nNoticeId };
+
+		for (int i = 0; i < 3; ++i)
+		{
+			CharacterRange* pRange = m_document->headerAndFooterTable ? m_document->headerAndFooterTable->GetNoteStory(nFirstStory + i) : nullptr;
+
+			// the text ends with a mark of its own that isn't part of the separator
+			int cp = pRange ? pRange->GetCharacterPosition() : 0;
+			const int cpMax = pRange ? (std::min)(cp + pRange->GetCharacterCount() - 1, (int)m_document->Text->size()) : 0;
+
+			if (cp >= cpMax && i == 2) break;
+
+			m_pXmlWriter->WriteNodeBegin( sNode, true );
+			m_pXmlWriter->WriteAttribute( L"w:type", arTypes[i] );
+			m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString( arIds[i] ) );
+			m_pXmlWriter->WriteNodeEnd( L"", true, false );
+
+			if (cp >= cpMax)
+			{
+				m_pXmlWriter->WriteString( std::wstring( L"<w:p><w:pPr><w:pBdr/><w:spacing/><w:ind/><w:rPr/></w:pPr><w:r><w:" ) + arTypes[i] + L"/></w:r><w:r/></w:p>" );
+			}
+			while (cp < cpMax)
+			{
+				const int cpStart = cp;
+				const int fc = m_document->FindFileCharPos( cp );
+				if (fc < 0) break;
+
+				ParagraphPropertyExceptions* papx = findValidPapx(fc, cp);
+				TableInfo tai( papx, m_document->nWordVersion );
+
+				if (tai.fInTable)
+				{
+					Table table( this, cp, ( ( tai.iTap > 0 ) ? ( 1 ) : ( 0 ) ) );
+					table.Convert( this );
+					cp = table.GetCPEnd();
+				}
+				else
+				{
+					cp = writeParagraph( cp, 0x7fffffff );
+				}
+				if (cp <= cpStart) cp = cpStart + 1;
+			}
+			m_pXmlWriter->WriteNodeEnd( sNode );
+		}
 	}
 	bool DocumentMapping::writeNotesReferences(int cp)
 	{
@@ -1936,10 +2007,10 @@ namespace DocFileFormat
 			{
 				desc->bUsed = true;
 				m_pXmlWriter->WriteNodeBegin( L"w:footnoteReference", true );
-				//if (desc->aFtnIdx == 0)
-				//{
-				//	m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
-				//}
+				if (desc->aFtnIdx == 0)
+				{
+					m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
+				}
                 _footnoteNr++;
                 m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(_footnoteNr ) );
 				m_pXmlWriter->WriteNodeEnd( L"", true );
@@ -1952,16 +2023,20 @@ namespace DocFileFormat
 		}
 		else if ((m_document->EndnoteReferenceCharactersPlex != nullptr) && (m_document->EndnoteReferenceCharactersPlex->IsCpExists(cp)))
 		{
-			EndnoteDescriptor* desc = dynamic_cast<EndnoteDescriptor*>(m_document->EndnoteReferenceCharactersPlex->Elements[_endnoteNr]);
+			EndnoteDescriptor* desc = nullptr;
+
+			if (static_cast<size_t>(_endnoteNr) < m_document->EndnoteReferenceCharactersPlex->Elements.size())
+			{ desc = dynamic_cast<EndnoteDescriptor*>(m_document->EndnoteReferenceCharactersPlex->Elements[_endnoteNr]); }
+
 			if ((desc) && (!desc->bUsed))
 			{
 				desc->bUsed = true;
 				m_pXmlWriter->WriteNodeBegin( L"w:endnoteReference", true );
-				//if (desc->aEndIdx == 0)
-				//{
-				//	m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
-				//}
-				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(_endnoteNr++ ));
+				if (desc->aEndIdx == 0)
+				{
+					m_pXmlWriter->WriteAttribute( L"w:customMarkFollows", L"1");
+				}
+				m_pXmlWriter->WriteAttribute( L"w:id", FormatUtils::IntToWideString(++_endnoteNr ));
 				m_pXmlWriter->WriteNodeEnd( L"", true );
 			}
 		}
@@ -1978,79 +2053,61 @@ namespace DocFileFormat
 		}
 		return true;
 	}
-    bool DocumentMapping::writeBookmarks(int cp, bool para)
+	// The characters up to each start or end of a bookmark, comment or permission. Empty if there is none
+	std::vector<std::vector<wchar_t>> DocumentMapping::splitAtBookmarks(std::vector<wchar_t>* chars, int initialCp)
 	{
-		bool result =	true;
-        static std::vector<int> openedInThisPara;
-        static std::set<int> allClosedIds;
-        static int nextIdForSequence = 0;
+		std::vector<int> positions;
+		for (const std::vector<int>& found : { searchAnnotation(chars, initialCp), searchBookmarks(chars, initialCp), searchPermission(chars, initialCp) })
+			positions.insert(positions.end(), found.begin(), found.end());
+		if (positions.empty())
+			return {};
 
-        for (size_t b = 0; b < m_document->BookmarkStartEndCPs.size(); ++b)
-        {
-            if (m_document->BookmarkStartEndCPs[b].start == cp)
-            {
-                int xmlId = b;
+		std::sort(positions.begin(), positions.end());
+		positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
 
-                result = writeBookmarkStart(xmlId);
-                openedInThisPara.push_back(xmlId);
-            }
-        }
+		std::unique_ptr<std::vector<std::vector<wchar_t>>> runs(splitCharList(chars, &positions));
+		return runs ? *runs : std::vector<std::vector<wchar_t>>();
+	}
+	// Also those that were in characters that are not written, like marks of paragraphs and cells.
+	// Returns false for the characters in the bookmark with the pictures of bullets
+	bool DocumentMapping::writeBookmarks(int cp)
+	{
+		if (_bookmarkCp < 0 && cp >= m_document->FIB->m_RgLw97.ccpText)
+			_bookmarkCp = cp - 1; // footnotes, headers and text boxes don't start with the bookmarks of the main text
 
-        bool hasPositionClosings = false;
-        int positionClosingCount = 0;
-
-        for (size_t b = 0; b < m_document->BookmarkStartEndCPs.size(); ++b)
-        {
-            if (m_document->BookmarkStartEndCPs[b].end == cp)
-            {
-                hasPositionClosings = true;
-                positionClosingCount++;
-            }
-        }
-
-        if (hasPositionClosings)
-        {
-
-            for (int i = 0; i < positionClosingCount; i++)
-            {
-                if (!openedInThisPara.empty())
-                {
-                    int idToClose = openedInThisPara[0];
-                    result = writeBookmarkEnd(idToClose);
-                    allClosedIds.insert(idToClose);
-                    openedInThisPara.erase(openedInThisPara.begin());
-                }
-                else
-                {
-                    while (allClosedIds.find(nextIdForSequence) != allClosedIds.end())
-                    {
-                        nextIdForSequence++;
-                    }
-
-                    result = writeBookmarkEnd(nextIdForSequence);
-                    allClosedIds.insert(nextIdForSequence);
-                    nextIdForSequence++;
-                }
-            }
-        }
-        else if (para)
-        {
-            while (allClosedIds.find(nextIdForSequence) != allClosedIds.end())
-            {
-                nextIdForSequence++;
-            }
-
-            result = writeBookmarkEnd(nextIdForSequence);
-            allClosedIds.insert(nextIdForSequence);
-            nextIdForSequence++;
-        }
-
-        if (para)
-        {
-            openedInThisPara.clear();
-        }
-
+		bool result = true;
+		for (size_t i = 0; i < m_document->BookmarkStartEndCPs.size(); ++i)
+		{
+			if (m_document->BookmarkStartEndCPs[i].end <= cp && _openBookmarks.erase(i))
+				writeBookmarkEnd(i);
+		}
+		for (size_t i = 0; i < m_document->BookmarkStartEndCPs.size(); ++i)
+		{
+			const int start = m_document->BookmarkStartEndCPs[i].start, end = m_document->BookmarkStartEndCPs[i].end;
+			if (start > _bookmarkCp && start <= cp)
+			{
+				if (writeBookmarkStart(i))
+				{
+					if (end <= cp)
+						writeBookmarkEnd(i);
+					else
+						_openBookmarks.insert(i);
+				}
+			}
+			if (start <= cp && cp < end)
+			{
+				WideString* name = static_cast<WideString*>(m_document->BookmarkNames->operator [](i));
+				result = result && !(name && *name == L"_PictureBullets");
+			}
+		}
+		_bookmarkCp = (std::max)(_bookmarkCp, cp);
 		return result;
+	}
+	void DocumentMapping::writeOpenBookmarks()
+	{
+		for (size_t i : _openBookmarks)
+			writeBookmarkEnd(i);
+		_openBookmarks.clear();
 	}
 	bool DocumentMapping::writeAnnotations(int cp)
 	{
@@ -2126,7 +2183,7 @@ namespace DocFileFormat
 
 		return result;
 	}
-	bool DocumentMapping::writeBookmarkStart(short id)
+	bool DocumentMapping::writeBookmarkStart(size_t id)
 	{
 		WideString* bookmarkName = static_cast<WideString*>(m_document->BookmarkNames->operator [](id));
 
@@ -2134,8 +2191,15 @@ namespace DocFileFormat
 		{
             XMLTools::XMLElement bookmarkElem(L"w:bookmarkStart");
 
-            bookmarkElem.AppendAttribute(L"w:id", FormatUtils::IntToWideString(id));
+            bookmarkElem.AppendAttribute(L"w:id", FormatUtils::IntToWideString((int)id));
             bookmarkElem.AppendAttribute(L"w:name", XmlUtils::EncodeXmlString(*bookmarkName));
+
+			BookmarkFirst* columns = static_cast<BookmarkFirst*>(m_document->BookmarkStartPlex->GetStruct(id));
+			if (columns && columns->fCol && columns->itcLim > columns->itcFirst)
+			{
+				bookmarkElem.AppendAttribute(L"w:colFirst", FormatUtils::IntToWideString(columns->itcFirst));
+				bookmarkElem.AppendAttribute(L"w:colLast", FormatUtils::IntToWideString(columns->itcLim - 1));
+			}
 
 			m_pXmlWriter->WriteString(bookmarkElem.GetXMLString());
 
@@ -2144,7 +2208,7 @@ namespace DocFileFormat
 		return false;
 	}
 
-	bool DocumentMapping::writeBookmarkEnd(short id)
+	bool DocumentMapping::writeBookmarkEnd(size_t id)
 	{
 		WideString* bookmarkName = static_cast<WideString*>( m_document->BookmarkNames->operator [] ( id ) );
 
@@ -2152,7 +2216,7 @@ namespace DocFileFormat
 		{
             XMLTools::XMLElement bookmarkElem( L"w:bookmarkEnd" );
 
-            bookmarkElem.AppendAttribute( L"w:id", FormatUtils::IntToWideString( id ));
+            bookmarkElem.AppendAttribute( L"w:id", FormatUtils::IntToWideString((int)id));
 
 			m_pXmlWriter->WriteString( bookmarkElem.GetXMLString()); 
 

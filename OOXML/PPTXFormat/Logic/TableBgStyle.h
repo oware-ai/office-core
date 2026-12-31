@@ -45,6 +45,7 @@
 #include "UniFill.h"
 #include "FillStyle.h"
 #include "StyleRef.h"
+#include "EffectProperties.h"
 #include "../Theme.h"
 
 namespace PPTX
@@ -66,10 +67,10 @@ namespace PPTX
 
 		public:
 			// Childs
-			//effect (Effect)  ยง20.1.4.2.7 
-			//effectRef (Effect Reference)  ยง20.1.4.2.8 
 			nullable<FillStyle>	fill;
 			nullable<StyleRef>	fillRef;
+			nullable<EffectProperties>	effect;
+			nullable<StyleRef>	effectRef; // instead of effect
 
 			const UniFill GetFillStyle(UniColor& Color) const;
 

@@ -52,6 +52,7 @@ public:
 	// just data. will be updated as they arrive
 	// Text.Bytes/Chars.Atom
 	_UINT32 m_lCount; 
+	bool m_bEmptyText = false; // read the formatting of a text without characters
 
 	std::vector<CTextPFRunRecord> m_arrPFs;
 	std::vector<CTextCFRunRecord> m_arrCFs;

@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "PropertiesMapping.h"
@@ -41,6 +46,10 @@
 #include "FooterMapping.h"
 #include "IMapping.h"
 #include "../Common/Base/XmlTools.h"
+
+#include <map>
+#include <string>
+#include <vector>
 
 namespace DocFileFormat
 {
@@ -62,7 +71,7 @@ namespace DocFileFormat
 
 	static const wchar_t DocGridTypeMap[4][14] =
 	{
-        L"Default",
+        L"default",
         L"linesAndChars",
         L"lines",
         L"snapToChars"
@@ -80,52 +89,6 @@ namespace DocFileFormat
         L"continuous",
         L"eachSect",
         L"eachPage"
-	};
-
-	static const wchar_t PageNumberFormatCodeMap[42][29] =
-	{
-        L"Decimal",
-        L"upperRoman",
-        L"lowerRoman",
-        L"upperLetter",
-        L"lowerLetter",
-        L"ordinal",
-        L"cardinalText",
-        L"ordinalText",
-        L"hex",
-        L"chicago",
-        L"ideographDigital",
-        L"japaneseCounting",
-        L"Aiueo",
-        L"Iroha",
-        L"decimalFullWidth",
-        L"decimalHalfWidth",
-        L"japaneseLegal",
-        L"japaneseDigitalTenThousand",
-        L"decimalEnclosedCircle",
-        L"decimalFullWidth2",
-        L"aiueoFullWidth",
-        L"irohaFullWidth",
-        L"decimalZero",
-        L"bullet",
-        L"ganada",
-        L"chosung",
-        L"decimalEnclosedFullstop",
-        L"decimalEnclosedParen",
-        L"decimalEnclosedCircleChinese",
-        L"ideographEnclosedCircle",
-        L"ideographTraditional",
-        L"ideographZodiac",
-        L"ideographZodiacTraditional",
-        L"taiwaneseCounting",
-        L"ideographLegalTraditional",
-        L"taiwaneseCountingThousand",
-        L"taiwaneseDigital",
-        L"chineseCounting",
-        L"chineseLegalSimplified",
-        L"chineseCountingThousand",
-        L"Decimal2",
-        L"koreanDigital",
 	};
 
 	static const wchar_t TextVerticalAlignment[4][7] = 
@@ -167,7 +130,8 @@ namespace DocFileFormat
 
 		const std::wstring	& get_section_type();
 	private:
-		
+		void convert (std::vector<SinglePropertyModifier>& properties, XMLTools::XMLElement* node);
+
         void AppendRef (XMLTools::XMLElement* pBaseNode, const std::wstring& element, const std::wstring& refType, const std::wstring& refId);
 
 		bool WriteSectionStory (CharacterRange* pRange, const std::wstring& StoryType, const std::wstring& Story);
@@ -176,8 +140,8 @@ namespace DocFileFormat
 		bool							m_bDeleteNode;
 
 		int								m_nColumns;
-		short*							m_arrWidth;
-		short*							m_arrSpace;
+		std::map<int, short>			m_mapWidths;	// of the columns
+		std::map<int, short>			m_mapSpaces;	// after them
 
 		int								m_nSelectProperties;
 		

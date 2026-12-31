@@ -38,6 +38,7 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 
+#include <cmath>
 #include "Pic.h"
 
 #include "../../../MsBinaryFile/XlsFile/Converter/ConvertXls2Xlsx.h"
@@ -193,6 +194,18 @@ namespace PPTX
 
 	namespace Logic
 	{
+		// Linked OLE has no payload: its target crosses the editor in the object-file string, which sdkjs keeps verbatim.
+		static const std::wstring g_sOleLinkAuto	= L"oleLink:auto:";
+		static const std::wstring g_sOleLinkManual	= L"oleLink:manual:";
+		static const BYTE c_nOlePropertiesRecord	= 201;
+
+		// The editor has the size in twips. nExact: what the file had, unless the object has another size now
+		static int GetImageSize(int nTwips, const nullable_int& nExact)
+		{
+			const int nSize = 635 * nTwips;
+			return nExact.IsInit() && std::abs((double)nSize - *nExact) <= 2 * 635 ? *nExact : nSize;
+		}
+
 		void COLEObject::fromXML(XmlUtils::CXmlNode& node)
 		{
             XmlMacroReadAttributeBase(node, L"DrawAspect",	m_oDrawAspect);
@@ -261,9 +274,11 @@ namespace PPTX
 			}
 			std::wstring sData;
 			std::wstring sProgID = m_sProgId.get_value_or(L"");
+			// A link target is not a local file: never probe, convert or copy it.
+			const bool bLink = ole_file.IsInit() && ole_file->isLink();
 
 			//test xls ole_file for convert to xlsx
-			if (ole_file.IsInit())
+			if (ole_file.IsInit() && !bLink)
 			{
 				COfficeFileFormatChecker checker;
 				checker.isOfficeFile(ole_file->filename().GetPath());
@@ -355,7 +370,7 @@ namespace PPTX
 				}
 			}
 
-			if (ole_file.IsInit() && 0 == sProgID.find(L"asc."))
+			if (ole_file.IsInit() && !bLink && 0 == sProgID.find(L"asc."))
 			{
 				sData = GetOleData(ole_file->filename().GetPath());
 			}
@@ -369,7 +384,12 @@ namespace PPTX
 				pWriter->WriteLimit2(5, m_oType);
 				pWriter->WriteLimit2(6, m_oUpdateMode);				
 				
-				if (ole_file.IsInit() && ole_file->isMsPackage() == false)
+				if (bLink)
+				{
+					const bool bAuto = m_oUpdateMode.IsInit() && m_oUpdateMode->GetBYTECode() == 0;
+					pWriter->WriteString1(7, (bAuto ? g_sOleLinkAuto : g_sOleLinkManual) + ole_file->filename().GetPath());
+				}
+				else if (ole_file.IsInit() && ole_file->isMsPackage() == false)
 				{
 					std::wstring sExt = ole_file->filename().GetExtention(false);
 					if (!sExt.empty())
@@ -388,7 +408,7 @@ namespace PPTX
 				pWriter->WriteBYTE(*m_oSizeWithCells);
 				pWriter->EndRecord();
 			}
-			if (ole_file.IsInit() == false) return;
+			if (ole_file.IsInit() == false || bLink) return;
 
 			if (ole_file->isMsPackage())
 			{
@@ -461,6 +481,7 @@ namespace PPTX
 							dynamic_cast<OOX::Spreadsheet::CXlsb*>(pXlsxEmbedded)->PrepareSi();
 							dynamic_cast<OOX::Spreadsheet::CXlsb*>(pXlsxEmbedded)->PrepareTableFormula();
                             dynamic_cast<OOX::Spreadsheet::CXlsb*>(pXlsxEmbedded)->ReadSheetData();
+							dynamic_cast<OOX::Spreadsheet::CXlsb*>(pXlsxEmbedded)->PrepareInlineStr();
 						}
 						xlsxBinaryWriter.WriteMainTableStart(*oDrawingConverter.m_pBinaryWriter);
 						
@@ -558,7 +579,14 @@ namespace PPTX
 				{
 					m_OleObjectFile = new OOX::OleObject(NULL, false, pReader->m_nDocumentType == XMLWRITER_DOC_TYPE_DOCX);
 					std::wstring strOlePath = pReader->GetString2(true);
-					m_OleObjectFile->set_filename(strOlePath, false); //temp !!! for ImageManager original file name
+					const bool bAuto = 0 == strOlePath.find(g_sOleLinkAuto);
+					if (bAuto || 0 == strOlePath.find(g_sOleLinkManual))
+					{
+						setLink(bAuto);
+						m_OleObjectFile->set_filename(strOlePath.substr((bAuto ? g_sOleLinkAuto : g_sOleLinkManual).length()), true);
+					}
+					else
+						m_OleObjectFile->set_filename(strOlePath, false); //temp !!! for ImageManager original file name
 				}
 				else
 					break;
@@ -675,6 +703,40 @@ namespace PPTX
 		bool COLEObject::isValid()
 		{
 			return m_sProgId.IsInit() && (m_sData.IsInit() || m_oId.IsInit() || m_OleObjectFile.IsInit());
+		}
+		void COLEObject::setLink(bool bAutoUpdate)
+		{
+			m_oType = (BYTE)1;
+			m_oUpdateMode = (BYTE)(bAutoUpdate ? 0 : 1);
+		}
+		void COLEObject::PropertiesToPPTY(NSBinPptxRW::CBinaryFileWriter* pWriter) const
+		{
+			if (!m_oName.IsInit() && !m_oFollowColorScheme.IsInit() && !m_oImgW.IsInit() && !m_oImgH.IsInit())
+				return;
+
+			pWriter->StartRecord(c_nOlePropertiesRecord);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeStart);
+				pWriter->WriteString2(0, m_oName);
+				pWriter->WriteString2(1, m_oFollowColorScheme);
+				pWriter->WriteInt2(2, m_oImgW);
+				pWriter->WriteInt2(3, m_oImgH);
+			pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
+			pWriter->EndRecord();
+		}
+		void COLEObject::PropertiesFromPPTY(NSBinPptxRW::CBinaryFileReader* pReader)
+		{
+			const LONG nEnd = pReader->GetPos() + pReader->GetRecordSize() + 4;
+			pReader->Skip(1); // start attributes
+			while (pReader->GetPos() < nEnd)
+			{
+				const BYTE nType = pReader->GetUChar_TypeNode();
+				if (0 == nType)			m_oName = pReader->GetString2();
+				else if (1 == nType)	m_oFollowColorScheme = pReader->GetString2();
+				else if (2 == nType)	m_oImgW = pReader->GetLong();
+				else if (3 == nType)	m_oImgH = pReader->GetLong();
+				else break;
+			}
+			pReader->Seek(nEnd);
 		}
 		smart_ptr<OOX::OleObject> COLEObject::GetOleObject(const OOX::RId& oRId, OOX::IFileContainer* pRels) const
 		{
@@ -940,10 +1002,9 @@ namespace PPTX
 					if (!sExt.empty() && !mediaFile->IsExternal())
 						pWriter->WriteString1(0, L"maskFile." + sExt);
 					else
-						pWriter->WriteString1(0, mediaFile->filename().GetPath());
+						pWriter->WriteString1(0, mediaFile->IsExternal() ? CKeptMedia::GetLinkText(mediaFile->filename().GetPath()) : mediaFile->filename().GetPath());
 
 					pWriter->WriteBool1(1, mediaFile->IsExternal());
-				//TODO start, end positions ..
 
 				pWriter->WriteBYTE(NSBinPptxRW::g_nodeAttributeEnd);
 				pWriter->EndRecord();
@@ -954,6 +1015,8 @@ namespace PPTX
 			pWriter->WriteRecord1(2, spPr);
 			pWriter->WriteRecord1(1, blipFill);
 			pWriter->WriteRecord2(3, style);
+			if (oleObject.IsInit())
+				oleObject->PropertiesToPPTY(pWriter);
 
 			if (macro.IsInit())
 			{
@@ -961,6 +1024,16 @@ namespace PPTX
 				pWriter->WriteString1(0, *macro);
 				pWriter->EndRecord();
 			}
+			if (pWriter->m_sKeptObject.empty())
+				keptObject.toPPTY(pWriter, spPr.xfrm, CKeptParts::GetContainer(*this, pWriter));
+			else
+			{
+				CKeptObject oObject;
+				oObject.ReadChoice(pWriter->m_sKeptObject);
+				pWriter->m_sKeptObject.clear();
+				oObject.toPPTY(pWriter, spPr.xfrm, CKeptParts::GetContainer(*this, pWriter));
+			}
+			CKeptMedia::toPPTY(GetMediaExtension(), pWriter, CKeptParts::GetContainer(*this, pWriter));
 			pWriter->EndRecord();
 		}
 		void Pic::toXmlWriter(NSBinPptxRW::CXmlWriter* pWriter) const
@@ -980,7 +1053,8 @@ namespace PPTX
 				pWriter->m_lDocType != XMLWRITER_DOC_TYPE_DOCX &&
 				pWriter->m_lDocType != XMLWRITER_DOC_TYPE_DOCX_GLOSSARY)
 			{
-				if (oleObject.IsInit() && oleObject->isValid())
+				// Without a rel there is nothing to activate: write the preview as a plain picture.
+				if (oleObject.IsInit() && oleObject->isValid() && oleObject->m_oId.IsInit())
 				{
 					int _id = nvPicPr.cNvPr.id;
 					if (_id <= 0)
@@ -1018,20 +1092,18 @@ namespace PPTX
 					pWriter->WriteString(L"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/presentationml/2006/ole\">");
 
 					pWriter->StartNode(_T("p:oleObj"));
-					pWriter->WriteAttribute(L"name", (std::wstring)L"oleObj");
+					pWriter->WriteAttribute2(L"name", oleObject->m_oName.get_value_or(L"oleObj"));
 					if (oleObject->m_oId.IsInit())
 					{
 						pWriter->WriteAttribute2(L"r:id", oleObject->m_oId->get());
 					}
 					if (oleObject->m_oDxaOrig.IsInit())
 					{
-						int nDxaOrig = oleObject->m_oDxaOrig.get();
-						pWriter->WriteAttribute(L"imgW", 635 * nDxaOrig); //twips to emu
+						pWriter->WriteAttribute(L"imgW", GetImageSize(oleObject->m_oDxaOrig.get(), oleObject->m_oImgW));
 					}
 					if (oleObject->m_oDyaOrig.IsInit())
 					{
-						int nDyaOrig = oleObject->m_oDyaOrig.get();
-						pWriter->WriteAttribute(L"imgH", 635 * nDyaOrig); //twips to emu
+						pWriter->WriteAttribute(L"imgH", GetImageSize(oleObject->m_oDyaOrig.get(), oleObject->m_oImgH));
 					}
 					if ((oleObject->m_oDrawAspect.IsInit()) && (oleObject->m_oDrawAspect->GetBYTECode() == 1))
 					{
@@ -1040,9 +1112,31 @@ namespace PPTX
 					pWriter->WriteAttribute2(L"progId", oleObject->m_sProgId);
 					pWriter->EndAttributes();
 
-					pWriter->WriteString(L"<p:embed/>");
+					if (oleObject->m_oType.IsInit() && oleObject->m_oType->GetBYTECode() == 1)
+						pWriter->WriteString(oleObject->m_oUpdateMode.IsInit() && oleObject->m_oUpdateMode->GetBYTECode() == 0 ? L"<p:link updateAutomatic=\"1\"/>" : L"<p:link/>");
+					else if (oleObject->m_oFollowColorScheme.IsInit())
+					{
+						pWriter->StartNode(L"p:embed");
+						pWriter->StartAttributes();
+						pWriter->WriteAttribute2(L"followColorScheme", oleObject->m_oFollowColorScheme.get());
+						pWriter->EndAttributes();
+						pWriter->EndNode(L"p:embed");
+					}
+					else
+						pWriter->WriteString(L"<p:embed/>");
 				}
 			}
+			std::wstring sObject;
+			if ((pWriter->m_lDocType == XMLWRITER_DOC_TYPE_PPTX || pWriter->m_lDocType == XMLWRITER_DOC_TYPE_XLSX) && !bOle)
+			{
+				CNvPr oProperties = nvPicPr.cNvPr;
+				if (oProperties.id < 0)
+					oProperties.id = pWriter->m_lObjectId; // The picture gets it too
+				sObject = keptObject.GetChoice(oProperties, spPr.xfrm);
+			}
+			if (!sObject.empty())
+				pWriter->WriteString(L"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">" + sObject + L"<mc:Fallback>");
+
 			pWriter->StartNode(namespace_ + L":pic");
 
 			if (pWriter->m_lDocType == XMLWRITER_DOC_TYPE_DOCX ||
@@ -1066,6 +1160,8 @@ namespace PPTX
 			pWriter->Write(style);
 
 			pWriter->EndNode(namespace_ + L":pic");
+			if (!sObject.empty())
+				pWriter->WriteString(L"</mc:Fallback></mc:AlternateContent>");
 			
 			if (pWriter->m_lDocType != XMLWRITER_DOC_TYPE_XLSX &&
 				pWriter->m_lDocType != XMLWRITER_DOC_TYPE_DOCX && 
@@ -1102,7 +1198,7 @@ namespace PPTX
 
 							oleObject->m_OleObjectFile->set_filename_cache(blipFill.blip->oleFilepathImage);
 
-							if (NSFile::CFileBinary::Exists(oleObject->m_OleObjectFile->filename().GetPath()) == false)
+							if (oleObject->m_OleObjectFile->isLink() == false && NSFile::CFileBinary::Exists(oleObject->m_OleObjectFile->filename().GetPath()) == false)
 							{
 								oleObject->m_OleObjectFile->set_filename(blipFill.blip->oleFilepathBin, false);
 							}
@@ -1164,6 +1260,8 @@ namespace PPTX
 							else
 								break;
 						}
+						if (CKeptMedia::ReadLinkText(strMediaFileMask))
+							isExternal = true;
 						smart_ptr<OOX::Media> mediaFile = blipFill.additionalFiles.back().smart_dynamic_cast<OOX::Media>();
 						if (mediaFile.IsInit())
 						{
@@ -1175,6 +1273,21 @@ namespace PPTX
 					{
 						pReader->Skip(5); // type + size
 						macro = pReader->GetString2();
+					}break;
+					case CKeptParts::c_nRecord:
+					{
+						keptObject.fromPPTY(pReader);
+					}break;
+					case CKeptMedia::c_nRecord:
+					{
+						keptMedia.fromPPTY(pReader);
+					}break;
+					case c_nOlePropertiesRecord:
+					{
+						if (oleObject.IsInit())
+							oleObject->PropertiesFromPPTY(pReader);
+						else
+							pReader->SkipRecord();
 					}break;
 					default:
 					{
@@ -1211,7 +1324,16 @@ namespace PPTX
 
 						if (bExternal)
 						{
-							strMediaRelsPath = mediaFile->filename().GetFilename();
+							strMediaRelsPath = XmlUtils::EncodeXmlString(mediaFile->filename().GetPath());
+
+							if (keptMedia.IsInit())
+							{
+								PPTX::Logic::Ext ext;
+								ext.media_settings = keptMedia.Restore(pReader);
+								ext.link_outside = true;
+								ext.link_media   = OOX::RId((size_t)pReader->m_pRels->WriteRels(L"http://schemas.microsoft.com/office/2007/relationships/media", strMediaRelsPath, L"External"));
+								nvPicPr.nvPr.extLst.push_back(ext);
+							}
 						}
 						else
 						{
@@ -1222,6 +1344,7 @@ namespace PPTX
 								additionalFile->type() == OOX::FileTypes::Video)
 							{
 								ext.link_media = OOX::RId(blipFill.blip->mediaRid);
+								ext.media_settings = keptMedia.Restore(pReader);
 								nvPicPr.nvPr.extLst.push_back(ext);
 
 								if (nvPicPr.cNvPr.hlinkClick.IsInit() == false)
@@ -1257,6 +1380,9 @@ namespace PPTX
 					}
 				}
 			}
+			if (!nvPicPr.nvPr.media.Media.IsInit() && nvPicPr.cNvPr.hlinkClick.IsInit() && nvPicPr.cNvPr.hlinkClick->action.IsInit() &&
+				nvPicPr.cNvPr.hlinkClick->action.get() == L"ppaction://media")
+				nvPicPr.cNvPr.hlinkClick.reset(); // there is nothing to play
 
 			pReader->Seek(_end_rec);
 		}
@@ -1331,6 +1457,15 @@ namespace PPTX
 				return blipFill.blip->GetFullPicName();
 			return _T("");
 		}
+		const Ext* Pic::GetMediaExtension() const
+		{
+			for (const Ext& oExt : nvPicPr.nvPr.extLst)
+			{
+				if (oExt.link_media.IsInit())
+					return &oExt;
+			}
+			return nullptr;
+		}
 		smart_ptr<OOX::File> Pic::GetMediaLink(NSBinPptxRW::CBinaryFileWriter* pWriter)const
 		{
 			smart_ptr<OOX::File>  file;
@@ -1359,8 +1494,9 @@ namespace PPTX
 					
 					if ( (mediaFile.IsInit() == false || mediaFile->filename().GetPath() == L"NULL") && !nvPicPr.nvPr.extLst.empty())
 					{
-						//TODO - why is it zero everywhere? - search all uris
-						file = pRels->Find(nvPicPr.nvPr.extLst[0].link_media.get());
+						const Ext* pExt = GetMediaExtension();
+						if (pExt)
+							file = pRels->Find(pExt->link_media.get());
 					}		
 				}
 
@@ -1485,8 +1621,11 @@ namespace PPTX
 					sOleNodeName = L"w:object";
 					pWriter->StartNode(sOleNodeName);
 					pWriter->StartAttributes();
-					pWriter->WriteAttribute(L"w:dxaOrig", oleObject->m_oDxaOrig);
-					pWriter->WriteAttribute(L"w:dyaOrig", oleObject->m_oDyaOrig);
+					if (*oleObject->m_oDxaOrig > 0 && *oleObject->m_oDyaOrig > 0)
+					{
+						pWriter->WriteAttribute(L"w:dxaOrig", oleObject->m_oDxaOrig);
+						pWriter->WriteAttribute(L"w:dyaOrig", oleObject->m_oDyaOrig);
+					}
 					pWriter->EndAttributes();
 				}
 				else
@@ -1558,7 +1697,9 @@ namespace PPTX
 					oStylesWriter.WriteAttributeCSS(L"flip", L"y");
 				}
 			}
-			oStylesWriter.WriteAttributeCSS(L"z-index", L"1");
+			// The last one counts, and the main style may have the place of the object before or behind the text
+			if (std::wstring::npos == pWriter->m_strStyleMain.find(L"z-index:"))
+				oStylesWriter.WriteAttributeCSS(L"z-index", L"1");
 
 			std::wstring strPath;
             std::wstring strTextRect;
@@ -1654,6 +1795,8 @@ namespace PPTX
 			}
 			if (bOle)
 			{
+				if (XMLWRITER_DOC_TYPE_DOCX == pWriter->m_lDocType || XMLWRITER_DOC_TYPE_DOCX_GLOSSARY == pWriter->m_lDocType)
+					pWriter->WriteAttribute(L"o:ole", L"");
 				pWriter->WriteAttribute(L"filled", L"f");
 			}
 			std::wstring strNodeVal;
@@ -1741,6 +1884,19 @@ namespace PPTX
 			XmlMacroReadAttributeBase(node, L"name", oleObject->m_oName);
 			XmlMacroReadAttributeBase(node, L"spid", oleObject->m_sShapeId);
 
+			XmlUtils::CXmlNode oNodeLink;
+			if (node.GetNode(L"p:link", oNodeLink))
+			{
+				nullable_bool oUpdateAutomatic;
+				XmlMacroReadAttributeBase(oNodeLink, L"updateAutomatic", oUpdateAutomatic);
+				oleObject->setLink(oUpdateAutomatic.get_value_or(false));
+			}
+			XmlUtils::CXmlNode oNodeEmbed;
+			if (node.GetNode(L"p:embed", oNodeEmbed))
+			{
+				XmlMacroReadAttributeBase(oNodeEmbed, L"followColorScheme", oleObject->m_oFollowColorScheme);
+			}
+
 			if (false == oleObject->m_oId.IsInit())
 			{
 				XmlMacroReadAttributeBase( node, L"relationships:id", oleObject->m_oId );
@@ -1753,12 +1909,14 @@ namespace PPTX
 			int imgW = node.GetAttributeInt(std::wstring(L"imgW"), 0);			
 			if (imgW > 0)
 			{
+				oleObject->m_oImgW = imgW;
 				oleObject->m_oDxaOrig = (int)Emu_To_Twips(imgW);
 			}
 			
 			int imgH = node.GetAttributeInt(std::wstring(L"imgH"), 0);			
 			if (imgH > 0)
 			{
+				oleObject->m_oImgH = imgH;
 				oleObject->m_oDyaOrig = (int)Emu_To_Twips(imgH);
 			}
 			if (oleObject->m_oId.IsInit())

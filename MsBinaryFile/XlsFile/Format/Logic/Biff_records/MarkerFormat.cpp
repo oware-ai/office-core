@@ -39,6 +39,8 @@
  */
 
 #include "MarkerFormat.h"
+#include "../Biff_unions/ChartStreams.h"
+#include "../Biff_unions/GELFRAME.h"
 #include "../../../Converter/XlsConverter.h"
 #include "../../../Converter/xlsx_conversion_context.h"
 
@@ -108,11 +110,15 @@ int MarkerFormat::serialize(std::wostream & _stream, int index, BaseObjectPtr _G
 	std::wstring strSymbol;
 	std::wstringstream strm_fill;
 	int marker_fill_type = 0;
+	// Excel writes the color of automatic markers too, other programs may not
+	const bool use_default = fAuto && rgbFore.strRGB == L"000000" && rgbBack.strRGB == L"000000";
 	
 	if (_GELFRAME)
 	{
 		_GELFRAME->serialize(strm_fill);
-		marker_fill_type = global_info->xls_converter->xlsx_context->get_drawing_context().get_fill_type();
+		GELFRAME* fill = dynamic_cast<GELFRAME*>(_GELFRAME.get());
+		if (!fill || !fill->is_pattern())
+			marker_fill_type = global_info->xls_converter->xlsx_context->get_drawing_context().get_fill_type();
 	}
 
 	CP_XML_WRITER(_stream)
@@ -147,7 +153,11 @@ int MarkerFormat::serialize(std::wostream & _stream, int index, BaseObjectPtr _G
 				}
 				CP_XML_NODE(L"c:spPr")
 				{
-					if (_GELFRAME)
+					if (fNotShowInt && !fAuto)
+					{
+						CP_XML_NODE(L"a:noFill");
+					}
+					else if (_GELFRAME)
 					{
 						CP_XML_STREAM() << strm_fill.str();
 					}
@@ -157,21 +167,30 @@ int MarkerFormat::serialize(std::wostream & _stream, int index, BaseObjectPtr _G
 						{
 							CP_XML_NODE(L"a:srgbClr")
 							{
-								CP_XML_ATTR(L"val", (false == fAuto || index < 0 || index >= default_marker_color_count) ? rgbBack.strRGB : default_marker_color[index]);
+								CP_XML_ATTR(L"val", (!use_default || index < 0 || index >= default_marker_color_count) ? rgbBack.strRGB : default_marker_color[index]);
 							}
 						}
 					}
 					CP_XML_NODE(L"a:ln")
 					{
-						CP_XML_NODE(L"a:solidFill")
+						if (fNotShowBrd && !fAuto)
 						{
-							CP_XML_NODE(L"a:srgbClr")
-							{
-								CP_XML_ATTR(L"val", (false == fAuto || index < 0 || index >= default_marker_color_count) ? rgbFore.strRGB : default_marker_color[index]);
-							}
+							CP_XML_NODE(L"a:noFill");
 						}
-						CP_XML_NODE(L"a:prstDash") { CP_XML_ATTR(L"val", L"solid"); }
+						else
+						{
+							CP_XML_NODE(L"a:solidFill")
+							{
+								CP_XML_NODE(L"a:srgbClr")
+								{
+									CP_XML_ATTR(L"val", (!use_default || index < 0 || index >= default_marker_color_count) ? rgbFore.strRGB : default_marker_color[index]);
+								}
+							}
+							CP_XML_NODE(L"a:prstDash") { CP_XML_ATTR(L"val", L"solid"); }
+						}
 					}
+					if (m_bShadow)
+						ChartStreams::WriteShadow(CP_XML_STREAM());
 				}
 			}
 		}

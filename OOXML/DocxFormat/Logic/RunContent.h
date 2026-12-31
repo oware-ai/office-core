@@ -39,6 +39,11 @@
  */
 #pragma once
 
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../../DocxFormat/WritingElement.h"
 #include "../../Base/Nullable.h"
 
@@ -313,6 +318,19 @@ namespace OOX
 
 			virtual std::wstring toXML() const;
 			virtual EElementType getType() const;
+
+			// With this text and these properties (<w:rPr>) instead of the base from the file
+			std::wstring toXML(const std::wstring& sRunProperty) const;
+			// Only text above text can be written again, everything else has to be handled as content of the paragraph
+			bool IsText() const;
+
+			std::vector<std::shared_ptr<WritingElement>>	m_arrBase;			// content of w:rubyBase
+			std::wstring									m_sText;			// text of w:rubyBase
+		private:
+			std::vector<std::pair<std::wstring, std::wstring>>	m_arrPr;		// name and value of the children of w:rubyPr
+			std::wstring									m_sRt;				// content of w:rt
+			std::wstring									m_sBase;			// content of w:rubyBase
+			bool											m_bText = true;
 		};
 
 		//--------------------------------------------------------------------------------

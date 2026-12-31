@@ -33,6 +33,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
+
 #include "TableProperties.h"
 
 namespace PPTX
@@ -177,11 +182,11 @@ namespace PPTX
 
 			pWriter->EndAttributes();
 
-			if (TableStyleId.is_init())
-				pWriter->WriteString(_T("<a:tableStyleId>") + *TableStyleId + _T("</a:tableStyleId>"));
-
 			Fill.toXmlWriter(pWriter);
 			Effects.toXmlWriter(pWriter);
+
+			if (TableStyleId.is_init())
+				pWriter->WriteString(_T("<a:tableStyleId>") + *TableStyleId + _T("</a:tableStyleId>"));
 
 			pWriter->EndNode(_T("a:tblPr"));
 		}

@@ -95,7 +95,9 @@ bool CPPTDocumentInfo::ReadFromStream(CRecordCurrentUserAtom *pCurrentUser, POLE
 
         bResult = pInfo->ReadFromStream(&oUserAtom, pStream);
 
-        offsetToEdit = pInfo->m_oUser.m_nOffsetLastEdit;
+        // An earlier save is always stored before a later one. A damaged file can point to itself
+        const _UINT32 offsetToLastEdit = pInfo->m_oUser.m_nOffsetLastEdit;
+        offsetToEdit = offsetToLastEdit < offsetToEdit ? offsetToLastEdit : 0;
         m_oCurrentUser.m_bIsEncrypt = pInfo->m_bEncrypt;
 
         if (!bResult)

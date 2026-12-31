@@ -38,6 +38,10 @@
  * Modified by Euro-Office contributors, see MODIFICATIONS.txt
  */
 #include "BinaryWriterD.h"
+#include "KeptXml.h"
+#include "KeptSettings.h"
+
+#include <algorithm>
 
 #include "../DocWrapper/FontProcessor.h"
 #include "../../../../Common/Base64.h"
@@ -196,6 +200,19 @@ void BinaryCommonWriter::WriteBorder(const ComplexTypes::Word::CBorder& border)
 		m_oStream.WriteBYTE(c_oSerBorderType::ValueType);
 		m_oStream.WriteBYTE(c_oSerPropLenType::Long);
 		m_oStream.WriteLONG(border.m_oVal.get().GetValue());
+
+		if (border.m_oFrame.IsInit())
+		{
+			m_oStream.WriteBYTE(c_oSerBorderType::Frame);
+			m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+			m_oStream.WriteBOOL(border.m_oFrame->ToBool());
+		}
+		if (border.m_oShadow.IsInit())
+		{
+			m_oStream.WriteBYTE(c_oSerBorderType::Shadow);
+			m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
+			m_oStream.WriteBOOL(border.m_oShadow->ToBool());
+		}
 	}
 }
 void BinaryCommonWriter::WriteTblBorders(const OOX::Logic::CTblBorders& Borders)
@@ -942,6 +959,7 @@ void Binary_rPrWriter::Write_rPr(OOX::Logic::CRunProperty* rPr)
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
 		m_oBcw.m_oStream.WriteLONG(rPr->m_oKern.get().m_oVal.get().ToHps());
 	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, *rPr);
 }
 void Binary_rPrWriter::Write_rPrChange(const OOX::Logic::CRPrChange& rPrChange)
 {
@@ -1114,9 +1132,9 @@ void Binary_pPrWriter::Write_pPr(const OOX::Logic::CParagraphProperty& pPr)
 			case SimpleTypes::jcLeft: m_oBcw.m_oStream.WriteBYTE(align_Left);break;
 			case SimpleTypes::jcEnd:
 			case SimpleTypes::jcRight: m_oBcw.m_oStream.WriteBYTE(align_Right);break;
-			case SimpleTypes::jcBoth:
+			case SimpleTypes::jcBoth: m_oBcw.m_oStream.WriteBYTE(align_Justify);break;
 			case SimpleTypes::jcThaiDistribute:
-			case SimpleTypes::jcDistribute: m_oBcw.m_oStream.WriteBYTE(align_Justify);break;
+			case SimpleTypes::jcDistribute: m_oBcw.m_oStream.WriteBYTE(align_Distributed);break;
 			default: m_oBcw.m_oStream.WriteBYTE(align_Left);break;
 			}
 		}
@@ -1172,7 +1190,9 @@ void Binary_pPrWriter::Write_pPr(const OOX::Logic::CParagraphProperty& pPr)
 		m_oBcw.m_oStream.WriteBYTE(c_oSerProp_pPrType::Bidi);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Byte);
 		m_oBcw.m_oStream.WriteBOOL(pPr.m_oBidi->m_oVal.ToBool());
-	}}
+	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, pPr);
+}
 void Binary_pPrWriter::WritePPrChange(const OOX::Logic::CPPrChange& pPrChange)
 {
 	int nCurPos = 0;
@@ -1371,6 +1391,8 @@ void Binary_pPrWriter::WriteNumPr(const OOX::Logic::CNumPr& numPr, const OOX::Lo
 	//pos	
 		m_oBcw.m_oStream.WriteBYTE(c_oSerProp_pPrType::numPr_id);
 		m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
+		if (nullptr != m_oParamsWriter.m_pNumIdPositions && listNum > 0)
+			m_oParamsWriter.m_pNumIdPositions->push_back(m_oBcw.m_oStream.GetPosition());
 		m_oBcw.m_oStream.WriteLONG(listNum);
 	}
 	if (numPr.m_oIlvl.IsInit())
@@ -1573,6 +1595,14 @@ void Binary_pPrWriter::WriteSectPr (OOX::Logic::CSectionProperty* pSectPr)
 		m_oBcw.m_oStream.WriteBOOL(pSectPr->m_oBidi->m_oVal.ToBool());
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
+	KeptXml::WriteItems(m_oBcw, *pSectPr);
+	const std::wstring sPrinterSettings = KeptXml::GetPrinterSettings(*pSectPr, m_oParamsWriter.m_pCurRels);
+	if (!sPrinterSettings.empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(KeptXml::c_nType);
+		m_oBcw.m_oStream.WriteStringW3(sPrinterSettings);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
 }
 void Binary_pPrWriter::WritePageSettings(OOX::Logic::CSectionProperty* pSectPr)
 {
@@ -1599,6 +1629,13 @@ void Binary_pPrWriter::WritePageSettings(OOX::Logic::CSectionProperty* pSectPr)
 		m_oBcw.m_oStream.WriteBYTE(pSectPr->m_oType->m_oVal->GetValue());
 	}
 }
+// 118.9 cm, the largest page side the editor's page size dialog accepts. Larger values
+// (e.g. EMU written where twips belong) give pages the editor cannot show.
+static long ClampPageSide(long nTwips)
+{
+	const long nMaxTwips = 67408;
+	return nTwips > nMaxTwips ? nMaxTwips : nTwips;
+}
 void Binary_pPrWriter::WritePageSize(OOX::Logic::CSectionProperty* pSectPr)
 {
 	if (nullptr != pSectPr && pSectPr->m_oPgSz.IsInit())
@@ -1608,13 +1645,13 @@ void Binary_pPrWriter::WritePageSize(OOX::Logic::CSectionProperty* pSectPr)
 		{
 			m_oBcw.m_oStream.WriteBYTE(c_oSer_pgSzType::WTwips);
 			m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
-			m_oBcw.m_oStream.WriteLONG(pSz.m_oW->ToTwips());
+			m_oBcw.m_oStream.WriteLONG(ClampPageSide(pSz.m_oW->ToTwips()));
 		}
 		if (pSz.m_oH.IsInit())
 		{
 			m_oBcw.m_oStream.WriteBYTE(c_oSer_pgSzType::HTwips);
 			m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Long);
-			m_oBcw.m_oStream.WriteLONG(pSz.m_oH->ToTwips());
+			m_oBcw.m_oStream.WriteLONG(ClampPageSide(pSz.m_oH->ToTwips()));
 		}
 		if (pSz.m_oOrient.IsInit())
 		{
@@ -2413,6 +2450,7 @@ void Binary_tblPrWriter::WriteRowPr(const OOX::Logic::CTableRowProperties& rowPr
 		bpPrs.WriteCnfStyle(rowPr.m_oCnfStyle.GetPointer());
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+	KeptXml::WriteProperties(m_oBcw.m_oStream, rowPr);
 }
 void Binary_tblPrWriter::WriteAfter(const nullable<ComplexTypes::Word::CDecimalNumber>& GridAfter, const nullable<ComplexTypes::Word::CTblWidth>& WAfter)
 {
@@ -3149,6 +3187,23 @@ void BinaryNumberingTableWriter::WriteAbstractNum(const OOX::Numbering::CAbstrac
 		m_oBcw.m_oStream.WriteBYTE(c_oSerNumTypes::StyleLink);
 		m_oBcw.m_oStream.WriteStringW(num.m_oStyleLink.get().ToString2());
 	}
+	if (num.m_oTmpl.IsInit() && num.m_oTmpl->m_oVal.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::Tmpl);
+		m_oBcw.m_oStream.WriteULONG(num.m_oTmpl->m_oVal->GetValue());
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (num.m_oRestartAfterBreak.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::RestartAfterBreak);
+		m_oBcw.m_oStream.WriteBOOL(num.m_oRestartAfterBreak->ToBool());
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (num.m_oName.IsInit())
+	{
+		m_oBcw.m_oStream.WriteBYTE(c_oSerNumTypes::AbstractNum_Name);
+		m_oBcw.m_oStream.WriteStringW(num.m_oName.get().ToString2());
+	}
 	if (num.m_oNsid.IsInit() && num.m_oNsid->m_oVal.IsInit())
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerNumTypes::Nsid);
@@ -3397,6 +3452,34 @@ BinaryDocumentTableWriter::BinaryDocumentTableWriter(ParamsWriter& oParamsWriter
 	pJsaProject		= nullptr;
 	m_bWriteSectPr	= false;
 }
+namespace
+{
+	const wchar_t c_cDirectionEnd = L'\x202C';
+
+	std::wstring GetSymbolText(const OOX::Logic::CSym& oSym)
+	{
+		if (!oSym.m_oChar.IsInit())
+			return L"";
+		const int nChar = oSym.m_oChar->GetValue();
+		// F000-F0FF are the characters of symbol fonts. Without F000, 80-9F would be control characters, A0 a space and
+		// AD a soft hyphen
+		const int nCode = nChar & 0xFF;
+		const bool bSymbol = 0xF000 == (nChar & 0xFF00) && !(0x80 <= nCode && nCode <= 0xA0) && 0xAD != nCode;
+		return std::wstring(1, static_cast<wchar_t>(bSymbol ? nCode : nChar));
+	}
+	// Word writes the character at the end of the content
+	bool HasDirectionEnd(const std::vector<OOX::WritingElement*>& arrItems)
+	{
+		if (arrItems.empty() || OOX::et_w_r != arrItems.back()->getType())
+			return false;
+		const OOX::Logic::CRun* pRun = static_cast<OOX::Logic::CRun*>(arrItems.back());
+		if (pRun->m_arrItems.empty() || OOX::et_w_t != pRun->m_arrItems.back()->getType())
+			return false;
+		const std::wstring& sText = static_cast<OOX::Logic::CText*>(pRun->m_arrItems.back())->m_sText;
+		return !sText.empty() && c_cDirectionEnd == sText.back();
+	}
+}
+
 void BinaryDocumentTableWriter::Write(OOX::Logic::CDocPartPr* pDocPartPr)
 {
 	if (!pDocPartPr) return;
@@ -3450,6 +3533,12 @@ void BinaryDocumentTableWriter::Write(OOX::Logic::CDocPartTypes* pDocPartTypes)
 	if (!pDocPartTypes) return;
 
 	int nCurPos = m_oBcw.WriteItemStart(c_oSerGlossary::Types);
+	if (pDocPartTypes->m_oAll.get_value_or(false)) // the attribute, in the editor it is one of the types
+	{
+		int nCurPos1 = m_oBcw.WriteItemStart(c_oSerGlossary::Type);
+		m_oBcw.m_oStream.WriteStringW3(L"all");
+		m_oBcw.WriteItemEnd(nCurPos1);
+	}
 	for (size_t i = 0; i < pDocPartTypes->m_arrItems.size(); ++i)
 	{
 		if (pDocPartTypes->m_arrItems[i] && pDocPartTypes->m_arrItems[i]->m_sVal.IsInit())
@@ -3743,6 +3832,14 @@ void BinaryDocumentTableWriter::WriteBackground (OOX::WritingElement* pElement)
 		int nCurPos = m_oBcw.WriteItemWithLengthStart();
 			WriteDrawing(&sXml, nullptr, nullptr);
 		m_oBcw.WriteItemEnd(nCurPos);
+
+		const std::wstring sKept = KeptXml::GetBackground(sXml);
+		if (!sKept.empty())
+		{
+			m_oBcw.m_oStream.WriteBYTE(KeptXml::c_nType);
+			m_oBcw.m_oStream.WriteBYTE(c_oSerPropLenType::Variable);
+			m_oBcw.m_oStream.WriteStringW(sKept);
+		}
 	}
 }
 						
@@ -3927,9 +4024,67 @@ void BinaryDocumentTableWriter::WriteAltChunk(OOX::Media& oAltChunkFile, OOX::CS
 	NSDirectory::DeleteDirectory(sResultDocxDir);
 }
 
+// A horizontal line that is shorter than the text has an alignment of its own (o:hralign). The line becomes a shape
+// in the text, so its paragraph gets the alignment, if nothing else stands in it.
+static bool getAlignOfHorizontalLine(const OOX::Logic::CParagraph& par, SimpleTypes::EJc& eJc)
+{
+	const OOX::Logic::CPicture* pPicture = nullptr;
+	for (const OOX::WritingElement* pItem : par.m_arrItems)
+	{
+		if (!pItem || OOX::et_w_pPr == pItem->getType() || OOX::et_w_proofErr == pItem->getType() ||
+			OOX::et_w_bookmarkStart == pItem->getType() || OOX::et_w_bookmarkEnd == pItem->getType()) continue;
+		if (OOX::et_w_r != pItem->getType()) return false;
+
+		for (const OOX::WritingElement* pContent : static_cast<const OOX::Logic::CRun*>(pItem)->m_arrItems)
+		{
+			if (!pContent || OOX::et_w_rPr == pContent->getType() || OOX::et_w_lastRenderedPageBreak == pContent->getType()) continue;
+			if (OOX::et_w_pict != pContent->getType() || pPicture) return false;
+			pPicture = static_cast<const OOX::Logic::CPicture*>(pContent);
+		}
+	}
+	if (!pPicture || !pPicture->m_sXml.IsInit()) return false;
+
+	const std::wstring& sXml = *pPicture->m_sXml;
+	auto attribute = [&sXml](const std::wstring& sName)
+	{
+		const size_t nStart = sXml.find(L" " + sName + L"=\"");
+		if (std::wstring::npos == nStart) return std::wstring();
+		const size_t nValue = nStart + sName.length() + 3;
+		return sXml.substr(nValue, sXml.find(L'"', nValue) - nValue);
+	};
+	const std::wstring sLine = attribute(L"o:hr"), sPart = attribute(L"o:hrpct"), sAlign = attribute(L"o:hralign");
+
+	if (sLine != L"t" && sLine != L"true" && sLine != L"1") return false;
+
+	const std::wstring sStyle = attribute(L"style");
+	const bool bNoWidth = sStyle.find(L"width:0") == 0 && (sStyle.length() == 7 || sStyle[7] != L'.');
+	if (sPart.empty() ? bNoWidth : XmlUtils::GetInteger(sPart) >= 1000) return false; // as wide as the text
+
+	if (sAlign == L"center")		eJc = SimpleTypes::jcCenter;
+	else if (sAlign == L"right")	eJc = SimpleTypes::jcRight;
+	else if (sAlign == L"left")		eJc = SimpleTypes::jcLeft;
+	else return false;
+	return true;
+}
+
 void BinaryDocumentTableWriter::WriteParapraph(OOX::Logic::CParagraph& par, OOX::Logic::CParagraphProperty* pPr)
 {
 	int nCurPos = 0;
+
+	OOX::Logic::CParagraphProperty oLinePr;
+	SimpleTypes::EJc eLineJc = SimpleTypes::jcLeft;
+	if (getAlignOfHorizontalLine(par, eLineJc))
+	{
+		if (nullptr == pPr) pPr = &oLinePr;
+
+		// left and right change places in a paragraph that runs from right to left
+		if (pPr->m_oBidi.IsInit() && pPr->m_oBidi->m_oVal.ToBool() && SimpleTypes::jcCenter != eLineJc)
+			eLineJc = SimpleTypes::jcLeft == eLineJc ? SimpleTypes::jcRight : SimpleTypes::jcLeft;
+
+		pPr->m_oJc.Init();
+		pPr->m_oJc->m_oVal.Init();
+		pPr->m_oJc->m_oVal->SetValue(eLineJc);
+	}
 //pPr
 	if (nullptr != pPr)
 	{
@@ -3989,6 +4144,9 @@ void BinaryDocumentTableWriter::WriteParagraphContent(const std::vector<OOX::Wri
 				OOX::Logic::CHyperlink* pHyperlink = static_cast<OOX::Logic::CHyperlink*>(item);
 				WriteHyperlink(pHyperlink);
 			}break;
+			case OOX::et_w_subDoc:
+				WriteSubDocument(*static_cast<OOX::Logic::CSubDoc*>(item));
+				break;
 			case OOX::et_w_pPr:
 				break;
 			case OOX::et_w_br:
@@ -4018,12 +4176,12 @@ void BinaryDocumentTableWriter::WriteParagraphContent(const std::vector<OOX::Wri
 			case OOX::et_w_dir:
 			{
 				OOX::Logic::CDir* pDir = static_cast<OOX::Logic::CDir*>(item);
-				WriteParagraphContent(pDir->m_arrItems);				
+				WriteDirection(pDir->m_arrItems, pDir->m_oVal.IsInit() && SimpleTypes::dirRtl == pDir->m_oVal->GetValue() ? L'\x202B' : L'\x202A', bHyperlink);
 			}break;
 		case OOX::et_w_bdo:
 			{
 				OOX::Logic::CBdo* pBdo = static_cast<OOX::Logic::CBdo*>(item);
-				WriteParagraphContent(pBdo->m_arrItems);
+				WriteDirection(pBdo->m_arrItems, SimpleTypes::directionRTL == pBdo->m_oVal.GetValue() ? L'\x202E' : L'\x202D', bHyperlink);
 				break;
 			}
 		case OOX::et_w_del:
@@ -4357,6 +4515,42 @@ void BinaryDocumentTableWriter::WriteFldChar(OOX::Logic::CFldChar* pFldChar)
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 }
+// Old programs write a day, a month or a year as an element of its own. A field shows the same
+bool BinaryDocumentTableWriter::WriteDateBlock(OOX::EElementType type)
+{
+	const wchar_t* picture = nullptr;
+	const wchar_t* format  = nullptr;
+	switch (type)
+	{
+		case OOX::et_w_dayShort:	picture = L"dd";	format = L"%d"; break;
+		case OOX::et_w_dayLong:		picture = L"dddd";	format = L"%A"; break;
+		case OOX::et_w_monthShort:	picture = L"MM";	format = L"%m"; break;
+		case OOX::et_w_monthLong:	picture = L"MMMM";	format = L"%B"; break;
+		case OOX::et_w_yearShort:	picture = L"yy";	format = L"%y"; break;
+		case OOX::et_w_yearLong:	picture = L"yyyy";	format = L"%Y"; break;
+		default: return false;
+	}
+	const auto writeChar = [this](SimpleTypes::EFldCharType charType)
+	{
+		OOX::Logic::CFldChar fldChar;
+		fldChar.m_oFldCharType.Init();
+		fldChar.m_oFldCharType->SetValue(charType);
+		const int nCurPos = m_oBcw.WriteItemStart(c_oSerRunType::fldChar);
+		WriteFldChar(&fldChar);
+		m_oBcw.WriteItemEnd(nCurPos);
+	};
+	wchar_t text[64] = {};
+	const time_t now = time(nullptr);
+	if (const tm* local = localtime(&now))
+		wcsftime(text, 64, format, local);
+
+	writeChar(SimpleTypes::fldchartypeBegin);
+	WriteText(std::wstring(L" DATE \\@ \"") + picture + L"\" ", c_oSerRunType::instrText);
+	writeChar(SimpleTypes::fldchartypeSeparate);
+	WriteText(text, c_oSerRunType::run);
+	writeChar(SimpleTypes::fldchartypeEnd);
+	return true;
+}
 void BinaryDocumentTableWriter::WriteFldSimple(OOX::Logic::CFldSimple* pFldSimple)
 {
 	int nCurPos = 0;
@@ -4659,6 +4853,39 @@ void BinaryDocumentTableWriter::WriteHyperlink(OOX::Logic::CHyperlink* pHyperlin
 		WriteHyperlinkContent(sLink, pHyperlink);
 	m_oBcw.WriteItemWithLengthEnd(nCurPos);
 }
+// A link to the file, as Word shows it too when the subdocuments are collapsed
+void BinaryDocumentTableWriter::WriteSubDocument(const OOX::Logic::CSubDoc& oSubDoc)
+{
+	if (!oSubDoc.m_sId.IsInit() || !m_oParamsDocumentWriter.m_pRels)
+		return;
+
+	smart_ptr<OOX::File> pFile = m_oParamsDocumentWriter.m_pRels->Find(OOX::RId(*oSubDoc.m_sId));
+	smart_ptr<OOX::HyperLink> pLink = pFile.smart_dynamic_cast<OOX::HyperLink>();
+	if (!pLink.IsInit())
+		return;
+
+	const std::wstring sPath = pLink->Uri().GetPath();
+	XmlUtils::CXmlNode oNode;
+	if (!oNode.FromXmlString(L"<w:r xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:rPr><w:color w:val=\"0563C1\"/>\
+<w:u w:val=\"single\"/></w:rPr><w:t>" + XmlUtils::EncodeXmlString(sPath) + L"</w:t></w:r>"))
+		return;
+	OOX::Logic::CRun oRun;
+	oRun.fromXML(oNode);
+
+	const int nPos = m_oBcw.WriteItemStart(c_oSerParType::Hyperlink);
+		int nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::SubDocument);
+			m_oBcw.m_oStream.WriteBOOL(true);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::Link);
+			m_oBcw.m_oStream.WriteStringW3(sPath);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+
+		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::Content);
+			WriteParagraphContent({&oRun}, true);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	m_oBcw.WriteItemWithLengthEnd(nPos);
+}
 void BinaryDocumentTableWriter::WriteHyperlinkContent(std::wstring& sLink, OOX::Logic::CHyperlink* pHyperlink)
 {
 	int nCurPos = 0;
@@ -4683,13 +4910,10 @@ void BinaryDocumentTableWriter::WriteHyperlinkContent(std::wstring& sLink, OOX::
 			m_oBcw.m_oStream.WriteStringW3(*pHyperlink->m_sTooltip);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
-//History
-	if (pHyperlink->m_oHistory.IsInit())
-	{
-		nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::History);
-			m_oBcw.m_oStream.WriteBOOL(pHyperlink->m_oHistory->ToBool());
-		m_oBcw.WriteItemWithLengthEnd(nCurPos);
-	}
+//History, also when it is off: the editor turns it on for the links that it makes
+	nCurPos = m_oBcw.WriteItemStart(c_oSer_HyperlinkType::History);
+		m_oBcw.m_oStream.WriteBOOL(pHyperlink->m_oHistory.IsInit() && pHyperlink->m_oHistory->ToBool());
+	m_oBcw.WriteItemWithLengthEnd(nCurPos);
 //DocLocation
 	if (pHyperlink->m_sDocLocation.IsInit())
 	{
@@ -4743,6 +4967,18 @@ void BinaryDocumentTableWriter::WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink
 			m_oBcw.WriteItemWithLengthEnd(nCurPos);
 			nIndexStart = it; nIndexStart++;
 		}
+		else if (OOX::et_w_ruby == item->getType())
+		{
+			if (bWasText)
+			{
+				bWasText = false;
+				nCurPos = m_oBcw.WriteItemStart(nRecordType);
+					WritePreparedRun(pRun, bHyperlink, nIndexStart, it);
+				m_oBcw.WriteItemWithLengthEnd(nCurPos);
+			}
+			WriteRuby(*static_cast<OOX::Logic::CRuby*>(item), *pRun, bHyperlink);
+			nIndexStart = it; nIndexStart++;
+		}
 		else if (OOX::et_w_rPr != item->getType())
 			bWasText = true;
 	}
@@ -4752,6 +4988,49 @@ void BinaryDocumentTableWriter::WriteRun(OOX::Logic::CRun* pRun, bool bHyperlink
 			WritePreparedRun( pRun, bHyperlink, nIndexStart, nIndexEnd);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
+}
+// Word sees no difference between these elements and the direction characters of Unicode
+void BinaryDocumentTableWriter::WriteDirection(const std::vector<OOX::WritingElement*>& arrItems, wchar_t cStart, bool bHyperlink)
+{
+	auto WriteCharacter = [this, bHyperlink] (wchar_t cValue)
+	{
+		OOX::Logic::CText* pText = new OOX::Logic::CText();
+		pText->m_sText = std::wstring(1, cValue);
+		OOX::Logic::CRun oRun;
+		oRun.m_arrItems.push_back(pText);
+		WriteRun(&oRun, bHyperlink, false);
+	};
+	WriteCharacter(cStart);
+	WriteParagraphContent(arrItems, bHyperlink);
+	if (!HasDirectionEnd(arrItems))
+		WriteCharacter(c_cDirectionEnd);
+}
+void BinaryDocumentTableWriter::WriteRuby(const OOX::Logic::CRuby& oRuby, const OOX::Logic::CRun& oRun, bool bHyperlink)
+{
+	if (!oRuby.IsText())
+	{
+		std::vector<OOX::WritingElement*> arrItems;
+		for (const auto& pItem : oRuby.m_arrBase)
+			arrItems.push_back(pItem.get());
+		WriteParagraphContent(arrItems, bHyperlink);
+		return;
+	}
+
+	// The text is a run like any other, what is above it is kept in its properties
+	const OOX::Logic::CRunProperty* pBaseProperty = static_cast<OOX::Logic::CRun*>(oRuby.m_arrBase.front().get())->m_oRunProperty;
+	const OOX::Logic::CRunProperty oEmpty;
+	OOX::Logic::CRunProperty* pProperty = new OOX::Logic::CRunProperty(OOX::Logic::CRunProperty::Merge(
+		oRun.m_oRunProperty ? *oRun.m_oRunProperty : oEmpty, pBaseProperty ? *pBaseProperty : oEmpty));
+	pProperty->m_oRuby = oRuby;
+
+	OOX::Logic::CText* pText = new OOX::Logic::CText();
+	pText->m_sText = oRuby.m_sText;
+
+	OOX::Logic::CRun oTextRun;
+	oTextRun.m_oRunProperty = pProperty;
+	oTextRun.m_arrItems.push_back(pProperty);
+	oTextRun.m_arrItems.push_back(pText);
+	WriteRun(&oTextRun, bHyperlink, false);
 }
 void BinaryDocumentTableWriter::WriteMathArgNodes(const std::vector<OOX::WritingElement*>& arrItems)
 {
@@ -5222,6 +5501,15 @@ void BinaryDocumentTableWriter::WriteMathRunContent(OOX::Logic::CMRun* pMRun)
 				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::noBreakHyphen);
 				m_oBcw.m_oStream.WriteLONG(c_oSerPropLenType::Null);
 			}break;
+			case OOX::et_w_dayShort:
+			case OOX::et_w_dayLong:
+			case OOX::et_w_monthShort:
+			case OOX::et_w_monthLong:
+			case OOX::et_w_yearShort:
+			case OOX::et_w_yearLong:
+			{
+				WriteDateBlock(item->getType());
+			}break;
 			case OOX::et_w_pgNum:
 			{
 				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::pagenum);
@@ -5239,8 +5527,7 @@ void BinaryDocumentTableWriter::WriteMathRunContent(OOX::Logic::CMRun* pMRun)
 			case OOX::et_w_sym:
 			{
 				OOX::Logic::CSym* oSym = static_cast<OOX::Logic::CSym*>(item);
-				wchar_t ch = 0x0FFF & oSym->m_oChar->GetValue();
-				std::wstring sText(&ch, 1);
+				const std::wstring sText = GetSymbolText(*oSym);
 				WriteText(sText, c_oSerRunType::run);  // TODO determine what to write c_oSerRunType::run or c_oSerRunType::delText - 66333
 				
 			}break;
@@ -5993,10 +6280,10 @@ void BinaryDocumentTableWriter::WriteMathMcPr(const OOX::Logic::CMcPr &pMcPr)
 {
 	int nCurPos = m_oBcw.WriteItemStart(c_oSer_OMathContentType::McPr);
 
-	if ( pMcPr.m_oMcJc.IsInit() )
-		WriteMathMcJc(pMcPr.m_oMcJc.get());
 	if ( pMcPr.m_oCount.IsInit() )
 		WriteMathCount(pMcPr.m_oCount.get());
+	if ( pMcPr.m_oMcJc.IsInit() )
+		WriteMathMcJc(pMcPr.m_oMcJc.get());
 
 	m_oBcw.WriteItemEnd(nCurPos);
 }
@@ -6571,6 +6858,7 @@ void BinaryDocumentTableWriter::WritePreparedRun(OOX::Logic::CRun *pRun, bool bH
 
 	int							nCurPos		= 0;
 	OOX::Logic::CRunProperty*	oCur_rPr	= pRun->m_oRunProperty;
+	std::unique_ptr<OOX::Logic::CRunProperty> pSymbolProperty;
 
 //If the first element is a symbol, need to set the font in its settings
 	if (start != pRun->m_arrItems.end() && OOX::et_w_sym == (*start)->getType())
@@ -6579,8 +6867,9 @@ void BinaryDocumentTableWriter::WritePreparedRun(OOX::Logic::CRun *pRun, bool bH
 		if (oSym->m_oFont.IsInit())
 		{
 			const std::wstring& sFont = oSym->m_oFont.get();
-			if (nullptr == oCur_rPr)
-				oCur_rPr = new OOX::Logic::CRunProperty();
+			// A copy: the text around the symbol has the font of the run
+			pSymbolProperty.reset(oCur_rPr ? new OOX::Logic::CRunProperty(*oCur_rPr) : new OOX::Logic::CRunProperty());
+			oCur_rPr = pSymbolProperty.get();
 
 			oCur_rPr->m_oRFonts.Init();
 			oCur_rPr->m_oRFonts->m_sAscii.Init();
@@ -6613,6 +6902,12 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 		OOX::WritingElement* item = *it;
 		switch (item->getType())
 		{
+		case OOX::et_w_annotationRef:
+			{
+				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::annotationRef);
+				m_oBcw.m_oStream.WriteLONG(c_oSerPropLenType::Null);
+			}
+			break;
 		case OOX::et_w_br:
 			{
 				OOX::Logic::CBr* pBr = static_cast<OOX::Logic::CBr*>(item);
@@ -6681,6 +6976,14 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 				break;
 			}
 			break;
+		case OOX::et_w_dayShort:
+		case OOX::et_w_dayLong:
+		case OOX::et_w_monthShort:
+		case OOX::et_w_monthLong:
+		case OOX::et_w_yearShort:
+		case OOX::et_w_yearLong:
+			WriteDateBlock(item->getType());
+			break;
 		case OOX::et_w_pgNum:
 			{
 				m_oBcw.m_oStream.WriteBYTE(c_oSerRunType::pagenum);
@@ -6704,8 +7007,7 @@ void BinaryDocumentTableWriter::WriteRunContent(std::vector<OOX::WritingElement*
 		case OOX::et_w_sym:
 			{
 				OOX::Logic::CSym* oSym = static_cast<OOX::Logic::CSym*>(item);
-				wchar_t ch = 0x0FFF & oSym->m_oChar->GetValue();
-				std::wstring sText(&ch, 1);
+				const std::wstring sText = GetSymbolText(*oSym);
 				WriteText(sText, c_oSerRunType::run);  // TODO determine what to write c_oSerRunType::run or c_oSerRunType::delText - 66333
 				break;
 			}
@@ -6871,7 +7173,9 @@ bool BinaryDocumentTableWriter::WriteDrawingPptx(OOX::WritingElement* item)
 				if (!pAlternateContent->m_arrFallbackItems.empty())
 				{
 					we = pAlternateContent->m_arrFallbackItems[0];
+					m_oBcw.m_oStream.m_sKeptObject = pAlternateContent->m_sKeptChoice;
 					res = WriteDrawingPptx(we);
+					m_oBcw.m_oStream.m_sKeptObject.clear();
 				}
 			}
 		}
@@ -7347,6 +7651,18 @@ void BinaryDocumentTableWriter::WriteDocPr(const PPTX::Logic::CNvPr& oDocPr)
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSerDocPr::HlinkHover);
 		m_oBcw.m_oStream.WriteRecord2(0, oDocPr.hlinkHover);
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
+	if (oDocPr.creationId.IsInit())
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerDocPr::CreationId);
+		m_oBcw.m_oStream.WriteString(oDocPr.creationId.get());
+		m_oBcw.WriteItemWithLengthEnd(nCurPos);
+	}
+	for (const std::wstring& sXml : oDocPr.keptExt)
+	{
+		nCurPos = m_oBcw.WriteItemStart(c_oSerDocPr::KeptExt);
+		m_oBcw.m_oStream.WriteString(sXml);
 		m_oBcw.WriteItemWithLengthEnd(nCurPos);
 	}
 }
@@ -8846,6 +9162,114 @@ void BinaryCommentsTableWriter::WriteCommentsContent(OOX::CComments& oComments, 
 	for(size_t i = 0, length = aCommentsToWrite.size(); i < length; ++i)
 		delete aCommentsToWrite[i];
 };
+namespace
+{
+	// The editor shows only the text of a comment. As long as nobody changes the text, it writes the content back as it
+	// got it. That works for content that refers to nothing the editor may renumber or remove. Lists get new numbers on
+	// saving, so the editor also gets the positions of their ids.
+	bool CanKeepRun(const OOX::Logic::CRun& run)
+	{
+		return std::all_of(run.m_arrItems.begin(), run.m_arrItems.end(), [](const OOX::WritingElement* item)
+		{
+			if (nullptr == item)
+				return true;
+
+			switch (item->getType())
+			{
+			case OOX::et_w_rPr:
+			case OOX::et_w_t:
+			case OOX::et_w_tab:
+			case OOX::et_w_br:
+			case OOX::et_w_cr:
+			case OOX::et_w_sym:
+			case OOX::et_w_softHyphen:
+			case OOX::et_w_nonBreakHyphen:
+			case OOX::et_w_annotationRef:
+			case OOX::et_w_lastRenderedPageBreak:
+			case OOX::et_w_ptab:
+			case OOX::et_w_delText:
+			case OOX::et_w_instrText:
+			case OOX::et_w_delInstrText:
+			case OOX::et_w_fldChar:
+			case OOX::et_w_drawing:
+			case OOX::et_w_pict:
+			case OOX::et_w_object:
+				return true;
+			default:
+				return false;
+			}
+		});
+	}
+	bool CanKeepItem(const OOX::WritingElement* item);
+
+	template<class T> bool CanKeepItems(const OOX::WritingElement* item)
+	{
+		const std::vector<OOX::WritingElement*>& items = static_cast<const T*>(item)->m_arrItems;
+		return std::all_of(items.begin(), items.end(), CanKeepItem);
+	}
+	// In a paragraph or a table
+	bool CanKeepItem(const OOX::WritingElement* item)
+	{
+		if (nullptr == item)
+			return true;
+
+		switch (item->getType())
+		{
+		case OOX::et_w_pPr:
+		case OOX::et_w_proofErr:
+		case OOX::et_w_tblPr:
+		case OOX::et_w_tblGrid:
+		case OOX::et_w_tblPrEx:
+		case OOX::et_w_trPr:
+		case OOX::et_w_tcPr:
+		case OOX::et_m_oMath:
+		case OOX::et_m_oMathPara:
+		case OOX::et_w_bookmarkStart: // Word adds _GoBack where someone typed last
+		case OOX::et_w_bookmarkEnd:
+			return true;
+		case OOX::et_w_sdt:
+		{
+			const OOX::Logic::CSdt& sdt = *static_cast<const OOX::Logic::CSdt*>(item);
+			return !sdt.m_oSdtContent.IsInit() || std::all_of(sdt.m_oSdtContent->m_arrItems.begin(), sdt.m_oSdtContent->m_arrItems.end(), CanKeepItem);
+		}
+		case OOX::et_w_r:
+			return CanKeepRun(*static_cast<const OOX::Logic::CRun*>(item));
+		case OOX::et_w_p:			return CanKeepItems<OOX::Logic::CParagraph>(item);
+		case OOX::et_w_hyperlink:	return CanKeepItems<OOX::Logic::CHyperlink>(item);
+		case OOX::et_w_fldSimple:	return CanKeepItems<OOX::Logic::CFldSimple>(item);
+		case OOX::et_w_ins:			return CanKeepItems<OOX::Logic::CIns>(item);
+		case OOX::et_w_del:			return CanKeepItems<OOX::Logic::CDel>(item);
+		case OOX::et_w_smartTag:	return CanKeepItems<OOX::Logic::CSmartTag>(item);
+		case OOX::et_w_dir:			return CanKeepItems<OOX::Logic::CDir>(item);
+		case OOX::et_w_bdo:			return CanKeepItems<OOX::Logic::CBdo>(item);
+		case OOX::et_w_tbl:			return CanKeepItems<OOX::Logic::CTbl>(item);
+		case OOX::et_w_tr:			return CanKeepItems<OOX::Logic::CTr>(item);
+		case OOX::et_w_tc:			return CanKeepItems<OOX::Logic::CTc>(item);
+		default:
+			return false;
+		}
+	}
+	bool CanKeepContent(const std::vector<OOX::WritingElement*>& items)
+	{
+		return !items.empty() && std::all_of(items.begin(), items.end(), [](const OOX::WritingElement* item)
+		{
+			if (nullptr == item)
+				return false;
+
+			switch (item->getType())
+			{
+			case OOX::et_w_p:
+			case OOX::et_w_tbl:
+			case OOX::et_w_sdt:
+			case OOX::et_w_bookmarkStart:
+			case OOX::et_w_bookmarkEnd:
+				return CanKeepItem(item);
+			default:
+				return false;
+			}
+		});
+	}
+}
 void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, BinaryDocumentTableWriter & oBinaryDocumentTableWriter)
 {
 	int nCurPos = 0;
@@ -8923,8 +9347,27 @@ void BinaryCommentsTableWriter::WriteComment(CCommentWriteTemp& oComment, Binary
 		m_oBcw.WriteItemEnd(nCurPos);
 //----------------------------
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::CommentContent);
+		const _UINT32 nContentPos = m_oBcw.m_oStream.GetPosition();
+		std::vector<_UINT32> arNumIdPositions;
+		m_oParamsWriter.m_pNumIdPositions = &arNumIdPositions;
 		oBinaryDocumentTableWriter.WriteDocumentContent(pComment->m_arrItems);
+		m_oParamsWriter.m_pNumIdPositions = nullptr;
 		m_oBcw.WriteItemEnd(nCurPos);
+
+		if (CanKeepContent(pComment->m_arrItems))
+		{
+			nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::KeepContent);
+			m_oBcw.m_oStream.WriteBOOL(true);
+			m_oBcw.WriteItemEnd(nCurPos);
+
+			if (!arNumIdPositions.empty())
+			{
+				nCurPos = m_oBcw.WriteItemStart(c_oSer_CommentsType::NumIdPositions);
+				for (const _UINT32 nPosition : arNumIdPositions)
+					m_oBcw.m_oStream.WriteULONG(nPosition - nContentPos);
+				m_oBcw.WriteItemEnd(nCurPos);
+			}
+		}
 //----------------------------
 		if (oComment.aReplies.size() > 0)
 		{
@@ -9148,6 +9591,12 @@ void BinarySettingsTableWriter::WriteSettingsContent(OOX::CSettings& oSettings, 
 	{
 		nCurPos = m_oBcw.WriteItemStart(c_oSer_SettingsType::DisplayVerticalDrawingGridEvery);
 		m_oBcw.m_oStream.WriteLONG(*oSettings.m_oDisplayVerticalDrawingGridEvery->m_oVal);
+		m_oBcw.WriteItemEnd(nCurPos);
+	}
+	if (!oSettings.m_sFilePath.empty())
+	{
+		nCurPos = m_oBcw.WriteItemStart(KeptXml::c_nType);
+		m_oBcw.m_oStream.WriteStringW3(KeptSettings::Collect(oSettings.m_sFilePath, m_oBcw.m_oStream.m_pCommon->m_pMediaManager->m_strDstMedia));
 		m_oBcw.WriteItemEnd(nCurPos);
 	}
 };
@@ -9944,7 +10393,14 @@ void BinaryFileWriter::intoBindoc(const std::wstring& sSrcPath)
 		return;
 	}
 
-	m_oParamsWriter.m_pOfficeDrawingConverter->m_nDrawingMaxZIndex = pDocument->m_nDrawingMaxZIndex;
+	m_oParamsWriter.m_pOfficeDrawingConverter->m_pNextTextBoxes = &pDocument->m_mapNextTextBoxes;
+	if (pDocument->m_oSectPr.IsInit() && pDocument->m_oSectPr->m_oPgSz.IsInit() && pDocument->m_oSectPr->m_oPgSz->m_oW.IsInit() &&
+		pDocument->m_oSectPr->m_oPgMar.IsInit() && pDocument->m_oSectPr->m_oPgMar->m_oLeft.IsInit() && pDocument->m_oSectPr->m_oPgMar->m_oRight.IsInit())
+	{
+		const double dWidth = pDocument->m_oSectPr->m_oPgSz->m_oW->ToPoints() - pDocument->m_oSectPr->m_oPgMar->m_oLeft->ToPoints() - pDocument->m_oSectPr->m_oPgMar->m_oRight->ToPoints();
+		if (dWidth > 0)
+			m_oParamsWriter.m_pOfficeDrawingConverter->m_nTextWidth = static_cast<int>(dWidth * 12700);
+	}
 
 	this->WriteMainTableStart();
 

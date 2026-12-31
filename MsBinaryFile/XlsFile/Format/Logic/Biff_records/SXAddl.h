@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "BiffRecord.h"
@@ -1378,9 +1383,9 @@ public:
 	
 	virtual void load(CFRecord& record);
 
-	BYTE vts;
-	BYTE grbitSign;
-	_UINT32 vtValue;
+	BYTE vts = 0;
+	BYTE grbitSign = 0;
+	Xnum number;
 };
 
 class XlsFilter_Criteria : public BiffStructure
@@ -1399,7 +1404,7 @@ public:
 	SXEZDoper ezdoper1;
 	SXEZDoper ezdoper2;
 
-	_UINT32 djoin1; //DJoin enum
+	_UINT32 djoin1 = 0; //DJoin enum
 };
 
 class SXAddl_SXCView_SXDSXPIIvmb : public BiffStructure

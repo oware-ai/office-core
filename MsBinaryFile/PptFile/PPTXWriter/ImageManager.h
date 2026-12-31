@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include <string>
@@ -57,6 +62,12 @@ private:
     std::wstring							m_strTempMedia;
     std::wstring							m_strDstEmbeddings;
 
+    std::wstring                            m_strDstDiagrams;
+    std::wstring                            m_strDiagramTypes;
+    int                                     m_nDiagrams = 0;
+    int                                     m_nModernPictures = 0;
+    size_t                                  m_nSlides = 0;
+
 public:
     CMediaManager();
     ~CMediaManager();
@@ -66,6 +77,15 @@ public:
     void SetDstEmbeddings(const std::wstring& strDst);
     void SetDstMedia(const std::wstring& strDst);
     void SetTempMedia(const std::wstring& strSrc);
+    void SetDstDiagrams(const std::wstring& strDst);
+    const std::wstring& GetTempMedia() const { return m_strTempMedia; }
+    const std::wstring& GetDiagramTypes() const { return m_strDiagramTypes; } // for [Content_Types].xml
+    int GetNextDiagram() { return ++m_nDiagrams; }
+    int GetNextModernPicture() { return ++m_nModernPictures; }
+    void SetSlides(size_t nSlides) { m_nSlides = nSlides; }
+    size_t GetSlides() const { return m_nSlides; }
+    // strRelations: the content of the relations of the part
+    void AddDiagramPart(const std::wstring& strName, const std::wstring& strContentType, const std::string& sXml, const std::wstring& strRelations);
 
     std::wstring GenerateVideo(const std::wstring& strInput, const std::wstring& strExt = L"");
     std::wstring GenerateAudio(const std::wstring& strInput, const std::wstring& strExt = L"");
@@ -105,6 +125,7 @@ public:
     void SaveRels(const std::wstring& strFile);
     std::wstring WriteHyperlink(const std::wstring& strHyperlink, bool isExternal = false);
     void StartLayout(int nIndexTheme);
+    void StartTheme();
 
     std::wstring WriteHyperlinkMedia(const std::wstring& strMedia, bool bExternal = true, bool newRIdAlways = false, std::wstring strRelsType = L"http://schemas.microsoft.com/office/2007/relationships/media");
     std::wstring WriteHyperlinkImage(const std::wstring& strImage, bool bExternal = true);
@@ -113,10 +134,12 @@ public:
     std::wstring WriteHyperlinkOleObject(const std::wstring& strImage, bool bExternal = true);
     std::wstring WriteMedia(const std::wstring& strMediaPath);
     std::wstring WriteImage(const std::wstring& strImagePath);
+    void WriteComments(int nIndexSlide);
     std::wstring WriteSlideRef(const std::wstring& strLocation);
     std::wstring WriteAudio(const std::wstring& strAudioPath, bool& bExternal);
     std::wstring WriteVideo(const std::wstring& strVideoPath, bool& bExternal);
     std::wstring WriteOleObject(const std::wstring& strOleObjectPath);
 
     int getRId()const { return m_lNextRelsID; }
+    CMediaManager* GetManager() const { return m_pManager; }
 };

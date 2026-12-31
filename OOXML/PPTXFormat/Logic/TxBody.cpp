@@ -172,9 +172,12 @@ namespace PPTX
 			for (auto p : Paragrs)
 			{
 				sResult += L"<div";
-				if (p.pPr.IsInit())
+				if (p.pPr.IsInit() && p.pPr->algn.IsInit())
 				{
-					//TODO
+					const std::wstring& sAlign = p.pPr->algn->get();
+					const std::wstring sCss = L"ctr" == sAlign ? L"center" : L"r" == sAlign ? L"right" : L"just" == sAlign ? L"justify" : L"l" == sAlign ? L"left" : L"";
+					if (!sCss.empty())
+						sResult += L" style=\"text-align:" + sCss + L"\"";
 				}
 				sResult += L">";
 
@@ -188,7 +191,7 @@ namespace PPTX
 							sResult += L"<font";
 							if (run->rPr->latin.is_init())
 							{
-								sResult += L" face=\"" + run->rPr->latin->typeface + L"\"";
+								sResult += L" face=\"" + XmlUtils::EncodeXmlString(run->rPr->latin->typeface) + L"\"";
 							}							
 							if (run->rPr->sz.is_init())
 							{
@@ -209,27 +212,22 @@ namespace PPTX
 								sResult += L" color=\"#" + color.ToStringNoAlpha() + L"\"";
 							}
 							sResult += L">";
-							if (run->rPr->b.is_init())
-							{
-								sResult += L"<b>";
-							}
-							if (run->rPr->i.is_init())
-							{
-								sResult += L"<i>";
-							}
-							sResult += run->GetText();
-							if (run->rPr->i.is_init())
-							{
-								sResult += L"</i>";
-							}
-							if (run->rPr->b.is_init())
-							{
-								sResult += L"</b>";
-							}
+							const bool bUnderline = run->rPr->u.IsInit() && L"none" != run->rPr->u->get();
+							const bool bStrike = run->rPr->strike.IsInit() && L"noStrike" != run->rPr->strike->get();
+							std::wstring sText = XmlUtils::EncodeXmlString(run->GetText());
+							if (bStrike)
+								sText = L"<s>" + sText + L"</s>";
+							if (bUnderline)
+								sText = L"<u>" + sText + L"</u>";
+							if (run->rPr->i.get_value_or(false))
+								sText = L"<i>" + sText + L"</i>";
+							if (run->rPr->b.get_value_or(false))
+								sText = L"<b>" + sText + L"</b>";
+							sResult += sText;
 							sResult += L"</font>";
 						}
 						else 
-							sResult += run->GetText();
+							sResult += XmlUtils::EncodeXmlString(run->GetText());
 					}
 				}
 

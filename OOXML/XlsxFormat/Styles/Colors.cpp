@@ -68,6 +68,17 @@ namespace OOX
 		}
 		void CColors::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			const bool bIndexed = m_oIndexedColors.IsInit() && !m_oIndexedColors->m_arrItems.empty();
+			const bool bMru = m_oMruColors.IsInit() && !m_oMruColors->m_arrItems.empty();
+			if (!bIndexed && !bMru)
+				return;
+
+			writer.WriteString(L"<colors>");
+			if (bIndexed)
+				m_oIndexedColors->toXML(writer);
+			if (bMru)
+				m_oMruColors->toXML(writer);
+			writer.WriteString(L"</colors>");
 		}
 		void CColors::fromXML(XmlUtils::CXmlLiteReader& oReader)
 		{

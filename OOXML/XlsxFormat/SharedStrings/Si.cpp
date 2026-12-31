@@ -44,10 +44,41 @@
 
 #include "../../Binary/Presentation/BinaryFileReaderWriter.h"
 #include "../../Common/SimpleTypes_Shared.h"
+#include <algorithm>
+
 namespace OOX
 {
 	namespace Spreadsheet
 	{
+		namespace
+		{
+			// How a text is read. In the binary formats every run has the settings, in the XML they are the last element
+			struct CPhonetics
+			{
+				std::vector<CRPh*>	m_arRuns;
+				CPhonetic*			m_pSettings = nullptr;
+
+				explicit CPhonetics(const std::vector<WritingElement*>& arItems)
+				{
+					for (WritingElement* pItem : arItems)
+					{
+						if (nullptr == pItem)
+							continue;
+						if (OOX::et_x_rPh == pItem->getType())
+							m_arRuns.push_back(static_cast<CRPh*>(pItem));
+						else if (OOX::et_x_PhoneticPr == pItem->getType())
+							m_pSettings = static_cast<CPhonetic*>(pItem);
+					}
+				}
+				XLSB::PhRun GetSettings() const
+				{
+					XLSB::PhRun oRun = {};
+					CPhonetic oDefault;
+					(nullptr != m_pSettings ? m_pSettings : &oDefault)->toBin(&oRun);
+					return oRun;
+				}
+			};
+		}
 		CSi::CSi()
 		{
 		}
@@ -171,28 +202,19 @@ namespace OOX
                         ptr->rgsStrRun.push_back(run);
 					continue;
 				}
-				auto phonPtr = static_cast<CPhonetic*>(m_arrItems[i]);
-				if(phonPtr)
-				{
-					ptr->fExtStr = true;
-					ptr->phoneticStr = L"";
-					XLSB::PhRun phRun;
-					phonPtr->toBin(&phRun);
-					if(i < m_arrItems.size() - 1)
-					{
-						auto ph = static_cast<CRPh*>(m_arrItems[i+1]);
-						if(ph)
-						{
-							auto phoneticStr  = ph->toBin(&phRun);
-							if(!phoneticStr.empty())
-								ptr->phoneticStr = phoneticStr;
-						}
-						i++;
-					}
-
-					ptr->rgsPhRun.push_back(phRun);
-				}
 			}
+
+			const CPhonetics oPhonetics(m_arrItems);
+			std::wstring sPhonetic;
+			for (CRPh* pRPh : oPhonetics.m_arRuns)
+			{
+				XLSB::PhRun phRun = oPhonetics.GetSettings();
+				phRun.ichFirst = (_UINT16)sPhonetic.size();
+				sPhonetic += pRPh->toBin(&phRun);
+				ptr->rgsPhRun.push_back(phRun);
+				ptr->fExtStr = true;
+			}
+			ptr->phoneticStr = sPhonetic;
 
 			return objectPtr;
 		}
@@ -219,45 +241,32 @@ namespace OOX
 					XLS::FormatRun run;
 					run.ich = StringPtr->str_.size();
 					StringPtr->str_ = StringPtr->str_ + crunPtr->toBin(ind);
-					if(ind != 0)
-						run.ifnt.value() = ind+1;
-					if(run.ich != 0 || run.ifnt != 0)
+					// Four fonts are written before those of the file, and there is no number 4
+					run.ifnt.value() = ind + 5;
+					if(run.ich != 0 || ind != 0)
 						StringPtr->rgRun.push_back(run);
 					continue;
 				}
-				auto phonPtr = static_cast<CPhonetic*>(m_arrItems[i]);
-				if(phonPtr)
-				{
-					StringPtr->fExtSt  = true;
-					StringPtr->extRst.rphssub.st = L"";
-					if(phonPtr->m_oFontId.IsInit())
-						StringPtr->extRst.phs.ifnt = phonPtr->m_oFontId->GetValue();
-					if(phonPtr->m_oAlignment.IsInit())
-						StringPtr->extRst.phs.data.alcH = phonPtr->m_oAlignment->GetValue();
-					if(phonPtr->m_oType.IsInit())
-						StringPtr->extRst.phs.data.phType = phonPtr->m_oType->GetValue();
-
-					if(i < m_arrItems.size() - 1)
-					{
-						auto ph = static_cast<CRPh*>(m_arrItems[i+1]);
-						if(ph)
-						{
-							XLS::PhRuns runs;
-							if(ph->m_oEb.IsInit())
-								runs.ichMom = ph->m_oEb->GetValue();
-							if(ph->m_oSb.IsInit())
-								runs.ichFirst = ph->m_oSb->GetValue();
-							if(!ph->m_arrItems.empty())
-							{
-								StringPtr->extRst.rphssub.st.value() +=  ph->m_arrItems.back()->ToString();
-								runs.ichMom = ph->m_arrItems.back()->ToString().size();
-							}
-							StringPtr->extRst.rgphruns.push_back(runs);
-						}
-						i++;
-					}
-				}
 			}
+
+			const CPhonetics oPhonetics(m_arrItems);
+			std::wstring sPhonetic;
+			for (CRPh* pRPh : oPhonetics.m_arRuns)
+			{
+				XLSB::PhRun phRun = oPhonetics.GetSettings();
+				StringPtr->extRst.phs.ifnt = phRun.ifnt + 5;
+				StringPtr->extRst.phs.data.phType = phRun.phType;
+				StringPtr->extRst.phs.data.alcH = phRun.alcH;
+
+				XLS::PhRuns run;
+				run.ichFirst = (short)sPhonetic.size();
+				sPhonetic += pRPh->toBin(&phRun);
+				run.ichMom = phRun.ichMom;
+				run.cchMom = phRun.cchMom;
+				StringPtr->extRst.rgphruns.push_back(run);
+				StringPtr->fExtSt = true;
+			}
+			StringPtr->extRst.rphssub.st = sPhonetic;
 			auto StructPtr = XLS::BiffStructurePtr(StringPtr);
 			return StructPtr;
 		}
@@ -306,16 +315,23 @@ namespace OOX
 					}
 				}
 
-				for(auto &phRun : ptr->rgsPhRun)
+				if (!ptr->fExtStr || ptr->rgsPhRun.empty())
+					return;
+
+				const std::wstring sPhonetic = ptr->phoneticStr.value();
+				for (size_t i = 0; i < ptr->rgsPhRun.size(); ++i)
 				{
-					phoneticPr = new CPhonetic();
-					phoneticPr->fromBin(phRun);
-					m_arrItems.push_back(phoneticPr);
+					XLSB::PhRun& phRun = ptr->rgsPhRun[i];
+					const size_t nEnd = i + 1 < ptr->rgsPhRun.size() ? (std::min)((size_t)ptr->rgsPhRun[i + 1].ichFirst, sPhonetic.size()) : sPhonetic.size();
+					std::wstring sRun = phRun.ichFirst < nEnd ? sPhonetic.substr(phRun.ichFirst, nEnd - phRun.ichFirst) : L"";
 
 					rPh = new CRPh();
-					rPh->fromBin(phRun, ptr->phoneticStr.value());
+					rPh->fromBin(phRun, sRun);
 					m_arrItems.push_back(rPh);
 				}
+				phoneticPr = new CPhonetic();
+				phoneticPr->fromBin(ptr->rgsPhRun.front());
+				m_arrItems.push_back(phoneticPr);
 			}
 		}
 		EElementType CSi::getType () const

@@ -40,6 +40,7 @@
 
 #include "office_text.h"
 #include "office_meta.h"
+#include "text_elements.h"
 
 #include <sstream>
 #include <vector>
@@ -334,7 +335,11 @@ void office_text::docx_convert(oox::docx_conversion_context & Context)
 		sequences_->docx_convert(Context);
 	
 	if (tracked_changes_)
+	{
+		if (text::tracked_changes* changes = dynamic_cast<text::tracked_changes*>(tracked_changes_.get()))
+			Context.set_record_changes(changes->is_record_changes());
 		tracked_changes_->docx_convert(Context);
+	}
 
  	//if (forms_)
 		//forms_->docx_convert(Context);
@@ -608,7 +613,7 @@ void office_change_info::docx_convert(oox::docx_conversion_context & Context)
 	
 	if (dc_date_)
 	{
-		date = XmlUtils::EncodeXmlString(dynamic_cast<dc_date * >(dc_date_.get())->content_);
+		date = dynamic_cast<dc_date * >(dc_date_.get())->content_;
 	}
 	else if (office_chg_date_time_)
 	{
@@ -616,7 +621,7 @@ void office_change_info::docx_convert(oox::docx_conversion_context & Context)
 	}
 	if (dc_creator_)
 	{
-		author = XmlUtils::EncodeXmlString(dynamic_cast<dc_creator * >(dc_creator_.get())->content_);
+		author = dynamic_cast<dc_creator * >(dc_creator_.get())->content_;
 	}
 	else if (office_chg_author_)
 	{

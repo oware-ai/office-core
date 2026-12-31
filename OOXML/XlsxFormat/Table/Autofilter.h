@@ -32,6 +32,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
+/*
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * Modified by Euro-Office contributors, see MODIFICATIONS.txt
+ */
 #pragma once
 
 #include "../WritingElement.h"
@@ -91,6 +96,10 @@ namespace OOX
 			nullable<SimpleTypes::CRelationshipId>			m_oRef;
 			nullable<SimpleTypes::Spreadsheet::CSortBy>		m_oSortBy;
 			nullable<SimpleTypes::CUnsignedDecimalNumber>	m_oDxfId;
+			nullable_string									m_oCustomList;
+			nullable_string									m_oIconSet;
+			nullable<SimpleTypes::CUnsignedDecimalNumber>	m_oIconId;
+			std::wstring									m_sExtUri; // of the extension it is in: icons that Excel 2010 added
 		};
 
 		class CSortState : public WritingElementWithChilds<CSortCondition>
@@ -331,6 +340,7 @@ namespace OOX
 
 		public:
 			nullable<SimpleTypes::COnOff> m_oBlank;
+			nullable_string m_oCalendarType;
 		};
 
 		class CTop10 : public WritingElement
@@ -362,6 +372,17 @@ namespace OOX
 			nullable<SimpleTypes::COnOff>	m_oPercent;
 			nullable<SimpleTypes::COnOff>	m_oTop;
 			nullable<SimpleTypes::CDouble>	m_oVal;
+		};
+
+		// Shows the rows with an icon of conditional formatting, without an id the ones that have none
+		struct CIconFilter
+		{
+			void Read(XmlUtils::CXmlLiteReader& oReader);
+			void Write(NSStringUtils::CStringBuilder& writer, const std::wstring& sPrefix) const;
+
+			nullable_string									m_oIconSet;
+			nullable<SimpleTypes::CUnsignedDecimalNumber>	m_oIconId;
+			std::wstring									m_sExtUri; // see CSortCondition
 		};
 
 		class CFilterColumn : public WritingElement
@@ -399,6 +420,7 @@ namespace OOX
 			nullable<CCustomFilters > m_oCustomFilters;
 			nullable<CFilters > m_oFilters;
 			nullable<CTop10 > m_oTop10;
+			nullable<CIconFilter > m_oIconFilter;
 		};
 
 		class CAutofilter : public WritingElementWithChilds<CFilterColumn>

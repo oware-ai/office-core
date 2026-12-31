@@ -61,6 +61,7 @@ namespace DocFileFormat
         WordDocumentProperties( FileInformationBlock* fib, POLE::Stream* tableStream );
 
         friend class SettingsMapping;
+        friend class ExtraPartsMapping;
 
         unsigned short cpgText;
     private:
@@ -608,6 +609,29 @@ namespace DocFileFormat
 		unsigned char grfitbid;
         // Number of LFOs when CleanupLists last attempted cleaning
 		unsigned short ilfoMacAtCleanup;
+		
+		// which parts the file has: older versions end earlier
+		bool bHasLayoutFlags = false;
+		bool bHasDop2002 = false;
+		bool bHasDop2003 = false;
+		bool bHasDop2007 = false;
+		
+		bool fPrintFractionalWidth = false;
+		bool fPrintPostScriptOverText = false;
+		bool fHideSpelling = false;
+		bool fHideGrammar = false;
+		bool fRMTrackFormatting = true;
+		bool fRMTrackMoves = true;
+		bool fAutoCompressPictures = true;
+		bool fDiscardImageData = false;
+		int nStyleSort = 1;
+		int nImageDPI = 220;
+		// the settings for equations
+		unsigned int nMathFlags = 0;
+		unsigned short nMathFont = 0;
+		int nMathLeft = 0;
+		int nMathRight = 0;
+		int nMathWrapIndent = 0;
 
 		void setDefaultCompatibilityOptions( FibVersion nFib );
 		void Initialize();

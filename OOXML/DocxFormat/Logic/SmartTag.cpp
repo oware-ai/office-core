@@ -51,6 +51,7 @@
 #include "Dir.h"
 #include "../Math/oMathPara.h"
 #include "../Math/OMath.h"
+#include "Table.h"
 
 
 // TO DO: Missing classes:
@@ -112,8 +113,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CCommentRangeEnd, oItem)
 						else if ( _T("w:commentRangeStart") == sName )
 							AssignPtrXmlContent(pItem, CCommentRangeStart, oItem)
-						//else if ( _T("w:customXml") == sName )
-						//	pItem = new CCustomXml( oItem );
+						else if ( _T("w:customXml") == sName )
+							AssignPtrXmlContent(pItem, CSmartTag, oItem)
 						else if ( _T("w:customXmlDelRangeEnd") == sName )
 							AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oItem)
 						else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -168,8 +169,8 @@ namespace OOX
 							AssignPtrXmlContent(pItem, CSdt, oItem)
 						else if ( _T("w:smartTag") == sName )
 							AssignPtrXmlContent(pItem, CSmartTag, oItem)
-						//else if ( _T("w:subDoc") == sName )
-						//	pItem = new CSubDoc( oItem );
+						else if ( _T("w:subDoc") == sName )
+							AssignPtrXmlContent(pItem, CSubDoc, oItem)
 
 						if ( pItem )
 							m_arrItems.push_back( pItem );
@@ -200,8 +201,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CCommentRangeEnd, oReader)
 				else if ( _T("w:commentRangeStart") == sName )
 					AssignPtrXmlContent(pItem, CCommentRangeStart, oReader)
-				//else if ( _T("w:customXml") == sName )
-				//	pItem = new CCustomXml( oReader );
+				else if ( _T("w:customXml") == sName )
+					AssignPtrXmlContent(pItem, CSmartTag, oReader)
 				else if ( _T("w:customXmlDelRangeEnd") == sName )
 					AssignPtrXmlContent(pItem, CCustomXmlDelRangeEnd, oReader)
 				else if ( _T("w:customXmlDelRangeStart") == sName )
@@ -244,6 +245,14 @@ namespace OOX
 					AssignPtrXmlContent(pItem, COMath, oReader)
 				else if ( _T("m:oMathPara") == sName )
 					AssignPtrXmlContent(pItem, COMathPara, oReader)
+				else if ( _T("w:p") == sName )
+					AssignPtrXmlContent(pItem, CParagraph, oReader)
+				else if ( _T("w:tbl") == sName )
+					AssignPtrXmlContent(pItem, CTbl, oReader)
+				else if ( _T("w:tr") == sName )
+					AssignPtrXmlContent(pItem, CTr, oReader)
+				else if ( _T("w:tc") == sName )
+					AssignPtrXmlContent(pItem, CTc, oReader)
 				else if ( _T("w:permEnd") == sName )
 					AssignPtrXmlContent(pItem, CPermEnd, oReader)
 				else if ( _T("w:permStart") == sName )
@@ -256,8 +265,8 @@ namespace OOX
 					AssignPtrXmlContent(pItem, CSdt, oReader)
 				else if ( _T("w:smartTag") == sName )
 					AssignPtrXmlContent(pItem, CSmartTag, oReader)
-				//else if ( _T("w:subDoc") == sName )
-				//	pItem = new CSubDoc( oReader );
+				else if ( _T("w:subDoc") == sName )
+					AssignPtrXmlContent(pItem, CSubDoc, oReader)
 
 				if ( pItem )
 					m_arrItems.push_back( pItem );

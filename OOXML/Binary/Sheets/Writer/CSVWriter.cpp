@@ -59,6 +59,9 @@
 #include <boost/format.hpp>
 #include <boost/regex.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <cwctype>
 #include <ctime>
 #include <locale>
 #include <memory>
@@ -109,6 +112,7 @@ private:
 	std::wstring ConvertValueCellToString(const std::wstring &Value, boost::optional<int> format_type, std::wstring format_code);
 
 	int detect_format(std::wstring & format_code);
+	int detect_format_unguarded(std::wstring & format_code);
 	std::wstring convert_date_time(const std::wstring & sValue, std::wstring format_code, bool bDate = true, bool bTime = true);
 
 	std::locale loc_;
@@ -121,6 +125,7 @@ private:
 
 		int count_int = 0;
 		int count_float = 0;
+		double scale = 1.; // 1000 to the power of the commas after the last digit placeholder
 
 		std::wstring format_string;
 	};
@@ -240,6 +245,19 @@ static std::wstring replace_unwanted(boost::wsmatch const &  /*what*/)
 }
 int CSVWriter::Impl::detect_format(std::wstring & format_code)
 {
+	// A format code too complex for the regular expressions below makes boost stop with regex_error: write that
+	// cell as text instead of ending the whole file.
+	try
+	{
+		return detect_format_unguarded(format_code);
+	}
+	catch (const boost::regex_error&)
+	{
+		return SimpleTypes::Spreadsheet::celltypeStr;
+	}
+}
+int CSVWriter::Impl::detect_format_unguarded(std::wstring & format_code)
+{
 	if (format_code.empty()) return SimpleTypes::Spreadsheet::celltypeStr;
 
 	boost::wregex re_unwanted(L"([\"'])(.+?)\\1");
@@ -273,15 +291,23 @@ int CSVWriter::Impl::detect_format(std::wstring & format_code)
 	}
 	if (!format_code.empty()) //any
 	{
-		boost::wregex re1(L"([mMhHs{2,}S{2,}]+)");
-		boost::wregex re2(L"([mMdDy{2,}Y{2,}]+)");
+		// Count the date and time parts on a copy without bracket sections and escaped characters: the text of
+		// [$€-2], [$USD-409], [Red] or \h is not a part. The elapsed [h], [mm] and [ss] stay. Both become a blank,
+		// so that they still separate the parts, as in dd\.mm\.yyyy. A section ends before the next [, so that an
+		// unclosed [ does not scan to the end of the format code.
+		boost::wregex re_literal(L"\\[(?![hHmMsS]+\\])[^\\[\\]]*\\]|\\\\.");
+		std::wstring strDateTimeCode = boost::regex_replace(strFormatCode, re_literal, L" ");
 
-		std::wstring tmp = strFormatCode;
+		// A part is a run of letters only: the commas of #,##0 or #,##0,, are not one.
+		boost::wregex re1(L"([mMhHsS]+)");
+		boost::wregex re2(L"([mMdDyY]+)");
+
+		std::wstring tmp = strDateTimeCode;
 
 		std::list<std::wstring> result1;
 		bool b1 = boost::regex_split(std::back_inserter(result1), tmp, re1);
 
-		tmp = strFormatCode;
+		tmp = strDateTimeCode;
 		std::list<std::wstring> result2;
 		bool b2 = boost::regex_split(std::back_inserter(result2), tmp, re2);
 
@@ -290,6 +316,20 @@ int CSVWriter::Impl::detect_format(std::wstring & format_code)
 			return SimpleTypes::Spreadsheet::celltypeDateTime;
 		}
         if (b1 && result1.size() >= 2)
+		{
+			return SimpleTypes::Spreadsheet::celltypeTime;
+		}
+		// Seconds alone (s, ss, ss.0, ss.00) and an elapsed unit alone ([ss], [ss].0, [mm], [h]) are one part only,
+		// but still a time: without this the cell was written as the raw serial number or as the format text. Only a
+		// leading [$...] locale section is skipped, the one section the time writer drops. Colour and condition
+		// sections, escapes, fills, padding, % and @ stay out: the time writer would print them as text.
+		// Built once: compiling them for every cell made the CSV export about 2.6 times slower.
+		static const boost::wregex re_seconds_locale(L"^\\[\\$[^\\]]*\\]");
+		std::wstring strSecondsCode = boost::regex_replace(strFormatCode, re_seconds_locale, L"");
+		static const boost::wregex re_seconds_only(L"[^#?0-9A-Za-z\\[\\]\\\\*_%@]*"
+			L"(?:(?:[sS]{1,2}|\\[[sS]+\\])(?:\\.0+)?|\\[(?:[hH]+|[mM]+)\\])"
+			L"[^#?0-9A-Za-z\\[\\]\\\\*_%@]*");
+		if (boost::regex_match(strSecondsCode, re_seconds_only))
 		{
 			return SimpleTypes::Spreadsheet::celltypeTime;
 		}
@@ -397,20 +437,174 @@ inline size_t sizeof_symbol(const std::wstring & sValue, wchar_t symbol, size_t 
 			break;
 	return i - start;
 }
+// True when the next code letter at or after `start` is s: m or mm right before the seconds means minutes (mm:ss).
+// Separators, quoted text and escaped characters in between are skipped.
+inline bool is_followed_by_seconds(const std::wstring & sValue, size_t start)
+{
+	for (size_t i = start; i < sValue.length(); ++i)
+	{
+		wchar_t c = sValue[i];
+		if (c == L'"')
+		{
+			i = sValue.find(L'"', i + 1);
+			if (i == std::wstring::npos)
+				return false;
+		}
+		else if (c == L'\\')
+			++i;
+		else if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z'))
+			return c == L's' || c == L'S';
+	}
+	return false;
+}
+// The unit of the elapsed-time bracket that starts at `start` ([h], [hh], [mm], [ss], any case): 'h', 'm' or 's', with
+// the number of its letters in `letters`; 0 when there is no such bracket at `start`.
+inline wchar_t elapsed_unit_at(const std::wstring & sValue, size_t start, size_t & letters)
+{
+	letters = 0;
+	if (start + 2 >= sValue.length() || sValue[start] != L'[')
+		return 0;
+	wchar_t unit = (wchar_t)std::towlower(sValue[start + 1]);
+	if (unit != L'h' && unit != L'm' && unit != L's')
+		return 0;
+	size_t i = start + 1;
+	while (i < sValue.length() && (wchar_t)std::towlower(sValue[i]) == unit)
+		++i;
+	if (i >= sValue.length() || sValue[i] != L']')
+		return 0;
+	letters = i - start - 1;
+	return unit;
+}
+// The unit of the first elapsed-time bracket of a format code, skipping escaped characters; 0 when there is none.
+inline wchar_t find_elapsed_unit(const std::wstring & sValue)
+{
+	size_t letters = 0;
+	for (size_t i = 0; i < sValue.length(); ++i)
+	{
+		if (sValue[i] == L'\\')
+			++i;
+		else if (wchar_t unit = elapsed_unit_at(sValue, i, letters))
+			return unit;
+	}
+	return 0;
+}
+// floor() of a value cut to 15 significant digits, as rtl::math::approxFloor in LibreOffice: 5.999999999999999 is 6.
+// Values above 2^41 and values with at most 11 binary digits after the point are taken as they are.
+inline double approx_floor(double value)
+{
+	if (value > 0. && value <= 0x1p41)
+	{
+		double bits = std::ldexp(value, 11);
+		if (bits != std::floor(bits))
+		{
+			int exponent = 14 - (int)std::floor(std::log10(value));
+			double factor = std::pow(10., std::abs(exponent));
+			value = exponent < 0 ? std::round(value / factor) * factor : std::round(value * factor) / factor;
+		}
+	}
+	return std::floor(value);
+}
+// A non-negative value rounded to `decimals` decimals as rtl::math::round in LibreOffice: half up after the cut to 15
+// significant digits, so 5.5 seconds stored as a fraction of a day (5.499999999999999 seconds) round to 6, not 5. No
+// more decimals than the double holds, and no rounding at all from 2^52 on.
+inline double round_half_up(double value, int decimals)
+{
+	if (!(value > 0.) || value >= 0x1p52 || value == std::floor(value))
+		return value;
+	int exponent = 0;
+	std::frexp(value, &exponent);
+	decimals = (std::min)(decimals, 53 - exponent);
+	double factor = std::pow(10., decimals);
+	double scaled = value * factor;
+	if (scaled < 0x1p52)
+		scaled = approx_floor(scaled + 0.5);
+	return scaled / factor;
+}
+// The number of decimals the seconds of a format code show (the zeros after ss. or [ss].), at most 9; 0 when the
+// seconds have none or the code has no seconds. Escaped characters are skipped.
+inline int second_decimals(const std::wstring & sValue)
+{
+	size_t letters = 0;
+	for (size_t i = 0; i < sValue.length(); ++i)
+	{
+		size_t end = 0;
+		if (sValue[i] == L'\\')
+		{
+			++i;
+			continue;
+		}
+		if (sValue[i] == L's' || sValue[i] == L'S')
+			end = i + sizeof_symbol(sValue, sValue[i], i);
+		else if (elapsed_unit_at(sValue, i, letters) == L's')
+			end = i + letters + 2;
+		else
+			continue;
+		size_t zeros = 0;
+		if (end < sValue.length() && sValue[end] == L'.')
+		{
+			while (end + 1 + zeros < sValue.length() && sValue[end + 1 + zeros] == L'0')
+				++zeros;
+		}
+		return (int)(std::min)(zeros, (size_t)9);
+	}
+	return 0;
+}
+// Seconds of the day, rounded before they are split into hours, minutes and seconds, as LibreOffice does
+// (tools::Time::GetClock): to nanoseconds, or to fewer decimals when the value also holds a date, because the date then
+// uses up significant digits. 12:30 saved with 15 digits (0.520833333333333) is 12:30:00, not 12:29:59.99999999997.
+// The unrounded seconds stay when rounding would reach the next day.
+inline double round_day_seconds(double seconds, double value)
+{
+	if (!std::isfinite(seconds) || !std::isfinite(value))
+		return seconds;
+	int decimals = 9;
+	double days = std::fabs(value);
+	if (days >= 1.0)
+		decimals = (std::max)(2, (std::min)(9, 10 - (int)std::ceil(std::log10(days))));
+	double scale = std::pow(10., decimals);
+	double rounded = std::round(seconds * scale) / scale;
+	return rounded >= 86400. ? seconds : rounded;
+}
+// The first `digits` decimals of a fraction of a second, rounded, or truncated when rounding would reach the next
+// second, as LibreOffice does (tools::Time::GetClock): 59.96 seconds with one decimal is 59.9, not 59.0 or 60.0.
+// Decimals after the ninth are written as zeros.
+inline std::wstring fraction_of_second(double fraction, size_t digits)
+{
+	if (!(fraction > 0.))
+		fraction = 0.;
+	size_t computed = (std::min)(digits, (size_t)9);
+	double scale = std::pow(10., (double)computed);
+	double scaled = std::round(fraction * scale);
+	if (scaled >= scale)
+		scaled = std::floor(fraction * scale);
+	std::wstring text = std::to_wstring((long long)scaled);
+	if (text.length() > computed)
+		text = std::wstring(computed, L'9');
+	return std::wstring(computed - text.length(), L'0') + text + std::wstring(digits - computed, L'0');
+}
 std::wstring CSVWriter::Impl::convert_date_time(const std::wstring & sValue, std::wstring format_code, bool bDate, bool bTime)
 {
 	try
 	{
-		double dTime = XmlUtils::GetDouble(sValue);
-		int iDate = (int)dTime;
-		dTime -= iDate;
+		double dValue = XmlUtils::GetDouble(sValue);
+		// 2^31 days or more, NaN and infinity have no date or time: the cell keeps its raw value (the casts to int below
+		// are undefined for them). LibreOffice shows an error for elapsed formats there and 0 seconds for clock formats.
+		if (!(std::fabs(dValue) < 2147483647.))
+			return sValue;
+		int iDate = (int)dValue;
+		double dTime = dValue - iDate;
+		// A value that is the next whole day at 15 significant digits is that day at 00:00:00, as in LibreOffice (its
+		// tools::Time::GetClock splits with rtl::math::approxFloor, and its calendar shows the next day): 45000.99999999999
+		// is the next day at 00:00:00, not 23:59:59 of the old day.
+		if (dValue > 0. && approx_floor(dValue) > iDate)
+		{
+			iDate = (int)approx_floor(dValue);
+			dTime = 0.;
+		}
 
 		boost::gregorian::date date_ = boost::gregorian::date(1900, 1, 1) + boost::gregorian::date_duration(iDate - 2);
 
-		boost::posix_time::time_duration day(24, 0, 0);
-		double millisec = day.total_milliseconds() * dTime;
-
-		double sec = millisec / 1000.;
+		double sec = round_day_seconds(86400. * dTime, dValue);
 		int hours = (int)(sec / 60. / 60.);
 		int minutes = (int)((sec - (hours * 60 * 60)) / 60.);
 		sec = sec - (hours * 60 + minutes) * 60.;
@@ -532,17 +726,79 @@ std::wstring CSVWriter::Impl::convert_date_time(const std::wstring & sValue, std
 			NSUnicodeConverter::CUnicodeConverter oConverter;
 			output = oConverter.FormatDateTime(iDate, format_code, LCID);
 #else
+			// Elapsed time ([h]:mm, [mm]:ss, [ss]): the bracketed unit counts the whole duration, days included, and is
+			// not cut at 24 hours or 60 minutes; the units after it hold the rest. As in LibreOffice, the duration is
+			// first rounded half up to the decimals of the seconds the format shows, so a sum of times stored as
+			// 0.99999999999999989 is 24:00, not 23:59, and a negative duration gets a minus sign unless it rounds to 0.
+			long long elapsed = 0;
+			wchar_t elapsed_unit = find_elapsed_unit(format_code);
+			if (elapsed_unit)
+			{
+				double magnitude = std::fabs(dValue);
+				double total = round_half_up(magnitude * 86400., second_decimals(format_code));
+				long long whole = (long long)total;
+				double fraction = (std::max)(0., total - whole);
+				if (dValue < 0 && total > 0.)
+					output += L'-';
+				switch (elapsed_unit)
+				{
+				case L'h':
+					elapsed = whole / 3600;
+					minutes = (int)(whole % 3600 / 60);
+					sec = whole % 60 + fraction;
+					break;
+				case L'm':
+					elapsed = whole / 60;
+					sec = whole % 60 + fraction;
+					break;
+				default:
+					elapsed = whole;
+					sec = fraction;
+					break;
+				}
+			}
+
 			std::wstring sAferTime;
 			if (std::wstring::npos != format_code.find(L"AM/PM"))
 			{
 				XmlUtils::replace_all(format_code, L"AM/PM", L"a");
-				if (hours > 12)
+				if (elapsed_unit == L'h')
 				{
-					hours -= 12;
-					sAferTime += L"PM";
+					// [h] with AM/PM counts on past 24 as in LibreOffice: 36 hours are 24 PM
+					sAferTime += elapsed >= 12 ? L"PM" : L"AM";
+					if (elapsed > 12)
+						elapsed -= 12;
+					else if (elapsed == 0)
+						elapsed = 12;
 				}
-				else sAferTime += L"AM";
+				else if (elapsed_unit)
+				{
+					// [mm] and [ss] hold the whole duration and leave no hours: always AM, as in LibreOffice
+					sAferTime += L"AM";
+					hours = 12;
+				}
+				else
+				{
+					// 12-hour clock: 0:xx is 12:xx AM, 12:xx is 12:xx PM
+					sAferTime += hours >= 12 ? L"PM" : L"AM";
+					hours %= 12;
+					if (hours == 0)
+						hours = 12;
+				}
 			}
+			// ss.0, ss.00, ss.000 and [ss].0: the zeros after the point are the decimals of the seconds. Returns the
+			// length of the decimals in the format code.
+			auto append_second_decimals = [&](size_t point) -> size_t
+			{
+				if (point + 1 < format_code.length() && format_code[point] == L'.' && format_code[point + 1] == L'0')
+				{
+					size_t digits = sizeof_symbol(format_code, L'0', point + 1);
+					output += L'.';
+					output += fraction_of_second(sec - (int)sec, digits);
+					return 1 + digits;
+				}
+				return 0;
+			};
 
 			bool bHourOutput = false;// for month or minutes
 			for (size_t i = 0; i < format_code.length(); ++i)
@@ -578,7 +834,7 @@ std::wstring CSVWriter::Impl::convert_date_time(const std::wstring & sValue, std
 				case L'm':
 				case L'M':
 				{
-					if (bHourOutput)
+					if (bHourOutput || (symbol_size < 3 && is_followed_by_seconds(format_code, i + symbol_size)))
 					{
 						if (symbol_size > 1 && minutes < 10) output += L"0";
 						output += std::to_wstring(minutes);
@@ -637,6 +893,26 @@ std::wstring CSVWriter::Impl::convert_date_time(const std::wstring & sValue, std
 				{
 					if (symbol_size > 1 && sec < 10) output += L"0";
 					output += std::to_wstring((int)sec);
+					symbol_size += append_second_decimals(i + symbol_size);
+				}break;
+				case L'[':
+				{
+					size_t letters = 0;
+					if (!elapsed_unit || (i > 0 && format_code[i - 1] == L'\\') ||
+						elapsed_unit_at(format_code, i, letters) != elapsed_unit)
+					{
+						output += format_code[i];
+						break;
+					}
+					std::wstring number = std::to_wstring(elapsed);
+					if (number.length() < letters)
+						output += std::wstring(letters - number.length(), L'0');
+					output += number;
+					symbol_size = letters + 2;
+					if (elapsed_unit == L'h')
+						bHourOutput = true;
+					else if (elapsed_unit == L's')
+						symbol_size += append_second_decimals(i + symbol_size);
 				}break;
 				case L'y':
 				case L'Y':
@@ -887,7 +1163,9 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 	std::wstring sCellValue;
 	boost::optional<int> format_type;
 
-	if (pCell->m_oType.IsInit())
+	// t="n" says no more than a cell without t: the value is a number. Whether it is shown as a date or a time depends on
+	// its number format, so the type stays open here, as for a cell without t.
+	if (pCell->m_oType.IsInit() && pCell->m_oType->GetValue() != SimpleTypes::Spreadsheet::celltypeNumber)
 		format_type = (int)pCell->m_oType->GetValue();
 
 	//if (pCell->m_oCacheValue.IsInit())
@@ -901,6 +1179,17 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 	{
 		sCellValue = L"=" + pCell->m_oFormula->m_sText;
 	}
+	else if (pCell->m_oValue.IsInit() && pCell->m_oType.IsInit() &&
+			 SimpleTypes::Spreadsheet::celltypeBool == pCell->m_oType->GetValue())
+	{
+		// A boolean is written as TRUE or FALSE whatever its number format, as the editor and Excel show it.
+		sCellValue = pCell->m_oValue->ToString();
+		if (!sCellValue.empty())
+		{
+			const std::wstring sLower = XmlUtils::GetLower(sCellValue);
+			sCellValue = (sLower == L"0" || sLower == L"false") ? L"FALSE" : L"TRUE";
+		}
+	}
 	else if (pCell->m_oValue.IsInit())
 	{
 		sCellValue = pCell->m_oValue->ToString();
@@ -909,13 +1198,16 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 		{
 			int nValue = XmlUtils::GetInteger(sCellValue);
 
-			if (nValue >= 0 && nValue < (int)m_oXlsx.m_pSharedStrings->m_arrItems.size())
+			// The value is an index into the shared strings. Without a shared strings part or a string at that index
+			// the cell has no text and is written empty, as in LibreOffice, not as the index number.
+			sCellValue.clear();
+			bString = true;
+			if (m_oXlsx.m_pSharedStrings && nValue >= 0 && nValue < (int)m_oXlsx.m_pSharedStrings->m_arrItems.size())
 			{
 				OOX::Spreadsheet::CSi *pSi = m_oXlsx.m_pSharedStrings->m_arrItems[nValue];
 				if (nullptr != pSi)
 				{
 					sCellValue = pSi->ToString();
-					bString = true;
 				}
 			}
 		}
@@ -923,7 +1215,9 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 		{
 			std::wstring format_code;
 
-			if (pCell->m_oStyle.IsInit() && m_oXlsx.m_pStyles)
+			// A style index past the cell formats is written with the default format.
+			if (pCell->m_oStyle.IsInit() && m_oXlsx.m_pStyles && m_oXlsx.m_pStyles->m_oCellXfs.IsInit()
+				&& *pCell->m_oStyle < m_oXlsx.m_pStyles->m_oCellXfs->m_arrItems.size())
 			{
 				OOX::Spreadsheet::CXfs* xfs = m_oXlsx.m_pStyles->m_oCellXfs->m_arrItems[*pCell->m_oStyle];
 				if (xfs)
@@ -936,7 +1230,7 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 
 							GetDefaultFormatCode(numFmt, format_code, format_type);
 							auto formatTypeIsDateTime = format_type && (*format_type == SimpleTypes::Spreadsheet::celltypeDate ||
-								*format_type == SimpleTypes::Spreadsheet::celltypeDateTime ||  SimpleTypes::Spreadsheet::celltypeTime);
+								*format_type == SimpleTypes::Spreadsheet::celltypeDateTime || *format_type == SimpleTypes::Spreadsheet::celltypeTime);
 							if (m_oXlsx.m_pStyles->m_oNumFmts.IsInit())
 							{
 								std::map<unsigned int, size_t>::iterator pFind = m_oXlsx.m_pStyles->m_oNumFmts->m_mapNumFmtIndex.find(numFmt);
@@ -962,7 +1256,15 @@ void CSVWriter::Impl::WriteCell(OOX::Spreadsheet::CCell *pCell)
 					}
 				}
 			}
-			sCellValue = ConvertValueCellToString(sCellValue, format_type, format_code);
+			// A number format is for numbers. GetDefaultFormatCode replaces format_type with the type of a built-in
+			// format, so look at the cell's own type: an error ("#N/A") or a formula's text result keeps its text
+			// instead of being read as the number 0 ("0.00").
+			const bool bTextValue = pCell->m_oType.IsInit() &&
+				(SimpleTypes::Spreadsheet::celltypeError == pCell->m_oType->GetValue() ||
+				 SimpleTypes::Spreadsheet::celltypeStr == pCell->m_oType->GetValue() ||
+				 SimpleTypes::Spreadsheet::celltypeInlineStr == pCell->m_oType->GetValue());
+			if (!bTextValue)
+				sCellValue = ConvertValueCellToString(sCellValue, format_type, format_code);
 		}
 	}
 	else if (pCell->m_oRichText.IsInit())
@@ -1112,7 +1414,7 @@ void CSVWriter::Impl::GetDefaultFormatCode(int numFmt, std::wstring & format_cod
 
 	case 45:	format_code = L"mm:ss";			format_type = SimpleTypes::Spreadsheet::celltypeTime; break;
 	case 46:	format_code = L"[h]:mm:ss";		format_type = SimpleTypes::Spreadsheet::celltypeTime; break;
-	case 47:	format_code = L"mmss.0";		format_type = SimpleTypes::Spreadsheet::celltypeTime; break;
+	case 47:	format_code = L"mm:ss.0";		format_type = SimpleTypes::Spreadsheet::celltypeTime; break;
 
 	default:
 		////////////////////////////////// with undefined format_code .. it is set in the file
@@ -1142,7 +1444,33 @@ std::wstring CSVWriter::Impl::ConvertValueCellToString(const std::wstring &value
 	if (!format_code.empty())
 	{
 		remove_colour_and_condition(format_code);
-		format_code.erase(std::remove(format_code.begin(), format_code.end(), L'"'), format_code.end());//remove escape quotes from format
+		// Remove the quotes of quoted text. A comma inside them is text, not a thousands scaling comma: escape it
+		// (0",-" -> 0\,-), so that 7 with 0",-" is "7,-" and not "0-". Outside quoted text a backslash escapes the
+		// character after it, also a backslash: an escaped quote (\") does not start quoted text, its backslash
+		// stays and the quote goes, as before.
+		std::wstring unquoted;
+		bool bQuoted = false;
+		for (size_t i = 0; i < format_code.size(); ++i)
+		{
+			const wchar_t c = format_code[i];
+			if (!bQuoted && c == L'\\' && i + 1 < format_code.size())
+			{
+				unquoted += c;
+				if (format_code[i + 1] != L'"')
+					unquoted += format_code[i + 1];
+				++i;
+				continue;
+			}
+			if (c == L'"')
+			{
+				bQuoted = !bQuoted;
+				continue;
+			}
+			if (bQuoted && c == L',')
+				unquoted += L'\\';
+			unquoted += c;
+		}
+		format_code.swap(unquoted);
 		std::vector<std::wstring> format_codes;
 		boost::algorithm::split(format_codes, format_code, boost::algorithm::is_any_of(L";"), boost::algorithm::token_compress_on);
 
@@ -1182,6 +1510,7 @@ std::wstring CSVWriter::Impl::ConvertValueCellToString(const std::wstring &value
 
 				if (pFind->second.bPercent)
 					dValue *= 100.;
+				dValue /= pFind->second.scale;
 
 				bFloat = pFind->second.bFloat;
 			}
@@ -1240,6 +1569,12 @@ std::wstring CSVWriter::Impl::ConvertValueCellToString(const std::wstring &value
 					format_string += std::to_wstring(numberFormat.count_float);
 				}
 				std::wstring strEnd = format_code.substr(pos_end + 1);
+				// #,##0, shows thousands and #,##0,, millions: the commas scale the value and are not shown.
+				size_t count_scale = strEnd.find_first_not_of(L',');
+				if (count_scale == std::wstring::npos)
+					count_scale = strEnd.size();
+				numberFormat.scale = std::pow(1000., (double)count_scale);
+				strEnd.erase(0, count_scale);
 				XmlUtils::replace_all(strEnd, L"\\", L"");
 				
 				format_string += numberFormat.bFloat ? L"f" : L"ld";
@@ -1256,6 +1591,7 @@ std::wstring CSVWriter::Impl::ConvertValueCellToString(const std::wstring &value
 
 				if (numberFormat.bPercent)
 					dValue *= 100.;
+				dValue /= numberFormat.scale;
 				bFloat = numberFormat.bFloat;
 
 			}

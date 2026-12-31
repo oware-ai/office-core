@@ -39,6 +39,7 @@
  */
 
 #include "Connections.h"
+#include "../KeptItems.h"
 
 #include "../../XlsbFormat/Xlsb.h"
 #include "../../XlsbFormat/ConnectionsStream.h"
@@ -932,6 +933,11 @@ namespace OOX
 		}
 		void CConnection::toXML(NSStringUtils::CStringBuilder& writer) const
 		{
+			if (m_oKeptXml.IsInit())
+			{
+				writer.WriteString(*m_oKeptXml);
+				return;
+			}
 			if (!m_oName.IsInit()) return;
 
 			writer.WriteString(L"<connection");
@@ -1287,6 +1293,9 @@ xmlns:xr16=\"http://schemas.microsoft.com/office/spreadsheetml/2017/revision16\"
 				if (oReader.IsEmptyNode())
 					return;
 
+				CKeptItems oKeptItems;
+				oKeptItems.ReadNamespaces(oReader);
+
 				int nCurDepth = oReader.GetDepth();
 				while (oReader.ReadNextSiblingNode(nCurDepth))
 				{
@@ -1294,8 +1303,16 @@ xmlns:xr16=\"http://schemas.microsoft.com/office/spreadsheetml/2017/revision16\"
 
 					if (L"connection" == sName)
 					{
+						std::wstring sXml = oReader.GetOuterXml();
+						const bool bKept = oKeptItems.Detach(sXml);
+
+						XmlUtils::CXmlLiteReader oConnection;
+						if (!oConnection.FromString(sXml) || !oConnection.ReadNextNode())
+							continue;
 						CConnection *pConn = new CConnection();
-						*pConn = oReader;
+						*pConn = oConnection;
+						if (bKept)
+							pConn->m_oKeptXml = sXml;
 						m_arrItems.push_back(pConn);
 					}
 				}
