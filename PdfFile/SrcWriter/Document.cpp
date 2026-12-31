@@ -102,7 +102,6 @@ namespace PdfWriter
 		memset((void*)m_sTTFontTag, 0x00, 8);
 		m_pJbig2            = nullptr;
 		m_pDefaultCheckBoxFont = nullptr;
-		m_pTransparencyGroup = nullptr;
 		m_pFreeTypeLibrary  = nullptr;
 		m_bPDFAConformance	= false;
 		m_pAcroForm         = nullptr;
@@ -186,7 +185,6 @@ namespace PdfWriter
 		m_mImageTilePatterns.clear();
 		m_mHatchPatterns.clear();
 
-		m_pTransparencyGroup = nullptr;
 
 		return true;
 	}
@@ -210,7 +208,6 @@ namespace PdfWriter
 		m_pInfo             = nullptr;
 		m_unCompressMode    = COMP_NONE;
 		m_pJbig2            = nullptr;
-		m_pTransparencyGroup= nullptr;
 		m_pAcroForm         = nullptr;
 		m_pFieldsResources  = nullptr;
 		memset((void*)m_sTTFontTag, 0x00, 8);
@@ -1077,6 +1074,15 @@ namespace PdfWriter
 
 		return m_pJbig2;
 	}
+	// A new one for every use: a direct object can be in one place only
+	static CDictObject* CreateTransparencyGroup()
+	{
+		CDictObject* pGroup = new CDictObject();
+		pGroup->Add("Type", "Group");
+		pGroup->Add("S", "Transparency");
+		pGroup->Add("CS", "DeviceRGB");
+		return pGroup;
+	}
     CShading* CDocument::CreateShading(CPage* pPage, double *pPattern, bool bAxial, unsigned char* pColors, unsigned char* pAlphas, double* pPoints, int nCount, CExtGrState*& pExtGrState)
 	{
 		pExtGrState = nullptr;
@@ -1121,18 +1127,9 @@ namespace PdfWriter
 		}
 		delete[] pA;
 
-        if (!IsPDFA())
-        {
-            if (!m_pTransparencyGroup)
-            {
-                m_pTransparencyGroup = new CDictObject();
-                m_pTransparencyGroup->Add("Type", "Group");
-                m_pTransparencyGroup->Add("S", "Transparency");
-                m_pTransparencyGroup->Add("CS", "DeviceRGB");
-            }
+		if (!IsPDFA() && !pPage->Get("Group"))
+			pPage->Add("Group", CreateTransparencyGroup());
 
-            pPage->Add("Group", m_pTransparencyGroup);
-        }
 		double dWidth  = pPage->GetWidth();
 		double dHeight = pPage->GetHeight();
 
@@ -1141,8 +1138,9 @@ namespace PdfWriter
 		pXObject->Add("Type", "XObject");
 		pXObject->Add("Subtype", "Form");
 		pXObject->Add("BBox", CArrayObject::CreateBox(0, 0, dWidth, dHeight));
-        if (m_pTransparencyGroup)
-            pXObject->Add("Group", m_pTransparencyGroup);
+		// A soft mask has to be a transparency group, some viewers ignore it otherwise
+		if (!IsPDFA())
+			pXObject->Add("Group", CreateTransparencyGroup());
 		CDictObject* pResources = new CDictObject();
 		pXObject->Add("Resources", pResources);
 		CDictObject* pResShadings = new CDictObject();

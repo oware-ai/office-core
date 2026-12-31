@@ -1020,33 +1020,36 @@ protected:
 		return arrRes;
 	}
 
-	std::string WriteGradients(const std::vector<CGradient>& arrGradients, bool bPdfA = false)
+	std::string WriteGradients(const std::vector<CGradient>& arrGradients, bool bPdfA = false, int nPages = 1)
 	{
 		const std::wstring wsPdf = Path(L"gradients.pdf");
 		std::unique_ptr<CPdfFile> pPdf = NewPdf();
 		pPdf->CreatePdf(bPdfA);
-		pPdf->NewPage();
-		pPdf->put_Width(c_oA4.dWidthMM);
-		pPdf->put_Height(c_oA4.dHeightMM);
-		for (size_t i = 0; i < arrGradients.size(); ++i)
+		for (int nPage = 0; nPage < nPages; ++nPage)
 		{
-			const CGradient& oGradient = arrGradients[i];
-			const double dY = BoxY(i);
-			std::vector<LONG> arrColors = oGradient.arrColors;
-			std::vector<double> arrPositions = oGradient.arrPositions;
-			pPdf->put_BrushGradientColors(arrColors.data(), arrPositions.data(), (LONG)arrColors.size());
-			if (oGradient.bAxial)
-				pPdf->SetLinearGradient(c_dBoxX, dY, c_dBoxX + c_dBoxW, dY);
-			else
-				pPdf->SetRadialGradient(c_dBoxX + c_dBoxW / 2, dY + c_dBoxH / 2, 0, c_dBoxX + c_dBoxW / 2, dY + c_dBoxH / 2, c_dBoxH / 2);
-			pPdf->PathCommandStart();
-			pPdf->PathCommandMoveTo(c_dBoxX, dY);
-			pPdf->PathCommandLineTo(c_dBoxX + c_dBoxW, dY);
-			pPdf->PathCommandLineTo(c_dBoxX + c_dBoxW, dY + c_dBoxH);
-			pPdf->PathCommandLineTo(c_dBoxX, dY + c_dBoxH);
-			pPdf->PathCommandClose();
-			pPdf->DrawPath(c_nWindingFillMode);
-			pPdf->PathCommandEnd();
+			pPdf->NewPage();
+			pPdf->put_Width(c_oA4.dWidthMM);
+			pPdf->put_Height(c_oA4.dHeightMM);
+			for (size_t i = 0; i < arrGradients.size(); ++i)
+			{
+				const CGradient& oGradient = arrGradients[i];
+				const double dY = BoxY(i);
+				std::vector<LONG> arrColors = oGradient.arrColors;
+				std::vector<double> arrPositions = oGradient.arrPositions;
+				pPdf->put_BrushGradientColors(arrColors.data(), arrPositions.data(), (LONG)arrColors.size());
+				if (oGradient.bAxial)
+					pPdf->SetLinearGradient(c_dBoxX, dY, c_dBoxX + c_dBoxW, dY);
+				else
+					pPdf->SetRadialGradient(c_dBoxX + c_dBoxW / 2, dY + c_dBoxH / 2, 0, c_dBoxX + c_dBoxW / 2, dY + c_dBoxH / 2, c_dBoxH / 2);
+				pPdf->PathCommandStart();
+				pPdf->PathCommandMoveTo(c_dBoxX, dY);
+				pPdf->PathCommandLineTo(c_dBoxX + c_dBoxW, dY);
+				pPdf->PathCommandLineTo(c_dBoxX + c_dBoxW, dY + c_dBoxH);
+				pPdf->PathCommandLineTo(c_dBoxX, dY + c_dBoxH);
+				pPdf->PathCommandClose();
+				pPdf->DrawPath(c_nWindingFillMode);
+				pPdf->PathCommandEnd();
+			}
 		}
 		EXPECT_EQ(0, pPdf->SaveToFile(wsPdf));
 		const std::vector<BYTE> arrData = ReadAll(wsPdf);
@@ -1169,6 +1172,7 @@ TEST_F(CPdfShadingTest, SeeThroughGradientGetsALuminositySoftMask)
 
 		const CPdfValue& oForm = oPdf.Resolve(oMask["/G"]);
 		EXPECT_EQ("/Form", oForm["/Subtype"].sText) << sWhat;
+		EXPECT_EQ("/Transparency", oForm["/Group"]["/S"].sText) << sWhat << ": the mask is not a transparency group";
 		ExpectNear({ 0, 0, MMToPt(c_oA4.dWidthMM), MMToPt(c_oA4.dHeightMM) }, oForm["/BBox"].Numbers(), sWhat + ", mask bbox");
 
 		const std::vector<CPdfOperation> arrForm = ParseContent(oPdf.Stream(oMask["/G"]));
@@ -1180,6 +1184,21 @@ TEST_F(CPdfShadingTest, SeeThroughGradientGetsALuminositySoftMask)
 	}
 	EXPECT_EQ("/Transparency", oPdf.Page()["/Group"]["/S"].sText) << "the page is a transparency group";
 	EXPECT_EQ("", UnfinishedPath(arrPage)) << "page content";
+}
+
+// Every page and every mask has a transparency group of its own
+TEST_F(CPdfShadingTest, SeeThroughGradientsOnSeveralPagesHaveGroups)
+{
+	const std::vector<CGradient> arrGradients = {
+		{ true, { Rgba(220, 30, 30, 255), Rgba(220, 30, 30, 64) }, { 0.0, 1.0 } },
+	};
+	const std::string sPdf = WriteGradients(arrGradients, false, 3);
+	const std::string sGroup = "/S /Transparency";
+	size_t nGroups = 0;
+	for (size_t nPos = sPdf.find(sGroup); std::string::npos != nPos; nPos = sPdf.find(sGroup, nPos + 1))
+		++nGroups;
+	EXPECT_EQ(3 + CPdfObjects(sPdf).Count("/S", "/Luminosity"), nGroups);
+	EXPECT_LE(4u, nGroups);
 }
 
 // PDF/A does not allow transparency: the colour shading only, without a soft
